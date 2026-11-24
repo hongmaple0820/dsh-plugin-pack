@@ -1,6 +1,6 @@
 {
   "panel.name": "WeChat MP",
-  "tab.login": "Login",
+  "tab.articles": "Articles",
   "tab.subscriptions": "Subscriptions",
-  "tab.articles": "Articles"
+  "tab.webhooks": "Notifications"
 }

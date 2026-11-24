@@ -12,32 +12,33 @@ plugin_manager install_bundle target="F:\maple\dsh-plugin-pack\packages\dsh-wxmp
 
 插件 manifest 为 `packages/dsh-wxmp/package.json`（`"dsh".bundle.patch="./cordis.patch.yml"`）；安装后 webServer 路由挂到 `/api/plugins/wxmp/*`，对话侧工具栏出现「公众号」页签。
 
-## 工具（10 个，wxmp_*）
+## 工具（12 个，wxmp_*）
 
 | 工具 | 作用 | 关键参数 |
 | --- | --- | --- |
 | wxmp_login_status | 登录态查询；未登录时返回一次性扫码链接与会话码 | 无 |
 | wxmp_search_accounts | 搜索公众号 | `query`（必填）、`begin`、`count`（1-20） |
 | wxmp_list_articles | 公众号历史文章列表 | `fakeid`（必填）、`begin`、`count`（1-100）、`keyword` |
-| wxmp_read_article | 抓单篇文章正文 | `url`（必填） |
+| wxmp_read_article | 抓单篇文章正文（无需登录） | `url`（必填） |
 | wxmp_subscribe | 订阅/更新订阅 | `fakeid`（必填）、`nickname`、`alias`、`headImg`、`category` |
 | wxmp_unsubscribe | 取消订阅 | `fakeid`（必填） |
-| wxmp_local_articles | 读本地文章库（增量翻页） | `fakeid`（可选，缺省=全部）、`category`（可选）、`since`（游标）、`limit` |
+| wxmp_list_subscriptions | 列出已订阅公众号（含分类、文章数、RSS 链接） | `category`（可选） |
+| wxmp_local_articles | 读本地文章库（增量翻页与关键词/分类过滤） | `fakeid`、`category`、`keyword`、`since`、`limit` |
 | wxmp_sync | 同步所有订阅的最新文章 | 无 |
 | wxmp_poll | 手动触发一轮增量轮询（同定时任务） | 无 |
-| wxmp_get_rss_url | RSS 订阅链接 + 轮询状态（间隔/暂停/最近时间） | `fakeid`（可选，缺省返回全部） |
+| wxmp_get_rss_url | 聚合/单号 RSS 订阅链接 + 轮询状态 | `fakeid`（可选，缺省返回全部） |
 | wxmp_export_account | 整号导出（七格式） | `fakeid`、`format`、`range` |
 
-登录流程：`wxmp_login_status` 返回 `loginUrl` → 手机扫码 → 状态转 `logged_in`（凭证存 `data/.credentials.json`，公众平台侧凭证约 4 天有效）。全部需要登录的接口会抛出 `LoginExpiredError`（ret=-1）或 `InvalidFakeidError`（ret=200002）。
+登录流程：`wxmp_login_status` 返回登录态 → 页面顶栏「扫码登录」弹出二维码自动轮询 → 状态转 `logged_in`（凭证存 `data/.credentials.json`，公众平台侧凭证约 4 天有效）。全部需要登录的接口会抛出 `LoginExpiredError`（ret=-1）或 `InvalidFakeidError`（ret=200002）。
 
 ## 页面（「公众号」）
 
-四个 tab，图片防盗链一律 `referrerpolicy="no-referrer"` 直连，无代理端点：
+三个核心页签（文章 / 订阅 / 通知）+ 顶栏账号状态胶囊，图片防盗链一律 `referrerpolicy="no-referrer"` 直连，无代理端点：
 
-- **登录**：二维码轮询（pending / scanned / confirmed / expired 四态自动刷新）。
-- **订阅**：搜索→订阅；已订阅行可编辑分类、复制 RSS 链接、看上次同步与文章数、按七种格式导出（导出后给出下载链接）；顶部「手动同步 / 立即轮询 / 暂停·恢复轮询」与轮询状态。
-- **文章**：本地库列表，按公众号或分类过滤，抽屉内渲染正文 Markdown 与原文链接。
-- **Webhook**：列表 / 添加 / 删除；轮询发现新文章时向所有 webhook POST `{event:'articles_added', added, articles:[{fakeid,nickname,title,link,publishTime}]}`。Webhook 列表是运行期状态（config 提供初值），失败只记日志不影响轮询。
+- **顶栏账号胶囊**：已登录显示头像、昵称与有效期状态点（点击可续期或两步确认退出）；未登录/过期一键弹出扫码登录弹窗（自动拉取二维码并每 2s 轮询）。
+- **文章**：左栏公众号筛选（含文章数）+ 分类胶囊 + 智能搜索框（关键词过滤，粘贴 `mp.weixin.qq.com` 链接自动识别「直接阅读」）；支持分页加载更多；右侧滑出正文抽屉完整渲染 Markdown、优先读本地缓存、支持一键「复制 MD」喂给 AI。
+- **订阅**：统一「立即同步」与自动更新状态条 + 一键复制「聚合 RSS」（`/rss/all.xml`）；支持单搜与「批量添加」；已订阅行点击分类胶囊行内编辑、复制单号 RSS、弹窗选择时间范围与七种格式自动下载导出、两步确认退订防误触。
+- **通知（Webhook）**：URL 校验添加、一键「测试」推送、两步确认删除；轮询发现新文章时向所有 webhook POST `{event:'articles_added', added, articles:[...]}`。
 
 ## HTTP 路由（/api/plugins/wxmp）
 

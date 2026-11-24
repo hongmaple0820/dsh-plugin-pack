@@ -107,7 +107,8 @@ function fakeSqliteDb() {
       if (q.startsWith('SELECT * FROM articles WHERE (? IS NULL')) {
         return { all: (since, since2, limit) => arts.slice(0, limit) }
       }
-      if (q.startsWith('SELECT * FROM articles WHERE id')) return { get: () => undefined }
+      if (q.startsWith('SELECT * FROM articles WHERE id')) return { get: (id) => arts.find((a) => a.id === id) }
+      if (q.startsWith('SELECT * FROM articles WHERE link')) return { get: (link) => arts.find((a) => a.link === link) }
       throw new Error('fakeSqliteDb 未实现：' + q)
     },
     transaction(fn) { return (list) => fn(list) },
@@ -168,8 +169,9 @@ const art = (link, publishTime) => ({ link, title: 't-' + link, publishTime })
 
 // 在任何 openStore() 之前把替身源码落盘，并故意抛一次错：模块被加载器缓存后，
 // 之后只要没有假库实例就一路退回内存分支（与未安装 better-sqlite3 的真实环境一致）。
+const MEM_DIR = join(tmpdir(), 'tmp-dsh-wxmp-memory')
 globalThis.__wxmpFakeSqliteDb = null
-try { openStore('F:/tmp-dsh-wxmp-memory') } catch { /* 预期失败 */ }
+try { openStore(MEM_DIR) } catch { /* 预期失败 */ }
 
 /**
  * 打开 sqlite 后端的 store（经 openStore 真实分支驱动假 better-sqlite3）。
@@ -209,10 +211,10 @@ function ensureSqliteFailCached() {
 }
 const openMemoryStore = () => {
   ensureSqliteFailCached()
-  return openStore('F:/tmp-dsh-wxmp-memory')
+  return openStore(MEM_DIR)
 }
 const backends = () => [
-  ['内存', () => openFakeSqliteStore(undefined, 'F:/tmp-dsh-wxmp-memory', false, false)],
+  ['内存', () => openFakeSqliteStore(undefined, MEM_DIR, false, false)],
   ['storage 域', () => openStore('x', { storage: new FakeFacility({ subscriptions: new Map(), articles: new Map() }) })],
   ['sqlite', () => openFakeSqliteStore()],
 ]
@@ -548,6 +550,85 @@ test('index.js：/article?link= 现抓正文；非法 link 400；缺参 400；�
 
     const missing = await route(new Request(base + '?id=99999'))
     assert.equal(missing.status, 404)
+  } finally {
+    h.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('index.js：聚合 RSS /rss/all.xml、导出 prepare+token 下载、webhook 测试推送、wxmp_list_subscriptions、关键词过滤', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxmp-v2-'))
+  const posted = []
+  const fetchMock = async (url, init = {}) => {
+    if (String(url).includes('hook.test')) {
+      posted.push({ url, method: init.method, body: JSON.parse(init.body) })
+      return { status: 200, text: async () => 'ok', headers: new Headers() }
+    }
+    return { status: 200, text: async () => '{}', arrayBuffer: async () => new ArrayBuffer(0), headers: new Headers() }
+  }
+  const h = makeHarness()
+  const storageMedium = { subscriptions: new Map(), articles: new Map() }
+  // 预置 2 个分类、2 篇文章（含正文与 publishTime）
+  storageMedium.subscriptions.set('F1', { fakeid: 'F1', nickname: '科技号', alias: 'tech', headImg: '', category: '科技', createdAt: 2000, lastPoll: 3000 })
+  storageMedium.subscriptions.set('F2', { fakeid: 'F2', nickname: '财经号', alias: 'fin', headImg: '', category: '财经', createdAt: 1000, lastPoll: 3000 })
+  storageMedium.articles.set('1', { id: 1, fakeid: 'F1', aid: 'a1', title: 'AI 编程新突破', link: 'https://mp.weixin.qq.com/s/tech1', digest: '关于大模型', cover: '', author: '甲', content: '<p>本地缓存正文</p>', publishTime: 1750000100, fetchedAt: 1750000200 })
+  storageMedium.articles.set('2', { id: 2, fakeid: 'F2', aid: 'a2', title: '宏观经济周报', link: 'https://mp.weixin.qq.com/s/fin1', digest: '通胀数据', cover: '', author: '乙', content: '<p>财经正文</p>', publishTime: 1750000050, fetchedAt: 1750000200 })
+  h.ctx.storage = new FakeFacility(storageMedium)
+  apply(h.ctx, { dataDir: dir, fetch: fetchMock, pollIntervalMs: 0 })
+  // 等异步 storage 域载入完成
+  await new Promise((r) => setTimeout(r, 20))
+  try {
+    // 1. wxmp_list_subscriptions 工具
+    const listSubsTool = h.tools.get('wxmp_list_subscriptions')
+    assert.ok(listSubsTool, '应注册 wxmp_list_subscriptions')
+    const subsRes = JSON.parse(await listSubsTool.execute({}, {}))
+    assert.equal(subsRes.list.length, 2)
+    assert.equal(subsRes.allRssPath, '/api/plugins/wxmp/rss/all.xml')
+
+    // 2. 聚合 RSS /rss/all.xml
+    const rssRoute = h.routes.get('/api/plugins/wxmp/rss/')
+    const allXmlRes = await rssRoute(new Request('https://h.test/api/plugins/wxmp/rss/all.xml'))
+    assert.equal(allXmlRes.status, 200)
+    const xml = await allXmlRes.text()
+    assert.match(xml, /全部订阅公众号/)
+    assert.match(xml, /AI 编程新突破/)
+    assert.match(xml, /宏观经济周报/)
+
+    // 3. 导出 _method=prepare 返回 JSON + downloadPath 可下载二进制
+    const exportRoute = h.routes.get('/api/plugins/wxmp/export/')
+    const prepRes = await exportRoute(new Request('https://h.test/api/plugins/wxmp/export/F1.json?_method=prepare&range=all'))
+    assert.equal(prepRes.status, 200)
+    const prep = await prepRes.json()
+    assert.equal(prep.ok, true)
+    assert.equal(prep.count, 1)
+    assert.match(prep.downloadPath, /\?token=/)
+    const dlRes = await exportRoute(new Request('https://h.test' + prep.downloadPath))
+    assert.equal(dlRes.status, 200)
+    const dlJson = JSON.parse(await dlRes.text())
+    assert.equal(dlJson.length, 1)
+    assert.equal(dlJson[0].title, 'AI 编程新突破')
+
+    // 4. /article?link= 命中本地缓存正文（不发外网请求）
+    const artRoute = h.routes.get('/api/plugins/wxmp/article')
+    const cachedRes = await (await artRoute(new Request('https://h.test/api/plugins/wxmp/article?link=' + encodeURIComponent('https://mp.weixin.qq.com/s/tech1')))).json()
+    assert.equal(cachedRes.ok, true)
+    assert.equal(cachedRes.article.cached, true)
+    assert.match(cachedRes.article.markdown, /本地缓存正文/)
+
+    // 5. /articles 关键词过滤 & 分类过滤
+    const artsRoute = h.routes.get('/api/plugins/wxmp/articles')
+    const kwRes = await (await artsRoute(new Request('https://h.test/api/plugins/wxmp/articles?keyword=' + encodeURIComponent('大模型')))).json()
+    assert.equal(kwRes.articles.length, 1)
+    assert.equal(kwRes.articles[0].fakeid, 'F1')
+
+    // 6. Webhook URL 校验 + 测试推送
+    const whRoute = h.routes.get('/api/plugins/wxmp/webhooks')
+    const badWh = await whRoute(new Request('https://h.test/api/plugins/wxmp/webhooks?_method=add&url=not-a-url'))
+    assert.equal(badWh.status, 400)
+    const testWh = await (await whRoute(new Request('https://h.test/api/plugins/wxmp/webhooks?_method=test&url=' + encodeURIComponent('https://hook.test/ping')))).json()
+    assert.equal(testWh.ok, true)
+    assert.equal(testWh.delivered, 1)
+    assert.equal(posted[0].body.event, 'test')
   } finally {
     h.dispose()
     rmSync(dir, { recursive: true, force: true })

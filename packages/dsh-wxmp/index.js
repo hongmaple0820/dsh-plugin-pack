@@ -22,6 +22,7 @@ import { openStore } from './lib/store.js'
 import { generateRss } from './lib/rss.js'
 import { exportAccount } from './lib/export.js'
 import { pollSubscriptions } from './lib/poll.js'
+import { notifyWebhooks } from './lib/webhook.js'
 
 class NotFoundError extends Error {
   constructor(message = '资源不存在') {
@@ -181,13 +182,15 @@ export function apply(ctx, config = {}) {
         .map((s) => ({ ...s, articleCount: counts.get(String(s.fakeid)) ?? 0 }))
       return { list, category: normalized, categories: [...new Set(all.map((s) => s.category ?? ''))] }
     },
-    webhooks({ method = 'list', url } = {}) {
+    async webhooks({ method = 'list', url } = {}) {
       const m = String(method || 'list').toLowerCase()
       if (m === 'list') return { webhooks: listWebhooks() }
       if (m === 'add') {
-        if (!url) throw new RangeError('参数 url 必填')
-        webhookUrls.add(String(url))
-        return { webhooks: listWebhooks(), added: String(url) }
+        const cleaned = String(url || '').trim()
+        if (!cleaned) throw new RangeError('参数 url 必填')
+        if (!/^https?:\/\/\S+/i.test(cleaned)) throw new RangeError('Webhook URL 需以 http:// 或 https:// 开头')
+        webhookUrls.add(cleaned)
+        return { webhooks: listWebhooks(), added: cleaned }
       }
       if (m === 'remove') {
         if (!url) throw new RangeError('参数 url 必填')
@@ -195,16 +198,43 @@ export function apply(ctx, config = {}) {
         if (!removed) throw new NotFoundError('webhook 不存在：' + url)
         return { webhooks: listWebhooks(), removed: String(url) }
       }
-      throw new RangeError('_method 需为 list、add 或 remove')
+      if (m === 'test') {
+        const cleaned = String(url || '').trim()
+        if (!cleaned) throw new RangeError('参数 url 必填')
+        if (!/^https?:\/\/\S+/i.test(cleaned)) throw new RangeError('Webhook URL 需以 http:// 或 https:// 开头')
+        const res = await notifyWebhooks(ctx, {
+          webhooks: [cleaned],
+          payload: { event: 'test', message: '来自 dsh-wxmp 的测试通知', timestamp: Date.now() },
+          fetchImpl,
+        })
+        return { url: cleaned, ...res }
+      }
+      throw new RangeError('_method 需为 list、add、remove 或 test')
     },
-    localArticles({ fakeid, category, since, limit }) {
-      const result = store.listArticles(fakeid, { since, limit: Math.min(Number(limit) || 50, 200) })
-      // 输出带 category：按分类过滤时只留该分类的公众号。
+    localArticles({ fakeid, category, keyword, since, limit }) {
+      const lim = Math.max(1, Math.min(Number(limit) || 50, 200))
+      const want = category == null ? '' : String(category).trim()
+      const kw = keyword == null ? '' : String(keyword).trim().toLowerCase()
       const cats = new Map(store.listSubscriptions().map((s) => [String(s.fakeid), s.category ?? '']))
-      const want = category == null ? '' : String(category)
-      const articles = result.articles
-        .map((a) => ({ ...a, category: cats.get(String(a.fakeid)) ?? '' }))
-        .filter((a) => !want || a.category === want)
+      // 需要按分类或关键词过滤时，先在库中取足量候选再截断，避免先截断后过滤导致空页。
+      if (want || kw) {
+        const raw = store.listArticles(fakeid, { since, limit: 2000 })
+        const filtered = raw.articles
+          .map((a) => ({ ...a, category: cats.get(String(a.fakeid)) ?? '' }))
+          .filter((a) => {
+            if (want && a.category !== want) return false
+            if (kw) {
+              const hay = `${a.title || ''}\n${a.digest || ''}\n${a.author || ''}`.toLowerCase()
+              if (!hay.includes(kw)) return false
+            }
+            return true
+          })
+        const page = filtered.slice(0, lim)
+        const nextSince = filtered.length > lim ? page[page.length - 1].publishTime : null
+        return { articles: page, nextSince }
+      }
+      const result = store.listArticles(fakeid, { since, limit: lim })
+      const articles = result.articles.map((a) => ({ ...a, category: cats.get(String(a.fakeid)) ?? '' }))
       return { ...result, articles }
     },
     async sync(exec) {
@@ -252,7 +282,8 @@ export function apply(ctx, config = {}) {
   let pollBusy = false
 
   const pollOnce = async () => {
-    if (pollBusy || pollState.paused) return { added: 0, failed: [], skipped: true }
+    if (pollBusy) return { added: 0, failed: [], skipped: true, reason: 'busy' }
+    if (pollState.paused) return { added: 0, failed: [], skipped: true, reason: 'paused' }
     pollBusy = true
     try {
       const result = await actions.poll()
@@ -387,14 +418,38 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_list_subscriptions',
+    description: '列出当前已订阅的所有公众号（含 fakeid、昵称、分类、文章数、上次同步时间与 RSS 链接）。支持按分类过滤。',
+    parameters: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', maxLength: 64, description: '只看某个分类（可选）' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => {
+      const r = actions.subscriptions({ category: a.category ?? '' })
+      return {
+        ...r,
+        allRssPath: '/api/plugins/wxmp/rss/all.xml',
+        list: r.list.map((s) => ({
+          ...s,
+          rssPath: '/api/plugins/wxmp/rss/' + encodeURIComponent(s.fakeid) + '.xml',
+        })),
+      }
+    },
+  })
+
+  registerTool({
     name: 'wxmp_local_articles',
-    description: '读取本地已入库的文章（订阅同步过的），支持 since 时间游标增量与按公众号/分类过滤，返回 next_since 供下次增量。',
+    description: '读取本地已入库的文章（订阅同步过的），支持 since 时间游标增量与按公众号/分类/关键词过滤，返回 next_since 供下次增量。',
     parameters: {
       type: 'object',
       properties: {
         fakeid: { type: 'string', description: '只看某个公众号（可选）' },
         category: { type: 'string', maxLength: 64, description: '只看某个订阅分类下的公众号（可选）' },
-        since: { type: 'integer', minimum: 0, default: 0, description: 'Unix 秒，返回 publish_time > since 的文章' },
+        keyword: { type: 'string', maxLength: 64, description: '按标题/摘要/作者关键词过滤（可选）' },
+        since: { type: 'integer', minimum: 0, default: 0, description: 'Unix 秒，返回 publish_time < since 的文章' },
         limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
       },
       additionalProperties: false,
@@ -433,7 +488,7 @@ export function apply(ctx, config = {}) {
         if (!sub) throw new NotFoundError('未订阅该公众号：' + a.fakeid)
         return { ...status, fakeid: sub.fakeid, nickname: sub.nickname, rssPath: rssPath(sub.fakeid) }
       }
-      return { ...status, subscriptions: subs.map((s) => ({ fakeid: s.fakeid, nickname: s.nickname, rssPath: rssPath(s.fakeid), lastPoll: s.lastPoll })) }
+      return { ...status, allRssPath: '/api/plugins/wxmp/rss/all.xml', subscriptions: subs.map((s) => ({ fakeid: s.fakeid, nickname: s.nickname, rssPath: rssPath(s.fakeid), lastPoll: s.lastPoll })) }
     },
   })
 
@@ -458,7 +513,7 @@ export function apply(ctx, config = {}) {
   const EXPORT_CACHE_MS = 10 * 60 * 1000
   actions.exportAccount = async (a) => {
     const range = a.range == null ? "all" : a.range
-    const r = await exportAccount(store, a.fakeid, a.format, { range, timeoutMs: 20000 })
+    const r = await exportAccount(store, a.fakeid, a.format, { range, timeoutMs: 20000, fetchImpl })
     if (!r || !r.ok) return { ok: false, error: (r && r.reason) || "导出失败" }
     const token = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 10)
     const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(a.fakeid))
@@ -573,18 +628,26 @@ export function apply(ctx, config = {}) {
     route('/api/plugins/wxmp/articles', async (q) => actions.localArticles({
       fakeid: q.get('fakeid') || undefined,
       category: q.get('category') || undefined,
+      keyword: q.get('keyword') || undefined,
       // since 缺省是 null 而不是 0：0 会被当成 publish_time < 0 的游标，整页文章全被过滤掉。
       since: q.get('since') ? Number(q.get('since')) : null,
       limit: Number(q.get('limit')) || 50,
     }))
-    //   GET /article?link=…  → 按链接现抓正文（页面抽屉用；本地库不存正文，id 只对 sqlite 后端有效）
+    //   GET /article?link=…  → 优先读本地已存正文（refresh=1 强制现抓）；缺正文时按链接现抓。
     //   GET /article?id=N     → 读本地库单篇（仅 sqlite 后端有该 id）
     route('/api/plugins/wxmp/article', async (q) => {
       const link = q.get('link') || ''
       if (link) {
         if (!/^https:\/\/mp\.weixin\.qq\.com\//.test(link)) throw new RangeError('link 需为 mp.weixin.qq.com 文章链接')
+        const refresh = q.get('refresh') === '1'
+        if (!refresh && typeof store.getArticleByLink === 'function') {
+          const local = store.getArticleByLink(link)
+          if (local && local.markdown && local.markdown.trim()) {
+            return { article: { ...local, link, sourceUrl: link, cached: true } }
+          }
+        }
         const article = await actions.readArticle(link)
-        return { article: { ...article, link, sourceUrl: link } }
+        return { article: { ...article, link, sourceUrl: link, cached: false } }
       }
       const id = Number(q.get('id'))
       if (!Number.isInteger(id) || id <= 0) throw new RangeError('需要 link 或正整数 id')
@@ -621,9 +684,16 @@ export function apply(ctx, config = {}) {
           }
           const fakeid = decodeURIComponent(rest.replace(/\.xml$/i, ''))
           if (!fakeid) throw new NotFoundError('RSS 路径需为 /rss/{fakeid}.xml')
+          const limit = Math.min(Number(url.searchParams.get('limit')) || 30, 50)
+          if (fakeid === 'all') {
+            const cat = url.searchParams.get('category') || ''
+            const { articles } = actions.localArticles({ category: cat || undefined, since: null, limit })
+            const title = cat ? `公众号聚合 · ${cat}` : '全部订阅公众号'
+            const xml = generateRss({ subscriptions: { fakeid: 'all', nickname: title }, articles, siteUrl: url.origin, buildTime: Date.now(), limit })
+            return new Response(xml, { headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=600' } })
+          }
           const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(fakeid))
           if (!sub) throw new NotFoundError('未订阅该公众号：' + fakeid)
-          const limit = Math.min(Number(url.searchParams.get('limit')) || 30, 50)
           const { articles } = store.listArticles(String(sub.fakeid), { since: null, limit })
           const xml = generateRss({ subscriptions: sub, articles, siteUrl: url.origin, buildTime: Date.now(), limit })
           return new Response(xml, { headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=600' } })
@@ -635,9 +705,11 @@ export function apply(ctx, config = {}) {
         }
       },
     })
+    ctx.effect(() => disposeRss)
 
-    // 导出下载：GET /export/{fakeid}.{format}?token=…（token 由工具/POST 生成，一次有效期内可重复下载）
-    //          GET /export/{fakeid}.{format}?_method=export&range=… 直接触发导出（docx/epub 不抓图）
+    // 导出下载：GET /export/{fakeid}.{format}?token=…（token 由工具/prepare 生成，有效期内可下载）
+    //          GET /export/{fakeid}.{format}?_method=prepare&range=… 生成缓存并返回 JSON 下载链接与统计
+    //          GET /export/{fakeid}.{format}?_method=export&range=… 直接触发二进制附件下载
     const disposeExport = web.register({
       kind: 'prefix',
       path: '/api/plugins/wxmp/export/',
@@ -655,7 +727,8 @@ export function apply(ctx, config = {}) {
             const hit = exportCache.get(token)
             return new Response(new Uint8Array(hit.buf), { headers: { 'content-type': hit.contentType, 'content-disposition': 'attachment; filename="' + hit.filename + '"', 'cache-control': 'no-store' } })
           }
-          if ((url.searchParams.get('_method') || '') .toLowerCase() !== 'export') throw new NotFoundError('需要 token 或 _method=export')
+          const method = (url.searchParams.get('_method') || '').toLowerCase()
+          if (method !== 'export' && method !== 'prepare') throw new NotFoundError('需要 token 或 _method=export|prepare')
           const qRange = url.searchParams.get('range')
           let range = 'all'
           if (qRange === 'incremental') range = 'incremental'
@@ -665,7 +738,12 @@ export function apply(ctx, config = {}) {
             const until = Number(url.searchParams.get('until'))
             range = { since: Number.isFinite(since) && url.searchParams.has('since') ? since : null, until: Number.isFinite(until) && url.searchParams.has('until') ? until : null }
           }
-          const r = await exportAccount(store, fakeid, format, { range, timeoutMs: 20000 })
+          if (method === 'prepare') {
+            const r = await actions.exportAccount({ fakeid, format, range })
+            if (!r || !r.ok) return json({ ok: false, error: (r && r.error) || '导出失败' }, 400)
+            return json(r)
+          }
+          const r = await exportAccount(store, fakeid, format, { range, timeoutMs: 20000, fetchImpl })
           if (!r || !r.ok) return json({ ok: false, error: (r && r.reason) || '导出失败' }, 400)
           const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(fakeid))
           const nickname = (sub && sub.nickname) || r.nickname || fakeid

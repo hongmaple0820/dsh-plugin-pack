@@ -129,7 +129,7 @@ export async function searchBiz({ query, begin = 0, count = 5, credentials } = {
       random: Math.random().toString(36).slice(2),
       query: q,
       begin: b,
-      count: 5,
+      count: c,
     },
     // credentials 既可放第一个参数（index.js 的调用形态），也可放 ctx（poll.js/测试的形态）。
     credentials: credentials ?? ctx.credentials,
@@ -294,6 +294,14 @@ function stripTags(html, names) {
 /** 常见 HTML 实体反转义。 */
 export function decodeEntities(s) {
   return String(s)
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16)
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10)
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')

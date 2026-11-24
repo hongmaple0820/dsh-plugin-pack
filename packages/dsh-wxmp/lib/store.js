@@ -44,7 +44,9 @@ export function openStore(dataDir, opts = {}) {
   if (facility) return openKvStore(facility)
   mkdirSync(dataDir, { recursive: true })
   const Sqlite = tryLoadSqlite()
-  if (Sqlite) return openSqliteStore(new Sqlite(join(resolve(dataDir), 'wxmp.sqlite3')))
+  if (Sqlite) {
+    try { return openSqliteStore(new Sqlite(join(resolve(dataDir), 'wxmp.sqlite3'))) } catch { /* 退回内存 */ }
+  }
   return openKvStore(null)
 }
 
@@ -233,7 +235,7 @@ function openKvStore(facility) {
         const row = {
           id: ++seqRef.value, fakeid: String(fakeid), aid: a.aid ?? '', title: a.title ?? '',
           link: a.link, digest: a.digest ?? '', cover: a.cover ?? '', author: a.author ?? '',
-          content: a.content ?? '', publishTime: a.publishTime ?? null, fetchedAt: now,
+          content: a.content ?? '', publishTime: a.publishTime ?? a.updateTime ?? a.createTime ?? null, fetchedAt: now,
         }
         arts.set(String(row.id), row)
         putArt(row)
@@ -255,6 +257,14 @@ function openKvStore(facility) {
     getArticle(id) {
       const row = arts.get(String(id))
       return row ? toArticleWithMarkdown(row) : null
+    },
+    getArticleByLink(link) {
+      if (!link) return null
+      const target = String(link)
+      for (const row of arts.values()) {
+        if (row.link === target) return toArticleWithMarkdown(row)
+      }
+      return null
     },
     /** 等待域打开与持久层载入完成（内存后端立即落定）；供重启后首次读前调用。 */
     async ready() { await durable?.ready() },
@@ -324,6 +334,7 @@ function openSqliteStore(db) {
     'SELECT * FROM articles WHERE (? IS NULL OR publish_time < ?) ' +
     'ORDER BY publish_time DESC LIMIT ?')
   const stGetArt = db.prepare('SELECT * FROM articles WHERE id = ?')
+  const stGetArtByLink = db.prepare('SELECT * FROM articles WHERE link = ? LIMIT 1')
 
   return {
     backend: 'sqlite',
@@ -368,7 +379,7 @@ function openSqliteStore(db) {
           const r = stSave.run(
             String(fakeid), a.aid ?? '', a.title ?? '', a.link,
             a.digest ?? '', a.cover ?? '', a.author ?? '',
-            a.content ?? '', a.publishTime ?? null, now)
+            a.content ?? '', a.publishTime ?? a.updateTime ?? a.createTime ?? null, now)
           added += r.changes
         }
       })
@@ -396,6 +407,11 @@ function openSqliteStore(db) {
       const row = stGetArt.get(Number(id))
       return row ? toArticleWithMarkdown(row) : null
     },
+    getArticleByLink(link) {
+      if (!link) return null
+      const row = stGetArtByLink.get(String(link))
+      return row ? toArticleWithMarkdown(row) : null
+    },
     close() { db.close() },
   }
 }
@@ -410,6 +426,7 @@ function rowToArticle(r) {
     publishTimeStr: tsToStr(r.publish_time ?? r.publishTime),
     fetchedAt: r.fetched_at ?? r.fetchedAt ?? null,
     sourceUrl: r.link,
+    hasContent: Boolean(r.content && String(r.content).trim()),
   }
 }
 
