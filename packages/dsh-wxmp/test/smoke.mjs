@@ -221,8 +221,8 @@ function makeLoginFetch() {
     }
     if (u.includes('action=ask')) {
       step++
-      // 第一次 pending(2)，第二次已扫(4)，第三次成功(1)
-      const status = step === 1 ? 2 : step === 2 ? 4 : 1
+      // 第一次 pending(0)，第二次已扫(4)，第三次成功(1)（对齐微信官方状态码：0=待扫, 2=过期, 4/6=已扫, 1=成功）
+      const status = step === 1 ? 0 : step === 2 ? 4 : 1
       return ok(JSON.stringify({ status }), { 'set-cookie': ['more=M' + step + '; Path=/'] })
     }
     if (u.includes('bizlogin') && init.method === 'POST' && !u.includes('startlogin')) {

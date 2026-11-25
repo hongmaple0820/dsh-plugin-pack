@@ -116,13 +116,25 @@ export function createAuth(options = {}) {
   async function startLogin() {
     const sessionId = randomUUID()
     const jar = {}
+    // 1) 模拟浏览器先访问公众平台首页种下 ua_id Cookie（测试假 fetch 未 mock 首页时静默跳过）。
+    try {
+      const pre = await req('/', { headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } })
+      collectCookies(jar, pre.headers.getSetCookie?.() ?? pre.headers.get?.('set-cookie'))
+    } catch { /* 忽略首页预热失败，继续 startlogin */ }
+
     const res = await req('/cgi-bin/bizlogin', {
       query: { action: 'startlogin' },
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: BASE + '/', Origin: BASE },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Referer: BASE + '/',
+        Origin: BASE,
+        ...(Object.keys(jar).length ? { Cookie: jarToHeader(jar) } : {}),
+      },
       // 完整字段集照微信前端（缺 redirect_url/token/userlang/lang 会返回 ret=200009 not found）。
       body: new URLSearchParams({
-        userlang: 'zh_CN', redirect_url: '', login_type: '3', sessionid: String(Date.now()) + String(Math.floor(Math.random() * 100)).padStart(2, '0'),
+        userlang: 'zh_CN', redirect_url: '', login_type: '3',
+        sessionid: String(Date.now()) + String(Math.floor(Math.random() * 100)).padStart(2, '0'),
         token: '', lang: 'zh_CN', f: 'json', ajax: '1',
       }).toString(),
     })
@@ -132,36 +144,50 @@ export function createAuth(options = {}) {
     for (const [k, v] of sessions) {
       if (v.createdAt && now - v.createdAt > 15 * 60 * 1000) sessions.delete(k)
     }
-    sessions.set(sessionId, { jar, uuid: null, createdAt: now })
+    sessions.set(sessionId, { jar, uuid: jar.uuid || null, qrReady: false, createdAt: now })
     return { sessionId }
   }
 
   /**
-   * 第二步：取二维码 PNG 原始字节（同时吸收 Set-Cookie）。
+   * 第二步：取二维码 PNG/JPEG 原始字节（同时吸收 Set-Cookie）。
    * @returns {Promise<{body:ArrayBuffer|Buffer, contentType:string}>}
    */
   async function qrcode(sessionId) {
     const s = sessions.get(String(sessionId))
     if (!s) throw new RangeError('会话不存在或已失效，请重新调用 startLogin()')
     const res = await req('/cgi-bin/scanloginqrcode', {
-      query: { action: 'getqrcode', random: Date.now() },
+      query: { action: 'getqrcode', random: Date.now(), login_appid: '' },
       headers: { Referer: BASE + '/', Cookie: jarToHeader(s.jar) },
     })
     collectCookies(s.jar, res.headers.getSetCookie?.() ?? res.headers.get?.('set-cookie'))
     const ct = res.headers.get('content-type') ?? 'image/png'
     // 二进制必须走 res.buf（原始字节），text() 是 UTF-8 解码会损坏 JPG/PNG
     if (!res.buf) throw new Error('二维码获取失败：底层 fetch 未返回二进制内容')
-    return { body: res.buf, contentType: ct }
+    const bytes = new Uint8Array(res.buf)
+    const isPng = bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    if (!isPng && !isJpeg && !ct.includes('image')) {
+      throw new Error('微信返回非图片内容，请刷新二维码重试')
+    }
+    s.qrReady = true
+    return { body: res.buf, contentType: isPng ? 'image/png' : isJpeg ? 'image/jpeg' : ct }
   }
 
   /**
    * 第三步：ask 轮询单次调用。
-   * @returns {Promise<'pending'|'scanned'|'logged_in'|'failed'>}
-   *   pending=未扫 / scanned=已扫待确认（status 4/6）/ logged_in=成功（内部完成第四步并落盘） / failed=过期或异常
+   * 微信官方状态码（已核对 loginpage.js）：
+   *   0 = 等待扫码 (pending)
+   *   4 / 6 = 已扫码待手机确认/选号 (scanned)
+   *   1 = 手机已确认 (logged_in，内部完成第四步并落盘)
+   *   2 = 二维码已过期 (expired)
+   *   3 / 5 = 扫码取消或失败 (failed)
+   * @returns {Promise<'pending'|'scanned'|'logged_in'|'expired'|'failed'>}
    */
   async function pollScan(sessionId) {
     const s = sessions.get(String(sessionId))
     if (!s) throw new RangeError('会话不存在或已失效，请重新调用 startLogin()')
+    // 若客户端尚在加载二维码图片，先回 pending，避免抢在 getqrcode 之前打 ask 返回 ret=1。
+    if (!s.qrReady) return 'pending'
     // token 固定空串：微信用 startlogin 种下的 uuid cookie 关联会话；各参数独立传参避免 & 被 URL 编码进 token。
     const res = await req('/cgi-bin/scanloginqrcode', {
       query: { action: 'ask', token: '', lang: 'zh_CN', f: 'json', ajax: '1' },
@@ -169,27 +195,24 @@ export function createAuth(options = {}) {
     })
     collectCookies(s.jar, res.headers.getSetCookie?.() ?? res.headers.get?.('set-cookie'))
     const data = looseJsonParse(res.text)
-    // 只认 data.status（无 status 视为异常）：base_resp.ret=1 与扫描成功 status=1 同值，
-    // 旧写法 ?? 兜到 ret 会把未登录误判成已确认、进而调 finishLogin 报错。
     if (typeof data?.status === 'number') {
       const status = data.status
+      if (status === 0) return 'pending'
       if (status === 4 || status === 6) return 'scanned'
       if (status === 1) {
         await finishLogin(s)
         sessions.delete(String(sessionId))
         return 'logged_in'
       }
-      if (status === 3) {
+      if (status === 2) {
         sessions.delete(String(sessionId))
         return 'expired'
       }
-      if (status === 5) {
+      if (status === 3 || status === 5) {
         sessions.delete(String(sessionId))
         return 'failed'
       }
-      if (status === 2) return 'pending'
     }
-    // 无 status 字段（异常 JSON）也按等待处理：轮询容错，交给下一次或过期
     return 'pending'
   }
 

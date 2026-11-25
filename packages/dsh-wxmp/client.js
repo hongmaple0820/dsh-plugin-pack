@@ -751,6 +751,7 @@ window.__ModuleLoader__.load({
     function AccountModal({ active, authState, onClose, onAuthChanged, showToast }) {
       const { mounted, open } = useAnimatedOpen(active, 240)
       const [session, setSession] = useState(null)
+      const [qrReady, setQrReady] = useState(false)
       const [qrStatus, setQrStatus] = useState('idle')
       const [qrError, setQrError] = useState('')
       const [logoutBusy, setLogoutBusy] = useState(false)
@@ -761,6 +762,7 @@ window.__ModuleLoader__.load({
 
       const startLogin = useCallback(async () => {
         const seq = ++startSeqRef.current
+        setQrReady(false)
         setQrStatus('loading')
         setQrError('')
         try {
@@ -778,6 +780,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!active) {
           setSession(null)
+          setQrReady(false)
           setQrStatus('idle')
           setQrError('')
           return
@@ -787,8 +790,9 @@ window.__ModuleLoader__.load({
         }
       }, [active, authState.status, startLogin])
 
+      // 必须等二维码图片加载完成后再延迟 1.5s 开始轮询 ask，避免抢在 getqrcode 前请求微信。
       useEffect(() => {
-        if (!active || !session || !session.sessionId) return
+        if (!active || !session || !session.sessionId || !qrReady) return
         const controller = new AbortController()
         let alive = true
         let timer = 0
@@ -799,6 +803,7 @@ window.__ModuleLoader__.load({
               const s = payload.status || 'pending'
               if (s === 'logged_in') {
                 setSession(null)
+                setQrReady(false)
                 setQrStatus('idle')
                 onAuthChanged({
                   status: 'logged_in',
@@ -810,6 +815,7 @@ window.__ModuleLoader__.load({
                 onClose()
               } else if (s === 'expired' || s === 'failed') {
                 setQrStatus(s)
+                setQrReady(false)
                 setSession(null)
               } else {
                 setQrStatus(s)
@@ -820,12 +826,13 @@ window.__ModuleLoader__.load({
               if (!alive || (err && err.name === 'AbortError')) return
               setQrStatus('error')
               setQrError(err.message || '登录状态查询失败')
+              setQrReady(false)
               setSession(null)
             })
         }
-        poll()
+        timer = window.setTimeout(poll, 1500)
         return () => { alive = false; controller.abort(); window.clearTimeout(timer) }
-      }, [active, session, onAuthChanged, onClose, showToast])
+      }, [active, session, qrReady, onAuthChanged, onClose, showToast])
 
       useEffect(() => {
         if (!active) return
@@ -887,10 +894,18 @@ window.__ModuleLoader__.load({
                             src: `/api/plugins/wxmp/login/qrcode?sessionId=${encodeURIComponent(session.sessionId)}`,
                             alt: '微信公众平台登录二维码',
                             referrerPolicy: 'no-referrer',
+                            onLoad: () => setQrReady(true),
+                            onError: () => {
+                              setQrReady(false)
+                              setQrStatus('error')
+                              setQrError('二维码图片加载失败，请点击刷新')
+                              setSession(null)
+                            },
                           }),
                           h('div', { className: 'wxmp-name', style: { marginTop: '4px' } },
                             qrStatus === 'scanned' ? '已扫码，请在手机上点确认' : '用公众号管理员微信扫码'),
-                          h('span', { className: 'wxmp-sub' }, '登录后可搜索、订阅并同步任意公众号文章'))
+                          h('span', { className: 'wxmp-sub' }, '需使用已注册微信公众号的管理员微信扫码'),
+                          h('button', { className: 'wxmp-button wxmp-button-ghost wxmp-button-sm', type: 'button', onClick: startLogin }, '刷新二维码'))
                       : h('div', { className: 'wxmp-state', style: { padding: '28px 0' } },
                           h('div', { className: qrStatus === 'error' || qrStatus === 'failed' ? 'wxmp-state-error' : '' },
                             qrStatus === 'expired' ? '二维码已过期' : (qrError || '登录未完成，请重试')),
