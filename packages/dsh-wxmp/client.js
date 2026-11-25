@@ -748,6 +748,28 @@ window.__ModuleLoader__.load({
 
     /* ── Account / QR Login Modal ── */
 
+    /** 从粘贴的浏览器 Copy as cURL（bash/cmd/PowerShell）或原始文本中自动提取 token 与 Cookie。 */
+    function parseManualCredText(raw) {
+      const s = String(raw || '').trim()
+      if (!s) return { token: '', cookie: '' }
+      let token = ''
+      let cookie = ''
+      const tkMatch = s.match(/[?&]token=(\d{5,20})/) || s.match(/token["'\s:=]+(\d{5,20})/i)
+      if (tkMatch) token = tkMatch[1]
+      // 匹配 cURL 的 -H 'cookie: ...' / -b '...' / Cookie: ...
+      const ckMatch =
+        s.match(/(?:-H|--header)\s+['"^]*cookie:\s*([^'"\r\n]+)['"^]*/i) ||
+        s.match(/(?:-b|--cookie)\s+['"^]([^'"\r\n]+)['"^]/i) ||
+        s.match(/^cookie:\s*([^\r\n]+)/im)
+      if (ckMatch) {
+        cookie = ckMatch[1].replace(/\^/g, '').trim()
+      } else if (/(?:slave_sid|bizuin|data_ticket)=/.test(s)) {
+        // 用户直接粘贴了整段 Cookie 字符串
+        cookie = s.replace(/^cookie:\s*/i, '').trim()
+      }
+      return { token, cookie }
+    }
+
     function AccountModal({ active, authState, onClose, onAuthChanged, showToast }) {
       const { mounted, open } = useAnimatedOpen(active, 240)
       const [session, setSession] = useState(null)
@@ -755,6 +777,12 @@ window.__ModuleLoader__.load({
       const [qrStatus, setQrStatus] = useState('idle')
       const [qrError, setQrError] = useState('')
       const [logoutBusy, setLogoutBusy] = useState(false)
+      const [loginMode, setLoginMode] = useState('qr') // 'qr' | 'manual'
+      const [curlPaste, setCurlPaste] = useState('')
+      const [manualToken, setManualToken] = useState('')
+      const [manualCookie, setManualCookie] = useState('')
+      const [manualBusy, setManualBusy] = useState(false)
+      const [manualError, setManualError] = useState('')
 
       const activeRef = useRef(active)
       activeRef.current = active
@@ -762,6 +790,7 @@ window.__ModuleLoader__.load({
 
       const startLogin = useCallback(async () => {
         const seq = ++startSeqRef.current
+        setLoginMode('qr')
         setQrReady(false)
         setQrStatus('loading')
         setQrError('')
@@ -783,12 +812,52 @@ window.__ModuleLoader__.load({
           setQrReady(false)
           setQrStatus('idle')
           setQrError('')
+          setLoginMode('qr')
+          setCurlPaste('')
+          setManualToken('')
+          setManualCookie('')
+          setManualError('')
           return
         }
         if (authState.status !== 'logged_in') {
           startLogin()
         }
       }, [active, authState.status, startLogin])
+
+      const onCurlChange = useCallback((val) => {
+        setCurlPaste(val)
+        setManualError('')
+        const parsed = parseManualCredText(val)
+        if (parsed.token) setManualToken(parsed.token)
+        if (parsed.cookie) setManualCookie(parsed.cookie)
+      }, [])
+
+      const submitManual = useCallback(async () => {
+        const tk = manualToken.trim()
+        const ck = manualCookie.trim()
+        if (!tk || !ck) {
+          setManualError('请粘贴含 token 与 cookie 的 cURL，或分别填入 Token 和 Cookie')
+          return
+        }
+        setManualBusy(true)
+        setManualError('')
+        try {
+          const params = new URLSearchParams({ _method: 'post', token: tk, cookie: ck })
+          const payload = await getJson(`/api/plugins/wxmp/login/manual?${params.toString()}`)
+          onAuthChanged({
+            status: 'logged_in',
+            nickname: payload.nickname || '已登录公众号',
+            headImg: payload.headImg || '',
+            expireAt: payload.expireAt || 0,
+          })
+          showToast('凭证导入成功，已登录', 'success')
+          onClose()
+        } catch (err) {
+          setManualError(err.message || '凭证验证失败')
+        } finally {
+          setManualBusy(false)
+        }
+      }, [manualToken, manualCookie, onAuthChanged, showToast, onClose])
 
       // 必须等二维码图片加载完成后再延迟 1.5s 开始轮询 ask，避免抢在 getqrcode 前请求微信。
       useEffect(() => {
@@ -855,7 +924,7 @@ window.__ModuleLoader__.load({
       }, [onAuthChanged, showToast])
 
       if (!mounted) return null
-      const loggedIn = authState.status === 'logged_in' && !session && qrStatus === 'idle'
+      const loggedIn = authState.status === 'logged_in' && !session && qrStatus === 'idle' && loginMode === 'qr'
       const exp = expireInfo(authState.expireAt)
 
       return ReactDOM.createPortal(
@@ -883,7 +952,49 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } }, '凭证由微信公众平台签发，约 4 天过期。续期或切换账号可直接重新扫码。'),
                   h('div', { className: 'wxmp-row-actions' },
                     h('button', { className: 'wxmp-button', type: 'button', onClick: startLogin }, '重新扫码续期'),
+                    h('button', { className: 'wxmp-button', type: 'button', onClick: () => setLoginMode('manual') }, '导入凭证'),
                     h(ConfirmButton, { label: '退出登录', confirmLabel: '确认退出', busy: logoutBusy, onConfirm: logout })))
+              : loginMode === 'manual'
+                ? h('div', { className: 'wxmp-section', style: { gap: '8px' } },
+                    h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', lineHeight: '19px' } },
+                      '若手机扫码受网络/风控影响打不开页面，可在电脑浏览器登录 ',
+                      h('a', { className: 'wxmp-link', href: 'https://mp.weixin.qq.com/', target: '_blank', rel: 'noreferrer' }, 'mp.weixin.qq.com ↗'),
+                      ' 后，F12 → 网络 → 右键任意请求「复制为 cURL」直接粘贴到下方，系统自动识别 Token 与 Cookie：'),
+                    h('textarea', {
+                      className: 'wxmp-textarea',
+                      value: curlPaste,
+                      placeholder: '直接粘贴浏览器 Copy as cURL 内容（或下方分别填写 Token 与 Cookie）',
+                      'aria-label': '粘贴 cURL',
+                      spellCheck: false,
+                      onChange: (e) => onCurlChange(e.target.value),
+                    }),
+                    h('div', { className: 'wxmp-search', style: { flex: 'none' } },
+                      h('input', {
+                        type: 'text',
+                        value: manualToken,
+                        placeholder: 'Token（地址栏 token= 后的数字）',
+                        'aria-label': 'WeChat Token',
+                        spellCheck: false,
+                        onChange: (e) => { setManualToken(e.target.value); setManualError('') },
+                      })),
+                    h('textarea', {
+                      className: 'wxmp-textarea',
+                      style: { minHeight: '60px' },
+                      value: manualCookie,
+                      placeholder: 'Cookie（含 slave_sid、slave_user、bizuin 等）',
+                      'aria-label': 'WeChat Cookie',
+                      spellCheck: false,
+                      onChange: (e) => { setManualCookie(e.target.value); setManualError('') },
+                    }),
+                    manualError ? h('p', { className: 'wxmp-alert' }, manualError) : null,
+                    h('div', { className: 'wxmp-row-actions' },
+                      h('button', { className: 'wxmp-button wxmp-button-ghost', type: 'button', onClick: startLogin }, '返回扫码登录'),
+                      h('button', {
+                        className: 'wxmp-button wxmp-button-primary',
+                        type: 'button',
+                        disabled: manualBusy || !manualToken.trim() || !manualCookie.trim(),
+                        onClick: submitManual,
+                      }, manualBusy ? '校验中…' : '验证并登录')))
               : h('div', { className: 'wxmp-qr-stage' },
                   qrStatus === 'loading'
                     ? h('div', { className: 'wxmp-state', style: { padding: '56px 0' } }, '正在生成二维码…')
@@ -905,11 +1016,15 @@ window.__ModuleLoader__.load({
                           h('div', { className: 'wxmp-name', style: { marginTop: '4px' } },
                             qrStatus === 'scanned' ? '已扫码，请在手机上点确认' : '用公众号管理员微信扫码'),
                           h('span', { className: 'wxmp-sub' }, '需使用已注册微信公众号的管理员微信扫码'),
-                          h('button', { className: 'wxmp-button wxmp-button-ghost wxmp-button-sm', type: 'button', onClick: startLogin }, '刷新二维码'))
+                          h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center', marginTop: '2px' } },
+                            h('button', { className: 'wxmp-button wxmp-button-ghost wxmp-button-sm', type: 'button', onClick: startLogin }, '刷新二维码'),
+                            h('button', { className: 'wxmp-button wxmp-button-ghost wxmp-button-sm', type: 'button', onClick: () => { setSession(null); setQrReady(false); setLoginMode('manual') } }, '扫码无法访问？导入浏览器凭证')))
                       : h('div', { className: 'wxmp-state', style: { padding: '28px 0' } },
                           h('div', { className: qrStatus === 'error' || qrStatus === 'failed' ? 'wxmp-state-error' : '' },
                             qrStatus === 'expired' ? '二维码已过期' : (qrError || '登录未完成，请重试')),
-                          h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: startLogin }, '刷新二维码'))))),
+                          h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                            h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: startLogin }, '刷新二维码'),
+                            h('button', { className: 'wxmp-button', type: 'button', onClick: () => { setSession(null); setQrReady(false); setLoginMode('manual') } }, '导入浏览器凭证')))))),
         document.body)
     }
 

@@ -302,5 +302,54 @@ export function createAuth(options = {}) {
     try { unlinkSync(credPath) } catch { /* 文件不存在视为已登出 */ }
   }
 
-  return { startLogin, qrcode, pollScan, summary, getCredentials, isExpired, logout }
+  /**
+   * 手动导入凭证（从浏览器已登录的 mp.weixin.qq.com 提取 token 与 cookie）。
+   * 会尝试访问公众平台首页校验并补全昵称/fakeid/头像；失败时仍允许在 token+cookie 非空时报错提示。
+   */
+  async function manualLogin({ token, cookie, nickname: inputNick, fakeid: inputFakeid } = {}) {
+    const tk = String(token || '').trim()
+    const ck = String(cookie || '').trim()
+    if (!tk) throw new RangeError('缺少 token（可从公众平台登录后地址栏 token= 参数获取）')
+    if (!ck) throw new RangeError('缺少 cookie（需包含 slave_sid / slave_user 等登录态 Cookie）')
+    let nickname = inputNick ? String(inputNick).trim() : null
+    let fakeid = inputFakeid ? String(inputFakeid).trim() : null
+    let headImg = ''
+    const credentials = { token: tk, cookie: ck }
+    try {
+      const home = await req('/cgi-bin/home', {
+        query: { t: 'home/index', lang: 'zh_CN', token: tk },
+        headers: { Cookie: ck, Referer: BASE + '/' },
+      })
+      if (home.status === 302 || /action=startlogin|scanloginqrcode/.test(home.text)) {
+        throw new Error('凭证无效或已过期，请重新从已登录的 mp.weixin.qq.com 复制 Cookie 与 Token')
+      }
+      if (!nickname) {
+        const m = home.text.match(/nick_name[^\n]*?["']([^"']{1,64})["']/)
+        nickname = m ? decodeURIComponent(m[1]) : null
+      }
+    } catch (err) {
+      if (/凭证无效/.test(err?.message || '')) throw err
+    }
+    if (nickname && !fakeid) {
+      try {
+        const found = await searchBiz({ query: nickname }, { fetchImpl, timeoutMs, signal, credentials })
+        const hit = found.list.find((it) => it.nickname === nickname) || found.list[0]
+        if (hit) { fakeid = hit.fakeid; headImg = hit.roundHeadImg }
+      } catch { /* 搜号补全失败不阻塞导入 */ }
+    }
+    const cred = {
+      token: tk,
+      cookie: ck,
+      fakeid: fakeid ?? '',
+      nickname: nickname ?? '已登录公众号',
+      headImg,
+      expireAtMs: Date.now() + EXPIRE_MS,
+      savedAtMs: Date.now(),
+    }
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(credPath, JSON.stringify(cred, null, 2), 'utf8')
+    return summary()
+  }
+
+  return { startLogin, qrcode, pollScan, manualLogin, summary, getCredentials, isExpired, logout }
 }

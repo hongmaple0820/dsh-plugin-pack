@@ -692,6 +692,15 @@ export function apply(ctx, config = {}) {
       auth.logout()
       return {}
     })
+    route('/api/plugins/wxmp/login/manual', async (q) => {
+      if ((q.get('_method') || 'post').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')
+      return auth.manualLogin({
+        token: q.get('token') || '',
+        cookie: q.get('cookie') || '',
+        nickname: q.get('nickname') || '',
+        fakeid: q.get('fakeid') || '',
+      })
+    })
 
     // 二维码：透传微信 PNG（带微信种下的 cookie），浏览器 <img> 直连。
     const disposeQrcode = web.register({
