@@ -93,13 +93,24 @@ function fakeSqliteDb() {
       }
       if (q.startsWith('INSERT OR IGNORE INTO articles')) {
         const stmt = {
-          run(fakeid, aid, title, link) {
+          run(fakeid, aid, title, link, digest, cover, author, content, publish_time) {
             if (arts.some((a) => a.fakeid === fakeid && a.link === link)) return { changes: 0 }
-            arts.push({ id: ++autoId, fakeid, aid, title, link })
+            arts.push({ id: ++autoId, fakeid, aid, title, link, digest, cover, author, content, publish_time })
             return { changes: 1 }
           },
         }
         return stmt
+      }
+      if (q.startsWith('UPDATE articles SET')) {
+        return {
+          run(c1, c2, pt, fakeid, link) {
+            const hit = arts.find((a) => a.fakeid === fakeid && a.link === link)
+            if (!hit) return { changes: 0 }
+            if (!hit.content && c2) hit.content = c2
+            if (!hit.publish_time && pt) hit.publish_time = pt
+            return { changes: 1 }
+          },
+        }
       }
       if (q.startsWith('SELECT * FROM articles WHERE fakeid')) {
         return { all: (fakeid, since, since2, limit) => arts.filter((a) => a.fakeid === fakeid).slice(0, limit) }
@@ -629,8 +640,25 @@ test('index.js：聚合 RSS /rss/all.xml、导出 prepare+token 下载、webhook
     assert.equal(testWh.ok, true)
     assert.equal(testWh.delivered, 1)
     assert.equal(posted[0].body.event, 'test')
+
+    // 7. OPML & CSV 订阅列表导出
+    const subsRoute = h.routes.get('/api/plugins/wxmp/subscriptions')
+    const opmlRes = await subsRoute(new Request('https://h.test/api/plugins/wxmp/subscriptions?_method=opml'))
+    assert.equal(opmlRes.status, 200)
+    assert.match(await opmlRes.text(), /<opml version="2\.0">/)
+    const csvRes = await subsRoute(new Request('https://h.test/api/plugins/wxmp/subscriptions?_method=csv'))
+    assert.equal(csvRes.status, 200)
+    assert.match(await csvRes.text(), /科技号/)
+
+    // 8. wxmp_ai_digest AI 简报工具
+    const digestTool = h.tools.get('wxmp_ai_digest')
+    assert.ok(digestTool, '应注册 wxmp_ai_digest')
+    const digestRes = JSON.parse(await digestTool.execute({ days: 0 }, {}))
+    assert.equal(digestRes.count, 2)
+    assert.match(digestRes.markdown, /AI 编程新突破/)
   } finally {
     h.dispose()
     rmSync(dir, { recursive: true, force: true })
   }
 })
+

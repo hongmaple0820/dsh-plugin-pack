@@ -54,7 +54,7 @@ export async function pollSubscriptions(ctx, {
     return { added: 0, failed: [], loginExpired: true, polled: 0 }
   }
 
-  const subs = store.listSubscriptions()
+  const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
   const listArticles = wx.listArticles
   const fetchArticle = wx.fetchArticle
   const htmlToMarkdown = wx.htmlToMarkdown
@@ -65,8 +65,13 @@ export async function pollSubscriptions(ctx, {
     try {
       const page = await listArticles({ fakeid, begin: 0, count: limit }, { credentials })
       const list = Array.isArray(page?.articles) ? page.articles.slice(0, limit) : []
-      // 逐篇补正文：抓取失败不阻塞入库（保留元数据）
+      // 入库前先查本地已知链接与是否已有正文：已入库且有正文的文章不再重复抓微信正文页（降 10 倍无效请求防封控）。
+      const existingRows = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
+      const known = new Set(existingRows.map((a) => a.link))
+      const hasContentSet = new Set(existingRows.filter((a) => a.hasContent).map((a) => a.link))
+      // 逐篇补正文：仅对新文章或尚无正文的文章抓取，失败不阻塞入库（保留元数据）
       for (const item of list) {
+        if (item?.link && hasContentSet.has(item.link)) continue
         try {
           const detail = await fetchArticle(item.link)
           if (detail?.contentHtml && typeof htmlToMarkdown === 'function') {
@@ -77,8 +82,6 @@ export async function pollSubscriptions(ctx, {
           log('dsh-wxmp 轮询抓正文失败 ' + fakeid + '：' + (error?.message || error))
         }
       }
-      // 入库前先记下已存在的链接，saveArticles 之后便能认出本轮真正新增的部分。
-      const known = new Set((store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []).map((a) => a.link))
       added += store.saveArticles(fakeid, list)
       for (const item of list) {
         if (!item?.link || known.has(item.link)) continue

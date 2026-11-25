@@ -12,7 +12,7 @@ plugin_manager install_bundle target="F:\maple\dsh-plugin-pack\packages\dsh-wxmp
 
 插件 manifest 为 `packages/dsh-wxmp/package.json`（`"dsh".bundle.patch="./cordis.patch.yml"`）；安装后 webServer 路由挂到 `/api/plugins/wxmp/*`，对话侧工具栏出现「公众号」页签。
 
-## 工具（12 个，wxmp_*）
+## 工具（14 个，wxmp_*）
 
 | 工具 | 作用 | 关键参数 |
 | --- | --- | --- |
@@ -24,8 +24,10 @@ plugin_manager install_bundle target="F:\maple\dsh-plugin-pack\packages\dsh-wxmp
 | wxmp_unsubscribe | 取消订阅 | `fakeid`（必填） |
 | wxmp_list_subscriptions | 列出已订阅公众号（含分类、文章数、RSS 链接） | `category`（可选） |
 | wxmp_local_articles | 读本地文章库（增量翻页与关键词/分类过滤） | `fakeid`、`category`、`keyword`、`since`、`limit` |
+| wxmp_ai_digest | 一键生成本地公众号文章的结构化 Markdown 研读简报 | `fakeid`、`category`、`keyword`、`days`、`limit` |
+| wxmp_fetch_history | 深度拉取指定公众号更多历史文章并补全正文入库 | `fakeid`（必填）、`count`、`begin` |
 | wxmp_sync | 同步所有订阅的最新文章 | 无 |
-| wxmp_poll | 手动触发一轮增量轮询（同定时任务） | 无 |
+| wxmp_poll | 手动触发一轮增量轮询（同定时任务，已缓存正文自动跳过防封控） | 无 |
 | wxmp_get_rss_url | 聚合/单号 RSS 订阅链接 + 轮询状态 | `fakeid`（可选，缺省返回全部） |
 | wxmp_export_account | 整号导出（七格式） | `fakeid`、`format`、`range` |
 

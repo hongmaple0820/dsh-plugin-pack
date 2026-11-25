@@ -238,20 +238,105 @@ export function apply(ctx, config = {}) {
       return { ...result, articles }
     },
     async sync(exec) {
-      const subs = store.listSubscriptions()
+      const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
       let added = 0
-      for (const sub of subs) {
+      for (let i = 0; i < subs.length; i++) {
+        const sub = subs[i]
         try {
           const page = await guard(() => wxListArticles({ fakeid: sub.fakeid, begin: 0, count: 10, credentials: credentials() }, req(exec?.signal)))
           added += store.saveArticles(sub.fakeid, page.articles || [])
           store.touchSubscription(sub.fakeid)
-          await new Promise((r) => setTimeout(r, 3000))
+          if (i < subs.length - 1) await new Promise((r) => setTimeout(r, 3000))
         } catch (error) {
           if (error instanceof InvalidFakeidError) store.removeSubscription(sub.fakeid)
           else throw error
         }
       }
       return { added, subscriptions: subs.length }
+    },
+
+    /** 深度拉取指定公众号的历史文章（自动按已有篇数向后翻页并补全正文）。 */
+    async fetchHistory({ fakeid, count = 10, begin } = {}, exec) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(fakeid))
+      if (!sub) throw new NotFoundError('未订阅该公众号：' + fakeid)
+      const targetCount = Math.max(1, Math.min(Number(count) || 10, 50))
+      const existing = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
+      const hasContentSet = new Set(existing.filter((a) => a.hasContent).map((a) => a.link))
+      let offset = Number.isInteger(Number(begin)) && Number(begin) >= 0 ? Number(begin) : existing.length
+      let fetched = 0
+      let added = 0
+      while (fetched < targetCount) {
+        const step = Math.min(10, targetCount - fetched)
+        const page = await guard(() => wxListArticles({ fakeid, begin: offset, count: step, credentials: credentials() }, req(exec?.signal)))
+        const list = Array.isArray(page?.articles) ? page.articles : []
+        if (list.length === 0) break
+        for (const item of list) {
+          if (item?.link && !hasContentSet.has(item.link)) {
+            try {
+              const detail = await guardArticle(() => fetchArticle(item.link, req(exec?.signal)))
+              if (detail?.contentHtml) item.content = htmlToMarkdown(detail.contentHtml)
+              if (detail?.publishTime) item.publishTime = detail.publishTime
+            } catch { /* 单篇失败保留元数据 */ }
+          }
+        }
+        added += store.saveArticles(String(fakeid), list)
+        fetched += list.length
+        offset += step
+        if (!page.hasMore) break
+      }
+      store.touchSubscription(String(fakeid))
+      return { ok: true, fakeid: String(fakeid), nickname: sub.nickname, fetched, added, nextBegin: offset }
+    },
+
+    /** 将任意单篇微信文章剪藏入本地库（未订阅该作者时自动归入「剪藏文章」分组）。 */
+    async clipArticle(url, exec) {
+      const detail = await actions.readArticle(url, exec)
+      const subs = store.listSubscriptions()
+      const matchedSub = detail.author ? subs.find((s) => s.nickname === detail.author) : null
+      let fakeid = matchedSub ? matchedSub.fakeid : '__clipped__'
+      if (!matchedSub && !subs.some((s) => s.fakeid === '__clipped__')) {
+        store.addSubscription({ fakeid: '__clipped__', nickname: '剪藏文章', alias: 'clipped', category: '剪藏' })
+      }
+      const added = store.saveArticles(fakeid, [{
+        title: detail.title || '微信文章',
+        link: url,
+        author: detail.author || '',
+        digest: (detail.plainText || '').slice(0, 140),
+        content: detail.contentHtml || detail.markdown || '',
+        publishTime: detail.publishTime || Math.floor(Date.now() / 1000),
+      }])
+      return { ok: true, added, fakeid, article: { ...detail, link: url, sourceUrl: url, cached: true } }
+    },
+
+    /** 生成供 AI 直接研读的结构化简报（一次调用即可掌握多号近期动态）。 */
+    aiDigest({ fakeid, category, keyword, days = 7, limit = 20 } = {}) {
+      const lim = Math.max(1, Math.min(Number(limit) || 20, 60))
+      const cutoff = days > 0 ? Math.floor(Date.now() / 1000) - Number(days) * 86400 : 0
+      const { articles } = actions.localArticles({ fakeid, category, keyword, since: null, limit: 200 })
+      const filtered = articles.filter((a) => !cutoff || !a.publishTime || a.publishTime >= cutoff).slice(0, lim)
+      const subs = new Map(store.listSubscriptions().map((s) => [String(s.fakeid), s.nickname || s.fakeid]))
+      const lines = [
+        `# 微信公众号文章研读简报（共 ${filtered.length} 篇）`,
+        '',
+      ]
+      filtered.forEach((a, idx) => {
+        const account = subs.get(String(a.fakeid)) || a.author || a.fakeid
+        const dateStr = a.publishTimeStr ? a.publishTimeStr.slice(0, 16).replace('T', ' ') : '未知时间'
+        lines.push(`## ${idx + 1}. ${a.title || '（无标题）'}`)
+        lines.push(`- 公众号：${account}${a.category ? `（${a.category}）` : ''} | 作者：${a.author || account} | 时间：${dateStr}`)
+        lines.push(`- 链接：${a.link}`)
+        if (a.digest) lines.push(`- 摘要：${a.digest}`)
+        if (typeof store.getArticleByLink === 'function') {
+          const full = store.getArticleByLink(a.link)
+          if (full?.markdown) {
+            const excerpt = full.markdown.replace(/\s+/g, ' ').trim().slice(0, 360)
+            if (excerpt) lines.push(`- 正文节选：${excerpt}${full.markdown.length > 360 ? '…' : ''}`)
+          }
+        }
+        lines.push('')
+      })
+      return { count: filtered.length, markdown: lines.join('\n') }
     },
 
     async poll(exec) {
@@ -493,6 +578,39 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_fetch_history',
+    description: '深度拉取已订阅公众号的更多历史文章并补全正文入库（自动从当前库内篇数向后翻页）。需已扫码登录。',
+    parameters: {
+      type: 'object',
+      properties: {
+        fakeid: { type: 'string', description: '公众号 fakeid（必填）' },
+        count: { type: 'integer', minimum: 1, maximum: 50, default: 10, description: '本次拉取篇数（1-50，默认 10）' },
+        begin: { type: 'integer', minimum: 0, description: '起始偏移量（可选，缺省自动接着本地已有篇数往后拉）' },
+      },
+      required: ['fakeid'],
+      additionalProperties: false,
+    },
+    run: (a, exec) => actions.fetchHistory(a, exec),
+  })
+
+  registerTool({
+    name: 'wxmp_ai_digest',
+    description: '一键生成本地公众号文章的结构化 Markdown 研读简报（含标题、公众号、时间、摘要与正文节选），适合快速总结近期动态或专题分析。',
+    parameters: {
+      type: 'object',
+      properties: {
+        fakeid: { type: 'string', description: '只看某公众号（可选）' },
+        category: { type: 'string', description: '只看某分类（可选）' },
+        keyword: { type: 'string', description: '关键词过滤（可选）' },
+        days: { type: 'integer', minimum: 0, maximum: 365, default: 7, description: '最近 N 天（0 为不限）' },
+        limit: { type: 'integer', minimum: 1, maximum: 60, default: 20, description: '最多包含篇数（1-60）' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => actions.aiDigest(a),
+  })
+
+  registerTool({
     name: 'wxmp_export_account',
     description: '导出整个公众号的本地文章为 md/html/json/xlsx/docx/epub/pdf（纯读本地库，不触发微信抓取；docx/epub/pdf 会现抓微信图片内嵌）。返回导出信息与下载链接。',
     parameters: {
@@ -600,12 +718,44 @@ export function apply(ctx, config = {}) {
     //   GET /subscriptions               → 订阅列表（带 category 与 categories 汇总）
     //   GET /subscriptions?category=…    → 按分类过滤（分类为空时不过滤）
     //   GET /subscriptions?_method=set_category&fakeid=&category=  → 改分类（未订阅 404）
-    route('/api/plugins/wxmp/subscriptions', async (q) => {
-      const method = (q.get('_method') || '').toLowerCase()
-      if (!method) return actions.subscriptions({ category: q.get('category') ?? '' })
-      if (method === 'set_category') return actions.setCategory(q.get('fakeid'), q.get('category') ?? '')
-      throw new RangeError('_method 需为 set_category，或不传 _method 直接列表')
+    //   GET /subscriptions?_method=opml|csv → 导出全部订阅为 OPML 2.0 或 CSV
+    const disposeSubs = web.register({
+      kind: 'exact',
+      path: '/api/plugins/wxmp/subscriptions',
+      resource: async (request) => {
+        const url = new URL(request.url)
+        if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: '只支持 GET' }, 405)
+        const q = url.searchParams
+        const method = (q.get('_method') || '').toLowerCase()
+        if (method === 'opml') {
+          const { list } = actions.subscriptions({})
+          const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+          const outlines = list.filter((s) => s.fakeid !== '__clipped__').map((s) => {
+            const name = esc(s.nickname || s.fakeid)
+            const xmlUrl = esc(`${url.origin}/api/plugins/wxmp/rss/${encodeURIComponent(s.fakeid)}.xml`)
+            return `      <outline type="rss" text="${name}" title="${name}" xmlUrl="${xmlUrl}" htmlUrl="https://mp.weixin.qq.com" category="${esc(s.category || '')}"/>`
+          }).join('\n')
+          const opml = `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head>\n    <title>WeChat MP Subscriptions (dsh-wxmp)</title>\n    <dateCreated>${new Date().toUTCString()}</dateCreated>\n  </head>\n  <body>\n    <outline text="微信公众号" title="微信公众号">\n${outlines}\n    </outline>\n  </body>\n</opml>\n`
+          return new Response(opml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': 'attachment; filename="wxmp-subscriptions.opml"', 'cache-control': 'no-store' } })
+        }
+        if (method === 'csv') {
+          const { list } = actions.subscriptions({})
+          const escCsv = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`
+          const rows = ['\ufeff公众号名称,FakeID,分类,文章数,RSS链接']
+          for (const s of list.filter((x) => x.fakeid !== '__clipped__')) {
+            const rssUrl = `${url.origin}/api/plugins/wxmp/rss/${encodeURIComponent(s.fakeid)}.xml`
+            rows.push([s.nickname || s.fakeid, s.fakeid, s.category || '', s.articleCount || 0, rssUrl].map(escCsv).join(','))
+          }
+          return new Response(rows.join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="wxmp-subscriptions.csv"', 'cache-control': 'no-store' } })
+        }
+        return handle('/api/plugins/wxmp/subscriptions', request, async () => {
+          if (!method) return actions.subscriptions({ category: q.get('category') ?? '' })
+          if (method === 'set_category') return actions.setCategory(q.get('fakeid'), q.get('category') ?? '')
+          throw new RangeError('_method 需为 set_category、opml、csv，或不传 _method 直接列表')
+        })
+      },
     })
+    ctx.effect(() => disposeSubs)
     //   GET /webhooks?_method=            → list / add / remove（url=），运行期维护 webhook 列表
     route('/api/plugins/wxmp/webhooks', async (q) => actions.webhooks({
       method: q.get('_method') || 'list',
@@ -633,27 +783,54 @@ export function apply(ctx, config = {}) {
       since: q.get('since') ? Number(q.get('since')) : null,
       limit: Number(q.get('limit')) || 50,
     }))
-    //   GET /article?link=…  → 优先读本地已存正文（refresh=1 强制现抓）；缺正文时按链接现抓。
-    //   GET /article?id=N     → 读本地库单篇（仅 sqlite 后端有该 id）
+    //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。
+    //   GET /article?_method=clip&link=… → 抓取任意微信文章并剪藏入本地库。
+    //   GET /article?id=N                → 读本地库单篇（仅 sqlite 后端有该 id）
     route('/api/plugins/wxmp/article', async (q) => {
       const link = q.get('link') || ''
+      const method = (q.get('_method') || '').toLowerCase()
+      if (method === 'clip') {
+        if (!/^https:\/\/mp\.weixin\.qq\.com\//.test(link)) throw new RangeError('link 需为 mp.weixin.qq.com 文章链接')
+        return actions.clipArticle(link)
+      }
       if (link) {
         if (!/^https:\/\/mp\.weixin\.qq\.com\//.test(link)) throw new RangeError('link 需为 mp.weixin.qq.com 文章链接')
         const refresh = q.get('refresh') === '1'
-        if (!refresh && typeof store.getArticleByLink === 'function') {
-          const local = store.getArticleByLink(link)
-          if (local && local.markdown && local.markdown.trim()) {
-            return { article: { ...local, link, sourceUrl: link, cached: true } }
-          }
+        const local = typeof store.getArticleByLink === 'function' ? store.getArticleByLink(link) : null
+        if (!refresh && local && local.markdown && local.markdown.trim()) {
+          return { article: { ...local, link, sourceUrl: link, cached: true, inLibrary: true } }
         }
         const article = await actions.readArticle(link)
-        return { article: { ...article, link, sourceUrl: link, cached: false } }
+        // 若该链接已在本地库中但此前缺正文（例如仅做过列表同步），顺手回填正文入库，后续阅读与整号导出即可秒出。
+        let inLibrary = Boolean(local)
+        if (local) {
+          const allRows = store.listArticles(undefined, { since: null, limit: 2000 }).articles || []
+          const hit = allRows.find((r) => r.link === link)
+          if (hit?.fakeid) {
+            store.saveArticles(hit.fakeid, [{
+              title: article.title || hit.title,
+              link,
+              author: article.author || hit.author,
+              content: article.contentHtml || article.markdown || '',
+              publishTime: article.publishTime || hit.publishTime,
+            }])
+          }
+        }
+        return { article: { ...article, link, sourceUrl: link, cached: false, inLibrary } }
       }
       const id = Number(q.get('id'))
       if (!Number.isInteger(id) || id <= 0) throw new RangeError('需要 link 或正整数 id')
       const article = store.getArticle(id)
       if (!article) throw new NotFoundError('文章不存在')
       return { article }
+    })
+    route('/api/plugins/wxmp/history', async (q) => {
+      if ((q.get('_method') || 'post').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')
+      return actions.fetchHistory({
+        fakeid: q.get('fakeid') || '',
+        count: q.get('count') ? Number(q.get('count')) : 10,
+        begin: q.get('begin') ? Number(q.get('begin')) : undefined,
+      })
     })
     route('/api/plugins/wxmp/sync', async (q) => {
       if ((q.get('_method') || '').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')

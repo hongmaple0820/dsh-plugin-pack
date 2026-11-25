@@ -230,8 +230,18 @@ function openKvStore(facility) {
       const now = Date.now()
       for (const a of Array.isArray(articles) ? articles : []) {
         if (!a?.link) continue
-        const dup = [...arts.values()].some((r) => r.fakeid === String(fakeid) && r.link === a.link)
-        if (dup) continue
+        const existing = [...arts.values()].find((r) => r.fakeid === String(fakeid) && r.link === a.link)
+        if (existing) {
+          let dirty = false
+          const nextPt = a.publishTime ?? a.updateTime ?? a.createTime ?? null
+          if (!existing.content && a.content) { existing.content = a.content; dirty = true }
+          if (!existing.publishTime && nextPt) { existing.publishTime = nextPt; dirty = true }
+          if (!existing.digest && a.digest) { existing.digest = a.digest; dirty = true }
+          if (!existing.cover && a.cover) { existing.cover = a.cover; dirty = true }
+          if (!existing.author && a.author) { existing.author = a.author; dirty = true }
+          if (dirty) putArt(existing)
+          continue
+        }
         const row = {
           id: ++seqRef.value, fakeid: String(fakeid), aid: a.aid ?? '', title: a.title ?? '',
           link: a.link, digest: a.digest ?? '', cover: a.cover ?? '', author: a.author ?? '',
@@ -327,6 +337,11 @@ function openSqliteStore(db) {
   const stSave = db.prepare(
     'INSERT OR IGNORE INTO articles (fakeid,aid,title,link,digest,cover,author,content,publish_time,fetched_at) ' +
     'VALUES (?,?,?,?,?,?,?,?,?,?)')
+  const stBackfill = db.prepare(
+    'UPDATE articles SET ' +
+    "content = CASE WHEN (content IS NULL OR content = '') AND ? <> '' THEN ? ELSE content END, " +
+    'publish_time = COALESCE(publish_time, ?) ' +
+    'WHERE fakeid = ? AND link = ?')
   const stListArts = db.prepare(
     'SELECT * FROM articles WHERE fakeid = ? AND (? IS NULL OR publish_time < ?) ' +
     'ORDER BY publish_time DESC LIMIT ?')
@@ -376,11 +391,17 @@ function openSqliteStore(db) {
       const tx = db.transaction((list) => {
         for (const a of list) {
           if (!a?.link) continue
+          const pt = a.publishTime ?? a.updateTime ?? a.createTime ?? null
+          const content = a.content ?? ''
           const r = stSave.run(
             String(fakeid), a.aid ?? '', a.title ?? '', a.link,
             a.digest ?? '', a.cover ?? '', a.author ?? '',
-            a.content ?? '', a.publishTime ?? a.updateTime ?? a.createTime ?? null, now)
-          added += r.changes
+            content, pt, now)
+          if (r.changes > 0) {
+            added += r.changes
+          } else if (content || pt) {
+            try { stBackfill.run(content, content, pt, String(fakeid), a.link) } catch { /* 兼容测试假库 */ }
+          }
         }
       })
       tx(Array.isArray(articles) ? articles : [])

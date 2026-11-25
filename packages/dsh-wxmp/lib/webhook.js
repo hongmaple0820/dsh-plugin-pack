@@ -16,6 +16,38 @@
  * @param {number} [options.timeoutMs=5000] 单个投递超时（毫秒）
  * @returns {Promise<{delivered:number, failed:Array<{url:string, error:string}>}>}
  */
+/**
+ * 根据目标 URL 自动适配平台机器人协议（企业微信 / 飞书 / 钉钉），通用地址保持原始 JSON。
+ */
+function buildWebhookBody(url, payload) {
+  const u = String(url || '').toLowerCase()
+  const p = payload ?? {}
+  const isBot = u.includes('qyapi.weixin.qq.com') || u.includes('oapi.dingtalk.com') || u.includes('open.feishu.cn') || u.includes('open.larksuite.com')
+  if (!isBot) return JSON.stringify(p)
+
+  let text = ''
+  if (p.event === 'articles_added' && Array.isArray(p.articles)) {
+    const lines = [`**公众号更新（新增 ${p.added || p.articles.length} 篇）**`]
+    for (const a of p.articles.slice(0, 10)) {
+      const name = a.nickname ? `【${a.nickname}】` : ''
+      const title = a.title || '新文章'
+      lines.push(a.link ? `- ${name}[${title}](${a.link})` : `- ${name}${title}`)
+    }
+    text = lines.join('\n')
+  } else {
+    text = `**${p.message || p.event || '公众号通知'}**\n> 时间：${new Date().toISOString().slice(0, 19).replace('T', ' ')}`
+  }
+
+  if (u.includes('qyapi.weixin.qq.com')) {
+    return JSON.stringify({ msgtype: 'markdown', markdown: { content: text } })
+  }
+  if (u.includes('oapi.dingtalk.com')) {
+    return JSON.stringify({ msgtype: 'markdown', markdown: { title: '公众号通知', text } })
+  }
+  // 飞书 / Lark 群机器人
+  return JSON.stringify({ msg_type: 'text', content: { text: text.replace(/\*\*/g, '') } })
+}
+
 export async function notifyWebhooks(ctx, { webhooks, payload, fetchImpl, timeoutMs = 5000 } = {}) {
   const urls = Array.isArray(webhooks) ? webhooks.filter((u) => typeof u === 'string' && u) : []
   const result = { delivered: 0, failed: [] }
@@ -24,10 +56,10 @@ export async function notifyWebhooks(ctx, { webhooks, payload, fetchImpl, timeou
   if (typeof doFetch !== 'function') {
     return { delivered: 0, failed: urls.map((url) => ({ url, error: '当前运行环境没有可用的 fetch' })) }
   }
-  const body = JSON.stringify(payload ?? {})
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 5000
 
   for (const url of urls) {
+    const body = buildWebhookBody(url, payload)
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = controller ? setTimeout(() => controller.abort(), limit) : null
     try {

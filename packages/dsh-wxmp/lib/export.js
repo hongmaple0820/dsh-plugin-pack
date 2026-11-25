@@ -28,7 +28,7 @@ const CONTENT_TYPES = {
   epub: 'application/epub+zip',
 }
 
-const EXT = { md: 'zip', html: 'html', json: 'json', xlsx: 'csv', docx: 'docx', pdf: 'pdf', epub: 'epub' }
+const EXT = { md: 'zip', html: 'html', json: 'json', xlsx: 'xlsx', docx: 'docx', pdf: 'pdf', epub: 'epub' }
 
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
