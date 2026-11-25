@@ -212,7 +212,7 @@ export async function listArticles({ fakeid, begin = 0, count = 10, keyword = ''
 export async function accountInfo({ fakeid, credentials } = {}, ctx = {}) {
   const fid = assertNonEmpty(fakeid, 'fakeid')
   const res = await requestWechat('/mp/authorinfo', {
-    query: { fakeid: fid, wxtoken: '777&biz=fakeid&__biz=fakeid&x5=0&f=json' },
+    query: { wxtoken: '777', biz: fid, __biz: fid, x5: '0', f: 'json' },
     credentials: credentials ?? ctx.credentials,
     headers: { Referer: BASE + '/', Origin: BASE },
   }, ctx)

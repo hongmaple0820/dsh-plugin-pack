@@ -116,7 +116,7 @@ export function createAuth(options = {}) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: BASE + '/', Origin: BASE },
       // 完整字段集照微信前端（缺 redirect_url/token/userlang/lang 会返回 ret=200009 not found）。
       body: new URLSearchParams({
-        userlang: 'zh_CN', redirect_url: '', login_type: '3', sessionid: sessionId.slice(0, 8),
+        userlang: 'zh_CN', redirect_url: '', login_type: '3', sessionid: String(Date.now()) + String(Math.floor(Math.random() * 100)).padStart(2, '0'),
         token: '', lang: 'zh_CN', f: 'json', ajax: '1',
       }).toString(),
     })
@@ -156,10 +156,10 @@ export function createAuth(options = {}) {
   async function pollScan(sessionId) {
     const s = sessions.get(String(sessionId))
     if (!s) throw new RangeError('会话不存在或已失效，请重新调用 startLogin()')
-    // token 固定空串：微信用 startlogin 种下的 uuid cookie 关联会话，随机 token 会让状态查询失败。
+    // token 固定空串：微信用 startlogin 种下的 uuid cookie 关联会话；各参数独立传参避免 & 被 URL 编码进 token。
     const res = await req('/cgi-bin/scanloginqrcode', {
-      query: { action: 'ask', token: '&lang=zh_CN&f=json&ajax=1' },
-      headers: { Referer: BASE + '/', Cookie: jarToHeader(s.jar) },
+      query: { action: 'ask', token: '', lang: 'zh_CN', f: 'json', ajax: '1' },
+      headers: { Referer: BASE + '/', Origin: BASE, Cookie: jarToHeader(s.jar) },
     })
     collectCookies(s.jar, res.headers.getSetCookie?.() ?? res.headers.get?.('set-cookie'))
     const data = looseJsonParse(res.text)
@@ -195,6 +195,7 @@ export function createAuth(options = {}) {
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Referer: BASE + '/',
+        Origin: BASE,
         Cookie: jarToHeader(s.jar)
       },
       // 完整字段集照微信前端（缺 cookie_forbidden/cookie_cleaned/plugin_used 时会跳不到 redirect_url）。
