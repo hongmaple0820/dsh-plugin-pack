@@ -20,12 +20,18 @@ import { BASE, WXMP_UA, searchBiz } from './wechat.js'
 /** 凭证有效期：4 天（微信后台实际约 4 天过期）。 */
 const EXPIRE_MS = 4 * 24 * 3600 * 1000
 
-/** 从 Set-Cookie 数组/字符串提取“名=值”合并进 cookieJar。 */
+/** 从 Set-Cookie 数组/字符串提取“名=值”合并进 cookieJar；过滤掉 EXPIRED / 过期的删除指令。 */
 function collectCookies(jar, setCookie) {
   const list = Array.isArray(setCookie) ? setCookie : (setCookie ? [setCookie] : [])
   for (const line of list) {
-    const m = String(line).split(';')[0].trim().match(/^([^=\s]+)=([^]*)$/)
-    if (m) jar[m[1]] = m[2]
+    const parts = String(line).split(';')
+    const m = parts[0].trim().match(/^([^=\s]+)=([^]*)$/)
+    if (!m) continue
+    const [, name, value] = m
+    const expiresPart = parts.slice(1).find((p) => /^\s*expires\s*=/i.test(p))
+    const expired = value === 'EXPIRED' || value === '' || (expiresPart && Date.parse(expiresPart.split('=').slice(1).join('=').trim()) <= Date.now())
+    if (expired) delete jar[name]
+    else jar[name] = value
   }
 }
 
