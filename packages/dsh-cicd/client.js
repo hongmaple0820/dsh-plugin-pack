@@ -41,6 +41,222 @@ window.__ModuleLoader__.load({
     /** v0.6 C：审计条数候选（Host 端 limit 允许 1..200）。 */
     const AUDIT_LIMITS = [50, 100, 200]
     const AUDIT_DEFAULT_LIMIT = 50
+    const RBAC_ROLES = [
+      { id: 'viewer', label: 'viewer · 只读查看' },
+      { id: 'operator', label: 'operator · 运行与回滚' },
+      { id: 'admin', label: 'admin · 环境·密钥·主机' },
+      { id: 'owner', label: 'owner · 成员与全权' },
+    ]
+    /** 宿主 client ctx 引用（仅在真正挂载于 DSH 时非空），用于读取当前打开的工作区。 */
+    let dshHostClientCtx = null
+
+    /** 从 DSH 宿主 client 服务（uiWorkspace / sessions）安全采集工作区目录列表。 */
+    function collectClientWorkspaces() {
+      const found = []
+      const seen = new Set()
+      const pushDir = (rawDir, labelHint) => {
+        const dirText = typeof rawDir === 'string' ? rawDir.trim() : ''
+        if (!dirText) return
+        const normKey = dirText.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+        if (!normKey || seen.has(normKey)) return
+        seen.add(normKey)
+        const segs = dirText.replace(/\\/g, '/').replace(/\/+$/, '').split('/').filter(Boolean)
+        found.push({
+          name: (typeof labelHint === 'string' && labelHint.trim()) || segs[segs.length - 1] || dirText,
+          path: dirText,
+          hasPipe: false,
+          isGit: false,
+          registered: false,
+          source: 'dsh-client',
+        })
+      }
+      const clientCtx = dshHostClientCtx
+      if (!clientCtx || typeof clientCtx.get !== 'function') return found
+      try {
+        const uiWs = clientCtx.get('uiWorkspace')
+        if (uiWs) {
+          const snap = typeof uiWs.getSnapshot === 'function' ? uiWs.getSnapshot() : uiWs
+          if (typeof snap === 'string') pushDir(snap)
+          else if (snap && typeof snap === 'object') {
+            pushDir(snap.cwd || snap.workspace || snap.workingDirectory || snap.projectPath || snap.path || snap.root, snap.name)
+            const listVal = snap.items || snap.workspaces || snap.recent
+            if (Array.isArray(listVal)) {
+              for (const entry of listVal) {
+                if (typeof entry === 'string') pushDir(entry)
+                else if (entry && typeof entry === 'object') {
+                  pushDir(entry.cwd || entry.workspace || entry.path || entry.root, entry.name)
+                }
+              }
+            }
+          }
+        }
+      } catch (error) { /* ignore */ }
+      try {
+        const sessSvc = clientCtx.get('sessions')
+        const snap = sessSvc && sessSvc.list && typeof sessSvc.list.getSnapshot === 'function' ? sessSvc.list.getSnapshot() : null
+        const byId = snap && snap.byId && typeof snap.byId === 'object' ? snap.byId : null
+        if (byId) {
+          for (const sess of Object.values(byId)) {
+            if (!sess || typeof sess !== 'object') continue
+            pushDir(sess.cwd || sess.workspace || sess.workingDirectory || sess.projectPath || sess.workDir, sess.workspaceName || '')
+          }
+        }
+      } catch (error) { /* ignore */ }
+      return found
+    }
+
+    /** 跳转到同宿主的 @local/dsh-remote「远程主机」侧栏面板；未安装时返回 false。 */
+    function openRemotePanel() {
+      try {
+        if (typeof document === 'undefined') return false
+        const marker = document.querySelector('[data-dsh-panel-entry="remote"]')
+        const btn = marker && typeof marker.closest === 'function' ? marker.closest('button') : null
+        if (btn && typeof btn.click === 'function') {
+          btn.click()
+          return true
+        }
+      } catch (error) { /* ignore */ }
+      return false
+    }
+
+    /** 去掉 YAML 值尾部的行内注释（保留引号内的 #）。 */
+    function stripYamlInlineComment(valText) {
+      let quote = ''
+      for (let i = 0; i < valText.length; i += 1) {
+        const ch = valText[i]
+        if (quote) {
+          if (ch === '\\' && quote === '"') { i += 1; continue }
+          if (ch === quote) quote = ''
+        } else if (ch === '"' || ch === "'") {
+          quote = ch
+        } else if (ch === '#' && (i === 0 || /\s/.test(valText[i - 1]))) {
+          return valText.slice(0, i).trim()
+        }
+      }
+      return valText.trim()
+    }
+
+    /** 双引号 shell 参数转义（防止命令中含特殊字符导致断裂或注入）。 */
+    function escapeShellDouble(valText) {
+      return String(valText || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`')
+    }
+
+    /** 向 pipe.yml 中指定 target 的 hosts 列表追加主机或选择器（保留换行符与缩进，自动去重）。 */
+    function appendHostToPipeSource(srcText, targetKey, hostToken) {
+      const tokenStr = String(hostToken || '').trim()
+      if (!tokenStr) return { changed: false, source: srcText }
+      const rawStr = String(srcText || '')
+      const eol = /\r\n/.test(rawStr) ? '\r\n' : '\n'
+      const rawLines = rawStr.replace(/\r\n/g, '\n').split('\n')
+      let targetsIdx = -1
+      let targetsIndent = 0
+      for (let i = 0; i < rawLines.length; i += 1) {
+        const m = rawLines[i].match(/^(\s*)targets\s*:\s*(?:#.*)?$/)
+        if (m) {
+          targetsIdx = i
+          targetsIndent = m[1].length
+          break
+        }
+      }
+      if (targetsIdx < 0) {
+        const tName = targetKey || 'prod'
+        const trimmed = rawStr.replace(/\s*$/, '')
+        const appended = (trimmed ? trimmed + eol + eol : '') + 'targets:' + eol + '  ' + tName + ':' + eol + '    hosts: [' + tokenStr + ']' + eol
+        return { changed: true, source: appended }
+      }
+      // 找目标块范围
+      let blockStart = -1
+      let blockIndent = -1
+      let firstTargetStart = -1
+      let firstTargetIndent = -1
+      for (let i = targetsIdx + 1; i < rawLines.length; i += 1) {
+        const line = rawLines[i]
+        if (!line.trim() || /^\s*#/.test(line)) continue
+        const indent = line.match(/^(\s*)/)[1].length
+        if (indent <= targetsIndent) break
+        if (firstTargetStart < 0) {
+          const fm = line.match(/^(\s*)([A-Za-z0-9_.-]+)\s*:\s*(?:#.*)?$/)
+          if (fm) {
+            firstTargetStart = i
+            firstTargetIndent = fm[1].length
+          }
+        }
+        if (targetKey) {
+          const tm = line.match(/^(\s*)([A-Za-z0-9_.-]+)\s*:\s*(?:#.*)?$/)
+          if (tm && tm[2] === targetKey && (firstTargetIndent < 0 || tm[1].length === firstTargetIndent)) {
+            blockStart = i
+            blockIndent = tm[1].length
+            break
+          }
+        }
+      }
+      // 仅在未指定 targetKey 时回退首个 target，避免误改其他环境（如 prod）。
+      if (blockStart < 0 && !targetKey && firstTargetStart >= 0) {
+        blockStart = firstTargetStart
+        blockIndent = firstTargetIndent
+      }
+      if (blockStart < 0) {
+        const tName = targetKey || 'prod'
+        const pad = ' '.repeat(firstTargetIndent >= 0 ? firstTargetIndent : targetsIndent + 2)
+        rawLines.splice(targetsIdx + 1, 0, pad + tName + ':', pad + '  hosts: [' + tokenStr + ']')
+        return { changed: true, source: rawLines.join(eol) }
+      }
+      let blockEnd = rawLines.length
+      let propIndent = -1
+      for (let i = blockStart + 1; i < rawLines.length; i += 1) {
+        const line = rawLines[i]
+        if (!line.trim() || /^\s*#/.test(line)) continue
+        const indent = line.match(/^(\s*)/)[1].length
+        if (indent <= blockIndent) {
+          blockEnd = i
+          break
+        }
+        if (propIndent < 0) propIndent = indent
+      }
+      if (propIndent < 0) propIndent = blockIndent + 2
+      for (let i = blockStart + 1; i < blockEnd; i += 1) {
+        const hm = rawLines[i].match(/^(\s*)hosts\s*:\s*(.*)$/)
+        if (!hm || hm[1].length !== propIndent) continue
+        const rhsClean = stripYamlInlineComment(hm[2])
+        // 行内数组 hosts: [a, b]
+        if (rhsClean.startsWith('[') && rhsClean.endsWith(']')) {
+          const inner = rhsClean.slice(1, -1).trim()
+          const curList = inner ? inner.split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : []
+          if (curList.includes(tokenStr)) return { changed: false, source: srcText }
+          curList.push(tokenStr)
+          rawLines[i] = hm[1] + 'hosts: [' + curList.join(', ') + ']'
+          return { changed: true, source: rawLines.join(eol) }
+        }
+        // 单行标量 hosts: prod-1
+        if (rhsClean) {
+          const singleVal = rhsClean.replace(/^['"]|['"]$/g, '')
+          if (singleVal === tokenStr) return { changed: false, source: srcText }
+          rawLines[i] = hm[1] + 'hosts: [' + singleVal + ', ' + tokenStr + ']'
+          return { changed: true, source: rawLines.join(eol) }
+        }
+        // 多行序列 hosts:\n      - a
+        let seqEnd = i + 1
+        let itemPad = ' '.repeat(propIndent + 2)
+        for (let j = i + 1; j < blockEnd; j += 1) {
+          const sub = rawLines[j]
+          if (!sub.trim() || /^\s*#/.test(sub)) continue
+          const subIndent = sub.match(/^(\s*)/)[1].length
+          if (subIndent <= propIndent) break
+          const sm = sub.match(/^(\s*)-\s+(.+?)\s*$/)
+          if (sm) {
+            itemPad = sm[1]
+            const existingVal = stripYamlInlineComment(sm[2]).replace(/^['"]|['"]$/g, '')
+            if (existingVal === tokenStr) return { changed: false, source: srcText }
+          }
+          seqEnd = j + 1
+        }
+        rawLines.splice(seqEnd, 0, itemPad + '- ' + tokenStr)
+        return { changed: true, source: rawLines.join(eol) }
+      }
+      // target 下还没有 hosts 字段，在 target 标题下一行插入
+      rawLines.splice(blockStart + 1, 0, ' '.repeat(propIndent) + 'hosts: [' + tokenStr + ']')
+      return { changed: true, source: rawLines.join(eol) }
+    }
 
     const CSS = `
 .cicd-page{
@@ -505,6 +721,38 @@ window.__ModuleLoader__.load({
 .cicd-auth-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cicd-auth-form .cicd-form-input{width:170px}
 .cicd-route-copy.is-copied{animation:cicd-badge-pop var(--cicd-dur-fast) var(--cicd-ease-spring)}
+.cicd-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.cicd-ws-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:4px}
+.cicd-ws-card{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),background var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-ws-card:hover:not(:disabled){border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-hover)}
+.cicd-ws-card:active:not(:disabled){transform:scale(.99)}
+.cicd-ws-card:disabled{opacity:.62;cursor:default}
+.cicd-ws-card[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1))}
+.cicd-ws-name{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cicd-ws-path{font-size:11px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cicd-ws-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px}
+.cicd-ws-tag{padding:1px 6px;border-radius:999px;font-size:10.5px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l1)}
+.cicd-ws-tag.is-dsh{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
+.cicd-ws-tag.is-pipe{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,transparent)}
+.cicd-runner-wizard{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-wizard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.cicd-cmd-box{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2)}
+.cicd-cmd-pre{margin:0;white-space:pre-wrap;word-break:break-all;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cicd-remote-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.cicd-remote-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11.5px;cursor:pointer;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),background var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-remote-chip:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1))}
+.cicd-remote-chip:active:not(:disabled){transform:scale(.97)}
+.cicd-remote-chip.is-selected{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,transparent)}
+.cicd-remote-chip.is-prod{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,transparent)}
+.cicd-role-legend{display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
+.cicd-member-roles{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.cicd-role-pill{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:2px 7px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font-size:11.5px;color:var(--dsw-alias-label-primary)}
+.cicd-role-pill.is-owner{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
+.cicd-role-pill.is-admin{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent)}
+.cicd-role-pill-x{border:0;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;padding:0 2px;font-size:12px;line-height:1;border-radius:4px;transition:color var(--cicd-dur-fast) var(--cicd-ease-out),background var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-role-pill-x:hover{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+.cicd-member-grant{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cicd-member-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 
 @media (max-width:1100px){
   .cicd-columns{grid-template-columns:minmax(200px,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(220px,1.1fr) minmax(180px,.9fr)}
@@ -1182,7 +1430,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 左列「阶段 / 目标」：项目列表 + 自动触发胶囊 + 计划（阶段树）+ 目标矩阵。 */
-    function OverviewColumn({ projects, projectId, projectMetas, onSelectProject, onOpenCreate, triggers, onCopyWebhook, plan, onClosePlan, onPlanRetry, onRunStage, busy, targets, targetName, onSelectTarget }) {
+    function OverviewColumn({ projects, projectId, projectMetas, onSelectProject, onOpenCreate, triggers, onCopyWebhook, plan, onClosePlan, onPlanRetry, onRunStage, busy, targets, targetName, onSelectTarget, onOpenRemote }) {
       const trig = triggers && triggers.status === 'ready' ? triggers.data : null
       const trigObj = trig && trig.triggers ? trig.triggers : null
       const hasAutoTrigger = Boolean(trigObj && (trigObj.push || (Array.isArray(trigObj.schedules) && trigObj.schedules.length > 0)))
@@ -1251,7 +1499,16 @@ window.__ModuleLoader__.load({
                   : h(EmptyState, { text: 'pipe.yml 里没有可执行的阶段。' }))
                 : null)
             : h('p', { className: 'cicd-note' }, '点工具条的「计划」预览这次会执行的阶段与步骤。'),
-          h('div', { className: 'cicd-section-title', style: { marginTop: '4px' } }, '目标'),
+          h('div', { className: 'cicd-section-head' },
+            h('span', { className: 'cicd-section-title' }, '目标'),
+            typeof onOpenRemote === 'function'
+              ? h('button', {
+                className: 'cicd-button cicd-button-sm',
+                type: 'button',
+                onClick: onOpenRemote,
+                title: '打开「远程主机」面板维护目标主机、分组与 SSH 凭据',
+              }, '管理主机 ↗')
+              : null),
           h(TargetsMatrix, { state: targets, targetName, onSelectTarget })))
     }
 
@@ -2067,10 +2324,16 @@ window.__ModuleLoader__.load({
      * v3.0-P6-1：三栏编辑器的左栏。表单只覆盖最常改的几项，改完写回同一份 YAML 文本 ——
      * 中栏始终是唯一真相，不存在「表单状态与源码不同步」这种两份真相的经典缺陷。
      */
-    function EditorForm({ preview, projectId, target, onTarget, onInsertStage, disabled }) {
+    function EditorForm({ preview, projectId, target, onTarget, onInsertStage, remoteCatalog, onAddHost, onOpenRemote, disabled }) {
       const spec = (preview && preview.targetSpec) || null
       const hosts = spec && Array.isArray(spec.hosts) ? spec.hosts : []
       const targets = preview && Array.isArray(preview.targets) ? preview.targets : []
+      const remoteHosts = remoteCatalog && Array.isArray(remoteCatalog.hosts) ? remoteCatalog.hosts : []
+      const remoteEnvs = remoteCatalog && Array.isArray(remoteCatalog.envs) ? remoteCatalog.envs : []
+      const remoteGroups = remoteCatalog && Array.isArray(remoteCatalog.groups) ? remoteCatalog.groups : []
+      const remoteTags = remoteCatalog && Array.isArray(remoteCatalog.tags) ? remoteCatalog.tags : []
+      const hasRemoteItems = remoteHosts.length > 0 || remoteEnvs.length > 0 || remoteGroups.length > 0 || remoteTags.length > 0
+      const activeHostSet = new Set(hosts.map((x) => (typeof x === 'string' ? x : String((x && (x.name || x.alias)) || ''))))
       return h('div', { className: 'cicd-editor-form' },
         h('div', { className: 'cicd-editor-field' }, '项目',
           h('span', { className: 'cicd-editor-readonly' }, projectId || '未选择')),
@@ -2090,6 +2353,65 @@ window.__ModuleLoader__.load({
             spec
               ? (spec.mode || 'native') + ' · ' + (hosts.length ? hosts.join('、') : '本机')
               : '—')),
+        h('div', { className: 'cicd-editor-field' },
+          h('div', { className: 'cicd-section-head', style: { marginTop: 0 } },
+            h('span', null, '部署主机 / 多机选择器'),
+            typeof onOpenRemote === 'function'
+              ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenRemote, title: '前往「远程主机」添加或编辑 SSH 主机' }, '管理远程主机 ↗')
+              : null),
+          hasRemoteItems && typeof onAddHost === 'function'
+            ? h('div', { className: 'cicd-remote-chips' },
+              remoteHosts.map((hostObj) => {
+                const aliasText = hostObj.alias || hostObj.name || ''
+                if (!aliasText) return null
+                const picked = activeHostSet.has(aliasText)
+                const isProdHost = hostObj.env === 'prod'
+                return h('button', {
+                  key: 'h:' + aliasText,
+                  className: 'cicd-remote-chip' + (picked ? ' is-selected' : '') + (isProdHost ? ' is-prod' : ''),
+                  type: 'button',
+                  disabled: disabled || picked,
+                  onClick: () => onAddHost(aliasText),
+                  title: (hostObj.host || aliasText) + (isProdHost ? '（生产）' : '') + (picked ? ' · 已在当前目标中' : ' · 点击追加到当前目标 hosts'),
+                }, (picked ? '✓ ' : '+ ') + aliasText + (isProdHost ? ' 🔒' : ''))
+              }),
+              remoteEnvs.map((bucket) => {
+                const selText = 'env:' + bucket.name
+                const picked = activeHostSet.has(selText)
+                return h('button', {
+                  key: 'e:' + bucket.name,
+                  className: 'cicd-remote-chip' + (picked ? ' is-selected' : '') + (bucket.name === 'prod' ? ' is-prod' : ''),
+                  type: 'button',
+                  disabled: disabled || picked,
+                  onClick: () => onAddHost(selText),
+                  title: '包含 ' + (bucket.hosts || []).length + ' 台主机：' + (bucket.hosts || []).join('、'),
+                }, (picked ? '✓ ' : '+ ') + selText + ' (' + (bucket.hosts || []).length + ')')
+              }),
+              remoteGroups.map((bucket) => {
+                const selText = 'group:' + bucket.name
+                const picked = activeHostSet.has(selText)
+                return h('button', {
+                  key: 'g:' + bucket.name,
+                  className: 'cicd-remote-chip' + (picked ? ' is-selected' : ''),
+                  type: 'button',
+                  disabled: disabled || picked,
+                  onClick: () => onAddHost(selText),
+                  title: '分组 ' + bucket.name + '：' + (bucket.hosts || []).join('、'),
+                }, (picked ? '✓ ' : '+ ') + selText + ' (' + (bucket.hosts || []).length + ')')
+              }),
+              remoteTags.map((bucket) => {
+                const selText = 'tag:' + bucket.name
+                const picked = activeHostSet.has(selText)
+                return h('button', {
+                  key: 't:' + bucket.name,
+                  className: 'cicd-remote-chip' + (picked ? ' is-selected' : ''),
+                  type: 'button',
+                  disabled: disabled || picked,
+                  onClick: () => onAddHost(selText),
+                  title: '标签 ' + bucket.name + '：' + (bucket.hosts || []).join('、'),
+                }, (picked ? '✓ ' : '+ ') + selText + ' (' + (bucket.hosts || []).length + ')')
+              }))
+            : h('span', { className: 'cicd-editor-readonly' }, '在 targets.<名>.hosts 里写多台主机或 env:/group:/tag: 选择器，即可单流水线多机发布。')),
         h('div', { className: 'cicd-editor-field' }, '密钥',
           h('span', { className: 'cicd-editor-readonly' },
             preview
@@ -2172,7 +2494,7 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    function EditorView({ editor, editorValidate, editorSave, preview, projectId, target, busy, hasTarget, onReload, onChange, onValidate, onSave, onDryRun, onTarget, onPreview }) {
+    function EditorView({ editor, editorValidate, editorSave, preview, projectId, target, busy, hasTarget, remoteCatalog, onOpenRemote, onReload, onChange, onValidate, onSave, onDryRun, onTarget, onPreview }) {
       const loading = editor.status === 'loading'
       const source = editor.source || ''
       const previewState = preview || null
@@ -2185,6 +2507,10 @@ window.__ModuleLoader__.load({
         const block = (hasStages ? '' : '\nstages:') + '\n  - id: ' + name + '\n    steps:\n      - name: ' + name + '\n        run: echo hello'
         onChange((base ? base : 'version: 1') + block)
       }, [source, onChange])
+      const addHostToActiveTarget = useCallback((hostTok) => {
+        const res = appendHostToPipeSource(source, target || '', hostTok)
+        if (res.changed) onChange(res.source)
+      }, [source, target, onChange])
       const onTextareaKeyDown = useCallback((event) => {
         if ((event.metaKey || event.ctrlKey) && String(event.key || '').toLowerCase() === 's') {
           event.preventDefault()
@@ -2204,7 +2530,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'cicd-editor-cols' },
               h('div', { className: 'cicd-editor-col is-form' },
                 h('div', { className: 'cicd-editor-col-head' }, h('span', null, '快捷配置')),
-                h(EditorForm, { preview: previewState && previewState.data ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, disabled: busy })),
+                h(EditorForm, { preview: previewState && previewState.data ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, remoteCatalog, onAddHost: addHostToActiveTarget, onOpenRemote, disabled: busy })),
               h('div', { className: 'cicd-editor-col is-source' },
                 h('div', { className: 'cicd-editor-col-head' },
                   h('span', null, 'YAML'),
@@ -2243,7 +2569,7 @@ window.__ModuleLoader__.load({
      * 选择在前、填写在后：先点一张卡（内置 9 种 / 自己存的），再补名字与目录就能创建 —— 两步。
      * template 与 kind 是两种来源：选了自定义/内置模板就走模板里的 pipe.yml，kind 只在「不用模板」时才有意义。
      */
-    function CreateView({ state, busy, onSubmit, templates, templateSave, onReloadTemplates, onSaveTemplate }) {
+    function CreateView({ state, busy, onSubmit, templates, templateSave, onReloadTemplates, onSaveTemplate, workspaces }) {
       const [sourceType, setSourceType] = useState('local')
       const [name, setName] = useState('')
       const [path, setPath] = useState('')
@@ -2254,19 +2580,43 @@ window.__ModuleLoader__.load({
       const [saveName, setSaveName] = useState('')
 
       const canSubmit = sourceType === 'local'
-        ? (name.trim() !== '' || path.trim() !== '')
+        ? path.trim() !== ''
         : repoUrl.trim() !== ''
 
       const stored = templates && Array.isArray(templates.items) ? templates.items.filter((item) => item.custom) : []
       const builtin = templates && Array.isArray(templates.items) ? templates.items.filter((item) => !item.custom) : []
+      const wsChoices = Array.isArray(workspaces) ? workspaces : []
+      const matchedWs = sourceType === 'local' && path.trim() !== ''
+        ? wsChoices.find((w) => w && w.path && String(w.path).replace(/\\/g, '/').toLowerCase() === path.trim().replace(/\\/g, '/').toLowerCase()) || null
+        : null
+      const willAdopt = Boolean(matchedWs && matchedWs.hasPipe && !matchedWs.registered)
 
       const submit = useCallback(() => {
-        onSubmit({
-          sourceType, name: name.trim(), path: path.trim(), repoUrl: repoUrl.trim(), branch: branch.trim(),
+        const reqPayload = {
+          name: name.trim(),
           kind: templateId ? '' : kind,
           template: templateId,
+        }
+        if (sourceType === 'local') {
+          reqPayload.path = path.trim()
+          if (willAdopt) reqPayload.adopt = 1
+        } else {
+          reqPayload.repoUrl = repoUrl.trim()
+          reqPayload.branch = branch.trim()
+        }
+        onSubmit(reqPayload)
+      }, [sourceType, name, path, repoUrl, branch, kind, templateId, willAdopt, onSubmit])
+
+      const pickWorkspace = (wsEntry) => {
+        if (!wsEntry || !wsEntry.path) return
+        setSourceType('local')
+        setPath(wsEntry.path)
+        setName((prevName) => {
+          if (!prevName.trim()) return wsEntry.name || ''
+          const wasWsName = wsChoices.some((w) => w && w.name === prevName.trim())
+          return wasWsName ? (wsEntry.name || prevName) : prevName
         })
-      }, [sourceType, name, path, repoUrl, branch, kind, templateId, onSubmit])
+      }
 
       /** 填完最后一项按回车就能建，不必回鼠标找按钮。 */
       const onEnter = (event) => {
@@ -2301,9 +2651,36 @@ window.__ModuleLoader__.load({
             h('input', { className: 'cicd-form-input', value: name, onChange: (event) => setName(event.currentTarget.value), onKeyDown: onEnter, placeholder: '例如 my-app（缺省用目录名 / 仓库名）' })),
           sourceType === 'local'
             ? h('div', { className: 'cicd-form-field' },
+              wsChoices.length > 0
+                ? h('div', { className: 'cicd-form-field', style: { marginBottom: '6px' } },
+                  h('span', { className: 'cicd-form-label' }, '从 DeepSeek Harness 工作区选择（点击即填）'),
+                  h('div', { className: 'cicd-ws-grid' },
+                    wsChoices.map((wsEntry) => {
+                      const isPicked = path.trim() !== '' && path.trim().replace(/\\/g, '/').toLowerCase() === String(wsEntry.path || '').replace(/\\/g, '/').toLowerCase()
+                      const isDshWs = wsEntry.source === 'dsh' || wsEntry.source === 'dsh-host' || wsEntry.source === 'dsh-client'
+                      return h('button', {
+                        key: wsEntry.path,
+                        className: 'cicd-ws-card',
+                        type: 'button',
+                        disabled: Boolean(wsEntry.registered),
+                        'aria-pressed': isPicked,
+                        onClick: () => pickWorkspace(wsEntry),
+                        title: wsEntry.registered ? wsEntry.path + '（已登记，直接在顶部切换项目）' : wsEntry.path,
+                      },
+                      h('span', { className: 'cicd-ws-name' }, wsEntry.name || wsEntry.path),
+                      h('span', { className: 'cicd-ws-path' }, wsEntry.path),
+                      h('span', { className: 'cicd-ws-tags' },
+                        isDshWs ? h('span', { className: 'cicd-ws-tag is-dsh' }, 'DSH 工作区') : null,
+                        wsEntry.hasPipe && !wsEntry.registered ? h('span', { className: 'cicd-ws-tag is-pipe' }, '已有 pipe.yml · 直接接入') : null,
+                        wsEntry.isGit ? h('span', { className: 'cicd-ws-tag' }, 'Git') : null,
+                        wsEntry.registered ? h('span', { className: 'cicd-ws-tag' }, '已登记') : null))
+                    })))
+                : null,
               h('span', { className: 'cicd-form-label' }, '本地目录'),
               h('input', { className: 'cicd-form-input', value: path, onChange: (event) => setPath(event.currentTarget.value), onKeyDown: onEnter, placeholder: '例如 D:/work/my-app（会在这里生成 pipe.yml）' }),
-              h('p', { className: 'cicd-form-hint' }, '目录不存在会自动创建；已登记过的目录也可以重新选。'))
+              h('p', { className: 'cicd-form-hint' }, willAdopt
+                ? '检测到该目录已有 pipe.yml：提交后将保留原有配置并直接登记到流水线，不会覆盖文件。'
+                : '可直接点上方宿主工作区卡片，或手动输入任意目录；目录不存在会自动创建。'))
             : h('div', { className: 'cicd-form-field' },
               h('span', { className: 'cicd-form-label' }, 'Git 仓库地址'),
               h('input', { className: 'cicd-form-input', value: repoUrl, onChange: (event) => setRepoUrl(event.currentTarget.value), onKeyDown: onEnter, placeholder: 'git@github.com:you/repo.git 或 https://…' }),
@@ -2421,11 +2798,12 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    /** v3.0 身份与 API 令牌中心（接 /auth + /users + /tokens，平滑兼容旧版 v2 RBAC 只读查看）。 */
-    function RbacView({ state, authState, v3Tokens, onRefresh, onBootstrapUser, onLogin, onLogout, onCreateToken, onRevokeToken, onRevoke, onVerify, busy }) {
+    /** v3.0 身份、团队角色（RBAC）与 API 令牌中心（接 /auth + /users + /tokens，平滑兼容旧版 v2 RBAC 只读查看）。 */
+    function RbacView({ state, authState, v3Users, v3Tokens, projectItems, onRefresh, onBootstrapUser, onLogin, onLogout, onCreateMember, onSetMemberRole, onRemoveMemberRole, onCreateToken, onRevokeToken, onRevoke, onVerify, busy }) {
       const [tokenInput, setTokenInput] = useState('')
       const [armedUser, setArmedUser] = useState('')
       const [armedTokenId, setArmedTokenId] = useState('')
+      const [armedRoleKey, setArmedRoleKey] = useState('')
       const [newTokenName, setNewTokenName] = useState('')
       const [newTokenDays, setNewTokenDays] = useState('30')
       const [loginEmail, setLoginEmail] = useState('')
@@ -2433,12 +2811,21 @@ window.__ModuleLoader__.load({
       const [bootEmail, setBootEmail] = useState('')
       const [bootPass, setBootPass] = useState('')
       const [bootName, setBootName] = useState('')
+      const [addMemberOpen, setAddMemberOpen] = useState(false)
+      const [memEmail, setMemEmail] = useState('')
+      const [memName, setMemName] = useState('')
+      const [memPass, setMemPass] = useState('')
+      const [memProject, setMemProject] = useState('*')
+      const [memRole, setMemRole] = useState('operator')
+      const [grantDrafts, setGrantDrafts] = useState({})
       const [copiedTok, setCopiedTok] = useState(false)
       const armedTimer = useRef(null)
       const tokTimer = useRef(null)
+      const roleTimer = useRef(null)
       useEffect(() => () => {
         if (armedTimer.current) clearTimeout(armedTimer.current)
         if (tokTimer.current) clearTimeout(tokTimer.current)
+        if (roleTimer.current) clearTimeout(roleTimer.current)
       }, [])
       const disarm = useCallback(() => {
         if (armedTimer.current) clearTimeout(armedTimer.current)
@@ -2450,6 +2837,23 @@ window.__ModuleLoader__.load({
         tokTimer.current = null
         setArmedTokenId('')
       }, [])
+      const disarmRole = useCallback(() => {
+        if (roleTimer.current) clearTimeout(roleTimer.current)
+        roleTimer.current = null
+        setArmedRoleKey('')
+      }, [])
+      useEffect(() => {
+        if (!armedUser && !armedTokenId && !armedRoleKey) return undefined
+        const onEsc = (ev) => {
+          if (ev && ev.key === 'Escape') {
+            disarm()
+            disarmTok()
+            disarmRole()
+          }
+        }
+        window.addEventListener('keydown', onEsc)
+        return () => window.removeEventListener('keydown', onEsc)
+      }, [armedUser, armedTokenId, armedRoleKey, disarm, disarmTok, disarmRole])
       const revoke = (user) => {
         if (armedUser !== user) {
           setArmedUser(user)
@@ -2469,6 +2873,35 @@ window.__ModuleLoader__.load({
         }
         disarmTok()
         if (typeof onRevokeToken === 'function') onRevokeToken(tokId)
+      }
+      const requestRemoveRole = (uid, projScope) => {
+        const keyStr = uid + '::' + projScope
+        if (armedRoleKey !== keyStr) {
+          setArmedRoleKey(keyStr)
+          if (roleTimer.current) clearTimeout(roleTimer.current)
+          roleTimer.current = setTimeout(() => { roleTimer.current = null; setArmedRoleKey('') }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmRole()
+        if (typeof onRemoveMemberRole === 'function') onRemoveMemberRole(uid, projScope)
+      }
+      const submitAddMember = async () => {
+        if (busy || !memEmail.trim() || memPass.length < 8 || typeof onCreateMember !== 'function') return
+        const ok = await onCreateMember({
+          email: memEmail.trim(),
+          displayName: memName.trim(),
+          password: memPass,
+          project: memProject || '*',
+          role: memRole || 'operator',
+        })
+        if (ok) {
+          setMemEmail('')
+          setMemName('')
+          setMemPass('')
+          setMemProject('*')
+          setMemRole('operator')
+          setAddMemberOpen(false)
+        }
       }
       const submitCreateTok = async () => {
         if (busy || !newTokenName.trim() || typeof onCreateToken !== 'function') return
@@ -2511,6 +2944,8 @@ window.__ModuleLoader__.load({
       const hasRealActor = Boolean(actor && !isBootstrap && actor.id && actor.id !== 'anonymous')
       const tokenRows = v3Tokens && Array.isArray(v3Tokens.items) ? v3Tokens.items : []
       const minted = v3Tokens && v3Tokens.minted ? v3Tokens.minted : null
+      const memberRows = v3Users && Array.isArray(v3Users.items) ? v3Users.items : []
+      const projOpts = Array.isArray(projectItems) ? projectItems : []
       const users = Array.isArray(state.users) ? state.users : []
       const audit = Array.isArray(state.audit) ? state.audit : []
       return h('div', { className: 'cicd-rbac' },
@@ -2552,6 +2987,107 @@ window.__ModuleLoader__.load({
               h('button', { className: 'cicd-button cicd-button-primary', type: 'button', disabled: busy || !bootEmail.trim() || bootPass.length < 8, onClick: () => void submitBootstrap() }, '创建并登录')))
           : null,
         authState && authState.error ? h(ErrorState, { title: '身份认证失败', error: authState.error, onRetry: onRefresh }) : null,
+        // v3 团队成员与角色权限（RBAC：/users?action=list|create|set-role|remove-role）
+        !isBootstrap && hasRealActor
+          ? h('div', { className: 'cicd-card' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '团队成员与角色权限 (RBAC) · ' + memberRows.length + ' 人'),
+              typeof onCreateMember === 'function'
+                ? h('button', {
+                  className: 'cicd-button cicd-button-sm' + (addMemberOpen ? '' : ' cicd-button-primary'),
+                  type: 'button',
+                  disabled: busy,
+                  onClick: () => setAddMemberOpen((open) => !open),
+                }, addMemberOpen ? '收起' : '+ 新增成员')
+                : null),
+            h('div', { className: 'cicd-role-legend' },
+              h('span', null, '权限层级：'),
+              RBAC_ROLES.map((rDef) => h('span', { key: rDef.id, className: 'cicd-ws-tag' }, rDef.label))),
+            v3Users && v3Users.error ? h(ErrorState, { title: '成员或角色操作失败', error: v3Users.error, onRetry: onRefresh }) : null,
+            addMemberOpen
+              ? h('div', { className: 'cicd-member-add' },
+                h('input', { className: 'cicd-form-input', value: memEmail, onChange: (e) => setMemEmail(e.currentTarget.value), placeholder: '成员邮箱，如 dev@local.test', 'aria-label': '成员邮箱' }),
+                h('input', { className: 'cicd-form-input', value: memName, onChange: (e) => setMemName(e.currentTarget.value), placeholder: '显示名（可选）', 'aria-label': '成员显示名' }),
+                h('input', { className: 'cicd-form-input', type: 'password', value: memPass, onChange: (e) => setMemPass(e.currentTarget.value), onKeyDown: (e) => { if (e.key === 'Enter') void submitAddMember() }, placeholder: '初始密码（至少 8 位）', 'aria-label': '初始密码' }),
+                h('select', { className: 'cicd-select', value: memProject, onChange: (e) => setMemProject(e.currentTarget.value), 'aria-label': '初始项目范围' },
+                  h('option', { value: '*' }, '全局 (*)'),
+                  projOpts.map((pItem) => h('option', { key: pItem.id, value: pItem.id }, pItem.name || pItem.id))),
+                h('select', { className: 'cicd-select', value: memRole, onChange: (e) => setMemRole(e.currentTarget.value), 'aria-label': '初始角色' },
+                  RBAC_ROLES.map((rDef) => h('option', { key: rDef.id, value: rDef.id }, rDef.id))),
+                h('button', {
+                  className: 'cicd-button cicd-button-primary',
+                  type: 'button',
+                  disabled: busy || !memEmail.trim() || memPass.length < 8,
+                  onClick: () => void submitAddMember(),
+                }, '创建成员'))
+              : null,
+            memberRows.length === 0
+              ? h(EmptyState, { text: '暂无团队成员记录。', hint: '点右上角「+ 新增成员」添加协作者并分配项目角色。' })
+              : h('div', { className: 'cicd-table-wrap' },
+                h('table', { className: 'cicd-table' },
+                  h('thead', null, h('tr', null,
+                    h('th', null, '成员'), h('th', null, '项目角色'), h('th', null, '授予 / 变更角色'))),
+                  h('tbody', null, memberRows.map((memberObj) => {
+                    const mList = Array.isArray(memberObj.memberships) ? memberObj.memberships : []
+                    const defaultDraft = { project: projOpts[0] ? projOpts[0].id : '*', role: 'operator' }
+                    const draft = grantDrafts[memberObj.id] || defaultDraft
+                    const setDraft = (patch) => setGrantDrafts((prev) => ({ ...prev, [memberObj.id]: { ...(prev[memberObj.id] || defaultDraft), ...patch } }))
+                    return h('tr', { key: memberObj.id },
+                      h('td', null,
+                        h('div', { style: { fontWeight: 500 } }, memberObj.displayName || memberObj.email || memberObj.id),
+                        h('div', { className: 'cicd-note' }, memberObj.email || memberObj.id)),
+                      h('td', null,
+                        mList.length === 0
+                          ? h('span', { className: 'cicd-note' }, '未分配角色')
+                          : h('div', { className: 'cicd-member-roles' },
+                            mList.map((ms) => {
+                              const scopeStr = ms.projectId || '*'
+                              const rKey = memberObj.id + '::' + scopeStr
+                              const isArmed = armedRoleKey === rKey
+                              return h('span', { key: rKey, className: 'cicd-role-pill' + (ms.role === 'owner' ? ' is-owner' : ms.role === 'admin' ? ' is-admin' : '') },
+                                h('span', null, (scopeStr === '*' ? '全局 *' : scopeStr) + ' · ' + ms.role),
+                                typeof onRemoveMemberRole === 'function'
+                                  ? (isArmed
+                                    ? h('span', { className: 'cicd-arm-group' },
+                                      h('button', { className: 'cicd-button cicd-button-sm cicd-button-armed', type: 'button', disabled: busy, onClick: () => requestRemoveRole(memberObj.id, scopeStr) }, '确认移除'),
+                                      h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmRole }, '取消'))
+                                    : h('button', {
+                                      className: 'cicd-role-pill-x',
+                                      type: 'button',
+                                      disabled: busy,
+                                      onClick: () => requestRemoveRole(memberObj.id, scopeStr),
+                                      title: '移除此项目角色（需二次确认）',
+                                      'aria-label': '移除 ' + scopeStr + ' 的 ' + ms.role + ' 角色',
+                                    }, '×'))
+                                  : null)
+                            }))),
+                      h('td', null,
+                        typeof onSetMemberRole === 'function'
+                          ? h('div', { className: 'cicd-member-grant' },
+                            h('select', {
+                              className: 'cicd-select',
+                              value: draft.project,
+                              onChange: (e) => setDraft({ project: e.currentTarget.value }),
+                              'aria-label': '选择项目范围',
+                            },
+                              h('option', { value: '*' }, '全局 (*)'),
+                              projOpts.map((pItem) => h('option', { key: pItem.id, value: pItem.id }, pItem.name || pItem.id))),
+                            h('select', {
+                              className: 'cicd-select',
+                              value: draft.role,
+                              onChange: (e) => setDraft({ role: e.currentTarget.value }),
+                              'aria-label': '选择角色',
+                            },
+                              RBAC_ROLES.map((rDef) => h('option', { key: rDef.id, value: rDef.id }, rDef.id))),
+                            h('button', {
+                              className: 'cicd-button cicd-button-sm',
+                              type: 'button',
+                              disabled: busy,
+                              onClick: () => void onSetMemberRole(memberObj.id, draft.project, draft.role),
+                            }, '保存角色'))
+                          : null))
+                  })))))
+          : null,
         // v3 API 令牌（/tokens）
         h('div', { className: 'cicd-card' },
           h('div', { className: 'cicd-card-head' },
@@ -2725,9 +3261,16 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    /** P1：构建主机管理视图（列出 + 二次确认吊销）。 */
+    /** P1：构建主机管理视图（列出 + 添加构建主机接入向导 + 二次确认吊销）。 */
     function RunnersView({ state, onRefresh, onRevoke, busy }) {
       const [armedRunner, setArmedRunner] = useState('')
+      const [wizardPref, setWizardPref] = useState(null)
+      const [runnerProto, setRunnerProto] = useState('v2')
+      const [serverUrl, setServerUrl] = useState(() => (typeof window !== 'undefined' && window.location && window.location.origin ? window.location.origin : 'http://127.0.0.1:17173'))
+      const [newRunnerName, setNewRunnerName] = useState('build-01')
+      const [newRunnerLabels, setNewRunnerLabels] = useState('linux,fast')
+      const [newRunnerCap, setNewRunnerCap] = useState('2')
+      const [copiedCmd, setCopiedCmd] = useState(false)
       const armedTimer = useRef(null)
       useEffect(() => () => { if (armedTimer.current) clearTimeout(armedTimer.current) }, [])
       const disarm = useCallback(() => {
@@ -2746,28 +3289,89 @@ window.__ModuleLoader__.load({
         if (typeof onRevoke === 'function') onRevoke(runnerId)
       }
       const items = Array.isArray(state.items) ? state.items : []
+      const runnerInfo = state && state.runnerInfo ? state.runnerInfo : null
+      const joinTokenReady = Boolean(runnerInfo && runnerInfo.joinTokenConfigured)
+      const showWizard = wizardPref !== null ? wizardPref : (state.status === 'ready' && items.length === 0)
+      const cleanOrigin = escapeShellDouble((serverUrl || 'http://127.0.0.1:17173').trim().replace(/\/+$/, ''))
+      const cleanName = escapeShellDouble((newRunnerName || 'build-01').trim())
+      const cleanLabels = escapeShellDouble((newRunnerLabels || 'linux').trim())
+      const cleanCap = String(Math.max(1, Math.min(32, Number(newRunnerCap) || 2)))
+      const cmdText = runnerProto === 'v2'
+        ? 'dsh-cicd-runner \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "$DSH_RUNNER_JOIN_TOKEN" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
+        : 'node packages/dsh-cicd/bin/runner.mjs \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "$DSH_RUNNER_JOIN_TOKEN" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
+      const copySetupCmd = () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmdText).then(() => {
+              setCopiedCmd(true)
+              setTimeout(() => setCopiedCmd(false), 1800)
+            }, () => {})
+          }
+        } catch (error) { /* ignore */ }
+      }
       return h('div', { className: 'cicd-runners' },
         h('div', { className: 'cicd-runners-head' },
           h('span', { className: 'cicd-col-title' }, '构建主机 · ' + items.length + ' 台'),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
+          h('span', { className: 'cicd-environments-foot' },
+            !state.unsupported
+              ? h('button', {
+                className: 'cicd-button' + (showWizard ? '' : ' cicd-button-primary'),
+                type: 'button',
+                onClick: () => setWizardPref(!showWizard),
+              }, showWizard ? '收起接入向导' : '+ 添加构建主机')
+              : null,
+            h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新'))),
+        showWizard && !state.unsupported
+          ? h('div', { className: 'cicd-runner-wizard' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '接入新构建主机（在构建机执行下方命令即可自动注册上线）'),
+              h('span', { className: 'cicd-status ' + (joinTokenReady ? 'is-success' : 'is-running') },
+                joinTokenReady ? '已配置 Join Token' : '未配置 Join Token')),
+            h('div', { className: 'cicd-form-radio-group' },
+              h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v2', onClick: () => setRunnerProto('v2') }, 'Rust Runner v2（云端推荐 · 仅需出站 HTTPS）'),
+              h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v1', onClick: () => setRunnerProto('v1') }, 'Node Runner v1（免编译）')),
+            h('div', { className: 'cicd-wizard-grid' },
+              h('div', { className: 'cicd-form-field' },
+                h('span', { className: 'cicd-form-label' }, '控制面地址'),
+                h('input', { className: 'cicd-form-input', value: serverUrl, onChange: (e) => setServerUrl(e.currentTarget.value), placeholder: 'https://ci.example.com' })),
+              h('div', { className: 'cicd-form-field' },
+                h('span', { className: 'cicd-form-label' }, '主机 ID'),
+                h('input', { className: 'cicd-form-input', value: newRunnerName, onChange: (e) => setNewRunnerName(e.currentTarget.value), placeholder: 'build-01' })),
+              h('div', { className: 'cicd-form-field' },
+                h('span', { className: 'cicd-form-label' }, '标签（逗号分隔，供 pipe.yml 的 runsOn 匹配）'),
+                h('input', { className: 'cicd-form-input', value: newRunnerLabels, onChange: (e) => setNewRunnerLabels(e.currentTarget.value), placeholder: 'linux,fast,gpu' })),
+              h('div', { className: 'cicd-form-field' },
+                h('span', { className: 'cicd-form-label' }, '并发任务数'),
+                h('input', { className: 'cicd-form-input', type: 'number', min: 1, max: 32, value: newRunnerCap, onChange: (e) => setNewRunnerCap(e.currentTarget.value) }))),
+            h('div', { className: 'cicd-cmd-box' },
+              h('div', { className: 'cicd-card-head' },
+                h('span', { className: 'cicd-form-label' }, runnerProto === 'v2' ? '在构建主机运行（支持 Linux / macOS / Windows）' : '在装有 Node.js 的构建主机运行'),
+                h('button', {
+                  className: 'cicd-button cicd-button-sm' + (copiedCmd ? ' cicd-route-copy is-copied' : ''),
+                  type: 'button',
+                  onClick: copySetupCmd,
+                }, copiedCmd ? '已复制 ✓' : '复制命令')),
+              h('pre', { className: 'cicd-cmd-pre' }, cmdText)),
+            !joinTokenReady
+              ? h('p', { className: 'cicd-form-hint' }, '提示：宿主尚未设置 runners.joinToken（可在 cordis.patch.yml 的 @local/dsh-cicd 配置中设置 runners.joinToken 后重启生效；Runner 注册后会自动持久化独立令牌）。')
+              : h('p', { className: 'cicd-form-hint' }, '注册成功后点击右上角「刷新」，构建主机将显示在下方列表中，并可在顶部工具条或 pipe.yml 的 runsOn 里选用。'))
+          : null,
         state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取构建主机…', rows: 3 }) : null,
         state.error ? h(ErrorState, { title: '读取或操作构建主机失败', error: state.error, onRetry: onRefresh }) : null,
         state.unsupported
           ? h(EmptyState, { tone: 'unavailable', title: '构建主机管理不可用', text: '当前 Host 没有启用 /runners 路由。', hint: '仍可用 bin/runner.mjs 在目标机注册远端构建主机。' })
           : null,
-        state.status === 'ready' && items.length === 0
-          ? h(EmptyState, { text: '还没有注册远端构建主机。', hint: '在目标机运行 node bin/runner.mjs --host=<host> --token=<token> 后会自动出现在这里。' })
-          : null,
         (state.status === 'ready' || state.status === 'loading') && items.length > 0
           ? h('div', { className: 'cicd-table-wrap' },
             h('table', { className: 'cicd-table' },
               h('thead', null, h('tr', null,
-                h('th', null, '主机 ID'), h('th', null, '标签'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'), h('th', { className: 'cicd-release-act' }, '操作'))),
+                h('th', null, '主机 ID'), h('th', null, '协议'), h('th', null, '标签'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'), h('th', { className: 'cicd-release-act' }, '操作'))),
               h('tbody', null, items.map((item) => {
                 const revoked = item.status === 'revoked' || Boolean(item.revokedAt)
                 const armed = armedRunner === item.runnerId
                 return h('tr', { key: item.runnerId, className: item.status === 'offline' ? 'is-offline' : '' },
                   h('td', { className: 'cicd-mono' }, item.runnerId),
+                  h('td', null, h('span', { className: 'cicd-ws-tag' }, 'v' + (item.protocol || 1))),
                   h('td', null, (item.labels || []).join(', ') || '—'),
                   h('td', null, String(item.capacity || '—')),
                   h('td', null, h('span', { className: 'cicd-status ' + (revoked ? 'is-failed' : item.status === 'offline' ? 'is-canceled' : 'is-success') },
@@ -2825,7 +3429,7 @@ window.__ModuleLoader__.load({
         project ? null : h('p', { className: 'cicd-guide-hint' }, '还没有选中项目：先在上方选一个，或去「新建项目」挑一张模板卡。'))
     }
 
-    function EnvironmentsView({ state, locksState, project, onRefresh, onOpenReleases, onForceReleaseLock, onResetOrphanLocks, onPromote, notify, notifyArmed, onRequestNotify, onDisarmNotify, busy }) {
+    function EnvironmentsView({ state, locksState, project, onRefresh, onOpenReleases, onOpenRemote, onForceReleaseLock, onResetOrphanLocks, onPromote, notify, notifyArmed, onRequestNotify, onDisarmNotify, busy }) {
       const [armedLock, setArmedLock] = useState('')
       const [orphanArmed, setOrphanArmed] = useState(false)
       const [promoteEnv, setPromoteEnv] = useState('')
@@ -2913,6 +3517,9 @@ window.__ModuleLoader__.load({
                 notifyArmed && typeof onDisarmNotify === 'function'
                   ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: onDisarmNotify }, '取消')
                   : null)
+              : null,
+            typeof onOpenRemote === 'function'
+              ? h('button', { className: 'cicd-button', type: 'button', onClick: onOpenRemote, title: '前往「远程主机」维护目标服务器与分组标签' }, '管理远程主机 ↗')
               : null,
             h('button', { className: 'cicd-button', type: 'button', onClick: onOpenReleases }, '发布记录与回滚'),
             h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新'))),
@@ -3187,7 +3794,7 @@ window.__ModuleLoader__.load({
       const bootRoute = useRef(null)
       if (bootRoute.current === null) bootRoute.current = parseHash(routeHash)
 
-      const [projects, setProjects] = useState({ status: 'loading', items: [], error: null })
+      const [projects, setProjects] = useState({ status: 'loading', items: [], workspaces: [], error: null })
       const [projectId, setProjectId] = useState(bootRoute.current.project || '')
       const [targets, setTargets] = useState({ status: 'idle', items: [], error: null })
       const [targetName, setTargetName] = useState(bootRoute.current.target || '')
@@ -3239,7 +3846,7 @@ window.__ModuleLoader__.load({
       const [templates, setTemplates] = useState({ status: 'idle', items: [], dir: '', error: null })
       const [templateSave, setTemplateSave] = useState({ status: 'idle', id: '', error: null })
       /** v2-M2：构建主机（runner）下拉。 */
-      const [runners, setRunners] = useState({ status: 'idle', items: [], error: null })
+      const [runners, setRunners] = useState({ status: 'idle', items: [], runnerInfo: null, error: null })
       const [runnerId, setRunnerId] = useState('')
       /** P1：审批视图数据。 */
       const [approvals, setApprovals] = useState({ status: 'idle', items: [], error: null })
@@ -3254,7 +3861,9 @@ window.__ModuleLoader__.load({
       const [insightsDays, setInsightsDays] = useState(30)
       const [insights, setInsights] = useState({ status: 'idle', dora: null, metrics: null, cache: null, storage: null, error: null })
       const [authState, setAuthState] = useState({ status: 'idle', data: null, error: null })
+      const [v3Users, setV3Users] = useState({ status: 'idle', items: [], error: null })
       const [v3Tokens, setV3Tokens] = useState({ status: 'idle', items: [], minted: null, error: null })
+      const [remoteCatalog, setRemoteCatalog] = useState({ status: 'idle', hosts: [], envs: [], groups: [], tags: [] })
       /** v3.0-P6-6：首次引导（四步现在算，不存状态）。 */
       const [guide, setGuide] = useState({ status: 'idle', steps: [], doneCount: 0, total: 4, complete: false, currentStep: '', error: null })
       /** P1：Runner 管理视图数据（复用 runners 状态）。 */
@@ -3314,11 +3923,31 @@ window.__ModuleLoader__.load({
       }, [freshSignal])
 
       const loadProjects = useCallback(async () => {
-        setProjects((current) => (current.status === 'ready' ? { ...current, status: 'loading', error: null } : { status: 'loading', items: [], error: null }))
+        setProjects((current) => (current.status === 'ready' ? { ...current, status: 'loading', error: null } : { status: 'loading', items: [], workspaces: [], error: null }))
         try {
           const payload = await callApi('projects', {}, freshSignal('projects'))
           const items = Array.isArray(payload.projects) ? payload.projects : []
-          setProjects({ status: 'ready', items, error: null })
+          const hostWs = Array.isArray(payload.workspaces) ? payload.workspaces : []
+          const clientWs = collectClientWorkspaces()
+          const wsMap = new Map()
+          for (const wsObj of [...clientWs, ...hostWs]) {
+            if (!wsObj || !wsObj.path) continue
+            const norm = String(wsObj.path).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+            const prev = wsMap.get(norm)
+            if (!prev) {
+              wsMap.set(norm, { ...wsObj })
+            } else {
+              wsMap.set(norm, {
+                ...prev,
+                hasPipe: Boolean(prev.hasPipe || wsObj.hasPipe),
+                isGit: Boolean(prev.isGit || wsObj.isGit),
+                registered: Boolean(prev.registered || wsObj.registered),
+                source: prev.source === 'dsh-client' || prev.source === 'dsh' ? prev.source : wsObj.source,
+              })
+            }
+          }
+          const mergedWs = Array.from(wsMap.values())
+          setProjects({ status: 'ready', items, workspaces: mergedWs, error: null })
           setProjectId((current) => {
             if (current && items.some((project) => project.id === current)) return current
             // 记住上次选的项目；失效或没有记录时退到第一个有 pipe.yml 的项目。
@@ -3331,7 +3960,7 @@ window.__ModuleLoader__.load({
           void loadProjectMetas(items)
         } catch (error) {
           if (error && error.name === 'AbortError') return
-          setProjects({ status: 'error', items: [], error })
+          setProjects({ status: 'error', items: [], workspaces: [], error })
         }
       }, [freshSignal, loadProjectMetas])
 
@@ -3542,18 +4171,18 @@ window.__ModuleLoader__.load({
 
       /** v2-M2：构建主机（runner）列表。Host 没有 /runners 时按「未升级」处理，UI 仍可选本机。 */
       const loadRunners = useCallback(async () => {
-        setRunners((prev) => ({ status: 'loading', items: prev.items, error: null }))
+        setRunners((prev) => ({ status: 'loading', items: prev.items, runnerInfo: prev.runnerInfo || null, error: null }))
         try {
           const payload = await callApi('runners', {}, freshSignal('runners'))
           const items = Array.isArray(payload.runners) ? payload.runners : []
-          setRunners({ status: 'ready', items, error: null })
+          setRunners({ status: 'ready', items, runnerInfo: payload.runnerInfo || null, error: null })
         } catch (error) {
           if (error && error.name === 'AbortError') return
           if (error && (error.status === 404 || error.code === 'NOT_FOUND')) {
-            setRunners({ status: 'idle', items: [], error: null, unsupported: true })
+            setRunners({ status: 'idle', items: [], runnerInfo: null, error: null, unsupported: true })
             return
           }
-          setRunners({ status: 'error', items: [], error })
+          setRunners({ status: 'error', items: [], runnerInfo: null, error })
         }
       }, [freshSignal])
 
@@ -4049,6 +4678,108 @@ window.__ModuleLoader__.load({
         }
       }, [freshSignal])
 
+      const loadV3Users = useCallback(async () => {
+        setV3Users((prev) => ({ ...prev, status: 'loading', error: null }))
+        try {
+          const payload = await callApi('users', { action: 'list' }, freshSignal('v3-users'))
+          setV3Users({ status: 'ready', items: Array.isArray(payload.users) ? payload.users : [], error: null })
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setV3Users((prev) => ({ ...prev, status: 'error', error }))
+        }
+      }, [freshSignal])
+
+      const createV3Member = useCallback(async (memberSpec) => {
+        setBusy(true)
+        try {
+          await callApi('users', {
+            action: 'create',
+            email: memberSpec.email,
+            password: memberSpec.password,
+            displayName: memberSpec.displayName || memberSpec.email.split('@')[0],
+            project: memberSpec.project || '*',
+            role: memberSpec.role || 'operator',
+            confirm: 1,
+          }, freshSignal('v3-user-create'))
+          setAction({ status: 'done', message: '已添加成员 ' + memberSpec.email + '（' + (memberSpec.project || '*') + ' · ' + (memberSpec.role || 'operator') + '）。', error: null })
+          void loadV3Users()
+          return true
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setV3Users((prev) => ({ ...prev, error }))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadV3Users])
+
+      const setV3MemberRole = useCallback(async (uid, projScope, roleName) => {
+        if (!uid || !roleName) return
+        setBusy(true)
+        try {
+          await callApi('users', {
+            action: 'set-role',
+            id: uid,
+            project: projScope || '*',
+            role: roleName,
+            confirm: 1,
+          }, freshSignal('v3-user-role'))
+          setAction({ status: 'done', message: '已更新角色为 ' + (projScope || '*') + ' · ' + roleName + '。', error: null })
+          void loadV3Users()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setV3Users((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadV3Users])
+
+      const removeV3MemberRole = useCallback(async (uid, projScope) => {
+        if (!uid) return
+        setBusy(true)
+        try {
+          await callApi('users', {
+            action: 'remove-role',
+            id: uid,
+            project: projScope || '*',
+            confirm: 1,
+          }, freshSignal('v3-user-role-rm'))
+          setAction({ status: 'done', message: '已移除 ' + (projScope || '*') + ' 的项目角色。', error: null })
+          void loadV3Users()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setV3Users((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadV3Users])
+
+      const loadRemoteCatalog = useCallback(async () => {
+        try {
+          const [hostsResp, groupsResp] = await Promise.all([
+            fetch('/api/plugins/remote/hosts', { headers: { accept: 'application/json' }, signal: freshSignal('remote-hosts') }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch('/api/plugins/remote/groups', { headers: { accept: 'application/json' }, signal: freshSignal('remote-groups') }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          ])
+          if (!hostsResp && !groupsResp) {
+            setRemoteCatalog({ status: 'unavailable', hosts: [], envs: [], groups: [], tags: [] })
+            return
+          }
+          setRemoteCatalog({
+            status: 'ready',
+            hosts: hostsResp && Array.isArray(hostsResp.hosts) ? hostsResp.hosts.filter((hItem) => hItem && !hItem.disabled && (!hItem.protocol || hItem.protocol === 'ssh')) : [],
+            envs: groupsResp && Array.isArray(groupsResp.envs) ? groupsResp.envs : [],
+            groups: groupsResp && Array.isArray(groupsResp.groups) ? groupsResp.groups : [],
+            tags: groupsResp && Array.isArray(groupsResp.tags) ? groupsResp.tags : [],
+          })
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setRemoteCatalog({ status: 'unavailable', hosts: [], envs: [], groups: [], tags: [] })
+        }
+      }, [freshSignal])
+
+      const handleOpenRemote = useCallback(() => {
+        if (!openRemotePanel()) {
+          setAction({ status: 'error', message: '未找到「远程主机」面板：请在宿主启用 @local/dsh-remote 插件后重试。', error: null })
+        }
+      }, [])
+
       const loadV3Tokens = useCallback(async (uid) => {
         if (!uid) {
           setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
@@ -4070,13 +4801,20 @@ window.__ModuleLoader__.load({
           const payload = await callApi('auth', { action: 'me' }, freshSignal('auth-me'))
           setAuthState({ status: 'ready', data: payload, error: null })
           const uid = payload && payload.actor && !payload.bootstrap ? payload.actor.id : ''
-          if (uid) void loadV3Tokens(uid)
-          else setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
+          if (uid) {
+            void loadV3Tokens(uid)
+            void loadV3Users()
+          } else {
+            setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
+            setV3Users({ status: 'ready', items: [], error: null })
+          }
         } catch (error) {
           if (error && error.name === 'AbortError') return
           setAuthState({ status: 'ready', data: null, error: error && error.code === 'AUTH_REQUIRED' ? null : error })
+          setV3Users({ status: 'idle', items: [], error: null })
+          setV3Tokens({ status: 'idle', items: [], minted: null, error: null })
         }
-      }, [freshSignal, loadV3Tokens])
+      }, [freshSignal, loadV3Tokens, loadV3Users])
 
       const bootstrapFirstUser = useCallback(async (emailVal, passVal, nameVal) => {
         setBusy(true)
@@ -4115,6 +4853,7 @@ window.__ModuleLoader__.load({
           await callApi('auth', { action: 'logout' }, freshSignal('auth-logout'))
           setAction({ status: 'done', message: '已退出登录。', error: null })
           setV3Tokens({ status: 'idle', items: [], minted: null, error: null })
+          setV3Users({ status: 'idle', items: [], error: null })
           await loadAuth()
         } catch (error) {
           if (error && error.name !== 'AbortError') setAuthState((prev) => ({ ...prev, error }))
@@ -4485,7 +5224,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (view !== 'editor') return
         void loadEditor(projectId)
-      }, [view, projectId, loadEditor])
+        void loadRemoteCatalog()
+      }, [view, projectId, loadEditor, loadRemoteCatalog])
 
       useEffect(() => {
         if (view !== 'create') return
@@ -4837,6 +5577,8 @@ window.__ModuleLoader__.load({
           target: targetName || '',
           busy,
           hasTarget: Boolean(targetName),
+          remoteCatalog,
+          onOpenRemote: handleOpenRemote,
           onReload: () => void loadEditor(projectId),
           // 保留上一次预览内容，避免每敲一个字就闪白；500ms 防抖后平滑替换。
           onChange: (source) => { setEditor((prev) => ({ ...prev, source, dirty: true })); setEditorValidate(null); setEditorSave(null) },
@@ -4853,6 +5595,7 @@ window.__ModuleLoader__.load({
           onSubmit: (form) => void submitCreate(form),
           templates,
           templateSave,
+          workspaces: projects.workspaces || [],
           onReloadTemplates: () => void loadTemplates(),
           onSaveTemplate: (payload) => void saveAsTemplate(payload),
         })
@@ -4873,11 +5616,16 @@ window.__ModuleLoader__.load({
         ? h(RbacView, {
           state: rbac,
           authState,
+          v3Users,
           v3Tokens,
+          projectItems: projects.items || [],
           onRefresh: () => { void loadAuth(); void loadRbac() },
           onBootstrapUser: (em, pw, nm) => bootstrapFirstUser(em, pw, nm),
           onLogin: (em, pw) => loginAccount(em, pw),
           onLogout: () => void logoutAccount(),
+          onCreateMember: (spec) => createV3Member(spec),
+          onSetMemberRole: (uid, pScope, rName) => setV3MemberRole(uid, pScope, rName),
+          onRemoveMemberRole: (uid, pScope) => removeV3MemberRole(uid, pScope),
           onCreateToken: (tName, ttl) => createV3Token(tName, ttl),
           onRevokeToken: (tId) => void revokeV3Token(tId),
           onRevoke: (user) => void revokeRbacUser(user),
@@ -4915,6 +5663,7 @@ window.__ModuleLoader__.load({
           project: projectId,
           onRefresh: () => { void loadEnvironments(projectId); void loadLocks() },
           onOpenReleases: () => goView('releases'),
+          onOpenRemote: handleOpenRemote,
           onForceReleaseLock: (targetKey) => void forceReleaseLock(targetKey),
           onResetOrphanLocks: () => void resetOrphanLocks(),
           onPromote: (toEnv, fromEnv, digestVal) => void promoteToEnv(toEnv, fromEnv, digestVal),
@@ -4957,6 +5706,7 @@ window.__ModuleLoader__.load({
             targets: { ...targets, retry: () => void loadTargets(projectId) },
             targetName,
             onSelectTarget,
+            onOpenRemote: handleOpenRemote,
           }),
           h(RunsDetailColumn, {
             runs: { ...runs, retry: () => void loadRuns(projectId, false) },
@@ -5227,6 +5977,8 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
+        dshHostClientCtx = ctx
+        ctx.effect(() => () => { if (dshHostClientCtx === ctx) dshHostClientCtx = null }, 'dsh-cicd: client ctx ref')
         ctx.effect(() => installStyles(), 'dsh-cicd: page styles')
 
         // 不再注册 conversation.view（与 dsh-aihot / SPEC.md §4 一致）：会话内 View 与宿主 composer

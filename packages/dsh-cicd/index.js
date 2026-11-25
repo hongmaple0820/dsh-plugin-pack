@@ -2496,12 +2496,17 @@ function createRuntime(ctx, config) {
       return { ok: true, sessionId: id }
     },
     users({ action = 'list', id = '', email = '', password = '', displayName = '', role = '', project = '', userId = '' } = {}) {
-      if (action === 'create') return { ok: true, user: auth.createUser({ email, password, displayName, role }) }
+      const projectId = project || '*'
+      if (action === 'create') return { ok: true, user: auth.createUser({ email, password, displayName, role: role || 'viewer', projectId }) }
       if (action === 'set-password') return { ok: true, user: auth.setPassword({ userId: userId || id, password }) }
-      if (action === 'set-role') return { ok: true, membership: auth.setRole({ userId: userId || id, project, role }) }
-      if (action === 'remove-role') return { ok: true, membership: auth.removeRole({ userId: userId || id, project }) }
-      if (action === 'get') return { ok: true, user: auth.user(userId || id) }
-      return { ok: true, users: auth.listUsers(), roles: ROLES }
+      if (action === 'set-role') return { ok: true, membership: auth.setRole({ userId: userId || id, projectId, role }) }
+      if (action === 'remove-role') return { ok: true, removed: auth.removeRole({ userId: userId || id, projectId }) }
+      if (action === 'get') {
+        const u = auth.user(userId || id)
+        return { ok: true, user: u ? { ...u, memberships: auth.membershipsOf(u.id) } : null }
+      }
+      const list = auth.listUsers().map((u) => ({ ...u, memberships: auth.membershipsOf(u.id) }))
+      return { ok: true, users: list, roles: ROLES }
     },
     tokens({ action = 'list', userId = '', name = '', ttlSec = 0, id = '' } = {}) {
       if (action === 'create') return { ok: true, token: auth.createToken({ userId, name, ttlSec }) }
@@ -2652,6 +2657,68 @@ function createRuntime(ctx, config) {
         }
       }
       throw Object.assign(new Error(`未知 action “${action}”（支持 list / resolve / install / lock / gc / remove）`), { code: 'COMMAND_INVALID' })
+    },
+    /** 扫描宿主工作区与本地相邻项目目录，供「新建项目」直接点选（只读、有界 <=32 条）。 */
+    discoverWorkspaces() {
+      const seen = new Set()
+      const registeredPaths = new Set(options.projects.filter((p) => p && p.path).map((p) => resolve(String(p.path)).toLowerCase()))
+      const out = []
+      const MARKERS = ['pipe.yml', '.git', 'package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod', 'pom.xml', 'composer.json', 'Dockerfile']
+      const pushDir = (dirPath, source) => {
+        if (!dirPath || out.length >= 32) return
+        let abs
+        try { abs = resolve(String(dirPath)) } catch { return }
+        const key = abs.toLowerCase()
+        if (seen.has(key)) return
+        try {
+          if (!existsSync(abs) || !statSync(abs).isDirectory()) return
+        } catch { return }
+        seen.add(key)
+        const hasPipe = existsSync(join(abs, 'pipe.yml'))
+        const isGit = existsSync(join(abs, '.git'))
+        out.push({
+          name: basename(abs) || abs,
+          path: abs,
+          hasPipe,
+          isGit,
+          registered: registeredPaths.has(key),
+          source,
+        })
+      }
+      const scanChildren = (parentDir, source) => {
+        if (!parentDir || out.length >= 32) return
+        let entries = []
+        try { entries = readdirSync(parentDir, { withFileTypes: true }) } catch { return }
+        for (const entry of entries) {
+          if (out.length >= 32) break
+          if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue
+          const child = join(parentDir, entry.name)
+          if (MARKERS.some((m) => existsSync(join(child, m)))) pushDir(child, source)
+        }
+      }
+      // 1) 宿主侧可选暴露的 sessions / workspace 服务
+      try {
+        const wsSvc = ctx?.get?.('workspace') || ctx?.get?.('uiWorkspace')
+        const snap = wsSvc?.getSnapshot?.() || wsSvc?.list?.()
+        const wsList = Array.isArray(snap) ? snap : (Array.isArray(snap?.workspaces) ? snap.workspaces : [])
+        for (const item of wsList) pushDir(typeof item === 'string' ? item : (item?.path || item?.cwd || item?.root), 'dsh')
+      } catch { /* optional host service */ }
+      try {
+        const sesSvc = ctx?.get?.('sessions')
+        const snap = sesSvc?.list?.getSnapshot?.()
+        const byId = snap?.byId && typeof snap.byId === 'object' ? Object.values(snap.byId) : []
+        for (const s of byId) pushDir(s?.cwd || s?.workspace || s?.workingDirectory || s?.projectPath, 'dsh')
+      } catch { /* optional host service */ }
+      // 2) 当前工作目录及其一级项目子目录
+      const cwdPath = process.cwd()
+      pushDir(cwdPath, 'cwd')
+      scanChildren(cwdPath, 'cwd-child')
+      // 3) 已登记项目的父目录下相邻项目
+      for (const proj of options.projects) {
+        if (!proj?.path) continue
+        try { scanChildren(dirname(resolve(proj.path)), 'sibling') } catch { /* ignore */ }
+      }
+      return out
     },
     listProjects() {
       return {
@@ -4015,7 +4082,7 @@ function createRuntime(ctx, config) {
       }
       return { ok: true, targetNames, environments: targetNames, requiredConfig }
     },
-    async createProject({ kind = 'static', name = '', path = '', repoUrl = '', branch = '', template = '' } = {}) {
+    async createProject({ kind = 'static', name = '', path = '', repoUrl = '', branch = '', template = '', adopt = false } = {}) {
       let dir
       if (repoUrl) {
         // 从 git 新建：clone 到 workDir/<name>（名字冲突则加 -2 后缀），再按分支确定默认分支名。
@@ -4034,16 +4101,32 @@ function createRuntime(ctx, config) {
         dir = path.trim()
       }
       const pipePath = join(dir, 'pipe.yml')
-      if (existsSync(pipePath)) throw Object.assign(new Error(`目录里已有 pipe.yml：${pipePath}`), { code: 'PROJECT_CREATE_FAILED' })
+      const pipeAlreadyExists = existsSync(pipePath)
+      if (pipeAlreadyExists && !adopt) {
+        throw Object.assign(new Error(`目录里已有 pipe.yml：${pipePath}`), { code: 'PROJECT_CREATE_FAILED' })
+      }
+      if (pipeAlreadyExists && adopt) {
+        const normDir = resolve(dir).toLowerCase()
+        if (options.projects.some((p) => p && p.path && resolve(String(p.path)).toLowerCase() === normDir)) {
+          throw Object.assign(new Error(`该目录已在流水线项目中登记：${dir}`), { code: 'PROJECT_CREATE_FAILED' })
+        }
+      }
       mkdirSync(dir, { recursive: true })
       const id = uniqueProjectId(options.projects, name || basename(dir))
-      // 模板中心（P6-2）：模板给了文本就用模板自己的文本（模板仓库里存的就是一份完整 pipe.yml），
-      // 否则按 kind 现渲染一份 —— 两条路都只产出能被 parsePipe 读进去的起点。
-      const chosen = template ? findTemplate(options, template) : null
-      const pipeSource = chosen && chosen.source
-        ? chosen.source
-        : scaffoldPipe({ name: name || basename(dir), kind: chosen?.kind || kind, hosts: ['host1'], path: `/srv/${name || basename(dir)}`, template: chosen })
-      writeFileSync(pipePath, pipeSource, 'utf8')
+      let pipeSource
+      if (pipeAlreadyExists && adopt) {
+        pipeSource = readFileSync(pipePath, 'utf8')
+        // 校验已有 pipe.yml 合法性，防止把损坏配置登记进项目列表。
+        parsePipe(pipeSource)
+      } else {
+        // 模板中心（P6-2）：模板给了文本就用模板自己的文本（模板仓库里存的就是一份完整 pipe.yml），
+        // 否则按 kind 现渲染一份 —— 两条路都只产出能被 parsePipe 读进去的起点。
+        const chosen = template ? findTemplate(options, template) : null
+        pipeSource = chosen && chosen.source
+          ? chosen.source
+          : scaffoldPipe({ name: name || basename(dir), kind: chosen?.kind || kind, hosts: ['host1'], path: `/srv/${name || basename(dir)}`, template: chosen })
+        writeFileSync(pipePath, pipeSource, 'utf8')
+      }
       const meta = readGitMeta(dir)
       const defaultBranch = branch || meta.branch || ''
       const project = {
@@ -4077,6 +4160,7 @@ function createRuntime(ctx, config) {
         branch: meta.branch,
         commit: meta.commit,
         pipeSource,
+        adopted: Boolean(pipeAlreadyExists && adopt),
         // 起点是模板给的，受保护环境还没名单：把「必须补哪一行」随建随带出来，
         // 而不是等人第一次部署撞在 ENV_GUARD_NO_ALLOWLIST 上。
         requiredConfig: runtime.deploymentReadiness(project).requiredConfig || [],
@@ -6272,7 +6356,7 @@ async function projectsResource(request, runtime) {
   // v3.0-P0：读也要身份——「谁能看到所有项目」本身就是权限信息。
   const guard = authorizeRead(request, params, { runtime, resource: { type: 'project', id: '' } })
   if (guard) return guard
-  return json({ ok: true, ...runtime.listProjects() })
+  return json({ ok: true, ...runtime.listProjects(), workspaces: runtime.discoverWorkspaces() })
 }
 
 async function projectMetaResource(request, runtime) {
@@ -6338,7 +6422,7 @@ async function templateSaveResource(request, runtime) {
 }
 async function projectCreateResource(request, runtime) {
   const params = queryOf(request)
-  const bad = unsupportedParams(params, new Set(['kind', 'name', 'path', 'repoUrl', 'branch', 'confirm', 'template']))
+  const bad = unsupportedParams(params, new Set(['sourceType', 'kind', 'name', 'path', 'repoUrl', 'branch', 'confirm', 'template', 'adopt']))
   if (bad) return json({ ok: false, error: bad }, 400)
   const guard = authorize(request, params, { runtime, action: ACTIONS.MANAGE_PROJECT, resource: { type: 'project', id: params.get('name') || '' } })
   if (guard) return guard
@@ -6350,6 +6434,7 @@ async function projectCreateResource(request, runtime) {
       repoUrl: params.get('repoUrl') || '',
       branch: params.get('branch') || '',
       template: params.get('template') || '',
+      adopt: params.get('adopt') === '1' || params.get('adopt') === 'true',
     })
     return json({ ok: true, ...data })
   } catch (error) { return errorJson(error) }
@@ -6977,7 +7062,13 @@ async function runnersResource(request, runtime) {
   if (action) return json({ ok: false, error: `未知 action "${action}"（支持 revoke）` }, 400)
   const guard = authorizeRead(request, params, { runtime, resource: { type: 'runner', id: '' } })
   if (guard) return guard
-  try { return json({ ok: true, runners: runtime.runners() }) } catch (error) { return errorJson(error) }
+  try {
+    return json({
+      ok: true,
+      runners: runtime.runners(),
+      runnerInfo: runtime.runnerV2Info ? runtime.runnerV2Info() : null,
+    })
+  } catch (error) { return errorJson(error) }
 }
 
 // V2-M4：审批路由——/approve 通过/拒绝审批，/approvals 列出待审批/已审批记录。

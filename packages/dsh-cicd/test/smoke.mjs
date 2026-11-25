@@ -7445,6 +7445,165 @@ checkAsync('GET /promotions?action=promote：DSH GET-only 宿主也能完成晋�
   assert.equal(noSourceBody.code, 'PROMOTION_SOURCE_REQUIRED')
 })
 
+checkAsync('GET /projects 返回工作区发现列表 workspaces 且结构完整', async () => {
+  const projRoute = ctx.routes.find((r) => r.path === '/api/plugins/cicd/projects')
+  assert.ok(projRoute, '应注册 /projects 路由')
+  const resp = await projRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/projects', {
+    method: 'GET',
+    headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+  }))
+  assert.equal(resp.status, 200)
+  const body = await resp.json()
+  assert.equal(body.ok, true)
+  assert.ok(Array.isArray(body.workspaces), 'GET /projects 应包含 workspaces 数组')
+  for (const ws of body.workspaces) {
+    assert.equal(typeof ws.name, 'string')
+    assert.equal(typeof ws.path, 'string')
+    assert.equal(typeof ws.hasPipe, 'boolean')
+    assert.equal(typeof ws.isGit, 'boolean')
+    assert.equal(typeof ws.registered, 'boolean')
+  }
+})
+
+checkAsync('GET /runners 返回 runnerInfo 且不泄露明文 joinToken', async () => {
+  const rRoute = ctx.routes.find((r) => r.path === '/api/plugins/cicd/runners')
+  assert.ok(rRoute, '应注册 /runners 路由')
+  const resp = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners', {
+    method: 'GET',
+    headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+  }))
+  assert.equal(resp.status, 200)
+  const body = await resp.json()
+  assert.equal(body.ok, true)
+  assert.ok(body.runnerInfo && typeof body.runnerInfo === 'object', '应返回 runnerInfo')
+  assert.equal(typeof body.runnerInfo.joinTokenConfigured, 'boolean')
+  assert.equal('joinToken' in body.runnerInfo, false, '绝不能把原始 joinToken 明文返回给前端')
+
+  // 配置了真实 joinToken 时，joinTokenConfigured=true 且响应体不包含明文 secret
+  const secretVal = 'super-secret-runner-join-9981'
+  const isoDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-runner-info-'))
+  const isoCtx = fakeContext()
+  const isoRt = internals.createRuntime(isoCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false }, runners: { joinToken: secretVal } })
+  try {
+    internals.registerHttpRoutes(isoCtx, isoRt)
+    const isoRoute = isoCtx.routes.find((r) => r.path === '/api/plugins/cicd/runners')
+    const isoResp = await isoRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners', {
+      method: 'GET',
+      headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(isoResp.status, 200)
+    const rawText = await isoResp.text()
+    assert.equal(rawText.includes(secretVal), false, '响应文本绝不能泄露 joinToken 明文')
+    const parsed = JSON.parse(rawText)
+    assert.equal(parsed.runnerInfo.joinTokenConfigured, true)
+  } finally {
+    isoRt.dispose()
+    rmSync(isoDir, { recursive: true, force: true })
+  }
+})
+
+checkAsync('GET /project-create 兼容 sourceType=local 并支持 adopt=1 无损接入已有 pipe.yml 工作区', async () => {
+  const isoDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-proj-create-'))
+  const isoCtx = fakeContext()
+  const isoRt = internals.createRuntime(isoCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false } })
+  try {
+    internals.registerHttpRoutes(isoCtx, isoRt)
+    const cRoute = isoCtx.routes.find((r) => r.path === '/api/plugins/cicd/project-create')
+    assert.ok(cRoute, '应注册 /project-create 路由')
+    // 1) 新目录带 sourceType=local 不报 400
+    const freshDir = join(isoDir, 'smoke-ws-proj')
+    const resp = await cRoute.resource(new Request(
+      `http://127.0.0.1/api/plugins/cicd/project-create?sourceType=local&name=smoke-ws-proj&path=${encodeURIComponent(freshDir)}&kind=static&confirm=1`,
+      { method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' } },
+    ))
+    assert.equal(resp.status, 200, '传入 sourceType=local 时应成功创建而非 400')
+    const body = await resp.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.id, 'smoke-ws-proj')
+
+    // 2) 已有 pipe.yml 的未登记工作区，带 adopt=1 应保留原文件直接登记
+    const existingDir = join(isoDir, 'existing-ws')
+    mkdirSync(existingDir, { recursive: true })
+    const customPipe = 'version: 1\nname: existing-ws\nstages:\n  - id: build\n    steps:\n      - name: hello\n        run: echo kept\n'
+    writeFileSync(join(existingDir, 'pipe.yml'), customPipe, 'utf8')
+    const adoptResp = await cRoute.resource(new Request(
+      `http://127.0.0.1/api/plugins/cicd/project-create?name=existing-ws&path=${encodeURIComponent(existingDir)}&adopt=1&confirm=1`,
+      { method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' } },
+    ))
+    assert.equal(adoptResp.status, 200, 'adopt=1 应无损接入已有 pipe.yml 的工作区')
+    const adoptBody = await adoptResp.json()
+    assert.equal(adoptBody.adopted, true)
+    assert.equal(readFileSync(join(existingDir, 'pipe.yml'), 'utf8'), customPipe, 'adopt=1 不得覆盖原有 pipe.yml')
+  } finally {
+    isoRt.dispose()
+    rmSync(isoDir, { recursive: true, force: true })
+  }
+})
+
+checkAsync('v3 RBAC /users：按项目作用域授予/变更/移除角色，且 list 返回 memberships', async () => {
+  const rbacWorkDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-rbac-scope-'))
+  const rbacCtx = fakeContext()
+  const rbacRt = internals.createRuntime(rbacCtx, {
+    workDir: rbacWorkDir,
+    projects: [],
+    scheduler: { enabled: false },
+  })
+  try {
+    internals.registerHttpRoutes(rbacCtx, rbacRt)
+    const uRoute = rbacCtx.routes.find((r) => r.path === '/api/plugins/cicd/users')
+    const aRoute = rbacCtx.routes.find((r) => r.path === '/api/plugins/cicd/auth')
+    assert.ok(uRoute && aRoute, '应注册 /users 与 /auth 路由')
+    let cookieHeader = ''
+    const callRoute = async (route, pathName, qs) => {
+      const hdrs = { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' }
+      if (cookieHeader) hdrs.cookie = cookieHeader
+      const resp = await route.resource(new Request(`http://127.0.0.1/api/plugins/cicd/${pathName}?${qs}`, {
+        method: 'GET',
+        headers: hdrs,
+      }))
+      const setCookie = resp.headers.get('set-cookie')
+      if (setCookie) cookieHeader = setCookie.split(';')[0]
+      return { status: resp.status, body: await resp.json() }
+    }
+    // 1) 引导模式创建首个 owner 并登录拿 session cookie
+    const ownerRes = await callRoute(uRoute, 'users', 'action=create&email=owner@local.test&password=OwnerPass123&displayName=Owner&role=owner&confirm=1')
+    assert.equal(ownerRes.status, 200)
+    const loginRes = await callRoute(aRoute, 'auth', 'action=login&email=owner@local.test&password=OwnerPass123')
+    assert.equal(loginRes.status, 200)
+    assert.ok(cookieHeader, '登录后应下发 session cookie')
+
+    // 2) 创建成员并赋予特定项目角色 demo · operator
+    const created = await callRoute(uRoute, 'users', 'action=create&email=rbac-scope-test@local.test&password=StrongPass123&displayName=ScopeTester&project=demo&role=operator&confirm=1')
+    assert.equal(created.status, 200)
+    const uid = created.body.user.id
+    assert.ok(uid)
+
+    // 3) list 应带出 memberships 且作用域精确是 demo（不是被吞成 *）
+    const listed1 = await callRoute(uRoute, 'users', 'action=list')
+    assert.equal(listed1.status, 200)
+    const found1 = listed1.body.users.find((u) => u.id === uid)
+    assert.ok(found1 && Array.isArray(found1.memberships), 'list 应为每个用户附带 memberships')
+    assert.ok(found1.memberships.some((m) => m.projectId === 'demo' && m.role === 'operator'), '新建成员应具有 demo · operator')
+
+    // 4) set-role 升级 demo 为 admin
+    const updated = await callRoute(uRoute, 'users', `action=set-role&id=${encodeURIComponent(uid)}&project=demo&role=admin&confirm=1`)
+    assert.equal(updated.status, 200)
+    const listed2 = await callRoute(uRoute, 'users', 'action=list')
+    const found2 = listed2.body.users.find((u) => u.id === uid)
+    assert.ok(found2.memberships.some((m) => m.projectId === 'demo' && m.role === 'admin'), 'set-role 应精确更新 demo 角色为 admin')
+
+    // 5) remove-role 精确移除 demo 角色
+    const removed = await callRoute(uRoute, 'users', `action=remove-role&id=${encodeURIComponent(uid)}&project=demo&confirm=1`)
+    assert.equal(removed.status, 200)
+    const listed3 = await callRoute(uRoute, 'users', 'action=list')
+    const found3 = listed3.body.users.find((u) => u.id === uid)
+    assert.equal(found3.memberships.some((m) => m.projectId === 'demo'), false, 'remove-role 应移除 demo 项目角色')
+  } finally {
+    rbacRt.dispose()
+    rmSync(rbacWorkDir, { recursive: true, force: true })
+  }
+})
+
 let passed = 0
 for (const item of checks) {
   try {
