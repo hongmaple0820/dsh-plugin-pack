@@ -7377,7 +7377,8 @@ async function promotionsResource(request, runtime) {
   const toEnv = body.toEnv || body.env || params.get('toEnv') || params.get('env') || ''
   const targetName = body.target || params.get('target') || ''
   const hosting = runtime.projectOfTarget ? runtime.projectOfTarget(targetName, project) : ''
-  if (method === 'GET' || method === 'HEAD') {
+  const isPromoteGet = method === 'GET' && params.get('action') === 'promote'
+  if ((method === 'GET' || method === 'HEAD') && !isPromoteGet) {
     const guard = authorizeRead(request, params, {
       runtime, action: ACTIONS.READ,
       resource: { type: 'environment', id: project, projectId: project },
@@ -7387,7 +7388,7 @@ async function promotionsResource(request, runtime) {
       return json(await runtime.promotions({ project, env: toEnv, limit: params.get('limit') || body.limit, action: params.get('view') || body.view || '' }))
     } catch (error) { return errorJson(error) }
   }
-  if (method !== 'POST') return json({ ok: false, error: '只接受 GET / POST', code: 'METHOD_NOT_ALLOWED' }, 405)
+  if (method !== 'POST' && !isPromoteGet) return json({ ok: false, error: '只接受 GET / POST', code: 'METHOD_NOT_ALLOWED' }, 405)
   const guard = authorize(request, params, {
     runtime,
     action: ACTIONS.MANAGE_ENV,

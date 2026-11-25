@@ -7402,6 +7402,49 @@ checkAsync('P9-S12：M5 协议握手——v2 协商、v1 落 protocol=1、走错
   }
 })
 
+check('client.js：设计令牌统一、文案无倒装、支持减少动态效果与完整视图映射', () => {
+  const raw = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const source = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  // 不允许回归到宿主不存在的旧 token 名
+  for (const badToken of ['--dsw-alias-text-primary', '--dsw-alias-text-secondary', '--dsw-alias-bg-surface', '--dsw-alias-border-default']) {
+    assert.equal(source.includes(badToken), false, '不应使用宿主不存在的 token: ' + badToken)
+  }
+  // 不允许出现倒装省略号文案（如「刷新…中」）
+  assert.equal(/…中/.test(source), false, '中文加载文案不应倒装为「…中」')
+  // 必须尊重系统减少动态效果偏好
+  assert.match(source, /prefers-reduced-motion\s*:\s*reduce/)
+  // AuditView 必须解构 onLimit 且 /audit 筛选使用 name 而非 action
+  assert.match(source, /function\s+AuditView\s*\(\{[^}]*\bonLimit\b/)
+  assert.match(source, /callApi\('audit',\s*\{[\s\S]*?name:\s*auditFiltersRef\.current\.action/)
+  // EditorView insertStage 必须追加合法 sequence（- id:）
+  assert.match(source, /\\n\s+-\s+id:\s*' \+ name/)
+})
+
+checkAsync('GET /promotions?action=promote：DSH GET-only 宿主也能完成晋级写操作且遵守确认护栏', async () => {
+  const pRoute = ctx.routes.find((r) => r.path === '/api/plugins/cicd/promotions')
+  assert.ok(pRoute, '应注册 /promotions 路由')
+  // 缺 x-dsh-cicd 自定义头 → 403
+  const noHeader = await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/promotions?action=promote&project=demo&toEnv=prod&confirm=1', {
+    method: 'GET',
+    headers: { origin: 'http://127.0.0.1' },
+  }))
+  assert.equal(noHeader.status, 403)
+  // 缺 confirm=1 → 400
+  const noConfirm = await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/promotions?action=promote&project=demo&toEnv=prod', {
+    method: 'GET',
+    headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+  }))
+  assert.equal(noConfirm.status, 400)
+  // 带 confirm=1 但缺源 digest/releaseId → 400 PROMOTION_SOURCE_REQUIRED（证明已进入写路径而非被 GET 拦截成列表）
+  const noSource = await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/promotions?action=promote&project=demo&toEnv=prod&confirm=1', {
+    method: 'GET',
+    headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+  }))
+  assert.equal(noSource.status, 400)
+  const noSourceBody = await noSource.json()
+  assert.equal(noSourceBody.code, 'PROMOTION_SOURCE_REQUIRED')
+})
+
 let passed = 0
 for (const item of checks) {
   try {

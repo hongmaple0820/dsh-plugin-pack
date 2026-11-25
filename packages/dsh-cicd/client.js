@@ -43,81 +43,114 @@ window.__ModuleLoader__.load({
     const AUDIT_DEFAULT_LIMIT = 50
 
     const CSS = `
-.cicd-palette-mask{position:fixed;inset:0;z-index:60;background:var(--dsw-alias-bg-mask, rgba(0,0,0,.28));display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
-.cicd-palette{box-sizing:border-box;width:min(560px,92vw);max-height:62vh;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);box-shadow:0 12px 40px rgba(0,0,0,.24);overflow:hidden}
-.cicd-palette-input{box-sizing:border-box;width:100%;height:38px;padding:0 12px;border:0;border-bottom:.5px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;outline:none}
+.cicd-page{
+  --cicd-ease-out:cubic-bezier(0.22,1,0.36,1);
+  --cicd-ease-io:cubic-bezier(0.42,0,0.58,1);
+  --cicd-ease-spring:cubic-bezier(0.34,1.36,0.64,1);
+  --cicd-dur-instant:90ms;
+  --cicd-dur-fast:150ms;
+  --cicd-dur-base:220ms;
+  --cicd-dur-slow:360ms;
+  display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px
+}
+@keyframes cicd-pulse{0%,100%{opacity:.48}50%{opacity:.92}}
+@keyframes cicd-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cicd-reveal{from{opacity:0;transform:translateY(-6px) scaleY(.96)}to{opacity:1;transform:translateY(0) scaleY(1)}}
+@keyframes cicd-slide-in{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:translateX(0)}}
+@keyframes cicd-mask-in{from{opacity:0}to{opacity:1}}
+@keyframes cicd-palette-in{from{opacity:0;transform:scale(.96) translateY(-8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes cicd-breathe{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes cicd-badge-pop{from{transform:scale(.92)}to{transform:scale(1)}}
+@keyframes cicd-bar-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes cicd-bar-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+.cicd-num{font-variant-numeric:tabular-nums}
+.cicd-view-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;animation:cicd-enter var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-palette-mask{position:fixed;inset:0;z-index:60;background:var(--dsw-alias-bg-mask, rgba(0,0,0,.28));backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;animation:cicd-mask-in var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-palette{box-sizing:border-box;width:min(560px,92vw);max-height:62vh;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 10px);background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 48px rgba(0,0,0,.24);overflow:hidden;animation:cicd-palette-in var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-palette-input{box-sizing:border-box;width:100%;height:40px;padding:0 14px;border:0;border-bottom:.5px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;outline:none}
 .cicd-palette-list{margin:0;padding:4px 0;list-style:none;overflow:auto}
-.cicd-palette-item{display:flex;align-items:baseline;gap:8px;padding:6px 12px;cursor:pointer;color:var(--dsw-alias-label-primary);font-size:12.5px}
+.cicd-palette-item{display:flex;align-items:baseline;gap:8px;padding:7px 14px;cursor:pointer;color:var(--dsw-alias-label-primary);font-size:12.5px;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),box-shadow var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-palette-item.is-active{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}
 .cicd-palette-kind{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .cicd-palette-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cicd-palette-hint{flex:0 0 auto;color:var(--dsw-alias-label-tertiary);font-size:11px}
-.cicd-palette-empty{padding:14px 12px;color:var(--dsw-alias-label-tertiary);font-size:12px}
-.cicd-palette-foot{padding:6px 12px;border-top:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:11px}
+.cicd-palette-empty{padding:14px 14px;color:var(--dsw-alias-label-tertiary);font-size:12px}
+.cicd-palette-foot{padding:6px 14px;border-top:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:11px}
 
-.cicd-page{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}
-.cicd-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:10px 16px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base)}
-.cicd-toolbar-group{display:flex;align-items:center;gap:8px;min-width:0}
+.cicd-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:9px 16px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base)}
+.cicd-toolbar-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .cicd-toolbar-spacer{flex:1 1 auto;min-width:0}
 .cicd-label{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;white-space:nowrap}
 .cicd-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.cicd-select{appearance:auto;box-sizing:border-box;height:28px;max-width:190px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.cicd-select{appearance:auto;box-sizing:border-box;height:28px;max-width:190px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-select:hover:not(:disabled){border-color:var(--dsw-alias-border-l4)}
+.cicd-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .cicd-select:disabled{opacity:.55;cursor:default}
-.cicd-button{appearance:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer}
-.cicd-button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.cicd-button{appearance:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out),opacity var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.cicd-button:active:not(:disabled){transform:scale(.97)}
+.cicd-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .cicd-button:disabled{opacity:.55;cursor:default}
 .cicd-button[aria-pressed="true"]{border-color:var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
 .cicd-button-primary{border-color:transparent;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
-.cicd-button-primary:hover{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);opacity:.9}
-.cicd-button-danger{color:var(--dsw-alias-state-error-primary)}
-.cicd-button-armed{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-error-primary)}
-.cicd-hint{flex:1 1 100%;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
+.cicd-button-primary:hover:not(:disabled){background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);opacity:.9}
+.cicd-button-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.cicd-button-danger:hover:not(:disabled){background:var(--dsw-alias-state-error-bg,rgba(255,59,48,.08));color:var(--dsw-alias-state-error-primary)}
+.cicd-button-armed{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-bg,rgba(255,59,48,.1));color:var(--dsw-alias-state-error-primary);font-weight:500;animation:cicd-badge-pop var(--cicd-dur-fast) var(--cicd-ease-spring)}
+.cicd-button-disarm{height:24px;padding:0 7px;font-size:11.5px;color:var(--dsw-alias-label-tertiary);animation:cicd-slide-in var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-button-sm{height:24px;padding:0 8px;font-size:11.5px;line-height:22px}
+.cicd-arm-group{display:inline-flex;align-items:center;gap:4px}
+.cicd-hint{flex:1 1 100%;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px;transform-origin:top;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-project-select,.cicd-target-select{min-width:124px}
-.cicd-run-now,.cicd-view-releases,.cicd-dry-run{min-width:68px}
-.cicd-plan-open,.cicd-plan-close{min-width:56px}
+.cicd-run-now,.cicd-view-releases,.cicd-dry-run{min-width:64px}
+.cicd-plan-open,.cicd-plan-close{min-width:52px}
 .cicd-plan-close{height:24px;padding:0 8px;font-size:11.5px}
-.cicd-refresh{min-width:56px}
+.cicd-refresh{min-width:52px}
 .cicd-step-wrap{display:block}
-.cicd-poll{color:var(--dsw-alias-label-dimmed);font-size:11.5px;line-height:16px;white-space:nowrap}
+.cicd-poll{display:inline-flex;align-items:center;gap:5px;color:var(--dsw-alias-label-dimmed);font-size:11.5px;line-height:16px;white-space:nowrap}
+.cicd-poll-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);animation:cicd-breathe 1.6s var(--cicd-ease-io) infinite}
 .cicd-columns{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(225px,.95fr) minmax(300px,1.25fr) minmax(235px,.95fr);gap:12px;box-sizing:border-box;padding:12px 16px 14px;overflow:hidden}
 .cicd-col{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
 .cicd-col-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
+.cicd-col-head-actions{display:inline-flex;align-items:center;gap:6px;flex:none}
 .cicd-col-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600;line-height:18px}
 .cicd-col-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:8px}
 .cicd-project{margin:0 0 2px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px}
 .cicd-project-path{margin:0 0 4px;color:var(--dsw-alias-label-dimmed);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
-.cicd-target-row{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:100%;padding:7px 9px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer}
+.cicd-target-row{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:100%;padding:7px 9px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
 .cicd-target-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.cicd-target-row:active{transform:scale(.99)}
+.cicd-target-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .cicd-target-row.is-active{border-color:var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3)}
 .cicd-target-name{display:block;font-weight:600}
 .cicd-target-meta{display:block;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cicd-target-health{display:block;color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
 .cicd-target-current{display:block;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px}
 .cicd-source-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.cicd-run-row{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:100%;padding:7px 9px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer}
+.cicd-run-row{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:100%;padding:7px 9px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
 .cicd-run-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.cicd-run-row:active{transform:scale(.99)}
+.cicd-run-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .cicd-run-row.is-active{border-color:var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3)}
 .cicd-run-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cicd-run-id{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:11.5px}
 .cicd-run-meta{color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cicd-run-error{color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
-.cicd-status{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:var(--dsw-radius-xs, 4px);border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px;white-space:nowrap}
+.cicd-status{flex:none;display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:500;line-height:17px;white-space:nowrap;font-variant-numeric:tabular-nums;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-status.is-queued{color:var(--dsw-alias-label-secondary)}
-.cicd-status.is-running{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
-.cicd-status.is-success{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
-.cicd-status.is-failed{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.cicd-status.is-canceled{color:var(--dsw-alias-label-dimmed)}
-.cicd-status.is-skipped{color:var(--dsw-alias-label-dimmed)}
-/* 审计页的「结果」列用的是同一批类名：allow / deny / error 之前全是灰的，拒绝和允许看起来一模一样 */
-.cicd-status.is-allow{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
-.cicd-status.is-deny{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.cicd-status.is-error{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
-.cicd-detail{display:flex;flex-direction:column;gap:10px;padding:2px}
+.cicd-status.is-running{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);color:var(--dsw-alias-brand-primary)}
+.cicd-status.is-success,.cicd-status.is-elite,.cicd-status.is-allow{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 11%,transparent);color:var(--dsw-alias-state-success-primary)}
+.cicd-status.is-failed,.cicd-status.is-low,.cicd-status.is-deny{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 11%,transparent);color:var(--dsw-alias-state-error-primary)}
+.cicd-status.is-high{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-primary)}
+.cicd-status.is-medium,.cicd-status.is-waiting,.cicd-status.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);color:var(--dsw-alias-state-warn-primary)}
+.cicd-status.is-canceled,.cicd-status.is-skipped{color:var(--dsw-alias-label-dimmed)}
+.cicd-detail{display:flex;flex-direction:column;gap:10px;padding:2px;animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-detail-meta{display:grid;grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));gap:6px 12px;margin:0;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2)}
 .cicd-detail-meta dt{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
 .cicd-detail-meta dd{margin:0;color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;overflow-wrap:anywhere}
 .cicd-detail-failure{margin:0;padding:8px 10px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm, 6px);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:17px;overflow-wrap:anywhere}
-.cicd-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;font-weight:600}
+.cicd-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;font-weight:600}
 .cicd-stages{display:flex;flex-direction:column;gap:6px}
 .cicd-stage{border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);padding:6px 8px}
 .cicd-stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
@@ -131,17 +164,24 @@ window.__ModuleLoader__.load({
 .cicd-log{position:relative;margin:0;padding:0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);height:320px;overflow:auto;overscroll-behavior:contain;--cicd-log-line-height:16px}
 .cicd-log-canvas{position:relative;margin:0;padding:0;width:100%}
 .cicd-log-window{position:absolute;top:0;left:0;right:0;will-change:transform}
-.cicd-log-line{margin:0;padding:0 10px;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:var(--cicd-log-line-height);height:var(--cicd-log-line-height);white-space:pre;overflow:hidden;text-overflow:clip;box-sizing:border-box}
+.cicd-log-line{display:flex;align-items:baseline;margin:0;padding:0 10px 0 0;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:var(--cicd-log-line-height);height:var(--cicd-log-line-height);white-space:pre;overflow:hidden;text-overflow:clip;box-sizing:border-box;transition:background-color var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-log-line:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.cicd-log-lineno{flex:none;width:44px;padding:0 8px 0 4px;text-align:right;color:var(--dsw-alias-label-dimmed);user-select:none;cursor:pointer;font-size:10.5px;font-variant-numeric:tabular-nums}
+.cicd-log-lineno:hover{color:var(--dsw-alias-brand-primary)}
+.cicd-log-text{flex:1 1 auto;min-width:0}
+.cicd-log-line.is-log-err{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .cicd-log-line.is-hit{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
-.cicd-log-search{display:flex;align-items:center;gap:6px;min-width:0}
-.cicd-log-search-input{box-sizing:border-box;height:24px;width:150px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;line-height:22px}
+.cicd-log-line.is-hit .cicd-log-lineno{color:var(--dsw-alias-bg-base);opacity:.8}
+.cicd-log-search{display:flex;align-items:center;gap:4px;min-width:0}
+.cicd-log-search-input{box-sizing:border-box;height:24px;width:146px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;line-height:22px;outline:none;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),width var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-log-search-input:focus{border-color:var(--dsw-alias-brand-primary)}
 .cicd-log-search-count{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;white-space:nowrap}
 .cicd-log-line.is-highlight{border-radius:3px;background:var(--dsw-alias-state-warn-bg, rgba(255,159,10,.16));color:var(--dsw-alias-label-primary)}
 .cicd-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:17px}
-.cicd-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;text-align:center}
+.cicd-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;text-align:center;animation:cicd-enter var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-empty-icon{font-size:16px;line-height:20px;opacity:.75}
 .cicd-empty.is-select .cicd-empty-icon{color:var(--dsw-alias-brand-primary);opacity:1}
-.cicd-empty.is-unavailable .cicd-empty-icon{color:var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-secondary));opacity:1}
+.cicd-empty.is-unavailable .cicd-empty-icon{color:var(--dsw-alias-state-warn-primary, var(--dsw-alias-label-secondary));opacity:1}
 .cicd-empty-title{color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:18px;font-weight:600}
 .cicd-empty-text{max-width:52ch}
 .cicd-empty-hint{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:16px;max-width:52ch}
@@ -152,20 +192,21 @@ window.__ModuleLoader__.load({
 .cicd-loading{display:flex;flex-direction:column;gap:6px;padding:10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .cicd-loading-text{display:flex;align-items:center;gap:8px}
 .cicd-skeleton-list{display:flex;flex-direction:column;gap:6px}
-.cicd-skeleton{width:100%;height:34px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-skeleton);animation:cicd-pulse 1.4s ease-in-out infinite}
-@keyframes cicd-pulse{0%,100%{opacity:.55}50%{opacity:1}}
-@media (prefers-reduced-motion: reduce){.cicd-skeleton{animation:none}}
-.cicd-error{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1)}
+.cicd-skeleton{width:100%;height:34px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-skeleton, var(--dsw-alias-bg-layer-2));animation:cicd-pulse 1.4s var(--cicd-ease-io) infinite}
+.cicd-error{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-error-title{color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;font-weight:600}
 .cicd-error-message{color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:17px;overflow-wrap:anywhere}
 .cicd-error-code{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
 .cicd-error-hint{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px}
 .cicd-error-retry{align-self:flex-start;margin-top:2px}
-.cicd-action{display:flex;align-items:center;gap:8px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px;margin:0 16px 10px}
+.cicd-action{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:17px;margin:8px 16px 0;transform-origin:top;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-action.is-error{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.cicd-action-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cicd-action.is-ok{border-color:var(--dsw-alias-state-success-primary)}
+.cicd-action-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
 .cicd-action-message{color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
-.cicd-plan{flex:none;display:flex;flex-direction:column;gap:8px;margin:0;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
+.cicd-action-close{appearance:none;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:22px;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-action-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.cicd-plan{flex:none;display:flex;flex-direction:column;gap:8px;margin:0;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);transform-origin:top;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-plan-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cicd-plan-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600;line-height:18px}
 .cicd-host-chip.is-prod{border-color:var(--dsw-alias-state-warn-primary)}
@@ -177,15 +218,17 @@ window.__ModuleLoader__.load({
 .cicd-table-wrap{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
 .cicd-table{width:100%;border-collapse:collapse;font-size:12px;line-height:18px}
 .cicd-table th{position:sticky;top:0;z-index:1;padding:7px 10px;text-align:left;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:11.5px;font-weight:600;background:var(--dsw-alias-bg-layer-2);border-bottom:.5px solid var(--dsw-alias-border-l1)}
-.cicd-table td{padding:6px 10px;color:var(--dsw-alias-label-secondary);border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-wrap:anywhere}
+.cicd-table td{padding:6px 10px;color:var(--dsw-alias-label-secondary);border-bottom:.5px solid var(--dsw-alias-border-l1);overflow-wrap:anywhere;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-table tbody tr:hover td{background:var(--dsw-alias-interactive-bg-hover)}
 .cicd-release-row.is-active td{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .cicd-release-cell{white-space:nowrap}
 .cicd-release-cell.cicd-release-id{max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary)}
-.cicd-release-act{text-align:right}
-.cicd-rollback{appearance:none;box-sizing:border-box;height:24px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs, 4px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:16px;white-space:nowrap;cursor:pointer}
-.cicd-rollback:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.cicd-rollback.is-armed{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.cicd-footer{flex:none;padding:0 16px 10px;color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:16px}
+.cicd-release-act{text-align:right;white-space:nowrap}
+.cicd-rollback{appearance:none;box-sizing:border-box;height:24px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs, 4px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:16px;white-space:nowrap;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-rollback:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.cicd-rollback:active:not(:disabled){transform:scale(.97)}
+.cicd-rollback.is-armed{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-bg,rgba(255,59,48,.1));color:var(--dsw-alias-state-error-primary);font-weight:500}
+.cicd-footer{flex:none;padding:4px 16px 8px;color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:16px}
 .cicd-project-picker{min-width:124px}
 .cicd-project-static{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:18px}
 .cicd-targets{display:flex;flex-direction:column;gap:6px}
@@ -194,8 +237,8 @@ window.__ModuleLoader__.load({
 .cicd-target-runtime{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs, 4px);color:var(--dsw-alias-label-tertiary);font-size:10.5px;line-height:15px}
 .cicd-target-hosts{display:flex;flex-wrap:wrap;gap:4px}
 .cicd-host-chip{display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;height:20px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xs, 4px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:15px;white-space:nowrap}
-.cicd-host-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-dimmed)}
-.cicd-host-dot.is-running{background:var(--dsw-alias-brand-primary)}
+.cicd-host-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-dimmed);transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-host-dot.is-running{background:var(--dsw-alias-brand-primary);animation:cicd-breathe 1.6s var(--cicd-ease-io) infinite}
 .cicd-host-dot.is-success{background:var(--dsw-alias-state-success-primary)}
 .cicd-host-dot.is-failed{background:var(--dsw-alias-state-error-primary)}
 .cicd-host-dot.is-skipped{background:var(--dsw-alias-label-dimmed)}
@@ -206,16 +249,18 @@ window.__ModuleLoader__.load({
 .cicd-run-row.is-success{box-shadow:inset 2px 0 0 var(--dsw-alias-state-success-primary)}
 .cicd-run-row.is-failed{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
 .cicd-run-row.is-skipped{box-shadow:inset 2px 0 0 var(--dsw-alias-label-dimmed)}
-.cicd-timeline{display:flex;flex-direction:column;gap:1px}
-.cicd-timeline-stage{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 2px;color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:17px}
-/* v3.0-P1：stage 与 step 之间的 job 行（并行 job / matrix 实例各一行） */
-.cicd-timeline-job{display:flex;align-items:center;gap:6px;margin:3px 0 1px;padding-left:3px;min-width:0;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px}
+.cicd-timeline{display:flex;flex-direction:column;gap:2px}
+.cicd-timeline-stage{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 3px;color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:17px}
+.cicd-timeline-job{display:flex;align-items:center;gap:6px;margin:3px 0 1px;padding-left:6px;min-width:0;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px}
 .cicd-timeline-job-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cicd-timeline-job-meta{flex:none;color:var(--dsw-alias-label-dimmed);font-size:10.5px;line-height:14px}
+.cicd-timeline-job-meta{flex:none;color:var(--dsw-alias-label-dimmed);font-size:10.5px;line-height:14px;font-variant-numeric:tabular-nums}
 .cicd-log-job-select{height:24px;padding:0 6px;font-size:11.5px;line-height:22px;max-width:220px}
-.cicd-timeline-step{display:flex;align-items:flex-start;gap:8px;padding:2px 0 2px 3px}
-.cicd-timeline-dot{flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--dsw-alias-label-dimmed)}
-.cicd-timeline-dot.is-running{background:var(--dsw-alias-brand-primary)}
+.cicd-timeline-step-wrap{position:relative;display:block;padding-left:4px}
+.cicd-timeline-step-wrap::before{content:'';position:absolute;left:10px;top:14px;bottom:-4px;width:1px;background:var(--dsw-alias-border-l2)}
+.cicd-timeline-step-wrap:last-child::before{display:none}
+.cicd-timeline-step{position:relative;display:flex;align-items:flex-start;gap:8px;padding:3px 0 3px 3px}
+.cicd-timeline-dot{position:relative;z-index:1;flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--dsw-alias-label-dimmed);box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-1);transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-timeline-dot.is-running{background:var(--dsw-alias-brand-primary);animation:cicd-breathe 1.6s var(--cicd-ease-io) infinite}
 .cicd-timeline-dot.is-success{background:var(--dsw-alias-state-success-primary)}
 .cicd-timeline-dot.is-failed{background:var(--dsw-alias-state-error-primary)}
 .cicd-timeline-dot.is-skipped{background:var(--dsw-alias-label-dimmed)}
@@ -224,102 +269,96 @@ window.__ModuleLoader__.load({
 .cicd-timeline-meta{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
 .cicd-timeline-summary{color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .cicd-timeline-summary.is-failed{color:var(--dsw-alias-state-error-primary)}
-.cicd-log-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cicd-log-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .cicd-log-tools .cicd-button{height:24px;padding:0 8px;font-size:11.5px;line-height:22px}
-.cicd-log-follow[aria-pressed="true"]{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-border-l3)}
+.cicd-log-follow[aria-pressed="true"]{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
 .cicd-action-retry{height:24px;padding:0 8px;font-size:11.5px;line-height:22px}
 .cicd-col-releases .cicd-table td{padding:5px 8px}
 .cicd-target-envs{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .cicd-env-chip{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 5px;border:.5px solid var(--dsw-alias-border-l2);border-radius:4px;color:var(--dsw-alias-label-tertiary);font-size:10.5px;line-height:14px}
 .cicd-env-chip.is-prod{color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
 .cicd-release-env{margin-left:6px;color:var(--dsw-alias-label-dimmed);font-size:10.5px}
-.cicd-prod-guard{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:.5px solid var(--dsw-alias-state-warn-primary);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1)}
-.cicd-prod-guard-text{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.cicd-prod-guard{display:flex;flex-direction:column;gap:6px;margin:8px 16px 0;padding:10px 12px;border:.5px solid var(--dsw-alias-state-warn-primary);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);transform-origin:top;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-prod-guard-text{color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;font-weight:500}
 .cicd-prod-guard-hosts{color:var(--dsw-alias-state-warn-primary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
 .cicd-prod-guard-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cicd-prod-confirm{height:24px;padding:0 10px;font-size:11.5px;line-height:22px;color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
-/* v0.6 A：灰度分批 */
+.cicd-prod-confirm{height:26px;padding:0 10px;font-size:11.5px;line-height:24px;color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
+.cicd-dirty-guard{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 16px 0;padding:8px 12px;border:.5px solid var(--dsw-alias-state-warn-primary);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);transform-origin:top;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-target-canary{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 5px;border:.5px solid var(--dsw-alias-border-l3);border-radius:4px;color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:14px}
 .cicd-host-rows{display:flex;flex-direction:column;gap:2px;margin:2px 0 0 16px}
 .cicd-timeline-step-wrap{display:block}
 .cicd-host-row{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px;overflow-wrap:anywhere}
 .cicd-host-batch{flex:none;color:var(--dsw-alias-label-dimmed);font-size:10.5px;line-height:14px}
 .cicd-host-health{color:var(--dsw-alias-label-dimmed);font-size:10.5px;line-height:14px}
-.cicd-canary-hold{display:flex;align-items:center;gap:6px;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px}
+.cicd-canary-hold{display:flex;align-items:center;gap:6px;padding:6px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;animation:cicd-enter var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-canary-batches{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px}
 .cicd-canary-batch{display:inline-flex;align-items:center;gap:5px;height:18px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l2);border-radius:4px}
-/* v0.6 B：通知 */
-.cicd-notify-test{min-width:76px}
-.cicd-notify-result{flex:none;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
+.cicd-notify-test{min-width:72px}
+.cicd-notify-result{flex:none;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere;animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-notify-result.is-failed{color:var(--dsw-alias-state-error-primary)}
 .cicd-notify-hint{margin:0;color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
-/* v0.6 C：审计时间线 */
 .cicd-view-audit{min-width:60px}
 .cicd-audit{flex:1 1 auto;display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px 16px 14px;overflow:hidden}
 .cicd-audit-head{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cicd-audit-limit{height:28px;max-width:104px}
+.cicd-audit-limit{height:28px;max-width:112px}
 .cicd-audit-row.is-deploy-failed{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
 .cicd-audit-row.is-rollback{box-shadow:inset 2px 0 0 var(--dsw-alias-state-warn-primary)}
 .cicd-audit-row.is-canary-hold{box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}
-/* 被拒的一条要能在扫一眼时就分开：只靠「结果」列的一个小徽章不够醒目（含 is-deny 结果徽章） */
 .cicd-audit-row.is-deny{background:var(--dsw-alias-bg-layer-1);box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
 .cicd-audit-row.is-deny .cicd-audit-reason{color:var(--dsw-alias-state-error-primary)}
 .cicd-audit-cell{white-space:nowrap}
 .cicd-audit-cell.cicd-audit-detail{white-space:normal;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px}
 .cicd-audit-action{display:inline-flex;align-items:center;height:18px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l2);border-radius:4px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:14px}
-.cicd-audit-action.is-deploy-failed{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.cicd-audit-action.is-deploy-failed,.cicd-audit-action.is-deny{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
 .cicd-audit-action.is-rollback{color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
 .cicd-audit-action.is-canary-hold{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-border-l3)}
-@media (max-width:1100px){
-.cicd-columns{grid-template-columns:minmax(200px,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(220px,1.1fr) minmax(180px,.9fr)}
-.cicd-col-overview{grid-row:1 / span 2}
-.cicd-col-releases{grid-column:2;grid-row:2}
-}
 .cicd-panel{display:flex;flex-direction:column;height:100%;min-height:0}
 .cicd-panel>.cicd-page{flex:1 1 auto;min-height:0}
-/* v3.0-P0：左侧视图导航 + 主区（工具条/详情）分层，替掉一排同权重的整页切换按钮 */
 .cicd-shell{display:flex;flex:1 1 auto;min-height:0;min-width:0}
-.cicd-nav{display:flex;flex-direction:column;gap:2px;flex:none;width:132px;box-sizing:border-box;padding:10px 8px;border-right:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);overflow-y:auto;overscroll-behavior:contain}
-.cicd-nav-title{padding:0 8px 6px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;letter-spacing:.02em}
-.cicd-nav-item{appearance:none;box-sizing:border-box;display:flex;align-items:center;gap:7px;width:100%;height:28px;padding:0 8px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cicd-nav{display:flex;flex-direction:column;gap:2px;flex:none;width:144px;box-sizing:border-box;padding:10px 8px;border-right:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);overflow-y:auto;overscroll-behavior:contain}
+.cicd-nav-title{padding:2px 8px 4px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;letter-spacing:.02em}
+.cicd-nav-item{position:relative;appearance:none;box-sizing:border-box;display:flex;align-items:center;gap:7px;width:100%;height:29px;padding:0 8px 0 10px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm, 6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-nav-icon{flex:none;width:14px;height:14px;opacity:.75;transition:opacity var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-fast) var(--cicd-ease-spring)}
+.cicd-nav-item:hover .cicd-nav-icon,.cicd-nav-item[aria-current="page"] .cicd-nav-icon{opacity:1}
+.cicd-nav-item[aria-current="page"] .cicd-nav-icon{color:var(--dsw-alias-brand-primary);transform:scale(1.06)}
+.cicd-nav-item::before{content:'';position:absolute;left:2px;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--dsw-alias-brand-primary);opacity:0;transform:scaleY(.35);transition:opacity var(--cicd-dur-fast) var(--cicd-ease-io),transform var(--cicd-dur-fast) var(--cicd-ease-spring)}
 .cicd-nav-item:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.cicd-nav-item:active{transform:scale(.98)}
 .cicd-nav-item[aria-current="page"]{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font-weight:500}
-.cicd-nav-badge{flex:none;min-width:16px;padding:0 5px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-bg-base);font-size:10.5px;line-height:15px;text-align:center}
+.cicd-nav-item[aria-current="page"]::before{opacity:1;transform:scaleY(1)}
+.cicd-nav-badge{flex:none;margin-left:auto;min-width:16px;padding:0 5px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-bg-base);font-size:10.5px;line-height:15px;text-align:center;font-variant-numeric:tabular-nums;animation:cicd-badge-pop var(--cicd-dur-fast) var(--cicd-ease-spring)}
 .cicd-nav-sep{flex:none;height:1px;margin:6px 8px;background:var(--dsw-alias-border-l2)}
 .cicd-main{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
 .cicd-route{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 16px;border-bottom:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px}
-.cicd-route-link{appearance:none;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.cicd-route-link{appearance:none;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-route-link:hover{color:var(--dsw-alias-label-primary)}
 .cicd-route-copy{border-color:var(--dsw-alias-border-l2)}
-@media (max-width:880px){
-.cicd-nav{width:108px}
-}
-/* v2-M0：项目卡 git meta */
+.cicd-route-copy.is-copied{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
 .cicd-project-git{display:block;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cicd-project-git.is-dirty{color:var(--dsw-alias-state-warn-primary)}
 .cicd-view-editor,.cicd-view-create{min-width:56px}
-/* v2-M0：pipe.yml 编辑器 */
 .cicd-editor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:12px 16px 14px;overflow:hidden}
 .cicd-editor-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cicd-editor-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px}
 .cicd-editor-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px}
 .cicd-editor-cols{flex:1 1 auto;min-height:0;display:flex;gap:10px}
 .cicd-editor-col{display:flex;flex-direction:column;min-height:0;min-width:0;gap:6px;box-sizing:border-box}
-.cicd-editor-col.is-form{flex:0 0 232px}
+.cicd-editor-col.is-form{flex:0 0 224px}
 .cicd-editor-col.is-source,.cicd-editor-col.is-preview{flex:1 1 0}
 .cicd-editor-col-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px}
 .cicd-editor-form{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-2)}
 .cicd-editor-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary)}
-.cicd-editor-input,.cicd-editor-select{box-sizing:border-box;width:100%;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;outline:none}
-.cicd-editor-input:focus,.cicd-editor-select:focus{border-color:var(--dsw-alias-border-l4)}
+.cicd-editor-input,.cicd-editor-select{box-sizing:border-box;width:100%;padding:5px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;outline:none;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-editor-input:focus,.cicd-editor-select:focus{border-color:var(--dsw-alias-brand-primary)}
 .cicd-editor-readonly{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px;overflow-wrap:anywhere}
-.cicd-editor-preview{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-2);box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.cicd-editor-preview{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-2);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;transition:opacity var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-editor-preview.is-refreshing{opacity:.72}
 .cicd-preview-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary)}
 .cicd-preview-chip{padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:10.5px;line-height:15px}
 .cicd-preview-stage{display:flex;flex-direction:column;gap:4px}
 .cicd-preview-stage-title{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;font-weight:500}
 .cicd-preview-step{display:flex;flex-direction:column;gap:2px;padding:4px 0 4px 8px;border-left:2px solid var(--dsw-alias-border-l1)}
-.cicd-preview-step.is-manual{border-left-color:var(--dsw-alias-state-warning-primary)}
+.cicd-preview-step.is-manual{border-left-color:var(--dsw-alias-state-warn-primary)}
 .cicd-preview-step.is-deploy{border-left-color:var(--dsw-alias-brand-primary)}
 .cicd-preview-cmd{margin:0;padding:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-primary);white-space:pre-wrap;overflow-wrap:anywhere}
 .cicd-preview-note{color:var(--dsw-alias-label-tertiary);font-size:10.5px;line-height:15px}
@@ -329,104 +368,175 @@ window.__ModuleLoader__.load({
 .cicd-preview-var-name{color:var(--dsw-alias-label-secondary);flex:0 0 auto}
 .cicd-preview-var-value{color:var(--dsw-alias-label-primary);flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .cicd-preview-var.is-secret .cicd-preview-var-value{color:var(--dsw-alias-label-tertiary)}
-.cicd-preview-var.is-undeclared .cicd-preview-var-name{color:var(--dsw-alias-state-warning-primary)}
-.cicd-editor-textarea{flex:1 1 auto;min-height:0;box-sizing:border-box;width:100%;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:19px;resize:none;outline:none}
-.cicd-editor-textarea:focus{border-color:var(--dsw-alias-border-l4)}
+.cicd-preview-var.is-undeclared .cicd-preview-var-name{color:var(--dsw-alias-state-warn-primary)}
+.cicd-editor-textarea{flex:1 1 auto;min-height:180px;box-sizing:border-box;width:100%;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:19px;resize:none;outline:none;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-editor-textarea:focus{border-color:var(--dsw-alias-brand-primary)}
 .cicd-editor-actions{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cicd-editor-status{flex:none;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
+.cicd-editor-status{flex:none;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere;animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-editor-status.is-error{color:var(--dsw-alias-state-error-primary)}
 .cicd-editor-status.is-ok{color:var(--dsw-alias-state-success-primary)}
-.cicd-editor-result{flex:none;margin:0;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:17px;overflow-wrap:anywhere}
+.cicd-editor-result{flex:none;margin:0;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:17px;overflow-wrap:anywhere;animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
 .cicd-editor-result.is-error{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-/* v2-M0：新建向导 */
 .cicd-create{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 14px}
-.cicd-create-form{display:flex;flex-direction:column;gap:14px;max-width:560px}
+.cicd-create-form{display:flex;flex-direction:column;gap:14px;max-width:600px}
 .cicd-form-field{display:flex;flex-direction:column;gap:4px}
 .cicd-form-label{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;font-weight:600}
 .cicd-form-hint{margin:0;color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
-.cicd-form-input{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;outline:none}
-.cicd-form-input:focus{border-color:var(--dsw-alias-border-l4)}
+.cicd-form-input{box-sizing:border-box;width:100%;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;outline:none;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-form-input:focus{border-color:var(--dsw-alias-brand-primary)}
 .cicd-form-radio-group{display:flex;gap:8px;flex-wrap:wrap}
-.cicd-form-radio{appearance:none;box-sizing:border-box;display:inline-flex;align-items:center;height:28px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.cicd-form-radio{appearance:none;box-sizing:border-box;display:inline-flex;align-items:center;height:28px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
 .cicd-form-radio:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.cicd-form-radio[aria-pressed="true"]{border-color:var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.cicd-form-radio:active{transform:scale(.97)}
+.cicd-form-radio[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
 .cicd-create-kinds{display:flex;gap:8px;flex-wrap:wrap}
 .cicd-create-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
-.cicd-guide{display:flex;flex-direction:column;gap:14px;padding:16px;max-width:760px}
+.cicd-guide{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px;max-width:760px}
 .cicd-guide-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.cicd-guide-title{margin:0;font-size:16px;font-weight:600;color:var(--dsw-alias-text-primary)}
-.cicd-guide-sub{margin:0;flex:1 1 320px;font-size:12px;line-height:1.6;color:var(--dsw-alias-text-secondary)}
+.cicd-guide-title{margin:0;font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.cicd-guide-sub{margin:0;flex:1 1 320px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .cicd-guide-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.cicd-guide-step{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-border-default);border-radius:8px;background:var(--dsw-alias-bg-surface)}
-.cicd-guide-step.is-current{border-color:var(--dsw-alias-brand-primary)}
-.cicd-guide-step.is-done .cicd-guide-step-title{color:var(--dsw-alias-text-secondary);text-decoration:line-through}
-.cicd-guide-mark{flex:none;width:18px;text-align:center;font-size:13px;line-height:18px;color:var(--dsw-alias-text-secondary)}
-.cicd-guide-step.is-done .cicd-guide-mark{color:var(--dsw-alias-brand-primary)}
+.cicd-guide-step{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-guide-step.is-current{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.cicd-guide-step.is-done .cicd-guide-step-title{color:var(--dsw-alias-label-tertiary);text-decoration:line-through}
+.cicd-guide-mark{flex:none;width:18px;text-align:center;font-size:13px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.cicd-guide-step.is-done .cicd-guide-mark{color:var(--dsw-alias-state-success-primary)}
 .cicd-guide-body{flex:1 1 auto;min-width:0}
-.cicd-guide-step-title{font-size:13px;font-weight:600;color:var(--dsw-alias-text-primary)}
-.cicd-guide-detail{margin:2px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-text-secondary)}
+.cicd-guide-step-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.cicd-guide-detail{margin:2px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .cicd-guide-next{margin:4px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-brand-primary)}
-.cicd-guide-hint{margin:0;font-size:12px;color:var(--dsw-alias-text-secondary)}
-/* v3.0-P6-2：模板中心 —— 先把选择摊开，选完只剩「名字 + 目录 + 创建」 */
+.cicd-guide-hint{margin:0;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .cicd-template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
-.cicd-template-card{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);text-align:left;cursor:pointer;box-sizing:border-box;min-height:52px}
-.cicd-template-card:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.cicd-template-card{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1);text-align:left;cursor:pointer;box-sizing:border-box;min-height:52px;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-fast) var(--cicd-ease-spring),box-shadow var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-template-card:hover{background:var(--dsw-alias-interactive-bg-hover);transform:translateY(-1px)}
+.cicd-template-card:active{transform:scale(.98)}
 .cicd-template-card[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary)}
 .cicd-template-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .cicd-template-name{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:18px;font-weight:600}
 .cicd-template-desc{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px}
 .cicd-template-badge{color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:14px;padding:0 5px;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px}
 .cicd-template-save{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cicd-template-save .cicd-form-input{max-width:220px}
-/* P1：审批门视图 */
+.cicd-template-save .cicd-form-input{max-width:240px}
 .cicd-view-approvals,.cicd-view-rbac,.cicd-view-secrets,.cicd-view-runners,.cicd-view-environments{min-width:56px}
-.cicd-approvals,.cicd-rbac,.cicd-secrets,.cicd-runners{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
-.cicd-environments{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
-.cicd-environments-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.cicd-environments-foot{display:flex;gap:8px}
-.cicd-environments-invalid{flex:none;border:1px solid var(--dsw-alias-border-error,currentColor);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px}
-.cicd-env-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-items:start}
-.cicd-env-card{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--dsw-alias-border-base,currentColor);border-radius:10px;box-sizing:border-box;min-width:0}
+.cicd-approvals,.cicd-rbac,.cicd-secrets,.cicd-runners,.cicd-environments{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.cicd-environments-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cicd-environments-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cicd-environments-invalid{flex:none;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-md, 8px);padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px;background:var(--dsw-alias-bg-layer-1)}
+.cicd-env-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;align-items:start}
+.cicd-env-card{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);box-sizing:border-box;min-width:0;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-env-card:hover{transform:translateY(-1px)}
 .cicd-env-card.is-protected{border-color:var(--dsw-alias-brand-primary)}
-.cicd-env-card.is-drift{border-color:var(--dsw-alias-text-warning,var(--dsw-alias-brand-primary))}
+.cicd-env-card.is-drift{border-color:var(--dsw-alias-state-warn-primary)}
 .cicd-env-card-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.cicd-env-name{font-weight:600;font-size:13px}
-.cicd-env-tag{font-size:11px;padding:0 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-base,currentColor);line-height:16px}
+.cicd-env-name{font-weight:600;font-size:13px;color:var(--dsw-alias-label-primary)}
+.cicd-env-tag{font-size:11px;padding:0 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);line-height:16px}
 .cicd-env-row{display:flex;gap:8px;align-items:baseline;font-size:12px;min-width:0}
-.cicd-env-label{flex:none;width:64px;opacity:.65}
-.cicd-env-muted{opacity:.6}
-.cicd-env-warn{font-size:12px;color:var(--dsw-alias-text-warning,inherit)}
+.cicd-env-label{flex:none;width:64px;color:var(--dsw-alias-label-tertiary)}
+.cicd-env-muted{color:var(--dsw-alias-label-dimmed)}
+.cicd-env-warn{font-size:12px;color:var(--dsw-alias-state-warn-primary)}
 .cicd-env-active{width:100%;font-size:12px}
-.cicd-env-active tr.is-drift td{color:var(--dsw-alias-text-warning,inherit)}
+.cicd-env-active tr.is-drift td{color:var(--dsw-alias-state-warn-primary)}
 .cicd-env-history{display:flex;flex-direction:column;gap:2px;font-size:12px}
-.cicd-env-history-row{display:flex;gap:8px;opacity:.85}
+.cicd-env-history-row{display:flex;gap:8px;color:var(--dsw-alias-label-secondary)}
 .cicd-view-environments{min-width:56px}
-.cicd-approvals-head,.cicd-rbac-head,.cicd-secrets-head,.cicd-runners-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cicd-approvals-head,.cicd-rbac-head,.cicd-secrets-head,.cicd-runners-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .cicd-approvals-list{display:flex;flex-direction:column;gap:6px}
-.cicd-approval-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1)}
-.cicd-approval-row.is-resolved{opacity:.7}
+.cicd-approval-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),background-color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-approval-row:hover{background:var(--dsw-alias-bg-layer-2)}
+.cicd-approval-row.is-resolved{opacity:.72}
 .cicd-approval-info{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cicd-approval-runid{color:var(--dsw-alias-label-primary);font-size:12px}
 .cicd-approval-meta{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px;overflow-wrap:anywhere}
 .cicd-approval-actions{display:flex;align-items:center;gap:6px;flex:none}
-.cicd-button-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
-.cicd-button-danger:hover{background:var(--dsw-alias-state-error-bg,rgba(255,59,48,.08))}
 .cicd-approvals-resolved,.cicd-rbac-body,.cicd-secrets-body,.cicd-rbac-audit{display:flex;flex-direction:column;gap:6px}
-/* P1：RBAC 视图 */
 .cicd-rbac-verify{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cicd-rbac-verify .cicd-form-input{flex:1 1 200px;max-width:400px}
-/* 审计筛选：链上字段（动作名、操作人 id、资源 id）都很长，输入框要能各自伸缩不许把行撑出容器 */
 .cicd-audit-filters{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .cicd-audit-filter{flex:1 1 140px;width:auto;min-width:0;max-width:240px}
 .cicd-audit-result{flex:0 0 auto}
 .cicd-audit-filter-hint{flex:1 1 100%;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:15px}
-.cicd-audit-verify-ok{margin:0;color:var(--dsw-alias-state-success-primary);font-size:11.5px;line-height:16px}
-.cicd-audit-verify-broken{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm, 6px)}
+.cicd-audit-verify-ok{margin:0;color:var(--dsw-alias-state-success-primary);font-size:11.5px;line-height:16px;animation:cicd-enter var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-audit-verify-broken{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-sm, 6px);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
 .cicd-audit-verify-title{color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:17px;font-weight:600}
 .cicd-audit-verify-detail{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:16px;overflow-wrap:anywhere}
-/* P1：Secrets 视图 */
 .cicd-secrets-form{display:flex;flex-direction:column;gap:8px;max-width:480px}
 .cicd-secrets-form .cicd-button{align-self:flex-start}
+.cicd-scope-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* 效能与健康驾驶舱、部署锁自愈、触发器胶囊、v3 身份令牌中心 */
+.cicd-insights{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.cicd-insights-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cicd-segmented{display:inline-flex;align-items:center;padding:2px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l2)}
+.cicd-segmented-btn{appearance:none;height:22px;padding:0 9px;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;transition:background-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-segmented-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.cicd-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.cicd-kpi-card{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-kpi-card:hover{border-color:var(--dsw-alias-border-l3);transform:translateY(-1px)}
+.cicd-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cicd-kpi-label{color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:16px}
+.cicd-kpi-value{color:var(--dsw-alias-label-primary);font-size:20px;font-weight:600;line-height:26px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.cicd-kpi-sub{color:var(--dsw-alias-label-dimmed);font-size:11px;line-height:15px;font-variant-numeric:tabular-nums}
+.cicd-insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.cicd-card{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);min-width:0}
+.cicd-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cicd-card-title{color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600;line-height:18px}
+.cicd-spark{display:flex;align-items:flex-end;gap:2px;height:56px;padding:4px 2px 0;border-bottom:.5px solid var(--dsw-alias-border-l1)}
+.cicd-spark-col{flex:1 1 0;min-width:2px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:1px}
+.cicd-spark-bar{width:100%;border-radius:2px 2px 0 0;transform-origin:bottom;animation:cicd-bar-y var(--cicd-dur-slow) var(--cicd-ease-out)}
+.cicd-spark-bar.is-ok{background:var(--dsw-alias-state-success-primary)}
+.cicd-spark-bar.is-fail{background:var(--dsw-alias-state-error-primary)}
+.cicd-spark-bar.is-idle{background:var(--dsw-alias-border-l1);height:2px}
+.cicd-bar-row{display:flex;flex-direction:column;gap:3px}
+.cicd-bar-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.cicd-bar-track{height:6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
+.cicd-bar-fill{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transform-origin:left;animation:cicd-bar-x var(--cicd-dur-slow) var(--cicd-ease-out)}
+.cicd-bar-fill.is-warn{background:var(--dsw-alias-state-warn-primary)}
+.cicd-bar-fill.is-ok{background:var(--dsw-alias-state-success-primary)}
+.cicd-bar-fill.is-fail{background:var(--dsw-alias-state-error-primary)}
+.cicd-disk-warn{padding:7px 10px;border-radius:var(--dsw-radius-sm, 6px);border:.5px solid var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px}
+.cicd-trigger-strip{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.cicd-trigger-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cicd-locks-card{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
+.cicd-locks-card.is-orphan{border-color:var(--dsw-alias-state-warn-primary)}
+.cicd-lock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);font-size:12px}
+.cicd-promote-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:.5px solid var(--dsw-alias-border-l1)}
+.cicd-token-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border:.5px solid var(--dsw-alias-state-success-primary);border-radius:var(--dsw-radius-sm, 6px);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,transparent);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-auth-card{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
+.cicd-auth-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cicd-auth-form .cicd-form-input{width:170px}
+.cicd-route-copy.is-copied{animation:cicd-badge-pop var(--cicd-dur-fast) var(--cicd-ease-spring)}
+
+@media (max-width:1100px){
+  .cicd-columns{grid-template-columns:minmax(200px,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(220px,1.1fr) minmax(180px,.9fr)}
+  .cicd-col-overview{grid-row:1 / span 2}
+  .cicd-col-releases{grid-column:2;grid-row:2}
+  .cicd-editor-cols{flex-wrap:wrap;overflow:auto}
+  .cicd-editor-col.is-form{flex:1 1 100%}
+  .cicd-editor-col.is-source,.cicd-editor-col.is-preview{flex:1 1 280px;min-height:240px}
+}
+@media (max-width:880px){
+  .cicd-nav{width:112px}
+}
+@media (max-width:768px){
+  .cicd-shell{flex-direction:column}
+  .cicd-nav{width:100%;flex-direction:row;align-items:center;gap:4px;padding:6px 10px;border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .cicd-nav::-webkit-scrollbar{display:none}
+  .cicd-nav-title,.cicd-nav-sep{display:none}
+  .cicd-nav-item{flex:none;width:auto;padding:0 10px}
+  .cicd-nav-item::before{left:6px;right:6px;top:auto;bottom:1px;width:auto;height:2px;transform:scaleX(.35)}
+  .cicd-nav-item[aria-current="page"]::before{transform:scaleX(1)}
+  .cicd-columns{grid-template-columns:1fr;grid-template-rows:auto;overflow-y:auto}
+  .cicd-col-overview{grid-row:auto}
+  .cicd-col-releases{grid-column:auto;grid-row:auto}
+  .cicd-col{max-height:none;overflow:visible}
+  .cicd-editor-cols{flex-direction:column;overflow:auto}
+  .cicd-editor-col.is-form,.cicd-editor-col.is-source,.cicd-editor-col.is-preview{flex:none;width:100%}
+  .cicd-toolbar{padding:8px 12px}
+  .cicd-route{padding:6px 12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .cicd-page,.cicd-page *,.cicd-page *::before,.cicd-page *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
 `
 
     /** 运行 / 阶段状态 → 中文徽标文案。 */
@@ -562,10 +672,11 @@ window.__ModuleLoader__.load({
      * history API：面板挂在既有页面里，`pushState` 会改掉宿主页面自身的路径，刷新时宿主不认识这个
      * 路由；hash 只动片段，宿主刷新后仍能挂载面板，面板自己把视图还原回来。
      */
-    const ROUTE_VIEWS = ['run', 'guide', 'environments', 'releases', 'editor', 'create', 'approvals', 'rbac', 'secrets', 'runners', 'audit']
+    const ROUTE_VIEWS = ['run', 'guide', 'insights', 'environments', 'releases', 'editor', 'create', 'approvals', 'rbac', 'secrets', 'runners', 'audit']
     /** 视图 → 路径段（`run` 是默认视图，不带段，保证 `#/projects/x` 是最短可分享形式）。 */
     const VIEW_SEGMENTS = {
       guide: 'guide',
+      insights: 'insights',
       environments: 'environments',
       releases: 'releases',
       editor: 'pipeline',
@@ -575,6 +686,53 @@ window.__ModuleLoader__.load({
       secrets: 'secrets',
       runners: 'runners',
       audit: 'audit',
+    }
+
+    function formatBytes(value) {
+      const num = Number(value)
+      if (!Number.isFinite(num) || num < 0) return '—'
+      if (num < 1024) return num + ' B'
+      if (num < 1024 * 1024) return (num / 1024).toFixed(1) + ' KB'
+      if (num < 1024 * 1024 * 1024) return (num / (1024 * 1024)).toFixed(1) + ' MB'
+      return (num / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
+    }
+
+    const ANSI_RE = new RegExp('\\x1b\\[[0-9;?]*[ -/]*[@-~]', 'g')
+    function stripAnsi(text) {
+      return String(text == null ? '' : text).replace(ANSI_RE, '')
+    }
+
+    const LOG_ERR_RE = /\b(error|failed|fatal|exception|panic)\b|ERR!|exit code [1-9]/i
+    function isErrorLogLine(text) {
+      return LOG_ERR_RE.test(String(text || ''))
+    }
+
+    /** 14×14 原创极简线性图标，与侧栏 CicdPanelIcon 保持统一的 1.4px 圆角描边美学。 */
+    function NavIcon({ view }) {
+      const common = {
+        className: 'cicd-nav-icon',
+        viewBox: '0 0 16 16',
+        width: 14,
+        height: 14,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.4,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      }
+      if (view === 'guide') return h('svg', common, h('circle', { cx: 8, cy: 8, r: 6 }), h('path', { d: 'M6.2 8.2 7.5 9.5 10.2 6.5' }))
+      if (view === 'insights') return h('svg', common, h('path', { d: 'M2.5 13.5h11' }), h('path', { d: 'M4.5 11V8' }), h('path', { d: 'M8 11V4.5' }), h('path', { d: 'M11.5 11V6.5' }))
+      if (view === 'run') return h('svg', common, h('path', { d: 'M4.5 3.2 12.5 8l-8 4.8z' }))
+      if (view === 'environments') return h('svg', common, h('path', { d: 'M8 2.2 13.5 5 8 7.8 2.5 5z' }), h('path', { d: 'M2.5 8.2 8 11l5.5-2.8' }), h('path', { d: 'M2.5 11.2 8 14l5.5-2.8' }))
+      if (view === 'releases') return h('svg', common, h('path', { d: 'M3 4.5h6.5l3.5 3.5-3.5 3.5H3z' }), h('circle', { cx: 6, cy: 8, r: 1 }))
+      if (view === 'approvals') return h('svg', common, h('path', { d: 'M8 2.2 13 4.4v3.4c0 3-2.1 5.2-5 6-2.9-.8-5-3-5-6V4.4z' }), h('path', { d: 'M6 8.2 7.4 9.6 10.2 6.8' }))
+      if (view === 'editor') return h('svg', common, h('path', { d: 'M5.5 5 2.5 8l3 3' }), h('path', { d: 'M10.5 5 13.5 8l-3 3' }), h('path', { d: 'M9 3.5 7 12.5' }))
+      if (view === 'create') return h('svg', common, h('rect', { x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5 }), h('path', { d: 'M8 5.2v5.6M5.2 8h5.6' }))
+      if (view === 'runners') return h('svg', common, h('rect', { x: 2.5, y: 3, width: 11, height: 4, rx: 1 }), h('rect', { x: 2.5, y: 9, width: 11, height: 4, rx: 1 }), h('circle', { cx: 5, cy: 5, r: .6 }), h('circle', { cx: 5, cy: 11, r: .6 }))
+      if (view === 'secrets') return h('svg', common, h('circle', { cx: 5.5, cy: 7.5, r: 2.5 }), h('path', { d: 'M8 7.5h5.5M11.5 7.5v2M13.5 7.5v1.5' }))
+      if (view === 'rbac') return h('svg', common, h('circle', { cx: 8, cy: 5.2, r: 2.3 }), h('path', { d: 'M3.2 13.2c.6-2.4 2.4-3.7 4.8-3.7s4.2 1.3 4.8 3.7' }))
+      return h('svg', common, h('path', { d: 'M3.5 3.5h9v9h-9z' }), h('path', { d: 'M5.8 6.5h4.4M5.8 9.2h3.2' }))
     }
     const SEGMENT_VIEWS = Object.keys(VIEW_SEGMENTS).reduce((acc, view) => {
       acc[VIEW_SEGMENTS[view]] = view
@@ -981,8 +1139,8 @@ window.__ModuleLoader__.load({
         onRetry ? h('button', { className: 'cicd-button cicd-error-retry', type: 'button', onClick: onRetry }, '重试') : null)
     }
 
-    /** 计划 / 运行的 stage 与 step 树；`showCommand` 打开时逐条显示 `$ 命令`。 */
-    function StageTree({ stages, showCommand }) {
+    /** 计划 / 运行的 stage 与 step 树；`showCommand` 打开时逐条显示 `$ 命令`，`onRunStage` 支持单阶段调试运行。 */
+    function StageTree({ stages, showCommand, onRunStage, busy }) {
       if (!Array.isArray(stages) || stages.length === 0) return null
       return h('div', { className: 'cicd-stages' },
         stages.map((stage, index) => {
@@ -991,18 +1149,28 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'cicd-stage', key: stageKey },
             h('div', { className: 'cicd-stage-head' },
               h('span', { className: 'cicd-stage-name' }, (stage && (stage.name || stage.id)) || '未命名阶段'),
-              stage && stage.status ? h(StatusBadge, { status: stage.status }) : null),
+              h('span', { className: 'cicd-col-head-actions' },
+                typeof onRunStage === 'function' && stage && stage.id
+                  ? h('button', {
+                    className: 'cicd-button cicd-button-sm',
+                    type: 'button',
+                    disabled: Boolean(busy),
+                    onClick: () => onRunStage(stage.id),
+                    title: '仅干跑这个阶段（及其前置依赖）',
+                  }, '仅干跑此阶段')
+                  : null,
+                stage && stage.status ? h(StatusBadge, { status: stage.status }) : null)),
             steps.length === 0
               ? h('p', { className: 'cicd-note' }, '这个阶段没有步骤。')
               : steps.map((step, stepIndex) => {
                 const stepKey = stageKey + ':' + (step && step.index !== undefined ? step.index : stepIndex)
                 const flags = []
                 if (step && step.kind && step.kind !== 'run') flags.push(step.kind)
-                if (step && step.when && step.when !== 'always') flags.push('when: ' + step.when)
+                if (step && step.when && step.when !== 'always') flags.push('触发条件：' + step.when)
                 if (step && step.manual) flags.push('手动')
                 return h('div', { className: 'cicd-step-wrap', key: stepKey },
                   h('div', { className: 'cicd-step' },
-                    h('span', { className: 'cicd-step-index cicd-mono' }, String((step && step.index) !== undefined ? step.index : stepIndex).padStart(2, '0')),
+                    h('span', { className: 'cicd-step-index cicd-mono cicd-num' }, String((step && step.index) !== undefined ? step.index : stepIndex).padStart(2, '0')),
                     h('span', { className: 'cicd-step-name' }, (step && (step.name || step.command)) || '未命名步骤'),
                     flags.length ? h('span', { className: 'cicd-step-flag' }, flags.join(' · ')) : null,
                     step && step.status ? h(StatusBadge, { status: step.status }) : null),
@@ -1013,8 +1181,11 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    /** 左列「阶段 / 目标」：项目列表 + 计划（阶段树）+ 目标矩阵。 */
-    function OverviewColumn({ projects, projectId, projectMetas, onSelectProject, onOpenCreate, plan, onClosePlan, onPlanRetry, targets, targetName, onSelectTarget }) {
+    /** 左列「阶段 / 目标」：项目列表 + 自动触发胶囊 + 计划（阶段树）+ 目标矩阵。 */
+    function OverviewColumn({ projects, projectId, projectMetas, onSelectProject, onOpenCreate, triggers, onCopyWebhook, plan, onClosePlan, onPlanRetry, onRunStage, busy, targets, targetName, onSelectTarget }) {
+      const trig = triggers && triggers.status === 'ready' ? triggers.data : null
+      const trigObj = trig && trig.triggers ? trig.triggers : null
+      const hasAutoTrigger = Boolean(trigObj && (trigObj.push || (Array.isArray(trigObj.schedules) && trigObj.schedules.length > 0)))
       return h('section', { className: 'cicd-col cicd-col-overview' },
         h('div', { className: 'cicd-col-head' },
           h('span', { className: 'cicd-col-title' }, '阶段 / 目标'),
@@ -1051,6 +1222,20 @@ window.__ModuleLoader__.load({
                   : h('p', { className: 'cicd-note' }, '这个项目没有可用的 pipe.yml，计划与运行都会被拒绝。')))
             })
             : null,
+          hasAutoTrigger
+            ? h('div', { className: 'cicd-trigger-strip' },
+              h('div', { className: 'cicd-trigger-row' },
+                h('span', { className: 'cicd-form-label' }, '自动触发'),
+                trig && trig.webhook && trig.webhook.url && typeof onCopyWebhook === 'function'
+                  ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: () => onCopyWebhook(trig.webhook.url) }, '复制 Webhook')
+                  : null),
+              trigObj.push
+                ? h('span', null, 'Push：' + ((trigObj.branches || []).join(', ') || '全部') + ((trigObj.tags && trigObj.tags.length) ? ' · Tag ' + trigObj.tags.join(', ') : ''))
+                : null,
+              Array.isArray(trigObj.schedules) && trigObj.schedules.length > 0
+                ? trigObj.schedules.map((sched, sIdx) => h('span', { key: 'cron-' + sIdx, className: 'cicd-mono' }, 'Cron：' + sched.cron + (sched.target ? ' → ' + sched.target : '')))
+                : null)
+            : null,
           h('div', { className: 'cicd-section-title', style: { marginTop: '4px' } }, '阶段'),
           plan
             ? h('div', { className: 'cicd-plan' },
@@ -1062,7 +1247,7 @@ window.__ModuleLoader__.load({
               plan.status === 'error' ? h(ErrorState, { title: '读取计划失败', error: plan.error, onRetry: onPlanRetry }) : null,
               plan.status === 'ready'
                 ? (plan.data && Array.isArray(plan.data.stages) && plan.data.stages.length > 0
-                  ? h(StageTree, { stages: plan.data.stages, showCommand: true })
+                  ? h(StageTree, { stages: plan.data.stages, showCommand: true, onRunStage, busy })
                   : h(EmptyState, { text: 'pipe.yml 里没有可执行的阶段。' }))
                 : null)
             : h('p', { className: 'cicd-note' }, '点工具条的「计划」预览这次会执行的阶段与步骤。'),
@@ -1139,9 +1324,8 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    /** 中列「Run 详情」：上方运行记录（选择器），下方选中运行的 steps 时间线与日志。 */
-    function RunsDetailColumn({ runs, onRefreshRuns, selectedRunId, onSelectRun, run, stages, canary, jobs, logState, onReloadLog, highlightLine, logJobId, onSelectJob, onSearchLine }) {
-      // v0.6 A：灰度信息只在「刚跑完的这次 run」的返回里，历史运行没有；批次行来自 canary.batches。
+    /** 中列「运行详情」：上方运行记录（选择器），下方选中运行的步骤时间线与日志。 */
+    function RunsDetailColumn({ runs, onRefreshRuns, selectedRunId, onSelectRun, run, stages, canary, jobs, logState, onReloadLog, highlightLine, logJobId, onSelectJob, onSearchLine, onCancelRun, cancelArmedId, onDisarmCancel, onOpenApprovals, busy }) {
       const batches = canary && Array.isArray(canary.batches) ? canary.batches.filter(Boolean) : []
       const firstDone = batches.some((batch) => Number(batch.index) === 1 && batch.ok === true)
       const hostTotal = (Array.isArray(stages) ? stages : [])
@@ -1151,12 +1335,31 @@ window.__ModuleLoader__.load({
       const canaryWait = canary && Number(canary.waitSec) > 0 ? Number(canary.waitSec) : 0
       const remaining = hostTotal > canaryFirst ? hostTotal - canaryFirst : 0
       const hold = Boolean(run && run.status === 'running' && canaryFirst > 0 && firstDone)
-      // v3.0-P1：job 行有两个来源（见 runJobsOf），合并后既供时间线分层，也供日志区下拉。
       const jobRows = runJobsOf(jobs, logState && logState.jobs)
+      const canCancel = Boolean(run && (run.status === 'running' || run.status === 'queued') && typeof onCancelRun === 'function')
+      const cancelArmed = Boolean(run && cancelArmedId === run.id)
+      const waitingApproval = Boolean(run && (run.status === 'waiting' || run.status === 'waiting_approval'))
       return h('section', { className: 'cicd-col cicd-col-detail' },
         h('div', { className: 'cicd-col-head' },
-          h('span', { className: 'cicd-col-title' }, run ? 'Run 详情 · ' + shortId(run.id, 20) : 'Run 详情'),
-          run ? h(StatusBadge, { status: run.status }) : null),
+          h('span', { className: 'cicd-col-title' }, run ? '运行详情 · ' + shortId(run.id, 20) : '运行详情'),
+          h('span', { className: 'cicd-col-head-actions' },
+            canCancel
+              ? h('span', { className: 'cicd-arm-group' },
+                h('button', {
+                  className: 'cicd-button cicd-button-sm' + (cancelArmed ? ' cicd-button-armed' : ' cicd-button-danger'),
+                  type: 'button',
+                  disabled: Boolean(busy),
+                  onClick: () => onCancelRun(run.id),
+                  title: cancelArmed ? '再点一次立即终止本次运行（Esc 可取消）' : '终止当前正在执行的运行',
+                }, cancelArmed ? '确认取消运行' : '取消运行'),
+                cancelArmed && typeof onDisarmCancel === 'function'
+                  ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: onDisarmCancel }, '取消')
+                  : null)
+              : null,
+            waitingApproval && typeof onOpenApprovals === 'function'
+              ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenApprovals }, '去审批')
+              : null,
+            run ? h(StatusBadge, { status: run.status }) : null)),
         h('div', { className: 'cicd-col-body' },
           h('div', { className: 'cicd-runs' },
             h('div', { className: 'cicd-runs-head' },
@@ -1181,16 +1384,14 @@ window.__ModuleLoader__.load({
                 .filter(Boolean).join(' · ')),
             row.error ? h('div', { className: 'cicd-run-error' }, row.error) : null))),
           run
-            ? h('div', { className: 'cicd-detail' },
+            ? h('div', { className: 'cicd-detail', key: 'detail-' + run.id },
               h('dl', { className: 'cicd-detail-meta' },
                 h('dt', null, '目标'), h('dd', null, run.target || '—'),
                 h('dt', null, '开始'), h('dd', null, formatTime(run.startedAt)),
                 h('dt', null, '耗时'), h('dd', null, formatDuration(runDurationMs(run))),
                 h('dt', null, '类型'), h('dd', null, run.dryRun ? '干跑（不执行真实命令）' : '真实运行')),
               run.error ? h('p', { className: 'cicd-detail-failure' }, '失败原因：' + run.error) : null,
-              // v0.6 B：失败的运行结束后 Host 已按 notify.webhooks 推送过通知。
               run.status === 'failed' ? h('p', { className: 'cicd-notify-hint' }, '已按配置推送通知（webhooks 可在插件配置的 notify.webhooks 里改）。') : null,
-              // v0.6 A：第一批成功后等候选窗口 → 明确告诉用户「还在等」。
               hold
                 ? h('div', { className: 'cicd-canary-hold', role: 'status' },
                   '第一批 ' + canaryFirst + ' 台已成功，等待 ' + canaryWait + 's 后发剩余 ' + remaining + ' 台')
@@ -1214,7 +1415,7 @@ window.__ModuleLoader__.load({
                 ? h('div', null,
                   h('div', { className: 'cicd-section-title' }, '步骤时间线'),
                   h(StepsTimeline, { stages, jobs: jobRows }))
-                : h('p', { className: 'cicd-note' }, '运行列表只带状态与时间；这条运行是历史记录，Host 没有单独返回它的 step 明细，日志见下方。'),
+                : h('p', { className: 'cicd-note' }, '历史运行不保留内存步骤明细，完整输出见下方日志。'),
               h(LogView, {
                 runId: run.id,
                 logState,
@@ -1225,7 +1426,7 @@ window.__ModuleLoader__.load({
                 onSelectJob,
                 onSearchLine,
               }))
-            : h(EmptyState, { tone: 'select', text: '在上方运行记录里选一条，这里显示 steps 时间线与日志。' })))
+            : h(EmptyState, { tone: 'select', text: '在上方运行记录里选一条，这里显示步骤时间线与日志。' })))
     }
 
     /**
@@ -1339,12 +1540,18 @@ window.__ModuleLoader__.load({
         setScrollTop(node.scrollTop)
       }, [follow, logState.lines])
 
-      // 容器尺寸会随布局变化（窄屏两列 / 侧栏折叠），窗口高度不能写死成 320。
+      // 容器尺寸会随布局变化（窄屏两列 / 侧栏折叠），用 ResizeObserver 保持虚拟滚动窗口准确。
       useEffect(() => {
         const node = logRef.current
-        if (!node || typeof node.clientHeight !== 'number') return
+        if (!node || typeof node.clientHeight !== 'number') return undefined
         if (node.clientHeight > 0) setViewport(node.clientHeight)
-      }, [logState.lines, linesCount])
+        if (typeof ResizeObserver !== 'function') return undefined
+        const observer = new ResizeObserver(() => {
+          if (node.clientHeight > 0) setViewport(node.clientHeight)
+        })
+        observer.observe(node)
+        return () => observer.disconnect()
+      }, [linesCount])
 
       const scrollToLine = useCallback((lineNumber) => {
         const node = logRef.current
@@ -1356,11 +1563,6 @@ window.__ModuleLoader__.load({
         setScrollTop(node.scrollTop)
       }, [])
 
-      /**
-       * v3.0-P0 深链定位：`#/projects/p/runs/<id>?line=1204` 打开时把那一行高亮并滚进视野。
-       * 深链只说「第几行」而不是「第几条消息」——日志每次拉取都会变（tail 窗口滑动），
-       * 行号是唯一在多次刷新间稳定的锚点。
-       */
       useEffect(() => {
         if (!mark) return
         scrollToLine(mark)
@@ -1402,10 +1604,6 @@ window.__ModuleLoader__.load({
         }
       }, [lines, linesCount, runId, jobId])
 
-      /**
-       * 搜索是「在已加载的行里找」，不是服务端全文检索——日志本来就是 tail 窗口。
-       * 一次扫完 10 万行字符串只花几毫秒，比让用户来回滚动快得多。
-       */
       const hits = (() => {
         const needle = query.trim().toLowerCase()
         if (!needle || linesCount === 0) return []
@@ -1422,9 +1620,6 @@ window.__ModuleLoader__.load({
       useEffect(() => { setHitCursor(0) }, [query, runId, jobId])
       const jumpHit = useCallback((delta) => {
         if (hits.length === 0) return
-        // 用函数式更新取下一个游标：连续按 Enter 时事件里读到的是上一次渲染的 hitCursor，
-        // 两次快速按键会算出同一个下标，表现为「按了没反应」。
-        // 游标按 hits 下标取：hits 里存的是「行号」，拿它当数组下标再去 hits[...] 会取错行。
         let picked = hitCursor
         setHitCursor((current) => {
           const next = ((current + delta) % hits.length + hits.length) % hits.length
@@ -1433,7 +1628,6 @@ window.__ModuleLoader__.load({
         })
         const lineNumber = hits[picked]
         scrollToLine(lineNumber)
-        // 深链定位同一个机制：把命中行交给上层，地址片段同步成 ?line=，于是「分享这一行」按钮仍然有效。
         if (typeof onSearchLine === 'function') onSearchLine(lineNumber)
       }, [hits, hitCursor, scrollToLine, onSearchLine])
 
@@ -1450,10 +1644,10 @@ window.__ModuleLoader__.load({
                 className: 'cicd-select cicd-log-job-select',
                 value: jobId || '',
                 onChange: (event) => onSelectJob(event.currentTarget.value),
-                'aria-label': '只看某个 job 的日志',
-                title: '并行 job 的日志在主时间线里是交错的；选一个 job 只看它自己的输出',
+                'aria-label': '只看某个任务分片的日志',
+                title: '并行任务的日志在主时间线里是交错的；选一个分片只看它自己的输出',
               },
-              h('option', { value: '' }, '全部 job（合并时间线）'),
+              h('option', { value: '' }, '全部任务（合并时间线）'),
               jobs.map((job) => h('option', { key: job.id, value: job.id }, job.id)))
               : null,
             h('div', { className: 'cicd-log-search' },
@@ -1462,6 +1656,12 @@ window.__ModuleLoader__.load({
                 value: query,
                 onChange: (event) => setQuery(event.currentTarget.value),
                 onKeyDown: (event) => {
+                  if (event.key === 'Escape' && query) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setQuery('')
+                    return
+                  }
                   if (event.key === 'Enter') {
                     event.preventDefault()
                     jumpHit(event.shiftKey ? -1 : 1)
@@ -1471,6 +1671,9 @@ window.__ModuleLoader__.load({
                 'aria-label': '在日志里查找',
                 spellCheck: false,
               }),
+              query
+                ? h('button', { className: 'cicd-button', type: 'button', onClick: () => setQuery(''), title: '清空查找（Esc）' }, '×')
+                : null,
               query.trim()
                 ? h('span', { className: 'cicd-log-search-count' }, hits.length === 0 ? '无匹配' : (hitCursor + 1) + '/' + hits.length + (hits.length >= 500 ? '+' : ''))
                 : null,
@@ -1488,21 +1691,19 @@ window.__ModuleLoader__.load({
               title: follow ? '新日志到达时自动滚到末尾；上滚会暂停' : '已暂停跟随：点击恢复滚动到末尾',
             }, follow ? '跟随末尾' : '恢复跟随'),
             h('button', { className: 'cicd-button cicd-log-download', type: 'button', onClick: onDownload, disabled: linesCount === 0 }, '下载日志'),
-            h('button', { className: 'cicd-button', type: 'button', onClick: onReloadLog, disabled: logState.status === 'loading' }, logState.status === 'loading' ? '读取…中' : '重新读取')),
+            h('button', { className: 'cicd-button', type: 'button', onClick: onReloadLog, disabled: logState.status === 'loading' }, logState.status === 'loading' ? '读取中…' : '重新读取')),
           h('span', null, jobId
             ? '仅 ' + shortId(jobId, 28) + ' · ' + linesCount + ' 行'
-            : '日志 tail（' + linesCount + ' 行）')),
+            : (logState.live ? '实时日志 · ' : '日志 · ') + linesCount + ' 行')),
         logState.status === 'error'
           ? h(ErrorState, {
             title: '读取日志失败',
             error: logState.error,
-            // 读某个 job 的分片失败时，「重试」重试的是同一个坏名字；这时用户真正需要的是回合并时间线。
             onRetry: jobId && typeof onSelectJob === 'function' ? () => onSelectJob('') : onReloadLog,
           })
           : linesCount === 0
             ? logState.status === 'loading'
               ? h(LoadingState, { text: '正在读取日志…', rows: 4 })
-              /* 空态承载在固定高度的日志框里，否则 rail 会随行数收缩，下面的内容跳一下。 */
               : h('div', { className: 'cicd-log' }, h('div', { className: 'cicd-log-placeholder' }, h(EmptyState, { text: '这个运行还没有日志输出。', hint: '运行刚开始时日志是空的，等几秒或点「重新读取」。' })))
             : h('div', { className: 'cicd-log', ref: logRef, onScroll, role: 'log', 'aria-label': '运行日志' },
               h('div', { className: 'cicd-log-canvas', style: { height: totalHeight + 'px' } },
@@ -1511,11 +1712,19 @@ window.__ModuleLoader__.load({
                   style: { transform: 'translateY(' + (first * LOG_LINE_HEIGHT) + 'px)' },
                 }, visible.map((line, offset) => {
                   const lineNumber = first + offset + 1
+                  const cleanLine = stripAnsi(line)
+                  const isErr = isErrorLogLine(cleanLine)
                   return h('p', {
-                    className: 'cicd-log-line cicd-mono' + (mark === lineNumber ? ' is-highlight' : '') + (hitSet.has(lineNumber) ? ' is-hit' : ''),
+                    className: 'cicd-log-line cicd-mono' + (mark === lineNumber ? ' is-highlight' : '') + (hitSet.has(lineNumber) ? ' is-hit' : '') + (isErr ? ' is-log-err' : ''),
                     key: lineNumber,
                     'data-log-line': lineNumber,
-                  }, line)
+                  },
+                  h('span', {
+                    className: 'cicd-log-lineno',
+                    title: '点击高亮第 ' + lineNumber + ' 行并更新分享链接',
+                    onClick: () => { if (typeof onSearchLine === 'function') onSearchLine(lineNumber) },
+                  }, String(lineNumber)),
+                  h('span', { className: 'cicd-log-text' }, cleanLine))
                 })))))
     }
     /**
@@ -1602,7 +1811,7 @@ window.__ModuleLoader__.load({
       h('div', { className: 'cicd-palette-foot' }, '↑↓ 选择 · Enter 执行 · Esc 关闭')))
     }
     /** 发布记录表格（列：版本 / 目标 / 主机 / 部署时间 / 状态 / 操作），整页视图与右列共用。 */
-    function ReleaseTable({ items, rollbackId, onRollback, busy }) {
+    function ReleaseTable({ items, rollbackId, onRollback, onDisarmRollback, busy }) {
       return h('div', { className: 'cicd-table-wrap' },
         h('table', { className: 'cicd-table' },
           h('thead', null, h('tr', null,
@@ -1622,44 +1831,47 @@ window.__ModuleLoader__.load({
                 ? h('span', { className: 'cicd-status is-success' }, '已激活')
                 : h('span', { className: 'cicd-status' }, STATUS_LABELS[release.status] || release.status || '历史版本')),
               h('td', { className: 'cicd-release-cell cicd-release-act' },
-                h('button', {
-                  className: 'cicd-rollback' + (armed ? ' is-armed' : ''),
-                  type: 'button',
-                  onClick: () => onRollback(release),
-                  disabled: Boolean(busy),
-                  title: armed ? '再点一次确认回滚到这个版本' : '把 current 切回这个版本',
-                }, busy ? '回滚…中' : armed ? '确认回滚' : '回滚到此版本')))
+                h('span', { className: 'cicd-arm-group' },
+                  h('button', {
+                    className: 'cicd-rollback' + (armed ? ' is-armed' : ''),
+                    type: 'button',
+                    onClick: () => onRollback(release),
+                    disabled: Boolean(busy),
+                    title: armed ? '再点一次确认回滚到这个版本（Esc 可取消）' : '把 current 切回这个版本',
+                  }, busy ? '回滚中…' : armed ? '确认回滚' : '回滚到此版本'),
+                  armed && typeof onDisarmRollback === 'function'
+                    ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: onDisarmRollback }, '取消')
+                    : null)))
           }))))
     }
 
-    /** 「发布」整页视图（工具条开关切换）。 */
-    function ReleasesView({ state, targetName, onRefresh, rollbackId, onRollback, busy }) {
+    /** 「发布记录」整页视图。 */
+    function ReleasesView({ state, targetName, onRefresh, rollbackId, onRollback, onDisarmRollback, busy }) {
       return h('div', { className: 'cicd-releases' },
         h('div', { className: 'cicd-releases-head' },
           h('span', { className: 'cicd-col-title' }, '发布记录' + (targetName ? ' · ' + targetName : '')),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新')),
-        // 重取时旧表还在，只有一条都没有的时候才铺骨架，否则点一次刷新表格会闪成空白。
+          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
         state.status === 'loading' && state.items.length === 0 ? h(LoadingState, { text: '正在读取发布记录…', rows: 3 }) : null,
         state.status === 'error' ? h(ErrorState, { title: '读取发布记录失败', error: state.error, onRetry: onRefresh }) : null,
         state.status !== 'error' && state.items.length === 0 && state.status !== 'loading'
           ? h(EmptyState, { text: '还没有发布记录。', hint: '运行一次带部署的流水线后，这里会列出可回滚的版本。' })
           : null,
         state.items.length > 0
-          ? h(ReleaseTable, { items: state.items, rollbackId, onRollback, busy })
+          ? h(ReleaseTable, { items: state.items, rollbackId, onRollback, onDisarmRollback, busy })
           : null)
     }
 
-    /** 右列「Releases」：三列布局里的发布记录（窄屏时叠到详情下方）。 */
-    function ReleasesColumn({ state, targetName, onRefresh, rollbackId, onRollback, busy }) {
+    /** 右列「发布记录」：三列布局里的发布记录（窄屏时叠到详情下方）。 */
+    function ReleasesColumn({ state, targetName, onRefresh, rollbackId, onRollback, onDisarmRollback, busy }) {
       return h('section', { className: 'cicd-col cicd-col-releases' },
         h('div', { className: 'cicd-col-head' },
-          h('span', { className: 'cicd-col-title' }, 'Releases' + (targetName ? ' · ' + targetName : '')),
+          h('span', { className: 'cicd-col-title' }, '发布记录' + (targetName ? ' · ' + targetName : '')),
           h('button', {
             className: 'cicd-button cicd-releases-refresh',
             type: 'button',
             onClick: onRefresh,
             disabled: state.status === 'loading' || !targetName,
-          }, state.status === 'loading' ? '刷新…中' : '刷新')),
+          }, state.status === 'loading' ? '刷新中…' : '刷新')),
         h('div', { className: 'cicd-col-body' },
           state.status === 'loading' && state.items.length === 0 ? h(LoadingState, { text: '正在读取发布记录…', rows: 3 }) : null,
           state.status === 'error' ? h(ErrorState, { title: '读取发布记录失败', error: state.error, onRetry: onRefresh }) : null,
@@ -1667,21 +1879,12 @@ window.__ModuleLoader__.load({
             ? h(EmptyState, { text: '还没有发布记录。', hint: '运行一次带部署的流水线后，这里会列出可回滚的版本。' })
             : null,
           state.items.length > 0
-            ? h(ReleaseTable, { items: state.items, rollbackId, onRollback, busy })
+            ? h(ReleaseTable, { items: state.items, rollbackId, onRollback, onDisarmRollback, busy })
             : null))
     }
 
-
-    /**
-     * v3.0-P4-5：审计页读的是哈希链本身（/audit），不是旧的 /operations 时间线。
-     * 旧的 operations 只有「发生了什么」一列，出事时最需要的三件事它一件都答不上：
-     * 谁干的（actorId + 认证方式）、允许还是拒绝（result）、这条记录被动过吗（哈希链）。
-     * 所以筛选落在 action / actor / result 上，并配「校验哈希链」与 CSV 导出 ——
-     * 审计页的意义在于出事之后能拿去对质，只能看不能导的日志留不住证据。
-     */
     const AUDIT_RESULTS = ['', 'allow', 'deny']
     const AUDIT_RESULT_LABELS = { allow: '允许', deny: '拒绝', error: '出错' }
-    /** 动作名取最后一段匹配（deploy.prod → prod），未命中退回 operations 的小表，再不行原样显示。 */
     const AUDIT_ACTION_LABELS = {
       run: '运行',
       deploy: '部署',
@@ -1692,7 +1895,7 @@ window.__ModuleLoader__.load({
       user: '用户',
       member: '成员',
       token: 'Token',
-      secret: 'Secret',
+      secret: '密钥',
       lock: '部署锁',
       runner: '构建主机',
       policy: '权限',
@@ -1708,7 +1911,7 @@ window.__ModuleLoader__.load({
       return AUDIT_ACTION_LABELS[tail] || operationLabel(text)
     }
 
-    function AuditView({ state, filters, onFilter, onRefresh, onVerify, onExport, onFilterNow }) {
+    function AuditView({ state, limit, onLimit, filters, onFilter, onClearFilters, onRefresh, onVerify, onExport, onFilterNow }) {
       const items = Array.isArray(state.items) ? state.items : []
       const stats = state.stats || null
       const verify = state.verify || null
@@ -1716,8 +1919,8 @@ window.__ModuleLoader__.load({
       const unsupported = Boolean(state.unsupported)
       const total = typeof state.total === 'number' ? state.total : 0
       const current = filters || {}
+      const hasFilters = Boolean(current.action || current.actor || current.result)
       const bind = (key) => (event) => onFilter(key, event.currentTarget.value)
-      // 筛选框改一个字就重取一次：回车只是「立刻生效」，不必等下一次输入。
       const submitNow = (event) => { if (event.key === 'Enter') { event.preventDefault(); onFilterNow() } }
       return h('div', { className: 'cicd-audit' },
         h('div', { className: 'cicd-audit-head' },
@@ -1727,8 +1930,8 @@ window.__ModuleLoader__.load({
               : (items.length > 0 ? '（' + items.length + '）' : ''))),
           h('select', {
             className: 'cicd-select cicd-audit-limit',
-            value: String(state.limit || AUDIT_DEFAULT_LIMIT),
-            onChange: (event) => onLimit(Number(event.currentTarget.value)),
+            value: String(limit || state.limit || AUDIT_DEFAULT_LIMIT),
+            onChange: (event) => onLimit && onLimit(Number(event.currentTarget.value)),
             'aria-label': '每次读多少条记录',
             title: '每次从链尾往前读多少条（校验哈希链始终重算最后 1000 条）',
           }, AUDIT_LIMITS.map((value) => h('option', { key: value, value: String(value) }, '最近 ' + value + ' 条'))),
@@ -1738,7 +1941,7 @@ window.__ModuleLoader__.load({
             onClick: onVerify,
             disabled: loading || Boolean(state.verifying) || unsupported,
             title: '逐条重算哈希链：任何一条被改过都会指出断在第几条',
-          }, state.verifying ? '校链…中' : (verify ? '重新校链' : '校验哈希链')),
+          }, state.verifying ? '校链中…' : (verify ? '重新校链' : '校验哈希链')),
           h('button', {
             className: 'cicd-button cicd-audit-export',
             type: 'button',
@@ -1751,7 +1954,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             onClick: onRefresh,
             disabled: loading || unsupported,
-          }, loading ? '刷新…中' : '刷新')),
+          }, loading ? '刷新中…' : '刷新')),
         verify && verify.status === 'ok'
           ? h('p', { className: 'cicd-audit-verify-ok' }, '哈希链完整：重算 ' + verify.count + ' 条，末条哈希 '
             + String(verify.tail || '').slice(0, 12) + '…')
@@ -1765,23 +1968,23 @@ window.__ModuleLoader__.load({
                 + '… —— 这一条之后的内容都不能再当证据。'))
           : null,
         verify && verify.status === 'error' ? h(ErrorState, { title: '校链失败', error: verify.error, onRetry: onVerify }) : null,
-        // 旧 Host 没有 /audit：这不是错误，只是还没升级。
         unsupported ? h(EmptyState, { tone: 'unavailable', title: '审计不可用', text: '当前 Host 版本没有 /audit 路由。', hint: '升级 dsh-cicd 到 v3.0 之后可用；升级后刷新本页。' }) : null,
         !unsupported && loading && items.length === 0 ? h(LoadingState, { text: '正在读取操作记录…', rows: 3 }) : null,
         !unsupported && state.status === 'error' ? h(ErrorState, { title: '读取操作记录失败', error: state.error, onRetry: onRefresh }) : null,
         !unsupported && !loading && state.status !== 'error' && items.length === 0
           ? h(EmptyState, {
-            text: current.action || current.actor || current.result ? '没有符合条件的记录。' : '链上还没有任何操作记录。',
-            hint: current.action || current.actor || current.result
-              ? '换个筛选条件，或把动作名留空再试。'
+            text: hasFilters ? '没有符合条件的记录。' : '链上还没有任何操作记录。',
+            hint: hasFilters
+              ? '换个筛选条件，或清空筛选再看全部记录。'
               : '部署、回滚、吊销 token 等写操作都会落在这里，并带上前一条的哈希。',
+            action: hasFilters && onClearFilters ? { label: '清空筛选', onClick: onClearFilters } : null,
           })
           : null,
         items.length > 0
           ? h('div', { className: 'cicd-table-wrap' },
               h('table', { className: 'cicd-table cicd-audit-table' },
                 h('thead', null, h('tr', null,
-                  ['#', '时间', '动作', '是谁', '结果', '对象', '项目', '原因'].map((label) => h('th', { key: label }, label)))),
+                  ['#', '时间', '动作', '操作人', '结果', '对象', '项目', '原因'].map((label) => h('th', { key: label }, label)))),
                 h('tbody', null, items.map((row, index) => {
                   const action = String(row.action || '')
                   const result = String(row.result || '')
@@ -1792,7 +1995,6 @@ window.__ModuleLoader__.load({
                     title: 'seq ' + row.seq + ' · hash ' + String(row.hash || '') + ' · prev ' + String(row.prevHash || ''),
                     'data-dsh-cicd-action': action,
                   },
-                    // 筛选之后 seq 不再连续，必须补上「第几条 / 共几条」才数得准。
                     h('td', { className: 'cicd-audit-cell cicd-audit-seq cicd-mono', title: '这一页第 ' + (index + 1) + ' 条，筛出 ' + items.length + ' 条，链上共 ' + (total || items.length) + ' 条' },
                       String(row.seq) + ' · ' + (index + 1) + '/' + items.length),
                     h('td', { className: 'cicd-audit-cell cicd-audit-time cicd-mono' }, formatTime(row.ts)),
@@ -1807,7 +2009,6 @@ window.__ModuleLoader__.load({
                     h('td', { className: 'cicd-audit-cell cicd-audit-reason' }, row.reason || '—'))
                 }))))
           : null,
-        // 筛选框常驻：一条记录都没筛出来时它必须还在，否则用户没法把条件改回去。
         !unsupported
           ? h('div', { className: 'cicd-audit-filters' },
               h('input', {
@@ -1823,7 +2024,7 @@ window.__ModuleLoader__.load({
                 value: current.actor || '',
                 onChange: bind('actor'),
                 onKeyDown: submitNow,
-                placeholder: '操作人 id / 邮箱',
+                placeholder: '操作人 ID / 邮箱',
                 'aria-label': '按操作人筛选',
               }),
               h('select', {
@@ -1833,8 +2034,11 @@ window.__ModuleLoader__.load({
                 'aria-label': '按结果筛选',
               }, AUDIT_RESULTS.map((value) => h('option', { key: value || 'all', value: value },
                 value === '' ? '允许与拒绝' : (AUDIT_RESULT_LABELS[value] || value)))),
+              hasFilters && onClearFilters
+                ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onClearFilters }, '清空筛选')
+                : null,
               h('span', { className: 'cicd-audit-filter-hint' }, '筛出 ' + items.length + ' 条'
-                + (total > items.length ? '（链上共 ' + total + ' 条，只读了最近 ' + (state.limit || AUDIT_DEFAULT_LIMIT) + ' 条）' : '')
+                + (total > items.length ? '（链上共 ' + total + ' 条，只读了最近 ' + (limit || state.limit || AUDIT_DEFAULT_LIMIT) + ' 条）' : '')
                 + '；「校验哈希链」会重算最后 ' + (state.verifyLimit || 1000) + ' 条。'))
           : null)
     }
@@ -1896,55 +2100,59 @@ window.__ModuleLoader__.load({
           type: 'button',
           disabled,
           onClick: onInsertStage,
-          title: '在 pipe.yml 末尾追加一个空 stage',
-        }, '追加 stage'))
+          title: '在 pipe.yml 末尾追加一个新阶段',
+        }, '追加阶段'))
     }
 
     /** v3.0-P6-1：右栏 —— 展开后的命令、变量取值、被条件跳过的阶段。 */
     function PreviewPane({ state, onRetry }) {
       if (!state) return h(EmptyState, { text: '改动 pipe.yml 后这里会显示展开后的命令', tone: 'empty' })
-      if (state.status === 'loading') return h(LoadingState, { text: '正在展开…', rows: 4 })
-      if (state.status === 'error') {
+      if (state.status === 'loading' && !state.data) return h(LoadingState, { text: '正在展开…', rows: 4 })
+      if (state.status === 'error' && !state.data) {
         const error = state.error || {}
         return h('div', { className: 'cicd-editor-preview' },
           h(ErrorState, { title: '展开失败', error, onRetry }),
           error.code ? h('p', { className: 'cicd-preview-note' }, error.code + (error.line ? ' · 第 ' + error.line + ' 行' : '')) : null)
       }
       const data = state.data || {}
+      const refreshing = state.status === 'loading'
       const stages = Array.isArray(data.stages) ? data.stages : []
       const skipped = Array.isArray(data.skipped) ? data.skipped : []
       const vars = Array.isArray(data.vars) ? data.vars : []
       const used = Array.isArray(data.usedVars) ? data.usedVars : []
       const usedSet = new Set(used.map((item) => item.name))
-      return h('div', { className: 'cicd-editor-preview' },
+      return h('div', { className: 'cicd-editor-preview' + (refreshing ? ' is-refreshing' : '') },
+        state.status === 'error' && state.error
+          ? h(ErrorState, { title: '最新改动展开失败', error: state.error, onRetry })
+          : null,
         h('div', { className: 'cicd-preview-head' },
           h('span', null, data.name || '未命名'),
           h('span', { className: 'cicd-preview-chip' }, '目标 ' + (data.target || '无')),
           h('span', { className: 'cicd-preview-chip' }, stages.length + ' 个阶段'),
-          skipped.length ? h('span', { className: 'cicd-preview-chip' }, skipped.length + ' 个被条件跳过') : null),
+          skipped.length ? h('span', { className: 'cicd-preview-chip' }, skipped.length + ' 个被条件跳过') : null,
+          refreshing ? h('span', { className: 'cicd-preview-chip' }, '更新中…') : null),
         skipped.length
           ? h('div', { className: 'cicd-preview-skipped' },
             h('span', null, '按当前分支/标签不会执行：'),
-            skipped.map((item) => h('span', { key: item.id },'· ' + item.id + '（when: ' + item.when + '）')))
+            skipped.map((item) => h('span', { key: item.id }, '· ' + item.id + '（触发条件：' + item.when + '）')))
           : null,
         stages.length
           ? stages.map((stage) => h('div', { key: stage.id, className: 'cicd-preview-stage' },
             h('div', { className: 'cicd-preview-stage-title' },
               h('span', null, stage.id),
               stage.manual ? h('span', { className: 'cicd-preview-chip' }, '手动') : null,
-              stage.needs && stage.needs.length ? h('span', { className: 'cicd-preview-note' }, 'needs ' + stage.needs.join(', ')) : null),
+              stage.needs && stage.needs.length ? h('span', { className: 'cicd-preview-note' }, '前置依赖 ' + stage.needs.join(', ')) : null),
             stage.steps.map((step) => h('div', {
               key: String(step.index),
               className: 'cicd-preview-step' + (step.manual ? ' is-manual' : '') + (step.kind === 'deploy' ? ' is-deploy' : ''),
             },
-              // 命令行就是「将执行什么」本身：原样给出，不缩略、不省略。
               h('p', { className: 'cicd-preview-cmd' }, step.kind === 'deploy'
                 ? '→ 发布到 ' + (step.target || '默认目标')
                 : (step.command || '')),
               h('span', { className: 'cicd-preview-note' },
                 [
                   step.name || '',
-                  step.when ? 'when: ' + step.when : '',
+                  step.when ? '触发条件：' + step.when : '',
                   step.timeoutSec ? '超时 ' + step.timeoutSec + 's' : '',
                   step.retries ? '重试 ' + step.retries : '',
                   step.allowFailure ? '允许失败' : '',
@@ -1968,27 +2176,35 @@ window.__ModuleLoader__.load({
       const loading = editor.status === 'loading'
       const source = editor.source || ''
       const previewState = preview || null
-      // 追加 stage 只是把文本补全到最后一行：模板里的 stages 必须是 pipe 的顶层键，
-      // 所以直接追加在最末，用户再改 id 与命令 —— 比弹一个表单问六个字段快得多。
+      // pipe.yml 的 stages 是 YAML sequence（`  - id: <name>`），按序追加合法片段。
       const insertStage = useCallback(() => {
         const base = source.replace(/\s*$/, '')
-        const name = 'stage-' + (base.match(/^\s{2}([A-Za-z0-9_-]+):\s*$/gm) || []).length
-        onChange(base + '\n  ' + name + ':\n    steps:\n      - name: ' + name + '\n        run: echo hello')
+        const existing = (base.match(/^\s*-\s+id:\s*[A-Za-z0-9_-]+/gm) || []).length
+        const name = 'stage-' + (existing + 1)
+        const hasStages = /^\s*stages:\s*$/m.test(base)
+        const block = (hasStages ? '' : '\nstages:') + '\n  - id: ' + name + '\n    steps:\n      - name: ' + name + '\n        run: echo hello'
+        onChange((base ? base : 'version: 1') + block)
       }, [source, onChange])
+      const onTextareaKeyDown = useCallback((event) => {
+        if ((event.metaKey || event.ctrlKey) && String(event.key || '').toLowerCase() === 's') {
+          event.preventDefault()
+          if (!busy && !loading && editor.dirty && typeof onSave === 'function') onSave()
+        }
+      }, [busy, loading, editor.dirty, onSave])
       return h('div', { className: 'cicd-editor' },
         h('div', { className: 'cicd-editor-head' },
-          h('span', { className: 'cicd-col-title' }, '编辑器' + (projectId ? ' · ' + projectId : '')),
+          h('span', { className: 'cicd-col-title' }, '流水线配置' + (projectId ? ' · ' + projectId : '')),
           h('span', { className: 'cicd-editor-meta' },
-            editor.dirty ? h('span', { className: 'cicd-status is-running' }, '未保存') : null,
-            h('button', { className: 'cicd-button', type: 'button', onClick: onReload, disabled: loading || busy }, loading ? '读取…中' : '重新读取'))),
+            editor.dirty ? h('span', { className: 'cicd-status is-running' }, '未保存（⌘S 保存）') : null,
+            h('button', { className: 'cicd-button', type: 'button', onClick: onReload, disabled: loading || busy }, loading ? '读取中…' : '重新读取'))),
         editor.status === 'error' ? h(ErrorState, { title: '读取 pipe.yml 失败', error: editor.error, onRetry: onReload }) : null,
         loading ? h(LoadingState, { text: '正在读取 pipe.yml…', rows: 2 }) : null,
         editor.status !== 'error' && !loading
           ? h('div', { className: 'cicd-editor-body' },
             h('div', { className: 'cicd-editor-cols' },
               h('div', { className: 'cicd-editor-col is-form' },
-                h('div', { className: 'cicd-editor-col-head' }, h('span', null, '表单')),
-                h(EditorForm, { preview: previewState && previewState.status === 'ok' ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, disabled: busy })),
+                h('div', { className: 'cicd-editor-col-head' }, h('span', null, '快捷配置')),
+                h(EditorForm, { preview: previewState && previewState.data ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, disabled: busy })),
               h('div', { className: 'cicd-editor-col is-source' },
                 h('div', { className: 'cicd-editor-col-head' },
                   h('span', null, 'YAML'),
@@ -1997,6 +2213,7 @@ window.__ModuleLoader__.load({
                   className: 'cicd-editor-textarea',
                   value: source,
                   onChange: (event) => onChange(event.currentTarget.value),
+                  onKeyDown: onTextareaKeyDown,
                   spellCheck: false,
                   'aria-label': 'pipe.yml 源码',
                   placeholder: '在这里编辑 pipe.yml…',
@@ -2004,12 +2221,12 @@ window.__ModuleLoader__.load({
               h('div', { className: 'cicd-editor-col is-preview' },
                 h('div', { className: 'cicd-editor-col-head' },
                   h('span', null, '将执行什么'),
-                  h('button', { className: 'cicd-button', type: 'button', onClick: onPreview || onValidate, disabled: busy }, '重新展开')),
+                  h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onPreview || onValidate, disabled: busy }, '重新展开')),
                 h(PreviewPane, { state: previewState, onRetry: onPreview || onValidate }))),
             h('div', { className: 'cicd-editor-actions' },
               h('button', { className: 'cicd-button', type: 'button', onClick: onValidate, disabled: busy || loading }, '校验'),
               h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: onSave, disabled: busy || loading || !editor.dirty }, '保存'),
-              h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: onDryRun, disabled: busy || !hasTarget, title: hasTarget ? '用上方选中的目标做一次干跑' : '先在上方选择目标' }, '干跑')),
+              h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: onDryRun, disabled: busy || !hasTarget, title: hasTarget ? '用选中的目标做一次干跑' : '先选择目标' }, '干跑')),
             editorSave && editorSave.status === 'done'
               ? h('span', { className: 'cicd-editor-status is-ok', role: 'status' }, editorSave.message)
               : null,
@@ -2141,7 +2358,7 @@ window.__ModuleLoader__.load({
             ? h('p', { className: 'cicd-form-hint', role: 'alert' }, '存模板失败：' + ((templateSave.error && templateSave.error.message) || '未知错误'))
             : null,
           h('div', { className: 'cicd-create-actions' },
-            h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: submit, disabled: busy || !canSubmit }, busy ? '创建…中' : '创建并登记'),
+            h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: submit, disabled: busy || !canSubmit }, busy ? '创建中…' : '创建并登记'),
             state.status === 'done' && state.result
               ? h('span', { className: 'cicd-editor-status is-ok', role: 'status' }, '已创建 ' + (state.result.name || state.result.id))
               : null,
@@ -2153,49 +2370,86 @@ window.__ModuleLoader__.load({
             : null))
     }
 
-    /** P1：审批门视图（列出待审批 run + 通过/拒绝按钮）。 */
-    function ApprovalsView({ state, onRefresh, onApprove, onReject, busy }) {
+    const APPROVAL_STATUS_LABELS = { pending: '待审批', approved: '已通过', rejected: '已拒绝', expired: '已过期' }
+
+    /** P1：审批门视图（列出待审批 run + 通过/拒绝按钮 + 直达运行详情）。 */
+    function ApprovalsView({ state, onRefresh, onApprove, onReject, onOpenRun, busy }) {
       const items = Array.isArray(state.items) ? state.items : []
       const pending = items.filter((item) => item.status === 'pending' || !item.status)
       const resolved = items.filter((item) => item.status && item.status !== 'pending')
       return h('div', { className: 'cicd-approvals' },
         h('div', { className: 'cicd-approvals-head' },
           h('span', { className: 'cicd-col-title' }, '审批门 · ' + pending.length + ' 条待审批'),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新')),
-        // 旧的列表在重取期间保留，只在一条都没有时铺骨架（以前每次刷新整页闪成灰条）。
+          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
         state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取审批记录…', rows: 3 }) : null,
-        // 通过/拒绝失败时 status 仍是 ready，只看 status 会把失败吞掉；有 error 就要报出来。
         state.error ? h(ErrorState, { title: '读取或处理审批失败', error: state.error, onRetry: onRefresh }) : null,
         state.status === 'ready' && pending.length === 0
           ? h(EmptyState, { text: '没有待审批的部署。', hint: 'prod 环境默认停在「待审批」：运行之后在这里通过或拒绝。' })
           : null,
         pending.length > 0
           ? h('div', { className: 'cicd-approvals-list' },
-            pending.map((item) => h('div', { key: item.runId, className: 'cicd-approval-row' },
+            pending.map((item) => h('div', { key: item.id || item.runId, className: 'cicd-approval-row' },
               h('div', { className: 'cicd-approval-info' },
-                h('span', { className: 'cicd-approval-runid cicd-mono' }, item.runId),
-                h('span', { className: 'cicd-approval-meta' }, [item.project, item.target, item.requestedAt, item.requestedBy].filter(Boolean).join(' · '))),
+                typeof onOpenRun === 'function' && item.runId
+                  ? h('button', {
+                    className: 'cicd-route-link cicd-approval-runid cicd-mono',
+                    type: 'button',
+                    onClick: () => onOpenRun(item.project, item.runId),
+                    title: '查看这次运行的日志与详情',
+                  }, item.runId)
+                  : h('span', { className: 'cicd-approval-runid cicd-mono' }, item.runId),
+                h('span', { className: 'cicd-approval-meta' }, [item.project, item.target, formatTime(item.requestedAt), item.requestedBy].filter(Boolean).join(' · '))),
               h('div', { className: 'cicd-approval-actions' },
-                h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: () => onApprove(item.runId), disabled: busy }, '通过'),
-                h('button', { className: 'cicd-button cicd-button-danger', type: 'button', onClick: () => onReject(item.runId), disabled: busy }, '拒绝')))))
+                h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: () => onApprove(item), disabled: busy }, '通过'),
+                h('button', { className: 'cicd-button cicd-button-danger', type: 'button', onClick: () => onReject(item), disabled: busy }, '拒绝')))))
           : null,
         resolved.length > 0
           ? h('div', { className: 'cicd-approvals-resolved' },
             h('div', { className: 'cicd-section-title' }, '已处理（最近 ' + Math.min(resolved.length, 10) + ' 条）'),
-            resolved.slice(0, 10).reverse().map((item) => h('div', { key: item.runId + item.status, className: 'cicd-approval-row is-resolved' },
+            resolved.slice(0, 10).reverse().map((item) => h('div', { key: (item.id || item.runId) + item.status, className: 'cicd-approval-row is-resolved' },
               h('div', { className: 'cicd-approval-info' },
-                h('span', { className: 'cicd-approval-runid cicd-mono' }, item.runId),
-                h('span', { className: 'cicd-approval-meta' }, [item.project, item.target, item.status, item.resolvedAt].filter(Boolean).join(' · '))))))
+                typeof onOpenRun === 'function' && item.runId
+                  ? h('button', {
+                    className: 'cicd-route-link cicd-approval-runid cicd-mono',
+                    type: 'button',
+                    onClick: () => onOpenRun(item.project, item.runId),
+                  }, item.runId)
+                  : h('span', { className: 'cicd-approval-runid cicd-mono' }, item.runId),
+                h('span', { className: 'cicd-approval-meta' }, [item.project, item.target, APPROVAL_STATUS_LABELS[item.status] || item.status, formatTime(item.resolvedAt)].filter(Boolean).join(' · '))),
+              h('span', { className: 'cicd-status ' + (item.status === 'approved' ? 'is-success' : item.status === 'rejected' ? 'is-failed' : '') },
+                APPROVAL_STATUS_LABELS[item.status] || item.status))))
           : null)
     }
 
-    /** P1：RBAC 管理视图（用户列表 + 校验 token + 审计时间线）。 */
-    function RbacView({ state, onRefresh, onRevoke, onVerify, busy }) {
+    /** v3.0 身份与 API 令牌中心（接 /auth + /users + /tokens，平滑兼容旧版 v2 RBAC 只读查看）。 */
+    function RbacView({ state, authState, v3Tokens, onRefresh, onBootstrapUser, onLogin, onLogout, onCreateToken, onRevokeToken, onRevoke, onVerify, busy }) {
       const [tokenInput, setTokenInput] = useState('')
-      // 吊销是破坏性动作（对方立刻掉权限），和「回滚」「运行」一样要二段确认。
       const [armedUser, setArmedUser] = useState('')
+      const [armedTokenId, setArmedTokenId] = useState('')
+      const [newTokenName, setNewTokenName] = useState('')
+      const [newTokenDays, setNewTokenDays] = useState('30')
+      const [loginEmail, setLoginEmail] = useState('')
+      const [loginPass, setLoginPass] = useState('')
+      const [bootEmail, setBootEmail] = useState('')
+      const [bootPass, setBootPass] = useState('')
+      const [bootName, setBootName] = useState('')
+      const [copiedTok, setCopiedTok] = useState(false)
       const armedTimer = useRef(null)
-      useEffect(() => () => { if (armedTimer.current) clearTimeout(armedTimer.current) }, [])
+      const tokTimer = useRef(null)
+      useEffect(() => () => {
+        if (armedTimer.current) clearTimeout(armedTimer.current)
+        if (tokTimer.current) clearTimeout(tokTimer.current)
+      }, [])
+      const disarm = useCallback(() => {
+        if (armedTimer.current) clearTimeout(armedTimer.current)
+        armedTimer.current = null
+        setArmedUser('')
+      }, [])
+      const disarmTok = useCallback(() => {
+        if (tokTimer.current) clearTimeout(tokTimer.current)
+        tokTimer.current = null
+        setArmedTokenId('')
+      }, [])
       const revoke = (user) => {
         if (armedUser !== user) {
           setArmedUser(user)
@@ -2203,9 +2457,38 @@ window.__ModuleLoader__.load({
           armedTimer.current = setTimeout(() => setArmedUser(''), ROLLBACK_CONFIRM_MS)
           return
         }
-        if (armedTimer.current) clearTimeout(armedTimer.current)
-        setArmedUser('')
+        disarm()
         onRevoke(user)
+      }
+      const revokeTok = (tokId) => {
+        if (armedTokenId !== tokId) {
+          setArmedTokenId(tokId)
+          if (tokTimer.current) clearTimeout(tokTimer.current)
+          tokTimer.current = setTimeout(() => setArmedTokenId(''), ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmTok()
+        if (typeof onRevokeToken === 'function') onRevokeToken(tokId)
+      }
+      const submitCreateTok = async () => {
+        if (busy || !newTokenName.trim() || typeof onCreateToken !== 'function') return
+        const daysNum = Math.max(1, Math.min(365, Number(newTokenDays) || 30))
+        const ok = await onCreateToken(newTokenName.trim(), daysNum * 86400)
+        if (ok) setNewTokenName('')
+      }
+      const submitLogin = async () => {
+        if (busy || !loginEmail.trim() || !loginPass || typeof onLogin !== 'function') return
+        const ok = await onLogin(loginEmail.trim(), loginPass)
+        if (ok) setLoginPass('')
+      }
+      const submitBootstrap = async () => {
+        if (busy || !bootEmail.trim() || !bootPass || typeof onBootstrapUser !== 'function') return
+        const ok = await onBootstrapUser(bootEmail.trim(), bootPass, bootName.trim())
+        if (ok) {
+          setBootEmail('')
+          setBootPass('')
+          setBootName('')
+        }
       }
       const submitToken = (event) => {
         if (event.key !== 'Enter') return
@@ -2213,151 +2496,301 @@ window.__ModuleLoader__.load({
         const value = tokenInput.trim()
         if (value && !busy) onVerify(value)
       }
+      const copyMinted = (secretText) => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(secretText).then(() => {
+              setCopiedTok(true)
+              setTimeout(() => setCopiedTok(false), 1800)
+            }, () => {})
+          }
+        } catch (error) { /* ignore */ }
+      }
+      const actor = authState && authState.data ? authState.data.actor : null
+      const isBootstrap = Boolean(authState && authState.data && authState.data.bootstrap)
+      const hasRealActor = Boolean(actor && !isBootstrap && actor.id && actor.id !== 'anonymous')
+      const tokenRows = v3Tokens && Array.isArray(v3Tokens.items) ? v3Tokens.items : []
+      const minted = v3Tokens && v3Tokens.minted ? v3Tokens.minted : null
       const users = Array.isArray(state.users) ? state.users : []
       const audit = Array.isArray(state.audit) ? state.audit : []
       return h('div', { className: 'cicd-rbac' },
         h('div', { className: 'cicd-rbac-head' },
-          h('span', { className: 'cicd-col-title' }, 'RBAC · ' + users.length + ' 个用户'),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新')),
-        state.status === 'loading' && users.length === 0 ? h(LoadingState, { text: '正在读取 RBAC…', rows: 3 }) : null,
-        // 吊销失败时 status 仍是 ready：只看 status 的话按钮点下去没有任何反应。
-        state.error ? h(ErrorState, { title: '读取或吊销失败', error: state.error, onRetry: onRefresh }) : null,
-        state.status === 'ready' || state.status === 'loading'
-          ? h('div', { className: 'cicd-rbac-body' },
-            h('div', { className: 'cicd-section-title' }, '用户'),
-            users.length === 0
-              ? h(EmptyState, { text: '还没有用户。', hint: '用 cicd_rbac 工具签发 token（user / role / projects / ttlSec）。' })
-              : h('div', { className: 'cicd-table-wrap' },
-                h('table', { className: 'cicd-table' },
-                  h('thead', null, h('tr', null,
-                    h('th', null, '用户'), h('th', null, '角色'), h('th', null, '项目范围'), h('th', null, '过期时间'), h('th', { className: 'cicd-release-act' }, '操作'))),
-                  h('tbody', null, users.map((user) => h('tr', { key: user.user },
-                    h('td', null, user.user),
-                    h('td', null, user.role),
-                    h('td', null, (user.projects || []).join(', ') || '*'),
-                    h('td', null, user.expiresAt || '—'),
+          h('span', { className: 'cicd-col-title' }, '身份与令牌'),
+          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
+        // 当前身份卡（v3 /auth?action=me）
+        h('div', { className: 'cicd-auth-card' },
+          h('div', { className: 'cicd-approval-info' },
+            h('span', { className: 'cicd-card-title' },
+              isBootstrap
+                ? '本机引导模式（尚未创建管理员账号）'
+                : actor
+                  ? (actor.displayName || actor.email || actor.id)
+                  : (authState && authState.status === 'loading' ? '正在确认当前身份…' : '未登录')),
+            h('span', { className: 'cicd-approval-meta' },
+              isBootstrap
+                ? '本机默认以 owner 身份运行；创建首个管理员账号后，即可开启审计归属并签发 API 令牌。'
+                : actor
+                  ? [actor.email || '', '角色：' + (actor.role || 'owner'), actor.authMethod ? '方式：' + actor.authMethod : ''].filter(Boolean).join(' · ')
+                  : '登录本机账号后可执行受保护环境的发布与管理操作')),
+          hasRealActor && typeof onLogout === 'function'
+            ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', disabled: busy, onClick: onLogout }, '退出登录')
+            : (!actor && typeof onLogin === 'function'
+              ? h('div', { className: 'cicd-auth-form' },
+                h('input', { className: 'cicd-form-input', value: loginEmail, onChange: (e) => setLoginEmail(e.currentTarget.value), placeholder: '账号邮箱' }),
+                h('input', { className: 'cicd-form-input', type: 'password', value: loginPass, onChange: (e) => setLoginPass(e.currentTarget.value), onKeyDown: (e) => { if (e.key === 'Enter') void submitLogin() }, placeholder: '密码' }),
+                h('button', { className: 'cicd-button cicd-button-primary cicd-button-sm', type: 'button', disabled: busy || !loginEmail.trim() || !loginPass, onClick: () => void submitLogin() }, '登录'))
+              : h('span', { className: 'cicd-status is-success' }, isBootstrap ? '本机 Owner' : '已认证'))),
+        isBootstrap && typeof onBootstrapUser === 'function'
+          ? h('div', { className: 'cicd-card' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '创建首个管理员账号'),
+              h('span', { className: 'cicd-note' }, '创建后自动登录并点亮「起步引导」身份项')),
+            h('div', { className: 'cicd-auth-form' },
+              h('input', { className: 'cicd-form-input', value: bootEmail, onChange: (e) => setBootEmail(e.currentTarget.value), placeholder: '邮箱，如 admin@local.test', 'aria-label': '管理员邮箱' }),
+              h('input', { className: 'cicd-form-input', value: bootName, onChange: (e) => setBootName(e.currentTarget.value), placeholder: '显示名（可选）', 'aria-label': '显示名' }),
+              h('input', { className: 'cicd-form-input', type: 'password', value: bootPass, onChange: (e) => setBootPass(e.currentTarget.value), onKeyDown: (e) => { if (e.key === 'Enter') void submitBootstrap() }, placeholder: '设置密码（至少 8 位）', 'aria-label': '管理员密码' }),
+              h('button', { className: 'cicd-button cicd-button-primary', type: 'button', disabled: busy || !bootEmail.trim() || bootPass.length < 8, onClick: () => void submitBootstrap() }, '创建并登录')))
+          : null,
+        authState && authState.error ? h(ErrorState, { title: '身份认证失败', error: authState.error, onRetry: onRefresh }) : null,
+        // v3 API 令牌（/tokens）
+        h('div', { className: 'cicd-card' },
+          h('div', { className: 'cicd-card-head' },
+            h('span', { className: 'cicd-card-title' }, 'API 令牌 · ' + tokenRows.length + ' 个'),
+            h('span', { className: 'cicd-note' }, '用于 CI 外部调用与远端自动化，仅保存哈希')),
+          minted
+            ? h('div', { className: 'cicd-token-banner', role: 'status' },
+              h('div', { className: 'cicd-approval-info' },
+                h('span', { className: 'cicd-form-label' }, '新令牌已签发（仅展示这一次，请立即妥善保存）'),
+                h('code', { className: 'cicd-mono' }, minted)),
+              h('button', { className: 'cicd-button cicd-button-sm' + (copiedTok ? ' cicd-route-copy is-copied' : ''), type: 'button', onClick: () => copyMinted(minted) }, copiedTok ? '已复制 ✓' : '复制令牌'))
+            : null,
+          v3Tokens && v3Tokens.error ? h(ErrorState, { title: 'API 令牌操作失败', error: v3Tokens.error, onRetry: onRefresh }) : null,
+          hasRealActor
+            ? h('div', { className: 'cicd-rbac-verify' },
+              h('input', {
+                className: 'cicd-form-input',
+                value: newTokenName,
+                onChange: (e) => setNewTokenName(e.currentTarget.value),
+                onKeyDown: (e) => { if (e.key === 'Enter') void submitCreateTok() },
+                placeholder: '令牌用途名称，如 deploy-bot',
+              }),
+              h('select', { className: 'cicd-select', value: newTokenDays, onChange: (e) => setNewTokenDays(e.currentTarget.value), 'aria-label': '令牌有效期' },
+                h('option', { value: '7' }, '7 天有效'),
+                h('option', { value: '30' }, '30 天有效'),
+                h('option', { value: '90' }, '90 天有效')),
+              h('button', { className: 'cicd-button cicd-button-primary', type: 'button', disabled: busy || !newTokenName.trim(), onClick: () => void submitCreateTok() }, '签发新令牌'))
+            : h('p', { className: 'cicd-note' }, isBootstrap ? '请先在上方创建首个管理员账号，完成后即可在此签发 cicd_* API 令牌。' : '请先登录账号后再签发 API 令牌。'),
+          tokenRows.length === 0
+            ? (hasRealActor ? h(EmptyState, { text: '还没有签发过 API 令牌。', hint: '在上方填一个名称即可签发 cicd_* 令牌。' }) : null)
+            : h('div', { className: 'cicd-table-wrap' },
+              h('table', { className: 'cicd-table' },
+                h('thead', null, h('tr', null,
+                  h('th', null, '名称'), h('th', null, 'ID'), h('th', null, '状态'), h('th', null, '到期时间'), h('th', { className: 'cicd-release-act' }, '操作'))),
+                h('tbody', null, tokenRows.map((tok) => {
+                  const tokRevoked = Boolean(tok.revokedAt || tok.revoked)
+                  const tokArmed = armedTokenId === tok.id
+                  return h('tr', { key: tok.id },
+                    h('td', null, tok.name || '未命名'),
+                    h('td', { className: 'cicd-mono' }, shortId(tok.id, 14)),
+                    h('td', null, h('span', { className: 'cicd-status ' + (tokRevoked ? 'is-failed' : 'is-success') }, tokRevoked ? '已吊销' : '有效')),
+                    h('td', { className: 'cicd-num' }, tok.expiresAt ? formatTime(tok.expiresAt) : '不过期'),
                     h('td', { className: 'cicd-release-act' },
+                      tokRevoked
+                        ? h('span', { className: 'cicd-note' }, '已吊销')
+                        : h('span', { className: 'cicd-arm-group' },
+                          h('button', {
+                            className: 'cicd-rollback' + (tokArmed ? ' is-armed' : ''),
+                            type: 'button',
+                            disabled: busy,
+                            onClick: () => revokeTok(tok.id),
+                          }, tokArmed ? '确认吊销' : '吊销'),
+                          tokArmed
+                            ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmTok }, '取消')
+                            : null)))
+                }))))),
+        // 旧版 RBAC 兼容查看（默认安静折叠，不干扰主流程）
+        h('details', { className: 'cicd-card' },
+          h('summary', { className: 'cicd-card-title', style: { cursor: 'pointer' } }, '旧版 RBAC 令牌（v2 兼容查看 · ' + users.length + ' 条）'),
+          state.error ? h(ErrorState, { title: '读取旧版 RBAC 失败', error: state.error, onRetry: onRefresh }) : null,
+          users.length > 0
+            ? h('div', { className: 'cicd-table-wrap', style: { marginTop: '8px' } },
+              h('table', { className: 'cicd-table' },
+                h('thead', null, h('tr', null,
+                  h('th', null, '用户'), h('th', null, '角色'), h('th', null, '项目范围'), h('th', null, '过期时间'), h('th', { className: 'cicd-release-act' }, '操作'))),
+                h('tbody', null, users.map((user) => h('tr', { key: user.user },
+                  h('td', null, user.user),
+                  h('td', null, user.role),
+                  h('td', null, (user.projects || []).join(', ') || '*'),
+                  h('td', null, user.expiresAt || '—'),
+                  h('td', { className: 'cicd-release-act' },
+                    h('span', { className: 'cicd-arm-group' },
                       h('button', {
                         className: 'cicd-rollback' + (armedUser === user.user ? ' is-armed' : ''),
                         type: 'button',
                         onClick: () => revoke(user.user),
                         disabled: busy,
-                        title: armedUser === user.user ? '再点一次即吊销该用户的 token' : '吊销 ' + user.user + ' 的 token（需二次确认）',
-                      }, armedUser === user.user ? '确认吊销' : '吊销'))))))),
-            h('div', { className: 'cicd-section-title', style: { marginTop: '12px' } }, '校验 token'),
-            h('div', { className: 'cicd-rbac-verify' },
-              h('input', { className: 'cicd-form-input', value: tokenInput, onChange: (event) => setTokenInput(event.currentTarget.value), onKeyDown: submitToken, placeholder: '粘贴 token 校验（回车即校验）' }),
-              h('button', { className: 'cicd-button', type: 'button', onClick: () => onVerify(tokenInput.trim()), disabled: !tokenInput.trim() || busy }, '校验')),
-            state.verifyResult && state.verifyResult.status === 'ready'
-              ? h('span', { className: 'cicd-editor-status is-ok' }, '校验结果：' + state.verifyResult.message)
-              : null,
-            state.verifyResult && state.verifyResult.status === 'error'
-              ? h('span', { className: 'cicd-editor-status is-error' }, '校验失败：' + state.verifyResult.message)
-              : null,
-            audit.length > 0
-              ? h('div', { className: 'cicd-rbac-audit' },
-                h('div', { className: 'cicd-section-title', style: { marginTop: '12px' } }, '审计（最近 ' + Math.min(audit.length, 20) + ' 条）'),
-                h('div', { className: 'cicd-table-wrap' },
-                  h('table', { className: 'cicd-table' },
-                    h('thead', null, h('tr', null,
-                      h('th', null, '时间'), h('th', null, '用户'), h('th', null, '操作'), h('th', null, '项目'), h('th', null, '状态'))),
-                    h('tbody', null, audit.slice(-20).reverse().map((item, index) => h('tr', { key: item.at + index },
-                      h('td', null, item.at), h('td', null, item.user), h('td', null, item.action), h('td', null, item.project || '—'), h('td', null, item.status)))))))
-              : null)
-          : null)
+                      }, armedUser === user.user ? '确认吊销' : '吊销'),
+                      armedUser === user.user
+                        ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarm }, '取消')
+                        : null)))))))
+            : h('p', { className: 'cicd-note', style: { marginTop: '6px' } }, '无旧版 v2 令牌记录。'),
+          h('div', { className: 'cicd-rbac-verify', style: { marginTop: '8px' } },
+            h('input', { className: 'cicd-form-input', value: tokenInput, onChange: (event) => setTokenInput(event.currentTarget.value), onKeyDown: submitToken, placeholder: '粘贴旧版令牌校验（回车即校验）' }),
+            h('button', { className: 'cicd-button', type: 'button', onClick: () => onVerify(tokenInput.trim()), disabled: !tokenInput.trim() || busy }, '校验')),
+          state.verifyResult && state.verifyResult.status === 'ready'
+            ? h('span', { className: 'cicd-editor-status is-ok' }, '校验结果：' + state.verifyResult.message)
+            : null,
+          state.verifyResult && state.verifyResult.status === 'error'
+            ? h('span', { className: 'cicd-editor-status is-error' }, '校验失败：' + state.verifyResult.message)
+            : null,
+          audit.length > 0
+            ? h('div', { className: 'cicd-rbac-audit', style: { marginTop: '8px' } },
+              h('div', { className: 'cicd-table-wrap' },
+                h('table', { className: 'cicd-table' },
+                  h('thead', null, h('tr', null,
+                    h('th', null, '时间'), h('th', null, '用户'), h('th', null, '操作'), h('th', null, '项目'), h('th', null, '状态'))),
+                  h('tbody', null, audit.slice(-20).reverse().map((item, index) => h('tr', { key: item.at + index },
+                    h('td', null, item.at), h('td', null, item.user), h('td', null, item.action), h('td', null, item.project || '—'), h('td', null, item.status)))))))
+            : null))
     }
 
-    /** P1：Secrets 管理视图（列出 + 设置 secret）。 */
-    function SecretsView({ state, project, onRefresh, onSet, busy }) {
+    /** P1：密钥管理视图（列出 + 设置密钥，失败不丢输入）。 */
+    function SecretsView({ state, project, targetName, onRefresh, onSet, busy }) {
       const [scope, setScope] = useState('global')
       const [name, setName] = useState('')
       const [value, setValue] = useState('')
       const items = Array.isArray(state.items) ? state.items : []
-      const submit = () => {
+      const scopeSuggestions = useMemo(() => {
+        const list = ['global']
+        if (targetName) list.push('target:' + targetName)
+        if (targetName !== 'prod') list.push('target:prod')
+        return list
+      }, [targetName])
+      const submit = async () => {
         if (busy || !name.trim() || !value) return
-        onSet(scope, name.trim(), value)
-        setName('')
-        setValue('')
+        const ok = await onSet(scope.trim() || 'global', name.trim(), value)
+        // 只有后端确认保存成功后才清空输入，失败时保留以便修正重试。
+        if (ok) {
+          setName('')
+          setValue('')
+        }
       }
-      // 三个输入框里按回车等同于点「设置」——否则每个 field 输完都得挪去鼠标。
       const onEnter = (event) => {
         if (event.key !== 'Enter') return
         event.preventDefault()
-        submit()
+        void submit()
       }
       return h('div', { className: 'cicd-secrets' },
         h('div', { className: 'cicd-secrets-head' },
-          h('span', { className: 'cicd-col-title' }, 'Secrets · ' + (project || '全局') + ' · ' + items.length + ' 条'),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新')),
-        state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取 secrets…', rows: 3 }) : null,
-        state.status === 'error' ? h(ErrorState, { title: '读取 secrets 失败', error: state.error, onRetry: onRefresh }) : null,
+          h('span', { className: 'cicd-col-title' }, '密钥管理 · ' + (project || '全局') + ' · ' + items.length + ' 条'),
+          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
+        state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取密钥…', rows: 3 }) : null,
+        state.status === 'error' ? h(ErrorState, { title: '读取密钥失败', error: state.error, onRetry: onRefresh }) : null,
         state.status === 'ready' || state.status === 'loading'
           ? h('div', { className: 'cicd-secrets-body' },
             items.length === 0
-              ? h(EmptyState, { text: '还没有 secret。', hint: 'pipe.yml 里用 ${{SECRET_NAME}} 引用；载荷加密落 workDir/.secrets.json（0600），DB 只存 ref。' })
+              ? h(EmptyState, { text: '还没有密钥。', hint: '在 pipe.yml 里用 ${{SECRET_NAME}} 引用；载荷 AES-256-GCM 加密落盘，数据库只存引用。' })
               : h('div', { className: 'cicd-table-wrap' },
                 h('table', { className: 'cicd-table' },
                   h('thead', null, h('tr', null,
-                    h('th', null, 'ref'), h('th', null, 'scope'), h('th', null, 'name'), h('th', null, '创建时间'))),
+                    h('th', null, '引用'), h('th', null, '作用域'), h('th', null, '名称'), h('th', null, '创建时间'))),
                   h('tbody', null, items.map((item, index) => h('tr', { key: item.ref || index },
-                    h('td', { className: 'cicd-mono' }, item.ref), h('td', null, item.scope || 'global'), h('td', null, item.name), h('td', null, item.createdAt || '—')))))),
-            h('div', { className: 'cicd-section-title', style: { marginTop: '12px' } }, '设置 secret'),
+                    h('td', { className: 'cicd-mono' }, item.ref), h('td', null, item.scope || 'global'), h('td', null, item.name), h('td', null, formatTime(item.createdAt))))))),
+            h('div', { className: 'cicd-section-title', style: { marginTop: '12px' } }, '新增或更新密钥'),
             h('div', { className: 'cicd-secrets-form' },
               h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, 'scope'),
+                h('span', { className: 'cicd-form-label' }, '作用域'),
+                h('div', { className: 'cicd-scope-chips' },
+                  scopeSuggestions.map((item) => h('button', {
+                    key: item,
+                    className: 'cicd-form-radio',
+                    type: 'button',
+                    'aria-pressed': scope === item,
+                    onClick: () => setScope(item),
+                  }, item))),
                 h('input', { className: 'cicd-form-input', value: scope, onChange: (event) => setScope(event.currentTarget.value), onKeyDown: onEnter, placeholder: 'global / target:prod 等' })),
               h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, 'name'),
+                h('span', { className: 'cicd-form-label' }, '名称'),
                 h('input', { className: 'cicd-form-input', value: name, onChange: (event) => setName(event.currentTarget.value), onKeyDown: onEnter, placeholder: '例如 DB_PASSWORD' })),
               h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, 'value'),
-                h('input', { className: 'cicd-form-input', type: 'password', value: value, onChange: (event) => setValue(event.currentTarget.value), onKeyDown: onEnter, placeholder: 'secret 值（不落明文到日志/DB）' })),
-              h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: submit, disabled: busy || !name.trim() || !value }, busy ? '设置…中' : '设置')),
+                h('span', { className: 'cicd-form-label' }, '密钥值'),
+                h('input', { className: 'cicd-form-input', type: 'password', value: value, onChange: (event) => setValue(event.currentTarget.value), onKeyDown: onEnter, placeholder: '明文不会写入日志或数据库' })),
+              h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: () => void submit(), disabled: busy || !name.trim() || !value }, busy ? '保存中…' : '保存密钥')),
             state.setResult && state.setResult.status === 'ready'
-              ? h('span', { className: 'cicd-editor-status is-ok' }, state.setResult.message)
+              ? h('span', { className: 'cicd-editor-status is-ok', role: 'status' }, state.setResult.message)
               : null,
             state.setResult && state.setResult.status === 'error'
-              ? h('span', { className: 'cicd-editor-status is-error' }, state.setResult.message)
+              ? h('span', { className: 'cicd-editor-status is-error', role: 'alert' }, state.setResult.message)
               : null)
           : null)
     }
 
-    /** P1：Runner 管理视图（列出已注册构建主机）。 */
-    function RunnersView({ state, onRefresh }) {
+    /** P1：构建主机管理视图（列出 + 二次确认吊销）。 */
+    function RunnersView({ state, onRefresh, onRevoke, busy }) {
+      const [armedRunner, setArmedRunner] = useState('')
+      const armedTimer = useRef(null)
+      useEffect(() => () => { if (armedTimer.current) clearTimeout(armedTimer.current) }, [])
+      const disarm = useCallback(() => {
+        if (armedTimer.current) clearTimeout(armedTimer.current)
+        armedTimer.current = null
+        setArmedRunner('')
+      }, [])
+      const revoke = (runnerId) => {
+        if (armedRunner !== runnerId) {
+          setArmedRunner(runnerId)
+          if (armedTimer.current) clearTimeout(armedTimer.current)
+          armedTimer.current = setTimeout(() => setArmedRunner(''), ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarm()
+        if (typeof onRevoke === 'function') onRevoke(runnerId)
+      }
       const items = Array.isArray(state.items) ? state.items : []
       return h('div', { className: 'cicd-runners' },
         h('div', { className: 'cicd-runners-head' },
           h('span', { className: 'cicd-col-title' }, '构建主机 · ' + items.length + ' 台'),
-          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新')),
-        state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取 runner…', rows: 3 }) : null,
-        state.status === 'error' ? h(ErrorState, { title: '读取 runner 失败', error: state.error, onRetry: onRefresh }) : null,
+          h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新')),
+        state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取构建主机…', rows: 3 }) : null,
+        state.error ? h(ErrorState, { title: '读取或操作构建主机失败', error: state.error, onRetry: onRefresh }) : null,
         state.unsupported
-          ? h(EmptyState, { tone: 'unavailable', title: 'Runner 管理不可用', text: '当前 Host 没有启用 /runners 路由。', hint: '仍可用 bin/runner.mjs 在目标机注册远端构建主机。' })
+          ? h(EmptyState, { tone: 'unavailable', title: '构建主机管理不可用', text: '当前 Host 没有启用 /runners 路由。', hint: '仍可用 bin/runner.mjs 在目标机注册远端构建主机。' })
           : null,
         state.status === 'ready' && items.length === 0
-          ? h(EmptyState, { text: '还没有注册 runner。', hint: '在目标机运行 node bin/runner.mjs --host=<host> --token=<token>（拉取式协议 + journal 幂等 + 自签 TLS）。' })
+          ? h(EmptyState, { text: '还没有注册远端构建主机。', hint: '在目标机运行 node bin/runner.mjs --host=<host> --token=<token> 后会自动出现在这里。' })
           : null,
         (state.status === 'ready' || state.status === 'loading') && items.length > 0
           ? h('div', { className: 'cicd-table-wrap' },
             h('table', { className: 'cicd-table' },
               h('thead', null, h('tr', null,
-                h('th', null, 'runner id'), h('th', null, 'labels'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'))),
-              h('tbody', null, items.map((item) => h('tr', { key: item.runnerId, className: item.status === 'offline' ? 'is-offline' : '' },
-                h('td', { className: 'cicd-mono' }, item.runnerId),
-                h('td', null, (item.labels || []).join(', ') || '—'),
-                h('td', null, String(item.capacity || '—')),
-                h('td', null, item.status === 'offline' ? '离线' : '在线'),
-                h('td', null, String(item.activeTasks || 0)))))))
+                h('th', null, '主机 ID'), h('th', null, '标签'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'), h('th', { className: 'cicd-release-act' }, '操作'))),
+              h('tbody', null, items.map((item) => {
+                const revoked = item.status === 'revoked' || Boolean(item.revokedAt)
+                const armed = armedRunner === item.runnerId
+                return h('tr', { key: item.runnerId, className: item.status === 'offline' ? 'is-offline' : '' },
+                  h('td', { className: 'cicd-mono' }, item.runnerId),
+                  h('td', null, (item.labels || []).join(', ') || '—'),
+                  h('td', null, String(item.capacity || '—')),
+                  h('td', null, h('span', { className: 'cicd-status ' + (revoked ? 'is-failed' : item.status === 'offline' ? 'is-canceled' : 'is-success') },
+                    revoked ? '已吊销' : item.status === 'offline' ? '离线' : '在线')),
+                  h('td', null, String(item.activeTasks || 0)),
+                  h('td', { className: 'cicd-release-act' },
+                    revoked
+                      ? h('span', { className: 'cicd-note' }, '已吊销')
+                      : h('span', { className: 'cicd-arm-group' },
+                        h('button', {
+                          className: 'cicd-rollback' + (armed ? ' is-armed' : ''),
+                          type: 'button',
+                          disabled: Boolean(busy),
+                          onClick: () => revoke(item.runnerId),
+                          title: armed ? '再点一次永久吊销该构建主机' : '吊销该构建主机，禁止继续拉取任务（需二次确认）',
+                        }, armed ? '确认吊销' : '吊销'),
+                        armed
+                          ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarm }, '取消')
+                          : null)))
+              }))))
           : null)
     }
 
-    /**
-     * v3.0-P6-6 首屏引导：只走一次的四步，且每一步都对应一件真的会挡住你的事。
-     *
-     * 刻意不做成「教程进度条」：这里没有「我已阅读」的勾，勾全是后端从库与磁盘现算的——
-     * 昨天点过按钮不算完成，只有真的有了项目、真的有过一次运行、真的有发布记录才打勾。
-     * 每步只给**一个**下一步动作，避免新用户面对一排按钮不知道先点哪个。
-     */
     function GuideView({ state, project, onRefresh, onGo }) {
       const steps = Array.isArray(state.steps) ? state.steps : []
       const done = state.doneCount || 0
@@ -2367,13 +2800,13 @@ window.__ModuleLoader__.load({
       }
       return h('section', { className: 'cicd-guide', 'aria-label': '引导' },
         h('header', { className: 'cicd-guide-head' },
-          h('h2', { className: 'cicd-guide-title' }, state.complete ? '都通了' : `引导 ${done}/${total}`),
+          h('h2', { className: 'cicd-guide-title' }, state.complete ? '全部就绪' : `起步引导 ${done}/${total}`),
           h('p', { className: 'cicd-guide-sub' },
             state.complete
               ? '项目、身份、运行、发布都已落地。之后每次进来这一步都不再打扰你。'
-              : `这${total || steps.length}步都不需要先读文档：每步只给一个下一步动作，做完就自动打勾。`),
+              : `这 ${total || steps.length} 步都不需要先读文档：每步只给一个下一步动作，做完就自动打勾。`),
           h('button', { type: 'button', className: 'cicd-button', onClick: onRefresh, disabled: state.status === 'loading' },
-            state.status === 'loading' ? '检查…中' : '重新检查')),
+            state.status === 'loading' ? '检查中…' : '重新检查')),
         state.status === 'error'
           ? h(ErrorState, { title: '读取引导失败', error: state.error, onRetry: onRefresh })
           : h('ol', { className: 'cicd-guide-steps' },
@@ -2389,27 +2822,130 @@ window.__ModuleLoader__.load({
             !step.done && step.action
               ? h('button', { type: 'button', className: 'cicd-button cicd-button-primary', onClick: () => onGo(step.action) }, '去这一步')
               : null))),
-        project ? null : h('p', { className: 'cicd-guide-hint' }, '还没有选中项目：先在左上角选一个，或去「新建」挑一张模板卡。'))
+        project ? null : h('p', { className: 'cicd-guide-hint' }, '还没有选中项目：先在上方选一个，或去「新建项目」挑一张模板卡。'))
     }
 
-    /**
-     * v3.0-P6-3 环境页：一眼看到 prod 跑什么。
-     *
-     * 这一页只回答四个问题，且都在第一屏：每个环境现在跑的是哪份字节、那台机器上真的是不是它、
-     * 谁能往里发（护栏长什么样）、要恢复该点哪个历史版本。**不做任何动作**——
-     * 回滚仍需二次确认，放在「发布」视图里，免得这一个页面成了误点的现场。
-     */
-    function EnvironmentsView({ state, project, onRefresh, onOpenReleases }) {
+    function EnvironmentsView({ state, locksState, project, onRefresh, onOpenReleases, onForceReleaseLock, onResetOrphanLocks, onPromote, notify, notifyArmed, onRequestNotify, onDisarmNotify, busy }) {
+      const [armedLock, setArmedLock] = useState('')
+      const [orphanArmed, setOrphanArmed] = useState(false)
+      const [promoteEnv, setPromoteEnv] = useState('')
+      const [promoteDigest, setPromoteDigest] = useState('')
+      const [promoteArmed, setPromoteArmed] = useState(false)
+      const lockTimer = useRef(null)
+      const orphanTimer = useRef(null)
+      const promoteTimer = useRef(null)
+      const disarmLock = useCallback(() => {
+        if (lockTimer.current) { clearTimeout(lockTimer.current); lockTimer.current = null }
+        if (orphanTimer.current) { clearTimeout(orphanTimer.current); orphanTimer.current = null }
+        if (promoteTimer.current) { clearTimeout(promoteTimer.current); promoteTimer.current = null }
+        setArmedLock('')
+        setOrphanArmed(false)
+        setPromoteArmed(false)
+      }, [])
+      useEffect(() => () => {
+        if (lockTimer.current) clearTimeout(lockTimer.current)
+        if (orphanTimer.current) clearTimeout(orphanTimer.current)
+        if (promoteTimer.current) clearTimeout(promoteTimer.current)
+      }, [])
+      useEffect(() => {
+        if (!armedLock && !orphanArmed && !promoteArmed) return undefined
+        const onKey = (ev) => { if (ev && ev.key === 'Escape') disarmLock() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [armedLock, orphanArmed, promoteArmed, disarmLock])
+      const requestReleaseLock = (targetKey) => {
+        if (armedLock !== targetKey) {
+          setArmedLock(targetKey)
+          if (lockTimer.current) clearTimeout(lockTimer.current)
+          lockTimer.current = setTimeout(() => { lockTimer.current = null; setArmedLock('') }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmLock()
+        if (typeof onForceReleaseLock === 'function') onForceReleaseLock(targetKey)
+      }
+      const requestResetOrphans = () => {
+        if (!orphanArmed) {
+          setOrphanArmed(true)
+          if (orphanTimer.current) clearTimeout(orphanTimer.current)
+          orphanTimer.current = setTimeout(() => { orphanTimer.current = null; setOrphanArmed(false) }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmLock()
+        if (typeof onResetOrphanLocks === 'function') onResetOrphanLocks()
+      }
+      const requestPromote = (envName, fromEnvName, digestVal) => {
+        if (!digestVal || !envName || !fromEnvName) return
+        if (!promoteArmed || promoteEnv !== envName) {
+          setPromoteEnv(envName)
+          setPromoteArmed(true)
+          if (promoteTimer.current) clearTimeout(promoteTimer.current)
+          promoteTimer.current = setTimeout(() => { promoteTimer.current = null; setPromoteArmed(false) }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmLock()
+        if (typeof onPromote === 'function') onPromote(envName, fromEnvName, digestVal)
+      }
+
       const items = Array.isArray(state.items) ? state.items : []
       const invalid = Array.isArray(state.invalid) ? state.invalid : []
+      const lockRows = locksState && Array.isArray(locksState.items) ? locksState.items : []
+      const orphanCount = lockRows.filter((row) => row.orphan).length
       const drifts = items.filter((item) => item.drift).length
       const shortDigest = (value) => (value ? String(value).replace(/^sha256:/, '').slice(0, 12) : '')
+      // 收集可晋级的源版本摘要（来自非保护环境已运行的 digest）。
+      const promotableDigests = items
+        .filter((env) => env.current && !env.protected)
+        .map((env) => ({ env: env.name, digest: env.current }))
       return h('div', { className: 'cicd-environments' },
         h('div', { className: 'cicd-environments-head' },
           h('span', { className: 'cicd-col-title' }, '环境 · ' + (project || '全局') + ' · ' + items.length + (drifts > 0 ? ' · ' + drifts + ' 个与机器不一致' : '')),
           h('span', { className: 'cicd-environments-foot' },
+            typeof onRequestNotify === 'function'
+              ? h('span', { className: 'cicd-arm-group' },
+                h('button', {
+                  className: 'cicd-button cicd-notify-test' + (notifyArmed ? ' cicd-button-armed' : ''),
+                  type: 'button',
+                  'aria-pressed': Boolean(notifyArmed),
+                  onClick: onRequestNotify,
+                  disabled: Boolean(busy) || Boolean(notify && notify.status === 'running'),
+                  title: notifyArmed ? '8 秒内再点一次才真的发出去（Esc 可取消）' : '向配置的 webhook 发一条测试消息',
+                }, notify && notify.status === 'running' ? '测试中…' : notifyArmed ? '确认测试通知' : '测试通知'),
+                notifyArmed && typeof onDisarmNotify === 'function'
+                  ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: onDisarmNotify }, '取消')
+                  : null)
+              : null,
             h('button', { className: 'cicd-button', type: 'button', onClick: onOpenReleases }, '发布记录与回滚'),
-            h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新…中' : '刷新'))),
+            h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新'))),
+        notify && notify.status !== 'idle' && notify.status !== 'running'
+          ? h('span', { className: 'cicd-notify-result' + (notify.failed ? ' is-failed' : ''), role: notify.failed ? 'alert' : 'status' }, notify.message)
+          : null,
+        // 部署锁自愈卡片：平时无锁时绝不占屏幕（「此刻没用的，就不出现」）；有活跃锁或孤儿锁时立即可见并可自愈。
+        lockRows.length > 0
+          ? h('div', { className: 'cicd-locks-card' + (orphanCount > 0 ? ' is-orphan' : '') },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '部署锁 · ' + lockRows.length + ' 把' + (orphanCount > 0 ? '（含 ' + orphanCount + ' 把孤儿锁）' : '')),
+              orphanCount > 0 && typeof onResetOrphanLocks === 'function'
+                ? h('span', { className: 'cicd-arm-group' },
+                  h('button', { className: 'cicd-button cicd-button-sm' + (orphanArmed ? ' cicd-button-armed' : ''), type: 'button', disabled: busy, onClick: requestResetOrphans },
+                    orphanArmed ? '确认清理孤儿锁' : '一键清理孤儿锁'),
+                  orphanArmed ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmLock }, '取消') : null)
+                : null),
+            lockRows.map((lockRow) => {
+              const lockArmed = armedLock === lockRow.target
+              return h('div', { key: lockRow.target, className: 'cicd-lock-row' },
+                h('div', { className: 'cicd-approval-info' },
+                  h('span', { className: 'cicd-mono' }, lockRow.target + (lockRow.orphan ? ' · 孤儿锁（持有运行已不在）' : '')),
+                  h('span', { className: 'cicd-approval-meta' }, [lockRow.runId ? '运行 ' + shortId(lockRow.runId, 16) : '', lockRow.owner || '', lockRow.expiresAt ? '到期 ' + formatTime(lockRow.expiresAt) : ''].filter(Boolean).join(' · '))),
+                h('span', { className: 'cicd-arm-group' },
+                  h('button', {
+                    className: 'cicd-rollback' + (lockArmed ? ' is-armed' : ''),
+                    type: 'button',
+                    disabled: busy,
+                    onClick: () => requestReleaseLock(lockRow.target),
+                  }, lockArmed ? '确认强制释放' : '强制释放'),
+                  lockArmed ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmLock }, '取消') : null))
+            }))
+          : null,
         state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取环境…', rows: 3 }) : null,
         state.status === 'error' ? h(ErrorState, { title: '读取环境失败', error: state.error, onRetry: onRefresh }) : null,
         invalid.length > 0
@@ -2420,59 +2956,226 @@ window.__ModuleLoader__.load({
         state.status === 'ready' && items.length === 0
           ? h(EmptyState, { text: '这个项目还没有环境。', hint: '在 pipe.yml 的 targets 里加一个 target，或用宿主配置声明 environments。' })
           : null,
-        // loadEnvironments 特意保留了旧卡片，这里也必须在重取期间继续显示它们。
         (state.status === 'ready' || state.status === 'loading') && items.length > 0
-          ? h('div', { className: 'cicd-env-grid' }, ...items.map((env) => h('section', { key: env.name, className: 'cicd-env-card' + (env.drift ? ' is-drift' : '') + (env.protected ? ' is-protected' : '') },
-            h('div', { className: 'cicd-env-card-head' },
-              h('span', { className: 'cicd-env-name' }, env.name),
-              env.protected ? h('span', { className: 'cicd-env-tag' }, 'protected') : null,
-              env.approvalRequired ? h('span', { className: 'cicd-env-tag' }, '需审批') : null,
-              env.guardOnly ? h('span', { className: 'cicd-env-tag' }, '仅护栏声明') : null),
-            // 当前版本：说 digest 却不说字节还在不在，等于给了个查不到的地址。
-            h('div', { className: 'cicd-env-row' },
-              h('span', { className: 'cicd-env-label' }, '当前版本'),
-              env.current
-                ? h('span', { className: 'cicd-mono' }, shortDigest(env.current))
-                : h('span', { className: 'cicd-env-muted' }, '尚未晋级')),
-            env.digestState === 'missing'
-              ? h('div', { className: 'cicd-env-warn' }, '⚠ 指针指向的字节已不在制品库（' + shortDigest(env.current) + '），重发与回滚都会失败')
-              : null,
-            env.drift
-              ? h('div', { className: 'cicd-env-warn' }, '⚠ 机器上跑的不是晋级的那一份：' + (env.liveDigests || []).map(shortDigest).join(', '))
-              : null,
-            env.promotedAt
-              ? h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '晋级时间'), h('span', null, formatTime(env.promotedAt)))
-              : null,
-            env.hosts && env.hosts.length > 0
-              ? h('div', { className: 'cicd-env-row' },
-                h('span', { className: 'cicd-env-label' }, '实例'),
-                h('span', { className: 'cicd-mono' }, env.hosts.length > 4 ? env.hosts.slice(0, 4).join(', ') + ' …+ ' + (env.hosts.length - 4) : env.hosts.join(', ')))
-              : h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '实例'), h('span', { className: 'cicd-env-muted' }, env.envsUnknown ? '主机清单尚未展开' : '没有主机')),
-            env.active && env.active.length > 0
-              ? h('table', { className: 'cicd-table cicd-env-active' },
-                h('thead', null, h('tr', null, h('th', null, '主机'), h('th', null, '在跑的版本'), h('th', null, '激活时间'))),
-                h('tbody', null, env.active.map((item) => h('tr', { key: item.host, className: item.digest && item.digest !== env.current ? 'is-drift' : '' },
-                  h('td', { className: 'cicd-mono' }, item.host),
-                  h('td', { className: 'cicd-mono' }, shortDigest(item.digest) || '—'),
-                  h('td', null, item.activatedAt ? formatTime(item.activatedAt) : '—')))))
-              : null,
-            h('div', { className: 'cicd-env-row' },
-              h('span', { className: 'cicd-env-label' }, '护栏'),
-              env.guard && env.guard.allowedActors && env.guard.allowedActors.length > 0
-                ? h('span', { className: 'cicd-mono' }, env.guard.allowedActors.join(', '))
-                : h('span', { className: 'cicd-env-muted' }, env.protected ? '未配置名单（写坏了会变成谁都发不进去）' : '不限（非保护环境）')),
-            env.guard && env.guard.branchRule
-              ? h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '分支规则'), h('span', { className: 'cicd-mono' }, env.guard.branchRule))
-              : null,
-            env.history && env.history.length > 0
-              ? h('div', { className: 'cicd-env-history' },
-                h('div', { className: 'cicd-env-label' }, '最近几次'),
-                ...env.history.map((item, index) => h('div', { key: (item.recordId || item.id || '') + index, className: 'cicd-env-history-row' },
-                  h('span', { className: 'cicd-mono' }, shortDigest(item.digest) || '—'),
-                  h('span', { className: 'cicd-env-muted' }, item.status || ''),
-                  h('span', { className: 'cicd-env-muted' }, item.activatedAt ? formatTime(item.activatedAt) : '—'))))
-              : null)))
+          ? h('div', { className: 'cicd-env-grid' }, ...items.map((env) => {
+            const canPromote = Boolean(env.protected && promotableDigests.length > 0 && typeof onPromote === 'function')
+            const chosenDigest = promoteEnv === env.name && promoteDigest ? promoteDigest : (promotableDigests[0] ? promotableDigests[0].digest : '')
+            const chosenCand = promotableDigests.find((cand) => cand.digest === chosenDigest) || promotableDigests[0] || null
+            const isPromArmed = promoteArmed && promoteEnv === env.name
+            return h('section', { key: env.name, className: 'cicd-env-card' + (env.drift ? ' is-drift' : '') + (env.protected ? ' is-protected' : '') },
+              h('div', { className: 'cicd-env-card-head' },
+                h('span', { className: 'cicd-env-name' }, env.name),
+                env.protected ? h('span', { className: 'cicd-env-tag' }, '受保护') : null,
+                env.approvalRequired ? h('span', { className: 'cicd-env-tag' }, '需审批') : null,
+                env.guardOnly ? h('span', { className: 'cicd-env-tag' }, '仅护栏声明') : null),
+              h('div', { className: 'cicd-env-row' },
+                h('span', { className: 'cicd-env-label' }, '当前版本'),
+                env.current
+                  ? h('span', { className: 'cicd-mono' }, shortDigest(env.current))
+                  : h('span', { className: 'cicd-env-muted' }, '尚未晋级')),
+              env.digestState === 'missing'
+                ? h('div', { className: 'cicd-env-warn' }, '⚠ 指针指向的字节已不在制品库（' + shortDigest(env.current) + '），重发与回滚都会失败')
+                : null,
+              env.drift
+                ? h('div', { className: 'cicd-env-warn' }, '⚠ 机器上跑的不是晋级的那一份：' + (env.liveDigests || []).map(shortDigest).join(', '))
+                : null,
+              env.promotedAt
+                ? h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '晋级时间'), h('span', { className: 'cicd-num' }, formatTime(env.promotedAt)))
+                : null,
+              env.hosts && env.hosts.length > 0
+                ? h('div', { className: 'cicd-env-row' },
+                  h('span', { className: 'cicd-env-label' }, '实例'),
+                  h('span', { className: 'cicd-mono' }, env.hosts.length > 4 ? env.hosts.slice(0, 4).join(', ') + ' …+ ' + (env.hosts.length - 4) : env.hosts.join(', ')))
+                : h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '实例'), h('span', { className: 'cicd-env-muted' }, env.envsUnknown ? '主机清单尚未展开' : '没有主机')),
+              env.active && env.active.length > 0
+                ? h('table', { className: 'cicd-table cicd-env-active' },
+                  h('thead', null, h('tr', null, h('th', null, '主机'), h('th', null, '在跑的版本'), h('th', null, '激活时间'))),
+                  h('tbody', null, env.active.map((item) => h('tr', { key: item.host, className: item.digest && item.digest !== env.current ? 'is-drift' : '' },
+                    h('td', { className: 'cicd-mono' }, item.host),
+                    h('td', { className: 'cicd-mono' }, shortDigest(item.digest) || '—'),
+                    h('td', { className: 'cicd-num' }, item.activatedAt ? formatTime(item.activatedAt) : '—')))))
+                : null,
+              h('div', { className: 'cicd-env-row' },
+                h('span', { className: 'cicd-env-label' }, '护栏'),
+                env.guard && env.guard.allowedActors && env.guard.allowedActors.length > 0
+                  ? h('span', { className: 'cicd-mono' }, env.guard.allowedActors.join(', '))
+                  : h('span', { className: 'cicd-env-muted' }, env.protected ? '未配置名单（写坏了会变成谁都发不进去）' : '不限（非保护环境）')),
+              env.guard && env.guard.branchRule
+                ? h('div', { className: 'cicd-env-row' }, h('span', { className: 'cicd-env-label' }, '分支规则'), h('span', { className: 'cicd-mono' }, env.guard.branchRule))
+                : null,
+              canPromote
+                ? h('div', { className: 'cicd-promote-bar' },
+                  h('select', {
+                    className: 'cicd-select',
+                    value: chosenDigest,
+                    onChange: (e) => { setPromoteEnv(env.name); setPromoteDigest(e.currentTarget.value); setPromoteArmed(false) },
+                    'aria-label': '选择要晋级到 ' + env.name + ' 的版本',
+                  }, promotableDigests.map((cand) => h('option', { key: cand.env + cand.digest, value: cand.digest }, cand.env + ' · ' + shortDigest(cand.digest)))),
+                  h('span', { className: 'cicd-arm-group' },
+                    h('button', {
+                      className: 'cicd-button cicd-button-sm' + (isPromArmed ? ' cicd-button-armed' : ''),
+                      type: 'button',
+                      disabled: busy || !chosenCand,
+                      onClick: () => chosenCand && requestPromote(env.name, chosenCand.env, chosenCand.digest),
+                    }, isPromArmed ? '确认晋级到 ' + env.name : '晋级指针'),
+                    isPromArmed ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmLock }, '取消') : null))
+                : null,
+              env.history && env.history.length > 0
+                ? h('div', { className: 'cicd-env-history' },
+                  h('div', { className: 'cicd-env-label' }, '最近几次'),
+                  ...env.history.map((item, index) => h('div', { key: (item.recordId || item.id || '') + index, className: 'cicd-env-history-row' },
+                    h('span', { className: 'cicd-mono' }, shortDigest(item.digest) || '—'),
+                    h('span', { className: 'cicd-env-muted' }, item.status || ''),
+                    h('span', { className: 'cicd-env-muted cicd-num' }, item.activatedAt ? formatTime(item.activatedAt) : '—'))))
+                : null)
+          }))
           : null)
+    }
+
+    const DORA_LEVEL_LABELS = { elite: '精英', high: '高效', medium: '中等', low: '偏低', unknown: '暂无数据' }
+    const INSIGHTS_DAYS = [7, 30, 90]
+
+    /** 效能与健康全景驾驶舱（DORA 四指标 + 交付趋势微柱图 + P50/P95 阶段瓶颈 + 双账本缓存与磁盘水位）。 */
+    function InsightsView({ state, days, onDays, project, onRefresh }) {
+      const loading = state.status === 'loading'
+      const doraData = state.dora || null
+      const metricData = state.metrics || null
+      const cacheData = state.cache || null
+      const storageData = state.storage || null
+      const levels = (doraData && doraData.levels) || {}
+      const freq = (doraData && doraData.deploymentFrequency) || {}
+      const lead = (doraData && doraData.leadTimeHours) || {}
+      const mttr = (doraData && doraData.mttrHours) || {}
+      const cfr = doraData && typeof doraData.changeFailureRate === 'number' ? Math.round(doraData.changeFailureRate * 1000) / 10 : null
+      const seriesRows = doraData && Array.isArray(doraData.series) ? doraData.series.slice(-30) : []
+      const maxDayTotal = seriesRows.reduce((best, r) => Math.max(best, (r.deployments || 0) + (r.failures || 0) + (r.canceled || 0)), 1)
+      const stageRows = metricData && Array.isArray(metricData.stages) ? metricData.stages.slice(0, 6) : []
+      const repeatedRows = metricData && Array.isArray(metricData.repeated) ? metricData.repeated : []
+      const buildCache = cacheData && cacheData.build ? cacheData.build : null
+      const toolCache = cacheData && cacheData.toolchain ? cacheData.toolchain : null
+      const diskInfo = storageData && storageData.disk ? storageData.disk : null
+      const areaRows = storageData
+        ? [
+          { label: '日志目录', bytes: storageData.logs ? storageData.logs.bytes : 0, files: storageData.logs ? storageData.logs.files : 0 },
+          { label: '制品库 (CAS)', bytes: storageData.artifacts ? storageData.artifacts.bytes : 0, files: storageData.artifacts ? storageData.artifacts.files : 0 },
+          { label: '构建缓存', bytes: storageData.cache ? storageData.cache.bytes : 0, files: storageData.cache ? storageData.cache.files : 0 },
+          { label: 'SQLite 数据库', bytes: storageData.database ? storageData.database.bytes : 0, files: 1 },
+        ]
+        : []
+      const maxAreaBytes = areaRows.reduce((best, r) => Math.max(best, r.bytes || 0), 1)
+      const levelPill = (lvl) => {
+        const key = DORA_LEVEL_LABELS[lvl] ? lvl : 'unknown'
+        return h('span', { className: 'cicd-status is-' + (key === 'unknown' ? 'queued' : key) }, DORA_LEVEL_LABELS[key])
+      }
+      const fmtRate = (statsObj) => {
+        if (!statsObj || statsObj.ok === false) return { text: '—', pct: 0, sub: (statsObj && statsObj.error) || '暂无样本' }
+        const lookups = Number(statsObj.lookups || statsObj.total || 0)
+        const hitsNum = Number(statsObj.hits || 0)
+        if (lookups <= 0) return { text: '暂无样本', pct: 0, sub: '0 次查找' }
+        const pct = Math.round((hitsNum / lookups) * 100)
+        return { text: pct + '%', pct, sub: hitsNum + ' / ' + lookups + ' 次命中' }
+      }
+      const buildRate = fmtRate(buildCache)
+      const toolRate = fmtRate(toolCache)
+      return h('div', { className: 'cicd-insights' },
+        h('div', { className: 'cicd-insights-head' },
+          h('span', { className: 'cicd-col-title' }, '效能与健康 · ' + (project || '全部项目')),
+          h('div', { className: 'cicd-col-head-actions' },
+            h('div', { className: 'cicd-segmented', role: 'group', 'aria-label': '统计时间窗口' },
+              INSIGHTS_DAYS.map((opt) => h('button', {
+                key: opt,
+                className: 'cicd-segmented-btn',
+                type: 'button',
+                'aria-pressed': days === opt,
+                onClick: () => onDays(opt),
+              }, '近 ' + opt + ' 天'))),
+            h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: loading }, loading ? '刷新中…' : '刷新'))),
+        diskInfo && diskInfo.low
+          ? h('div', { className: 'cicd-disk-warn', role: 'alert' },
+            '⚠ 工作目录磁盘可用空间不足（剩余 ' + formatBytes(diskInfo.free) + ' / 共 ' + formatBytes(diskInfo.total) + '），请尽快清理制品或日志以免发布失败。')
+          : null,
+        loading && !doraData ? h(LoadingState, { text: '正在计算效能与健康指标…', rows: 4 }) : null,
+        state.status === 'error' ? h(ErrorState, { title: '读取效能数据失败', error: state.error, onRetry: onRefresh }) : null,
+        doraData
+          ? h('div', { className: 'cicd-kpi-grid' },
+            h('div', { className: 'cicd-kpi-card' },
+              h('div', { className: 'cicd-kpi-top' }, h('span', { className: 'cicd-kpi-label' }, '部署频率'), levelPill(levels.deploymentFrequency)),
+              h('div', { className: 'cicd-kpi-value' }, freq.perDay != null ? freq.perDay + ' 次/天' : '0 次/天'),
+              h('div', { className: 'cicd-kpi-sub' }, '窗口内成功 ' + (freq.deployments || 0) + ' 次 · 每周 ' + (freq.perWeek || 0) + ' 次')),
+            h('div', { className: 'cicd-kpi-card' },
+              h('div', { className: 'cicd-kpi-top' }, h('span', { className: 'cicd-kpi-label' }, '变更前置时间'), levelPill(levels.leadTime)),
+              h('div', { className: 'cicd-kpi-value' }, lead.median != null ? lead.median + ' h' : '—'),
+              h('div', { className: 'cicd-kpi-sub' }, lead.samples ? '中位数（' + lead.samples + ' 个提交样本）' : '暂无关联 Git 提交样本')),
+            h('div', { className: 'cicd-kpi-card' },
+              h('div', { className: 'cicd-kpi-top' }, h('span', { className: 'cicd-kpi-label' }, '变更失败率'), levelPill(levels.changeFailureRate)),
+              h('div', { className: 'cicd-kpi-value' }, cfr != null ? cfr + '%' : '—'),
+              h('div', { className: 'cicd-kpi-sub' }, '失败/取消 ' + (doraData.failures || 0) + ' 次 · 总计 ' + (doraData.total || 0) + ' 次')),
+            h('div', { className: 'cicd-kpi-card' },
+              h('div', { className: 'cicd-kpi-top' }, h('span', { className: 'cicd-kpi-label' }, '平均恢复时长 (MTTR)'), levelPill(levels.mttr)),
+              h('div', { className: 'cicd-kpi-value' }, mttr.avg != null ? mttr.avg + ' h' : '—'),
+              h('div', { className: 'cicd-kpi-sub' }, mttr.samples ? mttr.samples + ' 次故障恢复记录' : '窗口内无故障恢复样本')))
+          : null,
+        seriesRows.length > 0
+          ? h('div', { className: 'cicd-card' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '交付趋势（最近 ' + seriesRows.length + ' 天）'),
+              h('span', { className: 'cicd-note' }, '绿 = 成功部署 · 红 = 失败/取消')),
+            h('div', { className: 'cicd-spark', role: 'img', 'aria-label': '每日部署趋势柱状图' },
+              seriesRows.map((row) => {
+                const okNum = row.deployments || 0
+                const failNum = (row.failures || 0) + (row.canceled || 0)
+                const sum = okNum + failNum
+                const okPct = sum > 0 ? Math.max(8, Math.round((okNum / maxDayTotal) * 100)) : 0
+                const failPct = sum > 0 ? Math.max(8, Math.round((failNum / maxDayTotal) * 100)) : 0
+                return h('div', {
+                  key: row.date,
+                  className: 'cicd-spark-col',
+                  title: row.date + ' · 成功 ' + okNum + ' / 失败 ' + failNum,
+                },
+                failNum > 0 ? h('div', { className: 'cicd-spark-bar is-fail', style: { height: failPct + '%' } }) : null,
+                okNum > 0 ? h('div', { className: 'cicd-spark-bar is-ok', style: { height: okPct + '%' } }) : null,
+                sum === 0 ? h('div', { className: 'cicd-spark-bar is-idle' }) : null)
+              })))
+          : null,
+        h('div', { className: 'cicd-insights-grid' },
+          h('div', { className: 'cicd-card' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '运行质量与瓶颈'),
+              metricData && metricData.durationSec && metricData.durationSec.p50 != null
+                ? h('span', { className: 'cicd-note cicd-num' }, 'P50 ' + metricData.durationSec.p50 + 's · P95 ' + (metricData.durationSec.p95 ?? '—') + 's · 峰值并发 ' + ((metricData.concurrency && metricData.concurrency.peak) || 0))
+                : h('span', { className: 'cicd-note' }, '暂无运行样本')),
+            stageRows.length > 0
+              ? stageRows.map((st) => h('div', { key: st.stage, className: 'cicd-bar-row' },
+                h('div', { className: 'cicd-bar-meta' },
+                  h('span', null, st.stage + (st.failed ? '（失败 ' + st.failed + ' 次）' : '')),
+                  h('span', null, Math.round((st.share || 0) * 100) + '% · ' + formatDuration(st.durationMs))),
+                h('div', { className: 'cicd-bar-track' },
+                  h('div', { className: 'cicd-bar-fill' + (st.failed ? ' is-warn' : ''), style: { width: Math.max(4, Math.round((st.share || 0) * 100)) + '%' } }))))
+              : h('p', { className: 'cicd-note' }, '执行过真实运行后，这里会按阶段拆解耗时占比，帮助你一眼找到慢步骤。'),
+            repeatedRows.length > 0
+              ? h('p', { className: 'cicd-env-warn' }, '⚠ 检测到 ' + repeatedRows.length + ' 组同配置反复重跑（如 ' + repeatedRows[0].target + ' 重跑 ' + repeatedRows[0].runs + ' 次），流水线可能存在不稳定因素。')
+              : null),
+          h('div', { className: 'cicd-card' },
+            h('div', { className: 'cicd-card-head' },
+              h('span', { className: 'cicd-card-title' }, '缓存命中与存储占用'),
+              diskInfo && diskInfo.ok
+                ? h('span', { className: 'cicd-note cicd-num' }, '磁盘剩余 ' + formatBytes(diskInfo.free))
+                : null),
+            h('div', { className: 'cicd-bar-row' },
+              h('div', { className: 'cicd-bar-meta' }, h('span', null, '构建缓存命中率'), h('span', null, buildRate.text + ' · ' + buildRate.sub)),
+              h('div', { className: 'cicd-bar-track' }, h('div', { className: 'cicd-bar-fill is-ok', style: { width: buildRate.pct + '%' } }))),
+            h('div', { className: 'cicd-bar-row' },
+              h('div', { className: 'cicd-bar-meta' }, h('span', null, '工具链缓存命中率'), h('span', null, toolRate.text + ' · ' + toolRate.sub)),
+              h('div', { className: 'cicd-bar-track' }, h('div', { className: 'cicd-bar-fill', style: { width: toolRate.pct + '%' } }))),
+            buildCache && Array.isArray(buildCache.coldPrefixes) && buildCache.coldPrefixes.length > 0
+              ? h('p', { className: 'cicd-env-warn' }, '⚠ 零命中冷前缀：' + buildCache.coldPrefixes.join('、') + '（检查缓存 key 是否混入了时间戳或随机值）')
+              : null,
+            areaRows.map((area) => h('div', { key: area.label, className: 'cicd-bar-row' },
+              h('div', { className: 'cicd-bar-meta' },
+                h('span', null, area.label),
+                h('span', null, formatBytes(area.bytes) + (area.files ? ' · ' + area.files + ' 个文件' : ''))),
+              h('div', { className: 'cicd-bar-track' },
+                h('div', { className: 'cicd-bar-fill', style: { width: area.bytes > 0 ? Math.max(4, Math.round((area.bytes / maxAreaBytes) * 100)) + '%' : '0%' } })))))))
     }
 
     function CicdPage() {
@@ -2507,6 +3210,10 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [armed, setArmed] = useState(false)
       const [rollbackId, setRollbackId] = useState('')
+      const [cancelArmedId, setCancelArmedId] = useState('')
+      /** 编辑器有未保存改动时切视图/切项目的轻量拦截条。 */
+      const [dirtyGuard, setDirtyGuard] = useState(null)
+      const [copiedLink, setCopiedLink] = useState(false)
       /** v0.5 生产护栏：Host 返回 409 PROD_CONFIRM_REQUIRED 时挂在这里，用户点确认后才带 confirm=prod 重发。 */
       const [prodGuard, setProdGuard] = useState(null)
       /** v3.0-P4-5：审计视图数据（哈希链；404 时置 unsupported，不当错误处理）。 */
@@ -2542,6 +3249,12 @@ window.__ModuleLoader__.load({
       const [secrets, setSecrets] = useState({ status: 'idle', items: [], error: null, setResult: null })
       /** v3.0-P6-3：环境页数据（当前版本 / 实例 / 护栏）。 */
       const [environments, setEnvironments] = useState({ status: 'idle', items: [], invalid: [], error: null })
+      const [locksState, setLocksState] = useState({ status: 'idle', items: [], error: null })
+      const [triggersState, setTriggersState] = useState({ status: 'idle', data: null, error: null })
+      const [insightsDays, setInsightsDays] = useState(30)
+      const [insights, setInsights] = useState({ status: 'idle', dora: null, metrics: null, cache: null, storage: null, error: null })
+      const [authState, setAuthState] = useState({ status: 'idle', data: null, error: null })
+      const [v3Tokens, setV3Tokens] = useState({ status: 'idle', items: [], minted: null, error: null })
       /** v3.0-P6-6：首次引导（四步现在算，不存状态）。 */
       const [guide, setGuide] = useState({ status: 'idle', steps: [], doneCount: 0, total: 4, complete: false, currentStep: '', error: null })
       /** P1：Runner 管理视图数据（复用 runners 状态）。 */
@@ -2553,6 +3266,10 @@ window.__ModuleLoader__.load({
       const armTimer = useRef(null)
       const rollbackTimer = useRef(null)
       const notifyTimer = useRef(null)
+      const cancelArmTimer = useRef(null)
+      const auditFilterTimer = useRef(null)
+      const actionDismissTimer = useRef(null)
+      const copyTimer = useRef(null)
 
       /** 同一个 slot 的新请求会掐掉上一笔，避免旧响应盖掉新状态。 */
       const freshSignal = useCallback((slot) => {
@@ -2574,6 +3291,10 @@ window.__ModuleLoader__.load({
         if (armTimer.current) clearTimeout(armTimer.current)
         if (rollbackTimer.current) clearTimeout(rollbackTimer.current)
         if (notifyTimer.current) clearTimeout(notifyTimer.current)
+        if (cancelArmTimer.current) clearTimeout(cancelArmTimer.current)
+        if (auditFilterTimer.current) clearTimeout(auditFilterTimer.current)
+        if (actionDismissTimer.current) clearTimeout(actionDismissTimer.current)
+        if (copyTimer.current) clearTimeout(copyTimer.current)
       }, [])
 
       /** v2-M0：并行拉每个项目的 /project-meta，喂给项目卡（分支 · 提交 · tag · 是否脏）。 */
@@ -2700,11 +3421,11 @@ window.__ModuleLoader__.load({
       const loadAudit = useCallback(async (limit) => {
         setAudit((prev) => ({ ...prev, status: 'loading', error: null, unsupported: false }))
         try {
+          // 后端 /audit 用 `name` 过滤事件动作名（`action` 是路由动作 verify），且审计链为全局视野。
           const payload = await callApi('audit', {
-            project: projectId || '',
             limit: limit || AUDIT_DEFAULT_LIMIT,
             actor: auditFiltersRef.current.actor || '',
-            action: auditFiltersRef.current.action || '',
+            name: auditFiltersRef.current.action || '',
             result: auditFiltersRef.current.result || '',
           }, freshSignal('audit'))
           setAudit({
@@ -2725,7 +3446,7 @@ window.__ModuleLoader__.load({
           }
           setAudit((prev) => ({ ...prev, status: 'error', error, unsupported: false }))
         }
-      }, [freshSignal, projectId])
+      }, [freshSignal])
 
       /**
        * 逐条重算哈希链。Host 的 /audit?action=verify 断链时返回 ok:false（错误体里夹带 brokenSeq 等字段），
@@ -2735,7 +3456,8 @@ window.__ModuleLoader__.load({
       const runAuditVerify = useCallback(async () => {
         setAudit((prev) => ({ ...prev, verifying: true, verify: null }))
         try {
-          const response = await fetch(API_BASE + '/audit' + buildQuery({ action: 'verify', limit: 1000 }), {
+          // 后端 /audit 对 limit 的校验上限为 500，action=verify 时后端内部会自动提升到 >=1000。
+          const response = await fetch(API_BASE + '/audit' + buildQuery({ action: 'verify' }), {
             method: 'GET',
             headers: REQUEST_HEADERS,
             signal: freshSignal('audit-verify'),
@@ -2835,6 +3557,24 @@ window.__ModuleLoader__.load({
         }
       }, [freshSignal])
 
+      /** 吊销远端构建主机（二次确认后调用）。 */
+      const revokeRunner = useCallback(async (id) => {
+        if (!id) return
+        setBusy(true)
+        try {
+          await callApi('runners', { action: 'revoke', runnerId: id, confirm: 1 }, freshSignal('runner-revoke'))
+          if (runnerId === id) setRunnerId('')
+          setAction({ status: 'done', message: '已吊销构建主机 ' + id + '。', error: null })
+          void loadRunners()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') {
+            setRunners((prev) => ({ ...prev, error }))
+          }
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadRunners, runnerId])
+
       useEffect(() => { void loadProjects() }, [loadProjects])
       useEffect(() => { void loadTargets(projectId) }, [projectId, loadTargets])
       useEffect(() => { void loadRuns(projectId, false) }, [projectId, loadRuns])
@@ -2880,16 +3620,65 @@ window.__ModuleLoader__.load({
       }, [selectedRunId, logJobId, loadLog])
 
       const selectedRun = runs.items.find((run) => run.id === selectedRunId) || null
+      const selectedRunActive = Boolean(selectedRun && (selectedRun.status === 'running' || selectedRun.status === 'queued'))
       const isRunning = runs.items.some((run) => run.status === 'running' || run.status === 'queued')
+      const logLiveRef = useRef(false)
+      logLiveRef.current = Boolean(log.live)
 
-      // 只有存在未结束的运行才轮询；离开视图 / 卸载时清掉 timer。
+      // 运行中且查看合并日志时优先走 /log-ws 实时推流，断线自动退回轮询。
+      useEffect(() => {
+        if (view !== 'run' || !selectedRunId || !selectedRunActive || logJobId) return undefined
+        if (typeof WebSocket !== 'function' || typeof window === 'undefined' || !window.location) return undefined
+        let closed = false
+        let socket = null
+        try {
+          const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+          const wsUrl = proto + '//' + window.location.host + API_BASE + '/log-ws?runId=' + encodeURIComponent(selectedRunId)
+          socket = new WebSocket(wsUrl)
+          socket.onopen = () => {
+            if (!closed) setLog((prev) => ({ ...prev, live: true }))
+          }
+          socket.onmessage = (event) => {
+            if (closed) return
+            let frame = null
+            try { frame = JSON.parse(String(event && event.data ? event.data : '')) } catch (error) { frame = null }
+            if (!frame || typeof frame !== 'object') return
+            if (frame.type === 'snapshot' && Array.isArray(frame.lines)) {
+              const nextLines = frame.lines.map((item) => (typeof item === 'string' ? item : String((item && item.line) || '')))
+              setLog((prev) => ({ ...prev, status: 'ready', lines: nextLines, live: true, error: null }))
+            } else if (frame.type === 'line') {
+              const text = typeof frame.line === 'string' ? frame.line : String(frame.text || '')
+              setLog((prev) => ({ ...prev, status: 'ready', lines: prev.lines.concat(text), live: true, error: null }))
+            } else if (frame.type === 'end') {
+              setLog((prev) => ({ ...prev, live: false }))
+              if (projectId) void loadRuns(projectId, true)
+            }
+          }
+          socket.onclose = () => {
+            if (!closed) setLog((prev) => (prev.live ? { ...prev, live: false } : prev))
+          }
+          socket.onerror = () => {
+            if (!closed) setLog((prev) => (prev.live ? { ...prev, live: false } : prev))
+          }
+        } catch (error) {
+          // 宿主环境不支持 WS 时静默退回轮询。
+        }
+        return () => {
+          closed = true
+          if (socket) {
+            try { socket.close() } catch (error) { /* ignore */ }
+          }
+          setLog((prev) => (prev.live ? { ...prev, live: false } : prev))
+        }
+      }, [view, selectedRunId, selectedRunActive, logJobId, projectId, loadRuns])
+
+      // 只有存在未结束的运行才轮询；WS 推流断开或看单 job 分片时自动退回轮询日志，永不冻结。
       useEffect(() => {
         if (view !== 'run' || !projectId || !isRunning) return undefined
         const timer = setInterval(() => {
-          // 页面在后台时不发请求：看不到的刷新只是白烧 Host；回到前台由下面的 visibilitychange 立刻补一次。
           if (typeof document !== 'undefined' && document.hidden) return
           void loadRuns(projectId, true)
-          if (selectedRunId) void loadLog(selectedRunId, true, logJobId)
+          if (selectedRunId && (!logLiveRef.current || logJobId)) void loadLog(selectedRunId, true, logJobId)
         }, POLL_MS)
         const onVisible = () => {
           if (typeof document !== 'undefined' && document.hidden) return
@@ -2901,7 +3690,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
           document.removeEventListener('visibilitychange', onVisible)
         }
-      }, [view, projectId, isRunning, selectedRunId, logJobId, loadRuns, loadLog])
+      }, [view, projectId, isRunning, selectedRunId, selectedRunActive, logJobId, loadRuns, loadLog])
 
       const clearArmed = useCallback(() => {
         if (armTimer.current) {
@@ -2919,6 +3708,45 @@ window.__ModuleLoader__.load({
         setRollbackId('')
       }, [])
 
+      const clearCancelArmed = useCallback(() => {
+        if (cancelArmTimer.current) {
+          clearTimeout(cancelArmTimer.current)
+          cancelArmTimer.current = null
+        }
+        setCancelArmedId('')
+      }, [])
+
+      const cancelRun = useCallback(async (runId) => {
+        if (!runId) return
+        setBusy(true)
+        setAction({ status: 'running', message: '正在取消运行 ' + shortId(runId, 16) + '…', error: null })
+        try {
+          await callApi('cancel', { runId, confirm: 1 }, freshSignal('cancel'))
+          setAction({ status: 'done', message: '已发送取消指令：' + shortId(runId, 16) + '。', error: null })
+          if (projectId) await loadRuns(projectId, true)
+        } catch (error) {
+          if (error && error.name !== 'AbortError') {
+            setAction({ status: 'error', message: '', error, retry: () => void cancelRun(runId) })
+          }
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, projectId, loadRuns])
+
+      const requestCancelRun = useCallback((runId) => {
+        if (cancelArmedId !== runId) {
+          setCancelArmedId(runId)
+          if (cancelArmTimer.current) clearTimeout(cancelArmTimer.current)
+          cancelArmTimer.current = setTimeout(() => {
+            cancelArmTimer.current = null
+            setCancelArmedId('')
+          }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        clearCancelArmed()
+        void cancelRun(runId)
+      }, [cancelArmedId, clearCancelArmed, cancelRun])
+
       const runPlan = useCallback(async () => {
         if (!projectId || !targetName) return
         setPlan({ status: 'loading', data: null, error: null, target: targetName })
@@ -2931,28 +3759,39 @@ window.__ModuleLoader__.load({
         }
       }, [projectId, targetName, freshSignal])
 
-      const startRun = useCallback(async (dryRun, confirmProd = false) => {
+      const startRun = useCallback(async (dryRun, confirmProd = false, stageId = '') => {
         if (!projectId || !targetName) return
         setBusy(true)
         setProdGuard(null)
         setAction({
           status: 'running',
-          message: dryRun ? '正在启动干跑…' : confirmProd ? '正在发布到生产…' : '正在启动运行…',
+          message: dryRun
+            ? (stageId ? '正在干跑阶段 ' + stageId + '…' : '正在启动干跑…')
+            : confirmProd ? '正在发布到生产…' : '正在启动运行…',
           error: null,
         })
         try {
-          // Host 的 /run 是写路由：即便干跑也要 confirm=1，否则一律 400「写操作需要 confirm=1」。
-          // v0.5：目标展开后含 env=prod 的主机时，Host 只认 confirm=prod（409 PROD_CONFIRM_REQUIRED）。
-          // v2-M2：选了构建主机时带 runner=<id>，Host 走拉取式 runner 执行；不选则本机。
           const params = { project: projectId, target: targetName, confirm: confirmProd ? 'prod' : 1, dryRun: dryRun ? 1 : 0 }
           if (runnerId) params.runner = runnerId
+          if (stageId) params.stage = stageId
           const payload = await callApi('run', params, freshSignal('run'))
           const run = runOfPayload(payload)
-          setAction({
-            status: 'done',
-            message: (dryRun ? '干跑' : '运行') + (run && run.id ? '已记录：' + shortId(run.id, 20) + '（' + (run.status || 'queued') + '）' : '请求已提交') + '。',
-            error: null,
-          })
+          if (dryRun) {
+            const dryPlan = planOf(payload)
+            if (dryPlan) setPlan({ status: 'ready', data: dryPlan, error: null, target: targetName })
+            const stageCount = dryPlan && Array.isArray(dryPlan.stages) ? dryPlan.stages.length : 0
+            setAction({
+              status: 'done',
+              message: (stageId ? '阶段 ' + stageId + ' 干跑完成：' : '干跑完成：') + '共 ' + stageCount + ' 个阶段已展开至左侧计划区（未执行真实命令）。',
+              error: null,
+            })
+          } else {
+            setAction({
+              status: 'done',
+              message: '运行' + (run && run.id ? '已记录：' + shortId(run.id, 20) + '（' + (STATUS_LABELS[run.status] || run.status || '排队中') + '）' : '请求已提交') + '。',
+              error: null,
+            })
+          }
           if (run && run.id) {
             setRunDetail({
               id: run.id,
@@ -3053,16 +3892,22 @@ window.__ModuleLoader__.load({
       }, [freshSignal, projectId])
 
       /** P1：审批操作（approve/reject）。 */
-      const resolveApproval = useCallback(async (runId, decision) => {
+      const resolveApproval = useCallback(async (item, decision) => {
+        const approvalId = typeof item === 'object' && item ? (item.id || item.approvalId || '') : ''
+        const targetRunId = typeof item === 'object' && item ? (item.runId || '') : String(item || '')
+        setBusy(true)
         try {
-          await callApi('approve', { runId, decision, confirm: 1 }, freshSignal('approve'))
+          await callApi('approve', { approvalId, runId: targetRunId, decision, confirm: 1 }, freshSignal('approve'))
+          setAction({ status: 'done', message: (decision === 'approve' ? '已通过审批：' : '已拒绝审批：') + shortId(targetRunId || approvalId, 16), error: null })
           void loadApprovals()
         } catch (error) {
           if (error && error.name !== 'AbortError') {
             setApprovals((prev) => ({ ...prev, error }))
           }
+        } finally {
+          setBusy(false)
         }
-      }, [callApi, freshSignal, loadApprovals])
+      }, [freshSignal, loadApprovals])
 
       /** P1：RBAC 视图数据加载。 */
       const loadRbac = useCallback(async () => {
@@ -3107,9 +3952,7 @@ window.__ModuleLoader__.load({
         }
       }, [callApi, freshSignal])
 
-      /** v3.0-P6-3：环境页 —— 指针、实例、护栏一次取回。 */
       const loadEnvironments = useCallback(async (project) => {
-        // 重取时保留旧卡片：整块换成骨架会让「prod 现在跑什么」这几秒里变成空白。
         setEnvironments((prev) => (prev.status === 'ready' ? { ...prev, status: 'loading', error: null } : { status: 'loading', items: prev.items || [], invalid: prev.invalid || [], error: null }))
         try {
           const payload = await callApi('environments', { project: project || '' }, freshSignal('environments'))
@@ -3125,10 +3968,196 @@ window.__ModuleLoader__.load({
         }
       }, [freshSignal])
 
-      /**
-       * v3.0-P6-6：引导数据。每次都重算——「昨天点过了」不算完成，
-       * 只有库里真的有了项目/账号/运行/发布，那一步才打勾。
-       */
+      const loadLocks = useCallback(async () => {
+        setLocksState((prev) => ({ ...prev, status: 'loading', error: null }))
+        try {
+          const payload = await callApi('locks', {}, freshSignal('locks'))
+          setLocksState({ status: 'ready', items: Array.isArray(payload.locks) ? payload.locks : [], error: null })
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setLocksState({ status: 'error', items: [], error })
+        }
+      }, [freshSignal])
+
+      const forceReleaseLock = useCallback(async (targetKey) => {
+        if (!targetKey) return
+        setBusy(true)
+        try {
+          await callApi('locks', { action: 'release', target: targetKey, confirm: 1, reason: 'ui_force_release' }, freshSignal('lock-release'))
+          setAction({ status: 'done', message: '已强制释放部署锁：' + targetKey, error: null })
+          void loadLocks()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAction({ status: 'error', message: '', error })
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadLocks])
+
+      const resetOrphanLocks = useCallback(async () => {
+        setBusy(true)
+        try {
+          const payload = await callApi('locks', { action: 'reset', confirm: 1, reason: 'ui_orphan_reset' }, freshSignal('lock-reset'))
+          const count = Array.isArray(payload.cleared) ? payload.cleared.length : 0
+          setAction({ status: 'done', message: '已清理 ' + count + ' 把孤儿部署锁。', error: null })
+          void loadLocks()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAction({ status: 'error', message: '', error })
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadLocks])
+
+      const promoteToEnv = useCallback(async (toEnv, fromEnv, digestVal) => {
+        if (!projectId || !toEnv || !fromEnv || !digestVal) return
+        setBusy(true)
+        try {
+          await callApi('promotions', { action: 'promote', project: projectId, fromEnv, toEnv, digest: digestVal, confirm: 1 }, freshSignal('promote'))
+          setAction({ status: 'done', message: '已将 ' + fromEnv + ' 的摘要 ' + digestVal.replace(/^sha256:/, '').slice(0, 12) + ' 晋级至 ' + toEnv + '。', error: null })
+          void loadEnvironments(projectId)
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAction({ status: 'error', message: '', error })
+        } finally {
+          setBusy(false)
+        }
+      }, [projectId, freshSignal, loadEnvironments])
+
+      const loadTriggers = useCallback(async (proj) => {
+        if (!proj) { setTriggersState({ status: 'idle', data: null, error: null }); return }
+        try {
+          const payload = await callApi('triggers', { project: proj }, freshSignal('triggers'))
+          setTriggersState({ status: 'ready', data: payload, error: null })
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setTriggersState({ status: 'error', data: null, error })
+        }
+      }, [freshSignal])
+
+      const loadInsights = useCallback(async (proj, windowDays) => {
+        const win = Number(windowDays) || 30
+        setInsights((prev) => ({ ...prev, status: 'loading', error: null }))
+        try {
+          const [doraRes, metricsRes, cacheRes, storageRes] = await Promise.all([
+            callApi('dora', { project: proj || '', days: win }, freshSignal('dora')),
+            callApi('metrics', { project: proj || '', days: win }, freshSignal('metrics')),
+            callApi('cache-stats', { project: proj || '', days: win }, freshSignal('cache-stats')).catch(() => null),
+            callApi('storage', {}, freshSignal('storage')).catch(() => null),
+          ])
+          setInsights({ status: 'ready', dora: doraRes, metrics: metricsRes, cache: cacheRes, storage: storageRes, error: null })
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setInsights((prev) => ({ ...prev, status: 'error', error }))
+        }
+      }, [freshSignal])
+
+      const loadV3Tokens = useCallback(async (uid) => {
+        if (!uid) {
+          setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
+          return
+        }
+        setV3Tokens((prev) => ({ ...prev, status: 'loading', error: null }))
+        try {
+          const payload = await callApi('tokens', { action: 'list', userId: uid }, freshSignal('v3-tokens'))
+          setV3Tokens((prev) => ({ ...prev, status: 'ready', items: Array.isArray(payload.tokens) ? payload.tokens : [], error: null }))
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setV3Tokens((prev) => ({ ...prev, status: 'error', error }))
+        }
+      }, [freshSignal])
+
+      const loadAuth = useCallback(async () => {
+        setAuthState((prev) => ({ ...prev, status: 'loading', error: null }))
+        try {
+          const payload = await callApi('auth', { action: 'me' }, freshSignal('auth-me'))
+          setAuthState({ status: 'ready', data: payload, error: null })
+          const uid = payload && payload.actor && !payload.bootstrap ? payload.actor.id : ''
+          if (uid) void loadV3Tokens(uid)
+          else setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
+        } catch (error) {
+          if (error && error.name === 'AbortError') return
+          setAuthState({ status: 'ready', data: null, error: error && error.code === 'AUTH_REQUIRED' ? null : error })
+        }
+      }, [freshSignal, loadV3Tokens])
+
+      const bootstrapFirstUser = useCallback(async (emailVal, passVal, nameVal) => {
+        setBusy(true)
+        try {
+          await callApi('users', { action: 'create', email: emailVal, password: passVal, displayName: nameVal || emailVal.split('@')[0], role: 'owner', confirm: 1 }, freshSignal('user-bootstrap'))
+          await callApi('auth', { action: 'login', email: emailVal, password: passVal }, freshSignal('auth-login'))
+          setAction({ status: 'done', message: '已创建管理员账号 ' + emailVal + ' 并自动登录。', error: null })
+          await loadAuth()
+          return true
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAuthState((prev) => ({ ...prev, error }))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadAuth])
+
+      const loginAccount = useCallback(async (emailVal, passVal) => {
+        setBusy(true)
+        try {
+          await callApi('auth', { action: 'login', email: emailVal, password: passVal }, freshSignal('auth-login'))
+          setAction({ status: 'done', message: '已登录账号 ' + emailVal, error: null })
+          await loadAuth()
+          return true
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAuthState((prev) => ({ ...prev, error }))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadAuth])
+
+      const logoutAccount = useCallback(async () => {
+        setBusy(true)
+        try {
+          await callApi('auth', { action: 'logout' }, freshSignal('auth-logout'))
+          setAction({ status: 'done', message: '已退出登录。', error: null })
+          setV3Tokens({ status: 'idle', items: [], minted: null, error: null })
+          await loadAuth()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAuthState((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadAuth])
+
+      const createV3Token = useCallback(async (tokName, ttlSec) => {
+        const uid = authState && authState.data && authState.data.actor && !authState.data.bootstrap ? authState.data.actor.id : ''
+        if (!uid) return false
+        setBusy(true)
+        try {
+          const payload = await callApi('tokens', { action: 'create', userId: uid, name: tokName, ttlSec, confirm: 1 }, freshSignal('v3-tok-create'))
+          const mintedSecret = typeof payload.token === 'string'
+            ? payload.token
+            : (payload.token && (payload.token.token || payload.token.secret)) || payload.secret || null
+          setV3Tokens((prev) => ({ ...prev, minted: mintedSecret, error: null }))
+          setAction({ status: 'done', message: '已签发 API 令牌：' + tokName, error: null })
+          void loadV3Tokens(uid)
+          return true
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setV3Tokens((prev) => ({ ...prev, error }))
+          return false
+        } finally {
+          setBusy(false)
+        }
+      }, [authState, freshSignal, loadV3Tokens])
+
+      const revokeV3Token = useCallback(async (tokId) => {
+        const uid = authState && authState.data && authState.data.actor && !authState.data.bootstrap ? authState.data.actor.id : ''
+        setBusy(true)
+        try {
+          await callApi('tokens', { action: 'revoke', id: tokId, confirm: 1 }, freshSignal('v3-tok-revoke'))
+          setAction({ status: 'done', message: '已吊销 API 令牌。', error: null })
+          void loadV3Tokens(uid)
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setV3Tokens((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [authState, freshSignal, loadV3Tokens])
+
       const loadGuide = useCallback(async (project) => {
         setGuide((prev) => (prev.status === 'ready'
           ? { ...prev, status: 'loading', error: null }
@@ -3163,77 +4192,92 @@ window.__ModuleLoader__.load({
         }
       }, [freshSignal])
 
-      /** P1：设置 secret。 */
+      /** P1：设置 secret（返回 boolean 告知表单是否清空输入，失败保留输入）。 */
       const setSecret = useCallback(async (scope, name, value) => {
-        if (!name || !value) return
+        if (!name || !value) return false
+        setBusy(true)
         try {
-          const payload = await callApi('secrets', { project: projectId || '', scope: scope || 'global', name, value, confirm: 1 }, freshSignal('secret-set'))
-          setSecrets((prev) => ({ ...prev, setResult: { status: 'ready', message: '已设置 ' + name } }))
+          await callApi('secrets', { project: projectId || '', scope: scope || 'global', name, value, confirm: 1 }, freshSignal('secret-set'))
+          setSecrets((prev) => ({ ...prev, setResult: { status: 'ready', message: '已保存密钥 ' + name } }))
           void loadSecrets(projectId)
+          return true
         } catch (error) {
           if (error && error.name !== 'AbortError') {
-            setSecrets((prev) => ({ ...prev, setResult: { status: 'error', message: error.message || '设置失败' } }))
+            setSecrets((prev) => ({ ...prev, setResult: { status: 'error', message: error.message || '保存失败' } }))
           }
+          return false
+        } finally {
+          setBusy(false)
         }
-      }, [callApi, freshSignal, loadSecrets, projectId])
+      }, [freshSignal, loadSecrets, projectId])
 
       const refreshAll = useCallback(() => {
         clearArmed()
         clearRollback()
+        clearCancelArmed()
         setAction({ status: 'idle', message: '', error: null })
         void loadProjects()
         if (projectId) {
           void loadTargets(projectId)
           void loadRuns(projectId, false)
+          void loadTriggers(projectId)
         }
         if (targetName) void loadReleases(targetName)
         if (view === 'audit') void loadAudit(auditLimit)
         if (view === 'approvals') void loadApprovals()
-        if (view === 'rbac') void loadRbac()
+        if (view === 'rbac') { void loadAuth(); void loadRbac() }
         if (view === 'secrets') void loadSecrets(projectId)
         if (view === 'runners') void loadRunners()
-        if (view === 'environments') void loadEnvironments(projectId)
+        if (view === 'environments') { void loadEnvironments(projectId); void loadLocks() }
+        if (view === 'insights') void loadInsights(projectId, insightsDays)
         if (view === 'guide') void loadGuide(projectId)
-        // `loadTemplates` 在下面才声明，放进这个 effect 的依赖数组会在首帧就读到未初始化的 const
-        // （ReferenceError: Cannot access 'loadTemplates' before initialization，整块面板随之渲染空白）；
-        // 模板清单由下面单独的 `view === 'create'` effect 负责，这里不重复拉取。
-      }, [clearArmed, clearRollback, loadProjects, loadTargets, loadRuns, loadReleases, projectId, targetName, view, loadAudit, auditLimit, loadApprovals, loadRbac, loadSecrets, loadRunners, loadEnvironments])
+      }, [clearArmed, clearRollback, clearCancelArmed, loadProjects, loadTargets, loadRuns, loadTriggers, loadReleases, projectId, targetName, view, loadAudit, auditLimit, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadEnvironments, loadLocks, loadInsights, insightsDays, loadGuide])
 
-      /**
-       * v3.0-P0：进入各视图时按需拉自己的数据。
-       * 以前只有 `refreshAll` 会按 view 分派，直接打开「审批」视图（尤其是深链
-       * `#/projects/p/approvals`）看到的是空表，必须手动点一次刷新才有内容。
-       */
+      // 首屏静默拉一次引导与待审批计数，确保导航徽标立刻反映真实状态。
+      useEffect(() => {
+        if (projects.status !== 'ready') return
+        void loadGuide(projectId)
+        void loadApprovals()
+        if (projectId) void loadTriggers(projectId)
+      }, [projects.status, projectId, loadGuide, loadApprovals, loadTriggers])
+
       useEffect(() => {
         if (view === 'approvals') void loadApprovals()
-        if (view === 'rbac') void loadRbac()
+        if (view === 'rbac') { void loadAuth(); void loadRbac() }
         if (view === 'secrets') void loadSecrets(projectId)
         if (view === 'runners') void loadRunners()
-        if (view === 'environments') void loadEnvironments(projectId)
+        if (view === 'environments') { void loadEnvironments(projectId); void loadLocks() }
+        if (view === 'insights') void loadInsights(projectId, insightsDays)
         if (view === 'guide') void loadGuide(projectId)
-      }, [view, projectId, loadApprovals, loadRbac, loadSecrets, loadRunners, loadEnvironments, loadGuide])
+      }, [view, projectId, insightsDays, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadEnvironments, loadLocks, loadInsights, loadGuide])
 
-      /**
-       * v3.0-P0：切视图只有一个入口。
-       * 以前八个 `toggleXxx` 各自 `setView`，视图和 URL 没有任何关系，所以刷新必丢、也无法分享；
-       * 现在统一走 `goView`，URL 由一个同步 effect 从这三个状态（项目/视图/选中运行）推出来。
-       */
-      const goView = useCallback((next) => {
+      const goViewDirect = useCallback((next) => {
         clearRollback()
+        clearCancelArmed()
+        setDirtyGuard(null)
         const target = ROUTE_VIEWS.indexOf(next) >= 0 ? next : 'run'
         setView(target)
         if (target === 'releases' && targetName) void loadReleases(targetName)
         if (target === 'run' && projectId) void loadRuns(projectId, false)
-      }, [clearRollback, targetName, projectId, loadReleases, loadRuns])
+      }, [clearRollback, clearCancelArmed, targetName, projectId, loadReleases, loadRuns])
+
+      /** 切视图入口：编辑器有未保存改动时先礼貌询问，绝不静默丢稿。 */
+      const goView = useCallback((next) => {
+        const target = ROUTE_VIEWS.indexOf(next) >= 0 ? next : 'run'
+        if (view === 'editor' && editor.dirty && target !== 'editor') {
+          setDirtyGuard({ label: '切换视图', proceed: () => goViewDirect(target) })
+          return
+        }
+        goViewDirect(target)
+      }, [view, editor.dirty, goViewDirect])
 
       /**
        * 路由稳定后再删掉这层：`toggleCreate` 只服务工具条下拉里的「+ 新建项目…」，
        * 其余八个整页切换按钮已随左侧导航一起删除（导航点当前项即回到运行，由 `goView` 覆盖）。
        */
       const toggleCreate = useCallback(() => {
-        clearRollback()
-        setView((current) => (current === 'create' ? 'run' : 'create'))
-      }, [clearRollback])
+        goView(view === 'create' ? 'run' : 'create')
+      }, [goView, view])
 
       /**
        * hash → state。
@@ -3371,7 +4415,7 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => { void runEditorPreview() }, 500)
         return () => clearTimeout(timer)
       }, [view, editor.status, editor.source, runEditorPreview])
-      /** v2-M0：保存 pipe.yml（/pipe-save confirm=1），成功后刷新目标与计划。 */
+      /** v2-M0：保存 pipe.yml（/pipe-save confirm=1），成功后刷新目标与计划；返回 boolean 供未保存离开拦截判断。 */
       const runEditorSave = useCallback(async () => {
         setEditorSave({ status: 'running', message: '' })
         try {
@@ -3379,12 +4423,13 @@ window.__ModuleLoader__.load({
           setEditorSave({ status: 'done', message: '已保存 ' + (payload.path || 'pipe.yml') })
           setEditor((prev) => ({ ...prev, dirty: false }))
           setEditorValidate({ status: 'ok', data: payload })
-          // pipe 变了，目标可能跟着变：刷新目标并清掉旧计划。
           setPlan(null)
           if (projectId) void loadTargets(projectId)
+          return true
         } catch (error) {
-          if (error && error.name === 'AbortError') return
+          if (error && error.name === 'AbortError') return false
           setEditorSave({ status: 'error', message: '保存失败：' + ((error && error.message) || '未知错误') })
+          return false
         }
       }, [editor.source, projectId, freshSignal, loadTargets])
 
@@ -3500,15 +4545,25 @@ window.__ModuleLoader__.load({
         }, NOTIFY_CONFIRM_MS)
       }, [notifyArmed, clearNotifyArmed, runNotifyTest])
 
-      const onSelectProject = useCallback((id) => {
+      const selectProjectDirect = useCallback((id) => {
         clearArmed()
         clearRollback()
+        clearCancelArmed()
+        setDirtyGuard(null)
         if (id) writeStoredProject(id)
         setProjectId(id)
         setPlan(null)
         setRunDetail(null)
         setAction({ status: 'idle', message: '', error: null })
-      }, [clearArmed, clearRollback])
+      }, [clearArmed, clearRollback, clearCancelArmed])
+
+      const onSelectProject = useCallback((id) => {
+        if (view === 'editor' && editor.dirty && id !== projectId) {
+          setDirtyGuard({ label: '切换项目', proceed: () => selectProjectDirect(id) })
+          return
+        }
+        selectProjectDirect(id)
+      }, [view, editor.dirty, projectId, selectProjectDirect])
 
       const onSelectTarget = useCallback((name) => {
         clearRollback()
@@ -3516,15 +4571,55 @@ window.__ModuleLoader__.load({
         setTargetName(name)
       }, [clearRollback])
 
+      // 成功提示 4 秒后自动收起，不长期占着页面顶部；错误与进行中保持常驻直到手动关闭或下次操作。
+      useEffect(() => {
+        if (actionDismissTimer.current) {
+          clearTimeout(actionDismissTimer.current)
+          actionDismissTimer.current = null
+        }
+        if (action.status === 'done' || action.status === 'ok') {
+          actionDismissTimer.current = setTimeout(() => {
+            actionDismissTimer.current = null
+            setAction({ status: 'idle', message: '', error: null })
+          }, 4000)
+        }
+      }, [action.status, action.message])
+
+      // 编辑器有未保存改动时阻止误关页面。
+      useEffect(() => {
+        if (!editor.dirty || typeof window === 'undefined' || !window.addEventListener) return undefined
+        const onBeforeUnload = (event) => {
+          event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', onBeforeUnload)
+        return () => window.removeEventListener('beforeunload', onBeforeUnload)
+      }, [editor.dirty])
+
+      // Esc 逐层收回：若命令面板未开，按 Esc 立即取消所有二次确认或拦截条。
+      useEffect(() => {
+        if (typeof window === 'undefined' || !window.addEventListener) return undefined
+        const onEsc = (event) => {
+          if (!event || event.key !== 'Escape' || palette) return
+          if (dirtyGuard) { setDirtyGuard(null); return }
+          if (prodGuard) { setProdGuard(null); return }
+          if (armed) clearArmed()
+          if (rollbackId) clearRollback()
+          if (notifyArmed) clearNotifyArmed()
+          if (cancelArmedId) clearCancelArmed()
+        }
+        window.addEventListener('keydown', onEsc)
+        return () => window.removeEventListener('keydown', onEsc)
+      }, [palette, dirtyGuard, prodGuard, armed, rollbackId, notifyArmed, cancelArmedId, clearArmed, clearRollback, clearNotifyArmed, clearCancelArmed])
+
       const actionBar = action.status === 'idle'
         ? null
         : h('div', {
-          className: 'cicd-action' + (action.status === 'error' ? ' is-error' : ''),
+          className: 'cicd-action' + (action.status === 'error' ? ' is-error' : (action.status === 'done' || action.status === 'ok' ? ' is-ok' : '')),
           role: action.status === 'error' ? 'alert' : 'status',
         },
         action.status === 'error'
           ? h('div', { className: 'cicd-action-body' },
-            // 有些失败没有 error 体（比如剪贴板不可用），只有一句人话，别把它吞成「操作失败」。
             h('span', { className: 'cicd-action-message' }, (action.error && action.error.message) || action.message || '操作失败'),
             action.error && action.error.code
               ? h('span', { className: 'cicd-error-code cicd-mono' }, action.error.code + (action.error.line ? ' · 第 ' + action.error.line + ' 行' : ''))
@@ -3535,7 +4630,46 @@ window.__ModuleLoader__.load({
             action.retry
               ? h('button', { className: 'cicd-button cicd-action-retry', type: 'button', onClick: action.retry, disabled: busy }, '重试')
               : null)
-          : h('span', null, action.message))
+          : h('span', { className: 'cicd-action-body' }, action.message),
+        h('button', {
+          className: 'cicd-action-close',
+          type: 'button',
+          'aria-label': '关闭提示',
+          onClick: () => setAction({ status: 'idle', message: '', error: null }),
+        }, '×'))
+
+      const dirtyGuardBar = !dirtyGuard
+        ? null
+        : h('div', { className: 'cicd-dirty-guard', role: 'alert' },
+          h('span', { className: 'cicd-prod-guard-text' }, 'pipe.yml 还有未保存的改动，要在' + dirtyGuard.label + '前保存吗？'),
+          h('div', { className: 'cicd-prod-guard-actions' },
+            h('button', {
+              className: 'cicd-button cicd-button-primary cicd-button-sm',
+              type: 'button',
+              disabled: busy,
+              onClick: async () => {
+                const pending = dirtyGuard
+                const saved = await runEditorSave()
+                if (!saved) return
+                setDirtyGuard(null)
+                if (pending && typeof pending.proceed === 'function') pending.proceed()
+              },
+            }, '保存并继续'),
+            h('button', {
+              className: 'cicd-button cicd-button-danger cicd-button-sm',
+              type: 'button',
+              onClick: () => {
+                const pending = dirtyGuard
+                setEditor((prev) => ({ ...prev, dirty: false }))
+                setDirtyGuard(null)
+                if (pending && typeof pending.proceed === 'function') pending.proceed()
+              },
+            }, '放弃改动'),
+            h('button', {
+              className: 'cicd-button cicd-button-sm',
+              type: 'button',
+              onClick: () => setDirtyGuard(null),
+            }, '留在编辑器')))
 
       // v0.5 生产护栏：Host 拒绝过一次，这里列出受影响主机；用户点确认才带 confirm=prod 重发。
       const prodGuardBar = !prodGuard
@@ -3556,7 +4690,7 @@ window.__ModuleLoader__.load({
                 if (pending.kind === 'rollback' && pending.release) void rollbackTo(pending.release, true)
                 else void startRun(Boolean(pending.dryRun), true)
               },
-            }, busy ? (prodGuard.kind === 'rollback' ? '回滚…中' : '发布…中') : prodGuard.kind === 'rollback' ? '确认回滚（生产）' : '确认发布到生产'),
+            }, busy ? (prodGuard.kind === 'rollback' ? '回滚中…' : '发布中…') : prodGuard.kind === 'rollback' ? '确认回滚（生产）' : '确认发布到生产'),
             h('button', {
               className: 'cicd-button cicd-prod-cancel',
               type: 'button',
@@ -3564,85 +4698,89 @@ window.__ModuleLoader__.load({
               onClick: () => setProdGuard(null),
             }, '取消')))
 
-      const toolbar = h('div', { className: 'cicd-toolbar' },
-        h('div', { className: 'cicd-toolbar-group' },
-          h('span', { className: 'cicd-label' }, '项目'),
-          // 始终显示选择器（单项目也可见，避免用户以为不能切）；+ 新建 跳 CreateView。
-          h('select', {
-            className: 'cicd-select cicd-project-select cicd-project-picker',
-            value: projectId,
-            disabled: projects.status !== 'ready' || projects.items.length === 0,
-            onChange: (event) => {
-              const value = event.currentTarget.value
-              if (value === '__new__') { toggleCreate(); return }
-              onSelectProject(value)
+      // 工具条按视图上下文收敛：此刻没用的，就不出现。
+      const hideToolbar = view === 'create' || view === 'runners' || view === 'rbac' || view === 'audit'
+      const showTargetSelect = view === 'run' || view === 'releases' || view === 'editor'
+      const showRunControls = view === 'run'
+      const showRunnerSelect = view === 'run' && (runners.items.length > 0 || Boolean(runnerId))
+
+      const toolbar = hideToolbar
+        ? null
+        : h('div', { className: 'cicd-toolbar' },
+          h('div', { className: 'cicd-toolbar-group' },
+            h('span', { className: 'cicd-label' }, '项目'),
+            h('select', {
+              className: 'cicd-select cicd-project-select cicd-project-picker',
+              value: projectId,
+              disabled: projects.status !== 'ready' || projects.items.length === 0,
+              onChange: (event) => {
+                const value = event.currentTarget.value
+                if (value === '__new__') { toggleCreate(); return }
+                onSelectProject(value)
+              },
+              'aria-label': '选择项目',
             },
-            'aria-label': '选择项目',
-          },
-            projects.items.length === 0
-              ? h('option', { value: '' }, '（没有项目）')
-              : projects.items.map((project) => h('option', { key: project.id, value: project.id }, project.name || project.id)),
-            h('option', { value: '__new__', disabled: projects.status !== 'ready' }, '+ 新建项目…'))
-          ,
-        h('div', { className: 'cicd-toolbar-group' },
-          h('span', { className: 'cicd-label' }, '目标'),
-          h('select', {
-            className: 'cicd-select cicd-target-select',
-            value: targetName,
-            disabled: targets.status !== 'ready' || targets.items.length === 0,
-            onChange: (event) => onSelectTarget(event.currentTarget.value),
-            'aria-label': '选择部署目标',
-          }, targets.items.length === 0
-            ? h('option', { value: '' }, '（没有目标）')
-            : targets.items.map((target) => h('option', { key: target.name, value: target.name }, target.name)))),
-        h('div', { className: 'cicd-toolbar-group' },
-          h('span', { className: 'cicd-label' }, '构建主机'),
-          h('select', {
-            className: 'cicd-select cicd-runner-select',
-            value: runnerId,
-            disabled: runners.status === 'error',
-            onChange: (event) => setRunnerId(event.currentTarget.value),
-            'aria-label': '选择构建主机（执行面）',
-          },
-            h('option', { value: '' }, '本机（Host）'),
-            runners.items.map((runner) => h('option', { key: runner.runnerId, value: runner.runnerId }, runner.runnerId + (runner.status === 'offline' ? '（离线）' : ''))))
-          ),
-        h('div', { className: 'cicd-toolbar-group' },
-          h('button', { className: 'cicd-button cicd-plan-open', type: 'button', onClick: runPlan, disabled: busy || !targetName || Boolean(plan && plan.status === 'loading') }, plan && plan.status === 'loading' ? '计划…中' : '计划'),
-          h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: () => void startRun(true), disabled: busy || !targetName }, busy ? '干跑…中' : '干跑'),
-          h('button', {
-            className: 'cicd-button cicd-run-now' + (armed ? ' cicd-button-armed' : ''),
-            type: 'button',
-            'aria-pressed': armed,
-            onClick: requestRun,
-            disabled: busy || !targetName,
-          }, busy ? '运行…中' : armed ? '确认运行' : '运行'),
-          h('button', {
-            className: 'cicd-button cicd-notify-test' + (notifyArmed ? ' cicd-button-armed' : ''),
-            type: 'button',
-            'aria-pressed': notifyArmed,
-            onClick: requestNotify,
-            disabled: busy || notify.status === 'running',
-            title: notifyArmed ? '8 秒内再点一次才真的发出去' : '向配置的 webhook 发一条测试消息',
-          }, notify.status === 'running' ? '测试…中' : notifyArmed ? '确认测试' : '测试通知'),
-          h('button', { className: 'cicd-button cicd-refresh', type: 'button', onClick: refreshAll, disabled: projects.status === 'loading' }, projects.status === 'loading' ? '刷新…中' : '刷新')
-        ),
-        h('div', { className: 'cicd-toolbar-spacer' }),
-        isRunning && view === 'run' ? h('span', { className: 'cicd-poll' }, '运行中 · 每 2 秒刷新') : null,
-        // v0.6 B：测试通知的结果内联在工具条尾部，不弹窗、不占整页。
-        notify.status === 'idle' || notify.status === 'running'
-          ? null
-          : h('span', {
-            className: 'cicd-notify-result' + (notify.failed ? ' is-failed' : ''),
-            role: notify.failed ? 'alert' : 'status',
-          }, notify.message),
-        notifyArmed
-          ? h('span', { className: 'cicd-hint' }, '点「确认测试」会真的向配置的 webhook 发一条测试消息（8 秒内有效）。')
-          : null,
-        armed
-          ? h('span', { className: 'cicd-hint' }, '会真的执行本地命令并部署到 ' + targetName + (runnerId ? '（构建主机：' + runnerId + '）' : '') + '，继续？10 秒内再点一次「确认运行」。')
-          : null
-      ))
+              projects.items.length === 0
+                ? h('option', { value: '' }, '（没有项目）')
+                : projects.items.map((project) => h('option', { key: project.id, value: project.id }, project.name || project.id)),
+              h('option', { value: '__new__', disabled: projects.status !== 'ready' }, '+ 新建项目…'))),
+          showTargetSelect
+            ? h('div', { className: 'cicd-toolbar-group' },
+              h('span', { className: 'cicd-label' }, '目标'),
+              h('select', {
+                className: 'cicd-select cicd-target-select',
+                value: targetName,
+                disabled: targets.status !== 'ready' || targets.items.length === 0,
+                onChange: (event) => onSelectTarget(event.currentTarget.value),
+                'aria-label': '选择部署目标',
+              }, targets.items.length === 0
+                ? h('option', { value: '' }, '（没有目标）')
+                : targets.items.map((target) => h('option', { key: target.name, value: target.name }, target.name))))
+            : null,
+          showRunnerSelect
+            ? h('div', { className: 'cicd-toolbar-group' },
+              h('span', { className: 'cicd-label' }, '构建主机'),
+              h('select', {
+                className: 'cicd-select cicd-runner-select',
+                value: runnerId,
+                disabled: runners.status === 'error',
+                onChange: (event) => setRunnerId(event.currentTarget.value),
+                'aria-label': '选择构建主机（执行面）',
+              },
+                h('option', { value: '' }, '本机（Host）'),
+                runners.items.map((runner) => h('option', { key: runner.runnerId, value: runner.runnerId }, runner.runnerId + (runner.status === 'offline' ? '（离线）' : '')))))
+            : null,
+          h('div', { className: 'cicd-toolbar-group' },
+            showRunControls
+              ? h('button', { className: 'cicd-button cicd-plan-open', type: 'button', onClick: runPlan, disabled: busy || !targetName || Boolean(plan && plan.status === 'loading') }, plan && plan.status === 'loading' ? '计划中…' : '计划')
+              : null,
+            showRunControls
+              ? h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: () => void startRun(true), disabled: busy || !targetName }, busy ? '干跑中…' : '干跑')
+              : null,
+            showRunControls
+              ? h('span', { className: 'cicd-arm-group' },
+                h('button', {
+                  className: 'cicd-button cicd-run-now' + (armed ? ' cicd-button-armed' : ' cicd-button-primary'),
+                  type: 'button',
+                  'aria-pressed': armed,
+                  onClick: requestRun,
+                  disabled: busy || !targetName,
+                  title: armed ? '10 秒内再点一次确认运行（Esc 可取消）' : '执行流水线并部署到当前目标',
+                }, busy ? '运行中…' : armed ? '确认运行' : '运行'),
+                armed
+                  ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: clearArmed }, '取消')
+                  : null)
+              : null,
+            h('button', { className: 'cicd-button cicd-refresh', type: 'button', onClick: refreshAll, disabled: projects.status === 'loading' }, projects.status === 'loading' ? '刷新中…' : '刷新')),
+          h('div', { className: 'cicd-toolbar-spacer' }),
+          isRunning && view === 'run'
+            ? h('span', { className: 'cicd-poll' },
+              h('span', { className: 'cicd-poll-dot', 'aria-hidden': 'true' }),
+              log.live ? '运行中 · 实时日志' : '运行中 · 自动刷新')
+            : null,
+          armed
+            ? h('span', { className: 'cicd-hint' }, '将执行命令并部署到 ' + targetName + (runnerId ? '（构建主机：' + runnerId + '）' : '') + '。10 秒内再点「确认运行」，或按 Esc 取消。')
+            : null)
 
       const body = view === 'audit'
         ? h(AuditView, {
@@ -3655,9 +4793,27 @@ window.__ModuleLoader__.load({
             const next = { ...auditFiltersRef.current, [key]: value }
             auditFiltersRef.current = next
             setAuditFilters(next)
+            if (auditFilterTimer.current) clearTimeout(auditFilterTimer.current)
+            if (key === 'result') {
+              void loadAudit(auditLimit)
+              return
+            }
+            auditFilterTimer.current = setTimeout(() => {
+              auditFilterTimer.current = null
+              void loadAudit(auditLimit)
+            }, 280)
+          },
+          onClearFilters: () => {
+            if (auditFilterTimer.current) clearTimeout(auditFilterTimer.current)
+            const empty = { action: '', actor: '', result: '' }
+            auditFiltersRef.current = empty
+            setAuditFilters(empty)
             void loadAudit(auditLimit)
           },
-          onFilterNow: () => void loadAudit(auditLimit),
+          onFilterNow: () => {
+            if (auditFilterTimer.current) clearTimeout(auditFilterTimer.current)
+            void loadAudit(auditLimit)
+          },
           onVerify: () => void runAuditVerify(),
           onExport: () => exportAuditCsv(),
         })
@@ -3668,6 +4824,7 @@ window.__ModuleLoader__.load({
           onRefresh: () => void loadReleases(targetName),
           rollbackId,
           onRollback: (release) => void requestRollback(release),
+          onDisarmRollback: clearRollback,
           busy,
         })
         : view === 'editor'
@@ -3681,7 +4838,8 @@ window.__ModuleLoader__.load({
           busy,
           hasTarget: Boolean(targetName),
           onReload: () => void loadEditor(projectId),
-          onChange: (source) => { setEditor((prev) => ({ ...prev, source, dirty: true })); setEditorValidate(null); setEditorSave(null); setEditorPreview(null) },
+          // 保留上一次预览内容，避免每敲一个字就闪白；500ms 防抖后平滑替换。
+          onChange: (source) => { setEditor((prev) => ({ ...prev, source, dirty: true })); setEditorValidate(null); setEditorSave(null) },
           onValidate: () => void runEditorValidate(),
           onSave: () => void runEditorSave(),
           onDryRun: () => void startRun(true),
@@ -3702,14 +4860,26 @@ window.__ModuleLoader__.load({
         ? h(ApprovalsView, {
           state: approvals,
           onRefresh: () => void loadApprovals(),
-          onApprove: (runId) => void resolveApproval(runId, 'approve'),
-          onReject: (runId) => void resolveApproval(runId, 'reject'),
+          onApprove: (item) => void resolveApproval(item, 'approve'),
+          onReject: (item) => void resolveApproval(item, 'reject'),
+          onOpenRun: (proj, runId) => {
+            if (proj && proj !== projectId) selectProjectDirect(proj)
+            selectRun(runId)
+            goViewDirect('run')
+          },
           busy,
         })
         : view === 'rbac'
         ? h(RbacView, {
           state: rbac,
-          onRefresh: () => void loadRbac(),
+          authState,
+          v3Tokens,
+          onRefresh: () => { void loadAuth(); void loadRbac() },
+          onBootstrapUser: (em, pw, nm) => bootstrapFirstUser(em, pw, nm),
+          onLogin: (em, pw) => loginAccount(em, pw),
+          onLogout: () => void logoutAccount(),
+          onCreateToken: (tName, ttl) => createV3Token(tName, ttl),
+          onRevokeToken: (tId) => void revokeV3Token(tId),
           onRevoke: (user) => void revokeRbacUser(user),
           onVerify: (token) => void verifyRbacToken(token),
           busy,
@@ -3718,8 +4888,9 @@ window.__ModuleLoader__.load({
         ? h(SecretsView, {
           state: secrets,
           project: projectId,
+          targetName,
           onRefresh: () => void loadSecrets(projectId),
-          onSet: (scope, name, value) => void setSecret(scope, name, value),
+          onSet: (scope, name, value) => setSecret(scope, name, value),
           busy,
         })
         : view === 'guide'
@@ -3729,17 +4900,36 @@ window.__ModuleLoader__.load({
           onRefresh: () => void loadGuide(projectId),
           onGo: (next) => goView(ROUTE_VIEWS.indexOf(next) >= 0 ? next : 'run'),
         })
+        : view === 'insights'
+        ? h(InsightsView, {
+          state: insights,
+          days: insightsDays,
+          onDays: (nextDays) => setInsightsDays(nextDays),
+          project: projectId,
+          onRefresh: () => void loadInsights(projectId, insightsDays),
+        })
         : view === 'environments'
         ? h(EnvironmentsView, {
           state: environments,
+          locksState,
           project: projectId,
-          onRefresh: () => void loadEnvironments(projectId),
+          onRefresh: () => { void loadEnvironments(projectId); void loadLocks() },
           onOpenReleases: () => goView('releases'),
+          onForceReleaseLock: (targetKey) => void forceReleaseLock(targetKey),
+          onResetOrphanLocks: () => void resetOrphanLocks(),
+          onPromote: (toEnv, fromEnv, digestVal) => void promoteToEnv(toEnv, fromEnv, digestVal),
+          notify,
+          notifyArmed,
+          onRequestNotify: requestNotify,
+          onDisarmNotify: clearNotifyArmed,
+          busy,
         })
         : view === 'runners'
         ? h(RunnersView, {
           state: runners,
           onRefresh: () => void loadRunners(),
+          onRevoke: (id) => void revokeRunner(id),
+          busy,
         })
         : h('div', { className: 'cicd-columns' },
           h(OverviewColumn, {
@@ -3748,9 +4938,22 @@ window.__ModuleLoader__.load({
             projectMetas,
             onSelectProject,
             onOpenCreate: () => goView('create'),
+            triggers: triggersState,
+            onCopyWebhook: (urlText) => {
+              try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(urlText).then(
+                    () => setAction({ status: 'ok', message: 'Webhook 地址已复制到剪贴板。', error: null }),
+                    () => setAction({ status: 'error', message: '复制失败，请手动复制：' + urlText, error: null }),
+                  )
+                }
+              } catch (error) { /* ignore */ }
+            },
             plan,
             onClosePlan: () => setPlan(null),
             onPlanRetry: () => void runPlan(),
+            onRunStage: (stId) => void startRun(true, false, stId),
+            busy,
             targets: { ...targets, retry: () => void loadTargets(projectId) },
             targetName,
             onSelectTarget,
@@ -3763,15 +4966,18 @@ window.__ModuleLoader__.load({
             run: selectedRun,
             stages: runDetail && selectedRun && runDetail.id === selectedRun.id ? runDetail.stages : (selectedRun && Array.isArray(selectedRun.stages) ? selectedRun.stages : []),
             canary: runDetail && selectedRun && runDetail.id === selectedRun.id ? runDetail.canary : null,
-            // v3.0-P1：job 图只在跑完/刚发起的那次运行里有；历史运行退回 /log 的分片清单。
             jobs: runDetail && selectedRun && runDetail.id === selectedRun.id ? runDetail.jobs : null,
             logState: log,
             logJobId,
             onSelectJob: (jobId) => setLogJobId(String(jobId || '')),
             onReloadLog: () => void loadLog(selectedRunId, false, logJobId),
-            // v3.0-P0：深链 `?line=` 只在「深链指定的那一次运行」上生效，切到别的运行就不再高亮。
             highlightLine: deepLink.current.runId && deepLink.current.runId === selectedRunId ? deepLink.current.line : '',
             onSearchLine: jumpToLine,
+            onCancelRun: requestCancelRun,
+            cancelArmedId,
+            onDisarmCancel: clearCancelArmed,
+            onOpenApprovals: () => goView('approvals'),
+            busy,
           }),
           h(ReleasesColumn, {
             state: releases,
@@ -3779,24 +4985,21 @@ window.__ModuleLoader__.load({
             onRefresh: () => void loadReleases(targetName),
             rollbackId,
             onRollback: (release) => void requestRollback(release),
+            onDisarmRollback: clearRollback,
             busy,
           }))
 
-      /**
-       * v3.0-P0：左侧视图导航。
-       * 原来八个「整页切换」按钮和项目/目标/主机/运行挤在同一条工具条里，权重完全一样，
-       * 用户既看不出「哪些是我的操作、哪些是去别的页面」，也不知道自己现在在哪。
-       * 现在把「去哪」收进左侧固定栏（aria-current 标当前位置），工具条只留「对当前项目做什么」。
-       */
-      const pendingApprovals = approvals.items.filter((item) => item.status === 'pending').length
+      const pendingApprovals = approvals.items.filter((item) => item.status === 'pending' || !item.status).length
+      const guideRemaining = guide.status === 'ready' && !guide.complete ? Math.max(0, (guide.total || 0) - (guide.doneCount || 0)) : 0
       const navSections = [
         {
           title: '流水线',
           entries: [
-            { view: 'guide', label: '引导', hint: '还差什么才能真的发一次', badge: guide.complete ? 0 : 1 },
+            { view: 'guide', label: '引导', hint: '还差什么才能真的发一次', badge: guideRemaining },
             { view: 'run', label: '运行', hint: '阶段 / 运行历史 / 发布三栏' },
-            { view: 'environments', label: '环境', hint: 'prod 跑的是什么、谁能发、护栏长什么样' },
-            { view: 'releases', label: '发布', hint: '当前目标的发布记录与回滚' },
+            { view: 'insights', label: '效能', hint: 'DORA 指标、阶段耗时、缓存命中与磁盘水位' },
+            { view: 'environments', label: '环境', hint: 'prod 跑的是什么、部署锁与晋级指针' },
+            { view: 'releases', label: '发布记录', hint: '当前目标的发布记录与回滚' },
             { view: 'approvals', label: '审批', hint: '待审批的 prod 部署', badge: pendingApprovals },
           ],
         },
@@ -3810,9 +5013,9 @@ window.__ModuleLoader__.load({
         {
           title: '管理',
           entries: [
-            { view: 'runners', label: '构建主机', hint: '已注册的 runner 与吊销' },
-            { view: 'secrets', label: 'Secrets', hint: '项目级密钥（不回流明文）' },
-            { view: 'rbac', label: 'RBAC', hint: 'token 与审计时间线' },
+            { view: 'runners', label: '构建主机', hint: '已注册的构建主机与吊销' },
+            { view: 'secrets', label: '密钥', hint: '项目级密钥（不回流明文）' },
+            { view: 'rbac', label: '身份令牌', hint: '账号登录态与 API 令牌管理' },
             { view: 'audit', label: '审计', hint: '操作记录与哈希链校验' },
           ],
         },
@@ -3830,10 +5033,10 @@ window.__ModuleLoader__.load({
             title: entry.hint,
             onClick: () => goView(entry.view),
           },
+          h(NavIcon, { view: entry.view }),
           h('span', { className: 'cicd-nav-label' }, entry.label),
-          entry.badge ? h('span', { className: 'cicd-nav-badge' }, String(entry.badge)) : null)),
+          entry.badge ? h('span', { className: 'cicd-nav-badge', key: entry.view + '-b-' + entry.badge }, String(entry.badge)) : null)),
         ]),
-        // v3.0-P6-7：项目还没读回来时导航下方是空的，看起来像加载失败；这里给一行极简骨架说明正在读。
         projects.status === 'loading' && projects.items.length === 0
           ? h('div', { className: 'cicd-nav-loading', role: 'status', 'aria-busy': 'true' }, '正在读取项目…')
           : null,
@@ -3841,11 +5044,6 @@ window.__ModuleLoader__.load({
           ? h('button', { className: 'cicd-nav-retry', type: 'button', onClick: () => void loadProjects() }, '项目读取失败：重试')
           : null)
 
-      /**
-       * 面包屑 + 复制链接。
-       * 深链只有在「能看见自己在哪、能把当前地址发给别人」时才算真的可用；
-       * 这两件事以前都没有，用户只能靠截图描述自己在哪个页面。
-       */
       const currentProject = projects.items.find((project) => project.id === projectId) || null
       const viewEntry = navSections
         .reduce((all, section) => all.concat(section.entries), [])
@@ -3861,23 +5059,10 @@ window.__ModuleLoader__.load({
         h('span', { key: 'sep', 'aria-hidden': 'true' }, '›'),
         h('span', { key: 'view' }, viewEntry ? viewEntry.label : '运行'),
         view === 'run' && selectedRunId
-          // 运行 id 是 36 位 uuid 级别的长串：整串塞进面包屑会把「复制链接」按钮挤出视口，
-          // 所以只显示截断后的 id，完整值放 title；想知道完整 id 可以复制链接。
           ? h('span', { key: 'run', title: selectedRunId }, '› ', h('span', { className: 'cicd-mono' }, shortId(selectedRunId, 16)))
           : null,
       ]
-      /**
-       * v3.0-P6-5：面板里的命令清单。
-       *
-       * 三类：视图跳转（永远可用）、目标切换（有目标时）、跳最近运行。
-       * 动作类只放「已经存在的入口」——运行/回滚不进来：它们要二次确认，
-       * 从键盘直接触发会让「按错了」变成「部署了」。
-       */
-      /**
-       * v3.0-P6-5：⌘K / Ctrl+K 唤出命令面板（与多数编辑器一致）。
-       * 挂在 window 上而不是页面 div 上：面板常常还没挂载、焦点在别处（例如日志搜索框），
-       * 只有全局监听才能做到「任何地方都能一键跳」。卸载时必须解绑，否则重新挂载会重复触发。
-       */
+
       useEffect(() => {
         if (typeof window === 'undefined' || !window.addEventListener) return undefined
         const onKey = (event) => {
@@ -3893,7 +5078,6 @@ window.__ModuleLoader__.load({
 
       const paletteItems = useMemo(() => {
         const list = []
-        // 环境也是「去哪」：prod 出问题时第一个动作是去看环境页，让用户点左侧栏属于绕路。
         list.push({ id: 'view:environments', kind: '视图', label: '环境', hint: 'prod 跑的是什么、谁能发、护栏长什么样', run: () => goView('environments') })
         navSections.forEach((section) => {
           section.entries.forEach((entry) => {
@@ -3932,19 +5116,32 @@ window.__ModuleLoader__.load({
         routeTrail,
         h('span', { style: { flex: '1 1 auto' } }),
         h('button', {
-          className: 'cicd-button cicd-palette-open',
+          className: 'cicd-button cicd-button-sm cicd-palette-open',
           type: 'button',
           title: '命令面板（⌘K / Ctrl+K）',
           onClick: () => setPalette(true),
         }, '⌘K'),
         h('button', {
-          className: 'cicd-button cicd-route-copy',
+          className: 'cicd-button cicd-button-sm cicd-route-copy' + (copiedLink ? ' is-copied' : ''),
           type: 'button',
-          title: '把当前视图的地址复制到剪贴板',
+          title: '把当前视图（含日志行定位）的地址复制到剪贴板',
           onClick: () => {
-            const hash = buildHash({ project: projectId, view, runId: selectedRunId, target: targetName })
+            const deep = deepLink.current
+            const sameRun = deep.runId && deep.runId === selectedRunId
+            const hash = buildHash({
+              project: projectId,
+              view,
+              runId: selectedRunId,
+              target: targetName,
+              step: sameRun ? deep.step : '',
+              line: sameRun ? deep.line : '',
+            })
             const link = (typeof window !== 'undefined' && window.location ? window.location.href.split('#')[0] : '') + hash
-            const done = () => setAction({ status: 'ok', message: '链接已复制：' + link, error: null })
+            const done = () => {
+              setCopiedLink(true)
+              if (copyTimer.current) clearTimeout(copyTimer.current)
+              copyTimer.current = setTimeout(() => { copyTimer.current = null; setCopiedLink(false) }, 1800)
+            }
             const fail = () => setAction({ status: 'error', message: '复制失败，请手动复制地址栏', error: null })
             try {
               if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3956,7 +5153,7 @@ window.__ModuleLoader__.load({
             }
             fail()
           },
-        }, '复制链接'))
+        }, copiedLink ? '已复制 ✓' : '复制链接'))
 
       const paletteNode = h(CommandPalette, {
         open: palette,
@@ -3968,9 +5165,10 @@ window.__ModuleLoader__.load({
       const main = h('div', { className: 'cicd-main' },
         routeBar,
         toolbar,
+        dirtyGuardBar,
         actionBar,
         prodGuardBar,
-        body)
+        h('div', { className: 'cicd-view-stage', key: 'stage-' + view }, body))
 
       return h('div', { className: 'cicd-page', 'data-dsh-cicd-page': '' },
         h('div', { className: 'cicd-shell' }, nav, main),
