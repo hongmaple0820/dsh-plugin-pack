@@ -243,30 +243,54 @@ export async function fetchArticle(url, ctx = {}) {
 }
 
 /**
+ * 按 <div> 嵌套深度精确提取容器内部 HTML，避免正文中嵌套 <div> 导致正则提前截断。
+ */
+function extractDivInner(html, openRe) {
+  const m = html.match(openRe)
+  if (!m || m.index == null) return null
+  const start = m.index + m[0].length
+  let depth = 1
+  const tagRe = /<div(?=[\s>/])|<\/div\s*>/gi
+  tagRe.lastIndex = start
+  let next
+  while ((next = tagRe.exec(html)) !== null) {
+    if (next[0][1] === '/') {
+      depth -= 1
+      if (depth === 0) return html.slice(start, next.index)
+    } else {
+      depth += 1
+    }
+  }
+  return html.slice(start)
+}
+
+/**
  * 从文章页 HTML 提取结构化正文。找不到正文容器时返回 null（由 fetchArticle 转成中文错误）。
  */
 export function parseArticleHtml(html) {
   const title =
-    matchOr(html, /<h1[^>]*class="rich_media_title"[^>]*>([\s\S]*?)<\/h1>/i) ??
+    matchOr(html, /<h1[^>]*class="[^"]*rich_media_title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i) ??
     matchOr(html, /window\.msg_title\s*=\s*'([^']*)'/) ??
     matchOr(html, /window\.msg_title\s*=\s*"([^"]*)"/) ??
     matchOr(html, /<meta[^>]+property="og:title"[^>]+content="([^"]*)"/i)
   const author =
-    matchOr(html, /<span[^>]*id="js_name"[^>]*>([\s\S]*?)<\/span>/i) ??
+    matchOr(html, /<(?:span|a)[^>]*id="js_name"[^>]*>([\s\S]*?)<\/(?:span|a)>/i) ??
     matchOr(html, /var\s+nickname\s*=\s*'([^']*)'/) ??
     matchOr(html, /var\s+nickname\s*=\s*"([^"]*)"/)
   let timeSec = matchOr(html, /var\s+publish_time\s*=\s*["']?(\d{9,11})/)
   if (timeSec === null) timeSec = matchOr(html, /[?&]ct=(\d{9,11})/)
-  const mContent =
-    html.match(/<div[^>]*id="js_content"[^>]*>([\s\S]*?)<\/div>/i) ||
-    html.match(/<div[^>]*class="[^"]*rich_media_content[^"]*"[^>]*>([\s\S]*?)<\/div>/i)
-  if (!mContent) return null
-  const contentHtml = decodeEntities(stripTags(mContent[1], 'script|style')).trim()
+  const rawInner =
+    extractDivInner(html, /<div[^>]*\bid=["']js_content["'][^>]*>/i) ??
+    extractDivInner(html, /<div[^>]*\bclass=["'][^"']*rich_media_content[^"']*["'][^>]*>/i) ??
+    extractDivInner(html, /<div[^>]*\bid=["']page-content["'][^>]*>/i)
+  if (rawInner === null) return null
+  // 保留 HTML 实体，避免把代码块里的 &lt;div&gt; 提前反转义成真标签而被后续 stripTags 删掉。
+  const contentHtml = stripTags(rawInner, 'script|style').trim()
   const plainText = decodeEntities(stripTags(contentHtml)).replace(/[ \t\r]+/g, ' ').trim()
   const images = []
   for (const tag of contentHtml.match(/<img[^>]*>/gi) || []) {
-    const src = tag.match(/data-src="([^"]+)"/)?.[1] ?? tag.match(/\ssrc="([^"]+)"/)?.[1]
-    if (src && !images.includes(src)) images.push(src)
+    const src = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1]
+    if (src && !images.includes(src)) images.push(decodeEntities(src))
   }
   return {
     title: decodeEntities((title ?? '').trim()),
@@ -321,18 +345,24 @@ const MD_FENCE = '\x60\x60\x60'
 export function htmlToMarkdown(contentHtml) {
   if (typeof contentHtml !== 'string' || !contentHtml.trim()) return ''
   let s = contentHtml.replace(/<\s*(?:script|style)[\s\S]*?<\s*\/\s*(?:script|style)\s*>/gi, '')
+  const codePlaceholders = []
+  const stashCode = (text) => {
+    const token = `\x00WXCODE${codePlaceholders.length}\x00`
+    codePlaceholders.push(text)
+    return token
+  }
   s = s.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_, code) => {
-    return '\n\n' + MD_FENCE + '\n' + decodeEntities(stripTags(code)).replace(/\n{3,}/g, '\n\n').trim() + '\n' + MD_FENCE + '\n\n'
+    return stashCode('\n\n' + MD_FENCE + '\n' + decodeEntities(stripTags(code)).replace(/\n{3,}/g, '\n\n').trim() + '\n' + MD_FENCE + '\n\n')
   })
-  s = s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_, c) => '\x60' + decodeEntities(stripTags(c)).trim() + '\x60')
+  s = s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_, c) => stashCode('\x60' + decodeEntities(stripTags(c)).trim() + '\x60'))
   for (let i = 1; i <= 6; i++) {
     s = s.replace(new RegExp('<h' + i + '[^>]*>([\\s\\S]*?)<\\/h' + i + '>', 'gi'),
       (_, t) => '\n\n' + '#'.repeat(i) + ' ' + decodeEntities(stripTags(t)).trim() + '\n\n')
   }
   s = s.replace(/<img[^>]*>/gi, (tag) => {
-    const src = tag.match(/data-src="([^"]+)"/)?.[1] ?? tag.match(/\ssrc="([^"]+)"/)?.[1] ?? ''
-    const alt = tag.match(/alt="([^"]*)"/)?.[1] ?? ''
-    return '![' + decodeEntities(alt) + '](' + src + ')'
+    const src = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1] ?? ''
+    const alt = tag.match(/alt=["']([^"']*)["']/)?.[1] ?? ''
+    return src ? '\n\n![' + decodeEntities(alt) + '](' + decodeEntities(src) + ')\n\n' : ''
   })
   s = s.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, t) =>
     '[' + decodeEntities(stripTags(t)).trim() + '](' + href + ')')
@@ -347,8 +377,14 @@ export function htmlToMarkdown(contentHtml) {
   s = s.replace(/<(?:strong|b)[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_, t) => '**' + decodeEntities(stripTags(t)).trim() + '**')
   s = s.replace(/<(?:em|i)[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_, t) => '*' + decodeEntities(stripTags(t)).trim() + '*')
   s = s.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (_, t) => '\n\n' + decodeEntities(stripTags(t)).trim() + '\n\n')
+  s = s.replace(/<\/(?:section|div)>/gi, '\n\n')
   s = s.replace(/<br\s*\/?>/gi, '\n')
   s = s.replace(/<hr\s*\/?>/gi, '\n\n---\n\n')
   s = decodeEntities(stripTags(s))
-  return s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+  s = s.replace(/[ \t]+/g, ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  if (codePlaceholders.length) {
+    s = s.replace(/\x00WXCODE(\d+)\x00/g, (_, idx) => codePlaceholders[Number(idx)] ?? '')
+    s = s.replace(/\n{3,}/g, '\n\n').trim()
+  }
+  return s
 }

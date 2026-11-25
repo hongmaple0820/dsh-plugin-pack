@@ -121,7 +121,12 @@ export function createAuth(options = {}) {
       }).toString(),
     })
     collectCookies(jar, res.headers.getSetCookie?.() ?? res.headers.get?.('set-cookie'))
-    sessions.set(sessionId, { jar, uuid: null })
+    // 清理超过 15 分钟的过期扫码会话，防止内存累积
+    const now = Date.now()
+    for (const [k, v] of sessions) {
+      if (v.createdAt && now - v.createdAt > 15 * 60 * 1000) sessions.delete(k)
+    }
+    sessions.set(sessionId, { jar, uuid: null, createdAt: now })
     return { sessionId }
   }
 
@@ -165,7 +170,16 @@ export function createAuth(options = {}) {
       if (status === 4 || status === 6) return 'scanned'
       if (status === 1) {
         await finishLogin(s)
+        sessions.delete(String(sessionId))
         return 'logged_in'
+      }
+      if (status === 3) {
+        sessions.delete(String(sessionId))
+        return 'expired'
+      }
+      if (status === 5) {
+        sessions.delete(String(sessionId))
+        return 'failed'
       }
       if (status === 2) return 'pending'
     }

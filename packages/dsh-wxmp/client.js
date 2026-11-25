@@ -259,6 +259,10 @@ window.__ModuleLoader__.load({
   .wxmp-articles-side::-webkit-scrollbar{display:none}
   .wxmp-articles-side .wxmp-chip{width:auto;flex:none;height:28px}
 }
+@media (max-width:640px){
+  .wxmp-drawer-head{flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px}
+  .wxmp-drawer-actions{justify-content:flex-start}
+}
 @media (max-width:560px){
   .wxmp-topbar{flex-wrap:wrap;gap:8px}
   .wxmp-topbar-tools{margin-left:auto}

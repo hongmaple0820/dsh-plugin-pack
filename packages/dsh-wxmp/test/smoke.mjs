@@ -127,6 +127,26 @@ test('parseArticleHtml：js_content 缺失返回 null', () => {
   assert.equal(parseArticleHtml(BROKEN_HTML), null)
 })
 
+test('parseArticleHtml：嵌套 div 不提前截断且保留代码块转义标签与 section 分段', () => {
+  const nested = `<html><body>
+    <h1 class="rich_media_title">嵌套正文</h1>
+    <a id="js_name">测试号</a>
+    <div id="js_content">
+      <section><div class="card">第一段卡片</div></section>
+      <section><p>第二段正文，嵌套 div 之后不应丢失</p></section>
+      <pre><code>&lt;div&gt;code&lt;/div&gt;</code></pre>
+    </div>
+  </body></html>`
+  const a = parseArticleHtml(nested)
+  assert.ok(a)
+  assert.equal(a.author, '测试号')
+  assert.match(a.plainText, /第一段卡片/)
+  assert.match(a.plainText, /第二段正文，嵌套 div 之后不应丢失/)
+  const md = htmlToMarkdown(a.contentHtml)
+  assert.match(md, /第一段卡片\n\n第二段正文/)
+  assert.match(md, /<div>code<\/div>/)
+})
+
 test('htmlToMarkdown：标题/强调/图片/链接/列表/引用/代码', () => {
   const md = htmlToMarkdown(
     '<h1>标题一</h1><p>正文 <strong>粗</strong> 与 <em>斜</em> 与' +
