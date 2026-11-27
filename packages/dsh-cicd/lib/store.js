@@ -115,6 +115,7 @@ export function createStore({ dir = DEFAULT_WORK_DIR, file = '', busyTimeoutMs =
       ON CONFLICT(id) DO UPDATE SET ${PROJECT_COLUMNS.filter((column) => column !== 'id').map((column) => `${column} = excluded.${column}`).join(', ')}`),
     selectProjects: db.prepare('SELECT * FROM projects ORDER BY name ASC, created_at DESC'),
     selectProject: db.prepare('SELECT * FROM projects WHERE id = ?'),
+    deleteProject: db.prepare('DELETE FROM projects WHERE id = ?'),
   }
 
   function guard() {
@@ -339,6 +340,12 @@ export function createStore({ dir = DEFAULT_WORK_DIR, file = '', busyTimeoutMs =
       const row = projectRow(project)
       statements.upsertProject.run(...PROJECT_COLUMNS.map((column) => row[column]))
       return row
+    },
+
+    deleteProject(id) {
+      guard()
+      const res = statements.deleteProject.run(text(id))
+      return Number(res?.changes || 0) > 0
     },
 
     logPath(runId) {

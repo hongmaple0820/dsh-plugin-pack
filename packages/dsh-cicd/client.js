@@ -1,7 +1,7 @@
 /**
  * @local/dsh-cicd · Client 半边。
  *
- * 在 layout 的 `main` 槽上注册整页视图「流水线」（入口是左侧栏全局面板行，同时保留会话内 View）：
+ * 在 layout 的 `main` 槽上注册整页视图「流水线」（入口是左侧栏全局面板行，兼容 dsh-better-sidebar）：
  * 左侧固定导航（运行 / 发布 / 审批 / pipe.yml / 新建 / 构建主机 / Secrets / RBAC / 审计）
  * → 主区面包屑 + 工具条（项目切换 / 目标 / 构建主机 / 计划 / 干跑 / 运行 / 刷新）
  * → 三列内容（阶段与目标矩阵 → Run 详情（运行记录 + steps 时间线 + 跟随日志）→ Releases）；
@@ -47,8 +47,37 @@ window.__ModuleLoader__.load({
       { id: 'admin', label: 'admin · 环境·密钥·主机' },
       { id: 'owner', label: 'owner · 成员与全权' },
     ]
-    /** 宿主 client ctx 引用（仅在真正挂载于 DSH 时非空），用于读取当前打开的工作区。 */
+    /** 宿主 client 服务引用（经 Cordis ctx.inject 可选注入），用于读取真实工作区与切换宿主面板。 */
     let dshHostClientCtx = null
+    let dshSessionsSvc = null
+    let dshUiWorkspaceSvc = null
+    let dshLayoutSvc = null
+    const PUBLIC_URL_STORAGE_KEY = 'dsh.cicd.publicUrl'
+
+    function readPublicOrigin() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const saved = String(window.localStorage.getItem(PUBLIC_URL_STORAGE_KEY) || '').trim().replace(/\/+$/, '')
+          if (saved) return saved
+        }
+      } catch (error) { /* ignore */ }
+      try {
+        if (typeof window !== 'undefined' && window.location && window.location.origin) {
+          return String(window.location.origin).replace(/\/+$/, '')
+        }
+      } catch (error) { /* ignore */ }
+      return 'http://127.0.0.1:17173'
+    }
+
+    function writePublicOrigin(rawUrl) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const clean = String(rawUrl || '').trim().replace(/\/+$/, '')
+          if (clean) window.localStorage.setItem(PUBLIC_URL_STORAGE_KEY, clean)
+          else window.localStorage.removeItem(PUBLIC_URL_STORAGE_KEY)
+        }
+      } catch (error) { /* ignore */ }
+    }
 
     /** 从 DSH 宿主 client 服务（uiWorkspace / sessions）安全采集工作区目录列表。 */
     function collectClientWorkspaces() {
@@ -71,9 +100,8 @@ window.__ModuleLoader__.load({
         })
       }
       const clientCtx = dshHostClientCtx
-      if (!clientCtx || typeof clientCtx.get !== 'function') return found
       try {
-        const uiWs = clientCtx.get('uiWorkspace')
+        const uiWs = dshUiWorkspaceSvc || (clientCtx && typeof clientCtx.get === 'function' ? clientCtx.get('uiWorkspace') : null)
         if (uiWs) {
           const snap = typeof uiWs.getSnapshot === 'function' ? uiWs.getSnapshot() : uiWs
           if (typeof snap === 'string') pushDir(snap)
@@ -92,7 +120,7 @@ window.__ModuleLoader__.load({
         }
       } catch (error) { /* ignore */ }
       try {
-        const sessSvc = clientCtx.get('sessions')
+        const sessSvc = dshSessionsSvc || (clientCtx && typeof clientCtx.get === 'function' ? clientCtx.get('sessions') : null)
         const snap = sessSvc && sessSvc.list && typeof sessSvc.list.getSnapshot === 'function' ? sessSvc.list.getSnapshot() : null
         const byId = snap && snap.byId && typeof snap.byId === 'object' ? snap.byId : null
         if (byId) {
@@ -105,8 +133,14 @@ window.__ModuleLoader__.load({
       return found
     }
 
-    /** 跳转到同宿主的 @local/dsh-remote「远程主机」侧栏面板；未安装时返回 false。 */
+    /** 跳转到同宿主的 @local/dsh-remote「远程主机」侧栏面板；优先走宿主 layout 服务，缺失时回退 DOM 点击。 */
     function openRemotePanel() {
+      try {
+        if (dshLayoutSvc && typeof dshLayoutSvc.selectPanel === 'function') {
+          dshLayoutSvc.selectPanel('remote')
+          return true
+        }
+      } catch (error) { /* fallback to DOM */ }
       try {
         if (typeof document === 'undefined') return false
         const marker = document.querySelector('[data-dsh-panel-entry="remote"]')
@@ -136,9 +170,9 @@ window.__ModuleLoader__.load({
       return valText.trim()
     }
 
-    /** 双引号 shell 参数转义（防止命令中含特殊字符导致断裂或注入）。 */
+    /** 双引号 shell 参数转义（防止命令中含特殊字符或换行导致断裂）。 */
     function escapeShellDouble(valText) {
-      return String(valText || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`')
+      return String(valText || '').replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`')
     }
 
     /** 向 pipe.yml 中指定 target 的 hosts 列表追加主机或选择器（保留换行符与缩进，自动去重）。 */
@@ -255,6 +289,62 @@ window.__ModuleLoader__.load({
       }
       // target 下还没有 hosts 字段，在 target 标题下一行插入
       rawLines.splice(blockStart + 1, 0, ' '.repeat(propIndent) + 'hosts: [' + tokenStr + ']')
+      return { changed: true, source: rawLines.join(eol) }
+    }
+
+    /** 在 pipe.yml 的指定 target 块内设置单值标量字段（如 runtime / onHostFailure），保留缩进与换行符。 */
+    function setTargetFieldInPipeSource(srcText, targetKey, fieldKey, fieldVal) {
+      const fKey = String(fieldKey || '').trim()
+      const fVal = String(fieldVal || '').trim()
+      if (!fKey || !fVal) return { changed: false, source: srcText }
+      const rawStr = String(srcText || '')
+      const eol = /\r\n/.test(rawStr) ? '\r\n' : '\n'
+      const rawLines = rawStr.replace(/\r\n/g, '\n').split('\n')
+      let targetsIdx = -1
+      let targetsIndent = 0
+      for (let i = 0; i < rawLines.length; i += 1) {
+        const m = rawLines[i].match(/^(\s*)targets\s*:\s*(?:#.*)?$/)
+        if (m) { targetsIdx = i; targetsIndent = m[1].length; break }
+      }
+      if (targetsIdx < 0) return { changed: false, source: srcText }
+      let blockStart = -1
+      let blockIndent = -1
+      let firstTargetStart = -1
+      let firstTargetIndent = -1
+      for (let i = targetsIdx + 1; i < rawLines.length; i += 1) {
+        const line = rawLines[i]
+        if (!line.trim() || /^\s*#/.test(line)) continue
+        const indent = line.match(/^(\s*)/)[1].length
+        if (indent <= targetsIndent) break
+        const tm = line.match(/^(\s*)([A-Za-z0-9_.-]+)\s*:\s*(?:#.*)?$/)
+        if (tm && firstTargetStart < 0) { firstTargetStart = i; firstTargetIndent = tm[1].length }
+        if (targetKey && tm && tm[2] === targetKey && (firstTargetIndent < 0 || tm[1].length === firstTargetIndent)) {
+          blockStart = i; blockIndent = tm[1].length; break
+        }
+      }
+      if (blockStart < 0 && !targetKey && firstTargetStart >= 0) {
+        blockStart = firstTargetStart; blockIndent = firstTargetIndent
+      }
+      if (blockStart < 0) return { changed: false, source: srcText }
+      let blockEnd = rawLines.length
+      let propIndent = -1
+      for (let i = blockStart + 1; i < rawLines.length; i += 1) {
+        const line = rawLines[i]
+        if (!line.trim() || /^\s*#/.test(line)) continue
+        const indent = line.match(/^(\s*)/)[1].length
+        if (indent <= blockIndent) { blockEnd = i; break }
+        if (propIndent < 0) propIndent = indent
+      }
+      if (propIndent < 0) propIndent = blockIndent + 2
+      const fieldRe = new RegExp('^(\\s*)' + fKey + '\\s*:\\s*(.*)$')
+      for (let i = blockStart + 1; i < blockEnd; i += 1) {
+        const fm = rawLines[i].match(fieldRe)
+        if (!fm || fm[1].length !== propIndent) continue
+        if (stripYamlInlineComment(fm[2]) === fVal) return { changed: false, source: srcText }
+        rawLines[i] = fm[1] + fKey + ': ' + fVal
+        return { changed: true, source: rawLines.join(eol) }
+      }
+      rawLines.splice(blockStart + 1, 0, ' '.repeat(propIndent) + fKey + ': ' + fVal)
       return { changed: true, source: rawLines.join(eol) }
     }
 
@@ -753,11 +843,26 @@ window.__ModuleLoader__.load({
 .cicd-role-pill-x:hover{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
 .cicd-member-grant{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cicd-member-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-subtabs{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l2);margin:10px 14px 0;align-self:flex-start;flex-wrap:wrap}
+.cicd-subtab{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:var(--dsw-radius-sm, 6px);background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:500;cursor:pointer;transition:background var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out),transform var(--cicd-dur-instant) var(--cicd-ease-out)}
+.cicd-subtab:hover{color:var(--dsw-alias-label-primary)}
+.cicd-subtab:active{transform:scale(.98)}
+.cicd-subtab[aria-selected="true"]{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.cicd-guide-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 14px 0;padding:8px 12px;border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md, 8px);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,var(--dsw-alias-bg-layer-1));font-size:12px;animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-guide-banner-text{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cicd-topbar-id{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;cursor:pointer;white-space:nowrap;transition:border-color var(--cicd-dur-fast) var(--cicd-ease-out),color var(--cicd-dur-fast) var(--cicd-ease-out)}
+.cicd-topbar-id:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
+.cicd-route button,.cicd-route select,.cicd-route input{-webkit-app-region:no-drag;app-region:no-drag}
+.cicd-host-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);animation:cicd-reveal var(--cicd-dur-base) var(--cicd-ease-out)}
+.cicd-proj-card{display:flex;flex-direction:column;gap:5px;padding:10px 11px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
+.cicd-proj-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cicd-columns.is-two-col{grid-template-columns:minmax(270px,.88fr) minmax(0,1.52fr)}
+.cicd-cloud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.cicd-cloud-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1)}
 
 @media (max-width:1100px){
-  .cicd-columns{grid-template-columns:minmax(200px,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(220px,1.1fr) minmax(180px,.9fr)}
-  .cicd-col-overview{grid-row:1 / span 2}
-  .cicd-col-releases{grid-column:2;grid-row:2}
+  .cicd-columns,.cicd-columns.is-two-col{grid-template-columns:minmax(220px,.9fr) minmax(0,1.1fr);grid-template-rows:minmax(220px,1fr)}
+  .cicd-col-overview{grid-row:1}
   .cicd-editor-cols{flex-wrap:wrap;overflow:auto}
   .cicd-editor-col.is-form{flex:1 1 100%}
   .cicd-editor-col.is-source,.cicd-editor-col.is-preview{flex:1 1 280px;min-height:240px}
@@ -773,14 +878,20 @@ window.__ModuleLoader__.load({
   .cicd-nav-item{flex:none;width:auto;padding:0 10px}
   .cicd-nav-item::before{left:6px;right:6px;top:auto;bottom:1px;width:auto;height:2px;transform:scaleX(.35)}
   .cicd-nav-item[aria-current="page"]::before{transform:scaleX(1)}
-  .cicd-columns{grid-template-columns:1fr;grid-template-rows:auto;overflow-y:auto}
+  .cicd-columns,.cicd-columns.is-two-col{grid-template-columns:1fr;grid-template-rows:auto;overflow-y:auto}
   .cicd-col-overview{grid-row:auto}
   .cicd-col-releases{grid-column:auto;grid-row:auto}
   .cicd-col{max-height:none;overflow:visible}
   .cicd-editor-cols{flex-direction:column;overflow:auto}
   .cicd-editor-col.is-form,.cicd-editor-col.is-source,.cicd-editor-col.is-preview{flex:none;width:100%}
   .cicd-toolbar{padding:8px 12px}
-  .cicd-route{padding:6px 12px}
+  .cicd-route{padding:6px 12px;flex-wrap:wrap}
+  .cicd-subtabs{margin:8px 10px 0}
+  .cicd-guide-banner{margin:8px 10px 0}
+  .cicd-rbac-members-table thead{display:none}
+  .cicd-rbac-members-table tbody,.cicd-rbac-members-table tr,.cicd-rbac-members-table td{display:block;width:100%;box-sizing:border-box}
+  .cicd-rbac-members-table tr{padding:10px;margin-bottom:8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-2)}
+  .cicd-rbac-members-table td{border:0;padding:4px 0}
 }
 @media (prefers-reduced-motion:reduce){
   .cicd-page,.cicd-page *,.cicd-page *::before,.cicd-page *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
@@ -1429,53 +1540,82 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    /** 左列「阶段 / 目标」：项目列表 + 自动触发胶囊 + 计划（阶段树）+ 目标矩阵。 */
-    function OverviewColumn({ projects, projectId, projectMetas, onSelectProject, onOpenCreate, triggers, onCopyWebhook, plan, onClosePlan, onPlanRetry, onRunStage, busy, targets, targetName, onSelectTarget, onOpenRemote }) {
+    /** 左列「当前项目与部署目标」：聚焦当前项目摘要（去重项目切换器）、自动触发、阶段计划与目标矩阵。 */
+    function OverviewColumn({ projects, projectId, projectMetas, onOpenCreate, onOpenEditor, onOpenHosts, onOpenReleases, onRemoveProject, triggers, publicOrigin, onCopyWebhook, plan, onClosePlan, onPlanRetry, onRunStage, busy, targets, targetName, onSelectTarget }) {
+      const [removeArmed, setRemoveArmed] = useState(false)
+      const rmTimer = useRef(null)
+      useEffect(() => () => { if (rmTimer.current) clearTimeout(rmTimer.current) }, [])
+      useEffect(() => { setRemoveArmed(false) }, [projectId])
+      const disarmRm = useCallback(() => {
+        if (rmTimer.current) { clearTimeout(rmTimer.current); rmTimer.current = null }
+        setRemoveArmed(false)
+      }, [])
+      const triggerRemove = () => {
+        if (!projectId || typeof onRemoveProject !== 'function') return
+        if (!removeArmed) {
+          setRemoveArmed(true)
+          if (rmTimer.current) clearTimeout(rmTimer.current)
+          rmTimer.current = setTimeout(() => { rmTimer.current = null; setRemoveArmed(false) }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmRm()
+        onRemoveProject(projectId)
+      }
+      const activeProj = (projects.items || []).find((p) => p && p.id === projectId) || null
+      const activeGit = activeProj ? projectGitMeta(projectMetas && projectMetas[activeProj.id]) : { text: '', dirty: false }
       const trig = triggers && triggers.status === 'ready' ? triggers.data : null
       const trigObj = trig && trig.triggers ? trig.triggers : null
       const hasAutoTrigger = Boolean(trigObj && (trigObj.push || (Array.isArray(trigObj.schedules) && trigObj.schedules.length > 0)))
+      const rawWebhookUrl = trig && trig.webhook && trig.webhook.url ? String(trig.webhook.url) : ''
+      const effectiveWebhookUrl = rawWebhookUrl && publicOrigin
+        ? rawWebhookUrl.replace(/^https?:\/\/[^/]+/, String(publicOrigin).replace(/\/+$/, ''))
+        : rawWebhookUrl
       return h('section', { className: 'cicd-col cicd-col-overview' },
         h('div', { className: 'cicd-col-head' },
-          h('span', { className: 'cicd-col-title' }, '阶段 / 目标'),
-          projectId ? h('span', { className: 'cicd-poll' }, projectId) : null),
+          h('span', { className: 'cicd-col-title' }, '项目与目标'),
+          typeof onOpenReleases === 'function'
+            ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenReleases, title: '查看当前目标的发布历史与回滚' }, '发布历史 →')
+            : null),
         h('div', { className: 'cicd-col-body' },
-          h('div', { className: 'cicd-section-title' }, '项目'),
-          projects.status === 'loading' ? h(LoadingState, { text: '正在读取项目…', rows: 4 }) : null,
+          projects.status === 'loading' && !activeProj ? h(LoadingState, { text: '正在读取项目…', rows: 3 }) : null,
           projects.status === 'error' ? h(ErrorState, { title: '读取项目列表失败', error: projects.error, onRetry: projects.retry }) : null,
           projects.status === 'ready' && projects.items.length === 0
             ? h(EmptyState, {
               title: '还没有项目',
-              text: '先在目标机器上放一个 pipe.yml，再点刷新。',
-              hint: '想从零开始就点「新建」，向导会生成一份能跑的 pipe.yml。',
-              action: onOpenCreate ? { label: '新建项目', onClick: onOpenCreate } : null,
+              text: '直接选择 DeepSeek Harness 工作区目录，或输入 Git 仓库即可生成 pipe.yml。',
+              hint: '已有 pipe.yml 的目录会原样保留并直接接入。',
+              action: onOpenCreate ? { label: '+ 新建或接入项目', onClick: onOpenCreate } : null,
             })
             : null,
-          projects.status === 'ready' && projects.items.length > 0
-            ? projects.items.map((project) => {
-              const git = projectGitMeta(projectMetas && projectMetas[project.id])
-              return h('div', { key: project.id },
-                h('button', {
-                  className: 'cicd-target-row' + (project.id === projectId ? ' is-active' : ''),
-                  type: 'button',
-                  onClick: () => onSelectProject(project.id),
-                  title: project.path,
-                },
-                h('span', { className: 'cicd-target-name' }, project.name || project.id),
-                h('span', { className: 'cicd-target-meta' }, projectHasPipe(project) ? projectPipePath(project) : '缺少 pipe.yml：' + (project.error || '文件不存在')),
-                git.text
-                  ? h('span', { className: 'cicd-project-git' + (git.dirty ? ' is-dirty' : ''), title: 'git：' + git.text }, git.text)
-                  : null,
-                projectHasPipe(project)
-                  ? null
-                  : h('p', { className: 'cicd-note' }, '这个项目没有可用的 pipe.yml，计划与运行都会被拒绝。')))
-            })
+          activeProj
+            ? h('div', { className: 'cicd-proj-card' },
+              h('div', { className: 'cicd-proj-card-head' },
+                h('span', { className: 'cicd-target-name' }, activeProj.name || activeProj.id),
+                h('span', { className: 'cicd-arm-group' },
+                  typeof onOpenEditor === 'function'
+                    ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenEditor }, '编辑 pipe.yml')
+                    : null,
+                  typeof onRemoveProject === 'function'
+                    ? (removeArmed
+                      ? h('span', { className: 'cicd-arm-group' },
+                        h('button', { className: 'cicd-button cicd-button-sm cicd-button-armed', type: 'button', disabled: busy, onClick: triggerRemove, title: '仅移出流水线列表，绝不删除磁盘源码' }, '确认移出'),
+                        h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmRm }, '取消'))
+                      : h('button', { className: 'cicd-button cicd-button-sm', type: 'button', disabled: busy, onClick: triggerRemove, title: '从流水线列表移出（不删除磁盘文件）' }, '移出'))
+                    : null)),
+              h('span', { className: 'cicd-ws-path', title: activeProj.path }, activeProj.path || projectPipePath(activeProj)),
+              activeGit.text
+                ? h('span', { className: 'cicd-project-git' + (activeGit.dirty ? ' is-dirty' : ''), title: 'git：' + activeGit.text }, activeGit.text)
+                : null,
+              projectHasPipe(activeProj)
+                ? null
+                : h('p', { className: 'cicd-note' }, '这个项目缺少可用的 pipe.yml：' + (activeProj.error || '文件不存在')))
             : null,
           hasAutoTrigger
             ? h('div', { className: 'cicd-trigger-strip' },
               h('div', { className: 'cicd-trigger-row' },
                 h('span', { className: 'cicd-form-label' }, '自动触发'),
-                trig && trig.webhook && trig.webhook.url && typeof onCopyWebhook === 'function'
-                  ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: () => onCopyWebhook(trig.webhook.url) }, '复制 Webhook')
+                effectiveWebhookUrl && typeof onCopyWebhook === 'function'
+                  ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: () => onCopyWebhook(effectiveWebhookUrl) }, '复制 Webhook')
                   : null),
               trigObj.push
                 ? h('span', null, 'Push：' + ((trigObj.branches || []).join(', ') || '全部') + ((trigObj.tags && trigObj.tags.length) ? ' · Tag ' + trigObj.tags.join(', ') : ''))
@@ -1484,7 +1624,7 @@ window.__ModuleLoader__.load({
                 ? trigObj.schedules.map((sched, sIdx) => h('span', { key: 'cron-' + sIdx, className: 'cicd-mono' }, 'Cron：' + sched.cron + (sched.target ? ' → ' + sched.target : '')))
                 : null)
             : null,
-          h('div', { className: 'cicd-section-title', style: { marginTop: '4px' } }, '阶段'),
+          h('div', { className: 'cicd-section-title', style: { marginTop: '4px' } }, '阶段计划'),
           plan
             ? h('div', { className: 'cicd-plan' },
               h('div', { className: 'cicd-plan-head' },
@@ -1498,16 +1638,16 @@ window.__ModuleLoader__.load({
                   ? h(StageTree, { stages: plan.data.stages, showCommand: true, onRunStage, busy })
                   : h(EmptyState, { text: 'pipe.yml 里没有可执行的阶段。' }))
                 : null)
-            : h('p', { className: 'cicd-note' }, '点工具条的「计划」预览这次会执行的阶段与步骤。'),
+            : h('p', { className: 'cicd-note' }, '点上方「计划」预览这次会执行的阶段与步骤，支持单阶段干跑。'),
           h('div', { className: 'cicd-section-head' },
-            h('span', { className: 'cicd-section-title' }, '目标'),
-            typeof onOpenRemote === 'function'
+            h('span', { className: 'cicd-section-title' }, '部署目标'),
+            typeof onOpenHosts === 'function'
               ? h('button', {
                 className: 'cicd-button cicd-button-sm',
                 type: 'button',
-                onClick: onOpenRemote,
-                title: '打开「远程主机」面板维护目标主机、分组与 SSH 凭据',
-              }, '管理主机 ↗')
+                onClick: onOpenHosts,
+                title: '直接在 CI/CD 内维护多台 SSH 部署目标主机',
+              }, '管理部署主机')
               : null),
           h(TargetsMatrix, { state: targets, targetName, onSelectTarget })))
     }
@@ -2324,7 +2464,7 @@ window.__ModuleLoader__.load({
      * v3.0-P6-1：三栏编辑器的左栏。表单只覆盖最常改的几项，改完写回同一份 YAML 文本 ——
      * 中栏始终是唯一真相，不存在「表单状态与源码不同步」这种两份真相的经典缺陷。
      */
-    function EditorForm({ preview, projectId, target, onTarget, onInsertStage, remoteCatalog, onAddHost, onOpenRemote, disabled }) {
+    function EditorForm({ preview, projectId, target, onTarget, onInsertStage, onSetTargetField, remoteCatalog, onAddHost, onOpenHosts, onOpenRemote, disabled }) {
       const spec = (preview && preview.targetSpec) || null
       const hosts = spec && Array.isArray(spec.hosts) ? spec.hosts : []
       const targets = preview && Array.isArray(preview.targets) ? preview.targets : []
@@ -2348,6 +2488,27 @@ window.__ModuleLoader__.load({
               ? targets.map((name) => h('option', { key: name, value: name },
                 name + (preview && preview.defaultTarget === name ? '（默认）' : '')))
               : h('option', { value: '' }, '无目标'))),
+        spec && typeof onSetTargetField === 'function'
+          ? h('label', { className: 'cicd-editor-field' }, '运行时预设（自动重启策略）',
+            h('select', {
+              className: 'cicd-editor-select',
+              value: spec.runtime || 'static',
+              onChange: (event) => onSetTargetField('runtime', event.currentTarget.value),
+              disabled,
+            },
+              ['static', 'node', 'python', 'go', 'php', 'docker'].map((rtName) => h('option', { key: rtName, value: rtName }, rtName))))
+          : null,
+        spec && typeof onSetTargetField === 'function'
+          ? h('label', { className: 'cicd-editor-field' }, '多机单台失败策略',
+            h('select', {
+              className: 'cicd-editor-select',
+              value: spec.onHostFailure || 'stop',
+              onChange: (event) => onSetTargetField('onHostFailure', event.currentTarget.value),
+              disabled,
+            },
+              h('option', { value: 'stop' }, 'stop · 立即停止后续主机'),
+              h('option', { value: 'continue' }, 'continue · 继续发布其余主机')))
+          : null,
         h('div', { className: 'cicd-editor-field' }, '目标详情',
           h('span', { className: 'cicd-editor-readonly' },
             spec
@@ -2356,9 +2517,13 @@ window.__ModuleLoader__.load({
         h('div', { className: 'cicd-editor-field' },
           h('div', { className: 'cicd-section-head', style: { marginTop: 0 } },
             h('span', null, '部署主机 / 多机选择器'),
-            typeof onOpenRemote === 'function'
-              ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenRemote, title: '前往「远程主机」添加或编辑 SSH 主机' }, '管理远程主机 ↗')
-              : null),
+            h('span', { className: 'cicd-arm-group' },
+              typeof onOpenHosts === 'function'
+                ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenHosts, title: '在 CI/CD 内直接新增或编辑 SSH 部署主机' }, '+ 添加主机')
+                : null,
+              typeof onOpenRemote === 'function'
+                ? h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: onOpenRemote, title: '打开「远程主机」终端面板' }, '远程 ↗')
+                : null)),
           hasRemoteItems && typeof onAddHost === 'function'
             ? h('div', { className: 'cicd-remote-chips' },
               remoteHosts.map((hostObj) => {
@@ -2494,7 +2659,7 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    function EditorView({ editor, editorValidate, editorSave, preview, projectId, target, busy, hasTarget, remoteCatalog, onOpenRemote, onReload, onChange, onValidate, onSave, onDryRun, onTarget, onPreview }) {
+    function EditorView({ editor, editorValidate, editorSave, preview, projectId, target, busy, hasTarget, remoteCatalog, onOpenHosts, onOpenRemote, onReload, onChange, onValidate, onSave, onDryRun, onTarget, onPreview }) {
       const loading = editor.status === 'loading'
       const source = editor.source || ''
       const previewState = preview || null
@@ -2511,6 +2676,20 @@ window.__ModuleLoader__.load({
         const res = appendHostToPipeSource(source, target || '', hostTok)
         if (res.changed) onChange(res.source)
       }, [source, target, onChange])
+      const setTargetField = useCallback((fieldKey, fieldVal) => {
+        const res = setTargetFieldInPipeSource(source, target || '', fieldKey, fieldVal)
+        let nextSrc = res.source
+        let changed = res.changed
+        // node / python / php 运行时预设要求 target 配有 app（服务名）；若尚未声明则自动补齐，避免选完立刻报错。
+        if (fieldKey === 'runtime' && (fieldVal === 'node' || fieldVal === 'python' || fieldVal === 'php')) {
+          const curApp = previewState && previewState.data && previewState.data.targetSpec ? previewState.data.targetSpec.app : ''
+          if (!curApp) {
+            const appRes = setTargetFieldInPipeSource(nextSrc, target || '', 'app', (projectId || target || 'app').replace(/[^A-Za-z0-9_.-]/g, '-'))
+            if (appRes.changed) { nextSrc = appRes.source; changed = true }
+          }
+        }
+        if (changed) onChange(nextSrc)
+      }, [source, target, projectId, previewState, onChange])
       const onTextareaKeyDown = useCallback((event) => {
         if ((event.metaKey || event.ctrlKey) && String(event.key || '').toLowerCase() === 's') {
           event.preventDefault()
@@ -2530,7 +2709,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'cicd-editor-cols' },
               h('div', { className: 'cicd-editor-col is-form' },
                 h('div', { className: 'cicd-editor-col-head' }, h('span', null, '快捷配置')),
-                h(EditorForm, { preview: previewState && previewState.data ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, remoteCatalog, onAddHost: addHostToActiveTarget, onOpenRemote, disabled: busy })),
+                h(EditorForm, { preview: previewState && previewState.data ? previewState.data : null, projectId, target, onTarget, onInsertStage: insertStage, onSetTargetField: setTargetField, remoteCatalog, onAddHost: addHostToActiveTarget, onOpenHosts, onOpenRemote, disabled: busy })),
               h('div', { className: 'cicd-editor-col is-source' },
                 h('div', { className: 'cicd-editor-col-head' },
                   h('span', null, 'YAML'),
@@ -3024,7 +3203,7 @@ window.__ModuleLoader__.load({
             memberRows.length === 0
               ? h(EmptyState, { text: '暂无团队成员记录。', hint: '点右上角「+ 新增成员」添加协作者并分配项目角色。' })
               : h('div', { className: 'cicd-table-wrap' },
-                h('table', { className: 'cicd-table' },
+                h('table', { className: 'cicd-table cicd-rbac-members-table' },
                   h('thead', null, h('tr', null,
                     h('th', null, '成员'), h('th', null, '项目角色'), h('th', null, '授予 / 变更角色'))),
                   h('tbody', null, memberRows.map((memberObj) => {
@@ -3261,23 +3440,53 @@ window.__ModuleLoader__.load({
           : null)
     }
 
-    /** P1：构建主机管理视图（列出 + 添加构建主机接入向导 + 二次确认吊销）。 */
-    function RunnersView({ state, onRefresh, onRevoke, busy }) {
+    /** 统一平台基础设施页「主机与云端」：构建主机 (Runner + 一键生成 Join Token) / 部署目标主机 (SSH CRUD) / 云端连接。 */
+    function RunnersView({ state, remoteCatalog, activeSubTab, onSubTab, publicOrigin, onPublicOrigin, mintedJoinToken, onRotateJoinToken, onRefresh, onRefreshRemote, onSaveRemoteHost, onDeleteRemoteHost, onOpenRemote, onRevoke, projectId, triggers, busy }) {
       const [armedRunner, setArmedRunner] = useState('')
+      const [armedRotate, setArmedRotate] = useState(false)
+      const [armedHostAlias, setArmedHostAlias] = useState('')
       const [wizardPref, setWizardPref] = useState(null)
       const [runnerProto, setRunnerProto] = useState('v2')
-      const [serverUrl, setServerUrl] = useState(() => (typeof window !== 'undefined' && window.location && window.location.origin ? window.location.origin : 'http://127.0.0.1:17173'))
       const [newRunnerName, setNewRunnerName] = useState('build-01')
       const [newRunnerLabels, setNewRunnerLabels] = useState('linux,fast')
       const [newRunnerCap, setNewRunnerCap] = useState('2')
       const [copiedCmd, setCopiedCmd] = useState(false)
+      const [copiedJoinTok, setCopiedJoinTok] = useState(false)
+      const [copiedHook, setCopiedHook] = useState(false)
+      const [hostFormOpen, setHostFormOpen] = useState(false)
+      const [hAlias, setHAlias] = useState('')
+      const [hAddr, setHAddr] = useState('')
+      const [hPort, setHPort] = useState('22')
+      const [hUser, setHUser] = useState('root')
+      const [hAuth, setHAuth] = useState('none')
+      const [hSecret, setHSecret] = useState('')
+      const [hKeyPath, setHKeyPath] = useState('')
+      const [hEnv, setHEnv] = useState('staging')
+      const [hGroup, setHGroup] = useState('')
+      const [hTags, setHTags] = useState('')
+      const [hostErr, setHostErr] = useState('')
       const armedTimer = useRef(null)
-      useEffect(() => () => { if (armedTimer.current) clearTimeout(armedTimer.current) }, [])
-      const disarm = useCallback(() => {
+      const rotTimer = useRef(null)
+      const hostDelTimer = useRef(null)
+      useEffect(() => () => {
         if (armedTimer.current) clearTimeout(armedTimer.current)
-        armedTimer.current = null
-        setArmedRunner('')
+        if (rotTimer.current) clearTimeout(rotTimer.current)
+        if (hostDelTimer.current) clearTimeout(hostDelTimer.current)
       }, [])
+      const disarmAll = useCallback(() => {
+        if (armedTimer.current) { clearTimeout(armedTimer.current); armedTimer.current = null }
+        if (rotTimer.current) { clearTimeout(rotTimer.current); rotTimer.current = null }
+        if (hostDelTimer.current) { clearTimeout(hostDelTimer.current); hostDelTimer.current = null }
+        setArmedRunner('')
+        setArmedRotate(false)
+        setArmedHostAlias('')
+      }, [])
+      useEffect(() => {
+        if (!armedRunner && !armedRotate && !armedHostAlias) return undefined
+        const onKey = (ev) => { if (ev && ev.key === 'Escape') disarmAll() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [armedRunner, armedRotate, armedHostAlias, disarmAll])
       const revoke = (runnerId) => {
         if (armedRunner !== runnerId) {
           setArmedRunner(runnerId)
@@ -3285,114 +3494,371 @@ window.__ModuleLoader__.load({
           armedTimer.current = setTimeout(() => setArmedRunner(''), ROLLBACK_CONFIRM_MS)
           return
         }
-        disarm()
+        disarmAll()
         if (typeof onRevoke === 'function') onRevoke(runnerId)
       }
+      const requestRotate = () => {
+        if (typeof onRotateJoinToken !== 'function') return
+        const info = state && state.runnerInfo ? state.runnerInfo : null
+        // 首次生成无需二次确认；重置已有令牌需要二次确认。
+        if (info && info.joinTokenConfigured && !armedRotate) {
+          setArmedRotate(true)
+          if (rotTimer.current) clearTimeout(rotTimer.current)
+          rotTimer.current = setTimeout(() => { rotTimer.current = null; setArmedRotate(false) }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmAll()
+        void onRotateJoinToken()
+      }
+      const requestDelHost = (aliasKey) => {
+        if (typeof onDeleteRemoteHost !== 'function') return
+        if (armedHostAlias !== aliasKey) {
+          setArmedHostAlias(aliasKey)
+          if (hostDelTimer.current) clearTimeout(hostDelTimer.current)
+          hostDelTimer.current = setTimeout(() => { hostDelTimer.current = null; setArmedHostAlias('') }, ROLLBACK_CONFIRM_MS)
+          return
+        }
+        disarmAll()
+        void onDeleteRemoteHost(aliasKey)
+      }
+      const openEditHost = (hRow) => {
+        setHostErr('')
+        if (!hRow) {
+          setHAlias(''); setHAddr(''); setHPort('22'); setHUser('root'); setHAuth('none'); setHSecret(''); setHKeyPath(''); setHEnv('staging'); setHGroup(''); setHTags('')
+        } else {
+          setHAlias(hRow.alias || '')
+          setHAddr(hRow.host || '')
+          setHPort(String(hRow.port || 22))
+          setHUser(hRow.user || 'root')
+          if (hRow.passwordEnv) {
+            setHAuth('password-env')
+            setHSecret(hRow.passwordEnv)
+          } else if (hRow.hasPassword) {
+            setHAuth('password')
+            setHSecret('')
+          } else if (hRow.privateKeyPath) {
+            setHAuth('key')
+            setHSecret('')
+          } else {
+            setHAuth('none')
+            setHSecret('')
+          }
+          setHKeyPath(hRow.privateKeyPath || '')
+          setHEnv(hRow.env || '')
+          setHGroup(hRow.group || '')
+          setHTags(Array.isArray(hRow.tags) ? hRow.tags.join(',') : '')
+        }
+        setHostFormOpen(true)
+      }
+      const submitHost = async () => {
+        if (busy || typeof onSaveRemoteHost !== 'function') return
+        if (!hAlias.trim() || !hAddr.trim()) { setHostErr('请填写主机别名与 IP/域名'); return }
+        if (hAuth === 'key' && !hKeyPath.trim()) {
+          // 留空私钥路径时自动切换为 none，使用宿主机默认 ~/.ssh/id_ed25519，避免 dsh-remote 400。
+        }
+        const effectiveAuth = (hAuth === 'key' && !hKeyPath.trim()) ? 'none' : hAuth
+        setHostErr('')
+        const errMsg = await onSaveRemoteHost({
+          alias: hAlias.trim(),
+          host: hAddr.trim(),
+          port: hPort.trim() || '22',
+          user: hUser.trim() || 'root',
+          auth: effectiveAuth,
+          secret: (effectiveAuth === 'password' || effectiveAuth === 'password-env') ? hSecret : '',
+          privateKeyPath: effectiveAuth === 'key' ? hKeyPath.trim() : '',
+          env: hEnv.trim(),
+          group: hGroup.trim(),
+          tags: hTags.trim(),
+        })
+        if (errMsg) setHostErr(errMsg)
+        else { setHostFormOpen(false); setHSecret('') }
+      }
       const items = Array.isArray(state.items) ? state.items : []
+      const remoteHostRows = remoteCatalog && Array.isArray(remoteCatalog.hosts) ? remoteCatalog.hosts : []
+      const remoteAvailable = remoteCatalog && remoteCatalog.status === 'ready'
+      const curTab = activeSubTab || 'runners'
       const runnerInfo = state && state.runnerInfo ? state.runnerInfo : null
       const joinTokenReady = Boolean(runnerInfo && runnerInfo.joinTokenConfigured)
+      const joinTokenSrc = (runnerInfo && runnerInfo.joinTokenSource) || 'none'
       const showWizard = wizardPref !== null ? wizardPref : (state.status === 'ready' && items.length === 0)
-      const cleanOrigin = escapeShellDouble((serverUrl || 'http://127.0.0.1:17173').trim().replace(/\/+$/, ''))
+      const effectiveOrigin = (publicOrigin || readPublicOrigin()).trim().replace(/\/+$/, '')
+      const cleanOrigin = escapeShellDouble(effectiveOrigin)
       const cleanName = escapeShellDouble((newRunnerName || 'build-01').trim())
       const cleanLabels = escapeShellDouble((newRunnerLabels || 'linux').trim())
       const cleanCap = String(Math.max(1, Math.min(32, Number(newRunnerCap) || 2)))
+      const joinTokExpr = mintedJoinToken ? escapeShellDouble(mintedJoinToken) : '$DSH_RUNNER_JOIN_TOKEN'
       const cmdText = runnerProto === 'v2'
-        ? 'dsh-cicd-runner \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "$DSH_RUNNER_JOIN_TOKEN" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
-        : 'node packages/dsh-cicd/bin/runner.mjs \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "$DSH_RUNNER_JOIN_TOKEN" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
-      const copySetupCmd = () => {
+        ? 'dsh-cicd-runner \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "' + joinTokExpr + '" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
+        : 'node packages/dsh-cicd/bin/runner.mjs \\\n  --server "' + cleanOrigin + '" \\\n  --runner "' + cleanName + '" \\\n  --join-token "' + joinTokExpr + '" \\\n  --labels "' + cleanLabels + '" \\\n  --capacity ' + cleanCap
+      const copyStr = (txt, setFlag) => {
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(cmdText).then(() => {
-              setCopiedCmd(true)
-              setTimeout(() => setCopiedCmd(false), 1800)
+            navigator.clipboard.writeText(txt).then(() => {
+              setFlag(true)
+              setTimeout(() => setFlag(false), 1800)
             }, () => {})
           }
         } catch (error) { /* ignore */ }
       }
+      const hookUrl = effectiveOrigin + '/api/plugins/cicd/hooks/' + (projectId ? encodeURIComponent(projectId) : '<project>') + '?ref=refs/heads/main&token=<WEBHOOK_SECRET>'
+      const trigData = triggers && triggers.status === 'ready' ? triggers.data : null
+      const onlineRunners = items.filter((r) => r && r.status === 'online').length
+
       return h('div', { className: 'cicd-runners' },
-        h('div', { className: 'cicd-runners-head' },
-          h('span', { className: 'cicd-col-title' }, '构建主机 · ' + items.length + ' 台'),
-          h('span', { className: 'cicd-environments-foot' },
-            !state.unsupported
-              ? h('button', {
-                className: 'cicd-button' + (showWizard ? '' : ' cicd-button-primary'),
-                type: 'button',
-                onClick: () => setWizardPref(!showWizard),
-              }, showWizard ? '收起接入向导' : '+ 添加构建主机')
+        h('div', { className: 'cicd-subtabs', style: { margin: 0 }, role: 'tablist', 'aria-label': '主机与云端分组' },
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': curTab === 'runners', onClick: () => onSubTab && onSubTab('runners') }, '构建主机 · ' + items.length),
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': curTab === 'targets', onClick: () => onSubTab && onSubTab('targets') }, '部署目标主机 (SSH) · ' + remoteHostRows.length),
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': curTab === 'cloud', onClick: () => onSubTab && onSubTab('cloud') }, '云端连接')),
+        curTab === 'targets'
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+            h('div', { className: 'cicd-runners-head' },
+              h('span', { className: 'cicd-col-title' }, '部署目标主机（SSH）· ' + remoteHostRows.length + ' 台'),
+              h('span', { className: 'cicd-environments-foot' },
+                remoteAvailable
+                  ? h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: () => (hostFormOpen ? setHostFormOpen(false) : openEditHost(null)) }, hostFormOpen ? '收起表单' : '+ 添加部署主机')
+                  : null,
+                typeof onOpenRemote === 'function'
+                  ? h('button', { className: 'cicd-button', type: 'button', onClick: onOpenRemote, title: '打开「远程主机」面板使用 SSH 终端与 SFTP 文件管理' }, '远程终端 ↗')
+                  : null,
+                h('button', { className: 'cicd-button', type: 'button', onClick: onRefreshRemote }, '刷新'))),
+            !remoteAvailable
+              ? h(EmptyState, {
+                tone: 'unavailable',
+                title: '@local/dsh-remote 未启用',
+                text: '部署目标主机通过同宿主的 @local/dsh-remote SSH 通道管理与下发，CI/CD 本身不持有 SSH 私钥。',
+                hint: '在 DeepSeek Harness 启用 @local/dsh-remote 后点「刷新」，即可直接在此新增/编辑多台目标主机。',
+              })
               : null,
-            h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新'))),
-        showWizard && !state.unsupported
-          ? h('div', { className: 'cicd-runner-wizard' },
-            h('div', { className: 'cicd-card-head' },
-              h('span', { className: 'cicd-card-title' }, '接入新构建主机（在构建机执行下方命令即可自动注册上线）'),
-              h('span', { className: 'cicd-status ' + (joinTokenReady ? 'is-success' : 'is-running') },
-                joinTokenReady ? '已配置 Join Token' : '未配置 Join Token')),
-            h('div', { className: 'cicd-form-radio-group' },
-              h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v2', onClick: () => setRunnerProto('v2') }, 'Rust Runner v2（云端推荐 · 仅需出站 HTTPS）'),
-              h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v1', onClick: () => setRunnerProto('v1') }, 'Node Runner v1（免编译）')),
-            h('div', { className: 'cicd-wizard-grid' },
-              h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, '控制面地址'),
-                h('input', { className: 'cicd-form-input', value: serverUrl, onChange: (e) => setServerUrl(e.currentTarget.value), placeholder: 'https://ci.example.com' })),
-              h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, '主机 ID'),
-                h('input', { className: 'cicd-form-input', value: newRunnerName, onChange: (e) => setNewRunnerName(e.currentTarget.value), placeholder: 'build-01' })),
-              h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, '标签（逗号分隔，供 pipe.yml 的 runsOn 匹配）'),
-                h('input', { className: 'cicd-form-input', value: newRunnerLabels, onChange: (e) => setNewRunnerLabels(e.currentTarget.value), placeholder: 'linux,fast,gpu' })),
-              h('div', { className: 'cicd-form-field' },
-                h('span', { className: 'cicd-form-label' }, '并发任务数'),
-                h('input', { className: 'cicd-form-input', type: 'number', min: 1, max: 32, value: newRunnerCap, onChange: (e) => setNewRunnerCap(e.currentTarget.value) }))),
-            h('div', { className: 'cicd-cmd-box' },
+            hostFormOpen && remoteAvailable
+              ? h('div', { className: 'cicd-host-form' },
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '主机别名（在 pipe.yml 中引用）'),
+                  h('input', { className: 'cicd-form-input', value: hAlias, onChange: (e) => setHAlias(e.currentTarget.value), placeholder: '如 web-prod-1' })),
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '主机地址（IP / 域名）'),
+                  h('input', { className: 'cicd-form-input', value: hAddr, onChange: (e) => setHAddr(e.currentTarget.value), placeholder: '如 10.0.2.21' })),
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, 'SSH 端口 / 用户'),
+                  h('div', { style: { display: 'flex', gap: '6px' } },
+                    h('input', { className: 'cicd-form-input', style: { width: '70px' }, value: hPort, onChange: (e) => setHPort(e.currentTarget.value), placeholder: '22', 'aria-label': 'SSH 端口' }),
+                    h('input', { className: 'cicd-form-input', value: hUser, onChange: (e) => setHUser(e.currentTarget.value), placeholder: 'root', 'aria-label': 'SSH 用户' }))),
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '认证方式'),
+                  h('select', { className: 'cicd-select', value: hAuth, onChange: (e) => setHAuth(e.currentTarget.value) },
+                    h('option', { value: 'none' }, '默认 SSH 私钥（~/.ssh/id_ed25519）'),
+                    h('option', { value: 'key' }, '指定私钥文件'),
+                    h('option', { value: 'password-env' }, '环境变量密码（推荐）'),
+                    h('option', { value: 'password' }, '密码'))),
+                hAuth === 'password' || hAuth === 'password-env'
+                  ? h('div', { className: 'cicd-form-field' },
+                    h('span', { className: 'cicd-form-label' }, hAuth === 'password-env' ? '密码环境变量名' : '登录密码（留空不修改）'),
+                    h('input', {
+                      className: 'cicd-form-input',
+                      type: hAuth === 'password-env' ? 'text' : 'password',
+                      value: hSecret,
+                      onChange: (e) => setHSecret(e.currentTarget.value),
+                      placeholder: hAuth === 'password-env' ? '如 PROD_SSH_PASS' : '输入密码',
+                    }))
+                  : hAuth === 'key'
+                    ? h('div', { className: 'cicd-form-field' },
+                      h('span', { className: 'cicd-form-label' }, '私钥文件路径'),
+                      h('input', { className: 'cicd-form-input', value: hKeyPath, onChange: (e) => setHKeyPath(e.currentTarget.value), placeholder: '~/.ssh/id_rsa' }))
+                    : null,
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '环境标签（env: 选择器）'),
+                  h('select', { className: 'cicd-select', value: hEnv, onChange: (e) => setHEnv(e.currentTarget.value) },
+                    h('option', { value: '' }, '未指定'),
+                    h('option', { value: 'dev' }, 'dev · 开发'),
+                    h('option', { value: 'staging' }, 'staging · 预发'),
+                    h('option', { value: 'prod' }, 'prod · 生产（自动开启确认护栏）'))),
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '分组（group: 选择器）'),
+                  h('input', { className: 'cicd-form-input', value: hGroup, onChange: (e) => setHGroup(e.currentTarget.value), placeholder: '如 web / api' })),
+                h('div', { className: 'cicd-form-field' },
+                  h('span', { className: 'cicd-form-label' }, '标签（逗号分隔，tag: 选择器）'),
+                  h('input', { className: 'cicd-form-input', value: hTags, onChange: (e) => setHTags(e.currentTarget.value), placeholder: '如 nginx,blue' })),
+                h('div', { style: { gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                  h('button', { className: 'cicd-button cicd-button-primary', type: 'button', disabled: busy, onClick: () => void submitHost() }, busy ? '保存中…' : '保存目标主机'),
+                  h('button', { className: 'cicd-button', type: 'button', onClick: () => setHostFormOpen(false) }, '取消'),
+                  hostErr ? h('span', { className: 'cicd-editor-status is-error', role: 'alert' }, hostErr) : null))
+              : null,
+            remoteAvailable && remoteHostRows.length === 0
+              ? h(EmptyState, { title: '还没有部署目标主机', text: '点击右上角「+ 添加部署主机」即可登记多台 SSH 服务器，并用 env:/group:/tag: 实现单流水线多机发布。' })
+              : null,
+            remoteAvailable && remoteHostRows.length > 0
+              ? h('div', { className: 'cicd-table-wrap' },
+                h('table', { className: 'cicd-table' },
+                  h('thead', null, h('tr', null,
+                    h('th', null, '别名'), h('th', null, '地址'), h('th', null, '环境 / 分组 / 标签'), h('th', null, '就绪状态'), h('th', { className: 'cicd-release-act' }, '操作'))),
+                  h('tbody', null, remoteHostRows.map((hRow) => {
+                    const delArmed = armedHostAlias === hRow.alias
+                    return h('tr', { key: hRow.alias },
+                      h('td', { className: 'cicd-mono' }, hRow.alias),
+                      h('td', { className: 'cicd-mono' }, (hRow.user || 'root') + '@' + hRow.host + ':' + (hRow.port || 22)),
+                      h('td', null,
+                        h('div', { className: 'cicd-ws-tags' },
+                          hRow.env ? h('span', { className: 'cicd-ws-tag' + (hRow.env === 'prod' ? ' is-dsh' : '') }, 'env:' + hRow.env + (hRow.env === 'prod' ? ' 🔒' : '')) : null,
+                          hRow.group ? h('span', { className: 'cicd-ws-tag' }, 'group:' + hRow.group) : null,
+                          ...(Array.isArray(hRow.tags) ? hRow.tags.map((tg) => h('span', { key: tg, className: 'cicd-ws-tag' }, 'tag:' + tg)) : []))),
+                      h('td', null, h('span', { className: 'cicd-status ' + (hRow.ready ? 'is-success' : 'is-failed') }, hRow.ready ? '就绪' : (hRow.issue || '未就绪'))),
+                      h('td', { className: 'cicd-release-act' },
+                        h('span', { className: 'cicd-arm-group' },
+                          h('button', { className: 'cicd-button cicd-button-sm', type: 'button', disabled: busy, onClick: () => openEditHost(hRow) }, '编辑'),
+                          h('button', {
+                            className: 'cicd-rollback' + (delArmed ? ' is-armed' : ''),
+                            type: 'button',
+                            disabled: busy,
+                            onClick: () => requestDelHost(hRow.alias),
+                          }, delArmed ? '确认删除' : '删除'),
+                          delArmed ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmAll }, '取消') : null)))
+                  }))))
+              : null)
+          : curTab === 'cloud'
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+            h('div', { className: 'cicd-card' },
               h('div', { className: 'cicd-card-head' },
-                h('span', { className: 'cicd-form-label' }, runnerProto === 'v2' ? '在构建主机运行（支持 Linux / macOS / Windows）' : '在装有 Node.js 的构建主机运行'),
+                h('span', { className: 'cicd-card-title' }, '公网控制面地址（供云端构建机与 Git Webhook 回连）'),
+                h('span', { className: 'cicd-note' }, '配置一次，自动同步到下方所有命令与 Webhook 地址')),
+              h('div', { className: 'cicd-auth-form' },
+                h('input', {
+                  className: 'cicd-form-input',
+                  style: { flex: '1 1 280px', width: 'auto' },
+                  value: publicOrigin,
+                  onChange: (e) => onPublicOrigin && onPublicOrigin(e.currentTarget.value),
+                  placeholder: '例如 https://ci.example.com（反代 / Cloudflare Tunnel / frp / Tailscale）',
+                  'aria-label': '公网控制面地址',
+                }),
                 h('button', {
-                  className: 'cicd-button cicd-button-sm' + (copiedCmd ? ' cicd-route-copy is-copied' : ''),
+                  className: 'cicd-button',
                   type: 'button',
-                  onClick: copySetupCmd,
-                }, copiedCmd ? '已复制 ✓' : '复制命令')),
-              h('pre', { className: 'cicd-cmd-pre' }, cmdText)),
-            !joinTokenReady
-              ? h('p', { className: 'cicd-form-hint' }, '提示：宿主尚未设置 runners.joinToken（可在 cordis.patch.yml 的 @local/dsh-cicd 配置中设置 runners.joinToken 后重启生效；Runner 注册后会自动持久化独立令牌）。')
-              : h('p', { className: 'cicd-form-hint' }, '注册成功后点击右上角「刷新」，构建主机将显示在下方列表中，并可在顶部工具条或 pipe.yml 的 runsOn 里选用。'))
-          : null,
-        state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取构建主机…', rows: 3 }) : null,
-        state.error ? h(ErrorState, { title: '读取或操作构建主机失败', error: state.error, onRetry: onRefresh }) : null,
-        state.unsupported
-          ? h(EmptyState, { tone: 'unavailable', title: '构建主机管理不可用', text: '当前 Host 没有启用 /runners 路由。', hint: '仍可用 bin/runner.mjs 在目标机注册远端构建主机。' })
-          : null,
-        (state.status === 'ready' || state.status === 'loading') && items.length > 0
-          ? h('div', { className: 'cicd-table-wrap' },
-            h('table', { className: 'cicd-table' },
-              h('thead', null, h('tr', null,
-                h('th', null, '主机 ID'), h('th', null, '协议'), h('th', null, '标签'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'), h('th', { className: 'cicd-release-act' }, '操作'))),
-              h('tbody', null, items.map((item) => {
-                const revoked = item.status === 'revoked' || Boolean(item.revokedAt)
-                const armed = armedRunner === item.runnerId
-                return h('tr', { key: item.runnerId, className: item.status === 'offline' ? 'is-offline' : '' },
-                  h('td', { className: 'cicd-mono' }, item.runnerId),
-                  h('td', null, h('span', { className: 'cicd-ws-tag' }, 'v' + (item.protocol || 1))),
-                  h('td', null, (item.labels || []).join(', ') || '—'),
-                  h('td', null, String(item.capacity || '—')),
-                  h('td', null, h('span', { className: 'cicd-status ' + (revoked ? 'is-failed' : item.status === 'offline' ? 'is-canceled' : 'is-success') },
-                    revoked ? '已吊销' : item.status === 'offline' ? '离线' : '在线')),
-                  h('td', null, String(item.activeTasks || 0)),
-                  h('td', { className: 'cicd-release-act' },
-                    revoked
-                      ? h('span', { className: 'cicd-note' }, '已吊销')
-                      : h('span', { className: 'cicd-arm-group' },
-                        h('button', {
-                          className: 'cicd-rollback' + (armed ? ' is-armed' : ''),
-                          type: 'button',
-                          disabled: Boolean(busy),
-                          onClick: () => revoke(item.runnerId),
-                          title: armed ? '再点一次永久吊销该构建主机' : '吊销该构建主机，禁止继续拉取任务（需二次确认）',
-                        }, armed ? '确认吊销' : '吊销'),
-                        armed
-                          ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarm }, '取消')
-                          : null)))
-              }))))
-          : null)
+                  onClick: () => onPublicOrigin && onPublicOrigin(typeof window !== 'undefined' && window.location ? window.location.origin : 'http://127.0.0.1:17173'),
+                }, '重置为当前地址')),
+              h('p', { className: 'cicd-form-hint' }, '如果本机在公司内网或家用宽带下，可用 Cloudflare Tunnel (`cloudflared tunnel`)、frp 或 Tailscale 把本机端口映射为 HTTPS 域名并填在此处。')),
+            h('div', { className: 'cicd-cloud-grid' },
+              h('div', { className: 'cicd-cloud-card' },
+                h('div', { className: 'cicd-card-head' },
+                  h('span', { className: 'cicd-card-title' }, '方式 1 · 出站云端构建机 (Runner v2)'),
+                  h('span', { className: 'cicd-status ' + (onlineRunners > 0 ? 'is-success' : joinTokenReady ? 'is-running' : 'is-canceled') },
+                    onlineRunners > 0 ? onlineRunners + ' 台在线' : joinTokenReady ? '令牌已就绪' : '待生成令牌')),
+                h('p', { className: 'cicd-note' }, '云服务器只需能出站访问控制面地址即可主动领任务、回传实时日志与产物，无需给云服务器开放入站端口。'),
+                h('button', { className: 'cicd-button cicd-button-primary', type: 'button', onClick: () => onSubTab && onSubTab('runners') }, '前往配置构建主机 →')),
+              h('div', { className: 'cicd-cloud-card' },
+                h('div', { className: 'cicd-card-head' },
+                  h('span', { className: 'cicd-card-title' }, '方式 2 · Git 推送 Webhook'),
+                  h('span', { className: 'cicd-status is-success' }, '已启用路由')),
+                h('p', { className: 'cicd-note' }, '在 GitHub / GitLab / Gitee 仓库 Webhook 中填写下方地址（密钥对应 pipe.yml 的 triggers.push.secret）：'),
+                h('div', { className: 'cicd-cmd-box' },
+                  h('pre', { className: 'cicd-cmd-pre' }, hookUrl),
+                  h('button', { className: 'cicd-button cicd-button-sm' + (copiedHook ? ' cicd-route-copy is-copied' : ''), type: 'button', onClick: () => copyStr(hookUrl, setCopiedHook) }, copiedHook ? '已复制 ✓' : '复制 Webhook 地址'))),
+              h('div', { className: 'cicd-cloud-card' },
+                h('div', { className: 'cicd-card-head' },
+                  h('span', { className: 'cicd-card-title' }, '方式 3 · 免公网 Git 自动轮询'),
+                  h('span', { className: 'cicd-status is-success' }, '开箱即用')),
+                h('p', { className: 'cicd-note' }, '完全不需要公网 IP 或隧道：只要项目 pipe.yml 配置了 triggers.push 或 triggers.schedule，宿主每 60 秒自动检查远端提交并触发流水线。'),
+                h('p', { className: 'cicd-note' }, trigData && trigData.triggers && trigData.triggers.push
+                  ? '当前项目已配置 Push 触发分支：' + ((trigData.triggers.branches || []).join(', ') || '全部')
+                  : '当前项目尚未在 pipe.yml 中配置 triggers.push，可在「流水线编排」中添加。'))))
+          : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+            h('div', { className: 'cicd-runners-head' },
+              h('span', { className: 'cicd-col-title' }, '构建主机 · ' + items.length + ' 台'),
+              h('span', { className: 'cicd-environments-foot' },
+                !state.unsupported && joinTokenSrc !== 'config' && typeof onRotateJoinToken === 'function'
+                  ? h('span', { className: 'cicd-arm-group' },
+                    h('button', {
+                      className: 'cicd-button' + (armedRotate ? ' cicd-button-armed' : !joinTokenReady ? ' cicd-button-primary' : ''),
+                      type: 'button',
+                      disabled: Boolean(busy),
+                      onClick: requestRotate,
+                    }, armedRotate ? '确认重置接入令牌' : joinTokenReady ? '重置接入令牌' : '一键生成接入令牌'),
+                    armedRotate ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmAll }, '取消') : null)
+                  : null,
+                !state.unsupported
+                  ? h('button', {
+                    className: 'cicd-button',
+                    type: 'button',
+                    onClick: () => setWizardPref(!showWizard),
+                  }, showWizard ? '收起接入向导' : '+ 添加构建主机')
+                  : null,
+                h('button', { className: 'cicd-button', type: 'button', onClick: onRefresh, disabled: state.status === 'loading' }, state.status === 'loading' ? '刷新中…' : '刷新'))),
+            mintedJoinToken
+              ? h('div', { className: 'cicd-token-banner', role: 'status' },
+                h('div', { className: 'cicd-approval-info' },
+                  h('span', { className: 'cicd-form-label' }, '接入令牌已生成并即时生效（已自动填入下方命令，无需重启；仅本次展示明文）'),
+                  h('code', { className: 'cicd-mono' }, mintedJoinToken)),
+                h('button', { className: 'cicd-button cicd-button-sm' + (copiedJoinTok ? ' cicd-route-copy is-copied' : ''), type: 'button', onClick: () => copyStr(mintedJoinToken, setCopiedJoinTok) }, copiedJoinTok ? '已复制 ✓' : '复制令牌'))
+              : null,
+            showWizard && !state.unsupported
+              ? h('div', { className: 'cicd-runner-wizard' },
+                h('div', { className: 'cicd-card-head' },
+                  h('span', { className: 'cicd-card-title' }, '接入新构建主机（在构建机执行下方命令即可自动注册上线）'),
+                  h('span', { className: 'cicd-status ' + (joinTokenReady ? 'is-success' : 'is-running') },
+                    joinTokenReady ? ('Join Token 就绪' + (joinTokenSrc === 'config' ? '（来自配置）' : '')) : '待生成 Join Token')),
+                h('div', { className: 'cicd-form-radio-group' },
+                  h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v2', onClick: () => setRunnerProto('v2') }, 'Rust Runner v2（云端推荐 · 仅需出站 HTTPS）'),
+                  h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v1', onClick: () => setRunnerProto('v1') }, 'Node Runner v1（免编译）')),
+                h('div', { className: 'cicd-wizard-grid' },
+                  h('div', { className: 'cicd-form-field' },
+                    h('span', { className: 'cicd-form-label' }, '控制面地址（同步自云端连接）'),
+                    h('input', { className: 'cicd-form-input', value: publicOrigin, onChange: (e) => onPublicOrigin && onPublicOrigin(e.currentTarget.value), placeholder: 'https://ci.example.com' })),
+                  h('div', { className: 'cicd-form-field' },
+                    h('span', { className: 'cicd-form-label' }, '主机 ID'),
+                    h('input', { className: 'cicd-form-input', value: newRunnerName, onChange: (e) => setNewRunnerName(e.currentTarget.value), placeholder: 'build-01' })),
+                  h('div', { className: 'cicd-form-field' },
+                    h('span', { className: 'cicd-form-label' }, '标签（供 pipe.yml 的 runsOn 匹配）'),
+                    h('input', { className: 'cicd-form-input', value: newRunnerLabels, onChange: (e) => setNewRunnerLabels(e.currentTarget.value), placeholder: 'linux,fast,gpu' })),
+                  h('div', { className: 'cicd-form-field' },
+                    h('span', { className: 'cicd-form-label' }, '并发任务数'),
+                    h('input', { className: 'cicd-form-input', type: 'number', min: 1, max: 32, value: newRunnerCap, onChange: (e) => setNewRunnerCap(e.currentTarget.value) }))),
+                h('div', { className: 'cicd-cmd-box' },
+                  h('div', { className: 'cicd-card-head' },
+                    h('span', { className: 'cicd-form-label' }, runnerProto === 'v2' ? '在构建主机运行（支持 Linux / macOS / Windows）' : '在装有 Node.js 的构建主机运行'),
+                    h('button', {
+                      className: 'cicd-button cicd-button-sm' + (copiedCmd ? ' cicd-route-copy is-copied' : ''),
+                      type: 'button',
+                      onClick: () => copyStr(cmdText, setCopiedCmd),
+                    }, copiedCmd ? '已复制 ✓' : '复制命令')),
+                  h('pre', { className: 'cicd-cmd-pre' }, cmdText)),
+                !joinTokenReady
+                  ? h('p', { className: 'cicd-form-hint' }, '点上方「一键生成接入令牌」即可自动签发并填入命令（无需手动修改 cordis.patch.yml 或重启）。')
+                  : h('p', { className: 'cicd-form-hint' }, '注册成功后点右上角「刷新」，构建主机将显示在下方列表中，并可在运行页工具条或 pipe.yml 的 runsOn 中选用。'))
+              : null,
+            state.status === 'loading' && items.length === 0 ? h(LoadingState, { text: '正在读取构建主机…', rows: 3 }) : null,
+            state.error ? h(ErrorState, { title: '读取或操作构建主机失败', error: state.error, onRetry: onRefresh }) : null,
+            state.unsupported
+              ? h(EmptyState, { tone: 'unavailable', title: '构建主机管理不可用', text: '当前 Host 没有启用 /runners 路由。', hint: '仍可用 bin/runner.mjs 在目标机注册远端构建主机。' })
+              : null,
+            (state.status === 'ready' || state.status === 'loading') && items.length > 0
+              ? h('div', { className: 'cicd-table-wrap' },
+                h('table', { className: 'cicd-table' },
+                  h('thead', null, h('tr', null,
+                    h('th', null, '主机 ID'), h('th', null, '协议'), h('th', null, '标签'), h('th', null, '容量'), h('th', null, '状态'), h('th', null, '在跑任务'), h('th', { className: 'cicd-release-act' }, '操作'))),
+                  h('tbody', null, items.map((item) => {
+                    const revoked = item.status === 'revoked' || Boolean(item.revokedAt)
+                    const armed = armedRunner === item.runnerId
+                    return h('tr', { key: item.runnerId, className: item.status === 'offline' ? 'is-offline' : '' },
+                      h('td', { className: 'cicd-mono' }, item.runnerId),
+                      h('td', null, h('span', { className: 'cicd-ws-tag' }, 'v' + (item.protocol || 1))),
+                      h('td', null, (item.labels || []).join(', ') || '—'),
+                      h('td', null, String(item.capacity || '—')),
+                      h('td', null, h('span', { className: 'cicd-status ' + (revoked ? 'is-failed' : item.status === 'offline' ? 'is-canceled' : 'is-success') },
+                        revoked ? '已吊销' : item.status === 'offline' ? '离线' : '在线')),
+                      h('td', null, String(item.activeTasks || 0)),
+                      h('td', { className: 'cicd-release-act' },
+                        revoked
+                          ? h('span', { className: 'cicd-note' }, '已吊销')
+                          : h('span', { className: 'cicd-arm-group' },
+                            h('button', {
+                              className: 'cicd-rollback' + (armed ? ' is-armed' : ''),
+                              type: 'button',
+                              disabled: Boolean(busy),
+                              onClick: () => revoke(item.runnerId),
+                              title: armed ? '再点一次永久吊销该构建主机' : '吊销该构建主机，禁止继续拉取任务（需二次确认）',
+                            }, armed ? '确认吊销' : '吊销'),
+                            armed
+                              ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmAll }, '取消')
+                              : null)))
+                  }))))
+              : null))
     }
 
     function GuideView({ state, project, onRefresh, onGo }) {
@@ -3864,6 +4330,10 @@ window.__ModuleLoader__.load({
       const [v3Users, setV3Users] = useState({ status: 'idle', items: [], error: null })
       const [v3Tokens, setV3Tokens] = useState({ status: 'idle', items: [], minted: null, error: null })
       const [remoteCatalog, setRemoteCatalog] = useState({ status: 'idle', hosts: [], envs: [], groups: [], tags: [] })
+      const [publicOrigin, setPublicOrigin] = useState(() => readPublicOrigin())
+      const [infraTab, setInfraTab] = useState('runners')
+      const [mintedJoinToken, setMintedJoinToken] = useState('')
+      const [guideBannerDismissed, setGuideBannerDismissed] = useState(false)
       /** v3.0-P6-6：首次引导（四步现在算，不存状态）。 */
       const [guide, setGuide] = useState({ status: 'idle', steps: [], doneCount: 0, total: 4, complete: false, currentStep: '', error: null })
       /** P1：Runner 管理视图数据（复用 runners 状态）。 */
@@ -4780,6 +5250,98 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      const updatePublicOrigin = useCallback((nextUrl) => {
+        setPublicOrigin(nextUrl)
+        writePublicOrigin(nextUrl)
+      }, [])
+
+      const rotateJoinToken = useCallback(async () => {
+        setBusy(true)
+        try {
+          const payload = await callApi('runners', { action: 'rotate-join-token', confirm: 1 }, freshSignal('runner-join-rotate'))
+          if (payload && payload.joinToken) setMintedJoinToken(payload.joinToken)
+          setAction({ status: 'done', message: '已生成构建主机接入令牌并即时生效，无需重启。', error: null })
+          void loadRunners()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setRunners((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadRunners])
+
+      const removeProject = useCallback(async (rmId) => {
+        if (!rmId) return
+        setBusy(true)
+        try {
+          await callApi('projects', { action: 'remove', project: rmId, confirm: 1 }, freshSignal('project-remove'))
+          setAction({ status: 'done', message: '已将项目 ' + rmId + ' 从流水线列表移出（本地源码文件未受影响）。', error: null })
+          if (projectId === rmId) {
+            setProjectId('')
+            setTargetName('')
+            setPlan(null)
+            setRunDetail(null)
+          }
+          void loadProjects()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAction({ status: 'error', message: '', error })
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadProjects, projectId])
+
+      const saveRemoteHost = useCallback(async (hostSpec) => {
+        setBusy(true)
+        try {
+          const qs = new URLSearchParams()
+          const allowEmpty = new Set(['env', 'group', 'tags'])
+          Object.keys(hostSpec || {}).forEach((k) => {
+            const v = hostSpec[k]
+            if (v === undefined || v === null) return
+            if (String(v) !== '' || allowEmpty.has(k)) qs.set(k, String(v))
+          })
+          const resp = await fetch('/api/plugins/remote/host-save?' + qs.toString(), {
+            headers: { accept: 'application/json', 'x-dsh-remote-exec': '1' },
+            signal: freshSignal('remote-host-save'),
+          })
+          const data = await resp.json().catch(() => ({}))
+          if (!resp.ok || data.ok === false) {
+            return data.error || ('保存目标主机失败（HTTP ' + resp.status + '）')
+          }
+          setAction({ status: 'done', message: '已保存部署目标主机 ' + hostSpec.alias + '。', error: null })
+          void loadRemoteCatalog()
+          if (projectId) void loadTargets(projectId)
+          return ''
+        } catch (error) {
+          if (error && error.name === 'AbortError') return ''
+          return (error && error.message) || '请求 dsh-remote 失败'
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadRemoteCatalog, loadTargets, projectId])
+
+      const deleteRemoteHost = useCallback(async (aliasKey) => {
+        if (!aliasKey) return
+        setBusy(true)
+        try {
+          const resp = await fetch('/api/plugins/remote/host-delete?alias=' + encodeURIComponent(aliasKey), {
+            headers: { accept: 'application/json', 'x-dsh-remote-exec': '1' },
+            signal: freshSignal('remote-host-del'),
+          })
+          const data = await resp.json().catch(() => ({}))
+          if (!resp.ok || data.ok === false) {
+            setAction({ status: 'error', message: data.error || '删除目标主机失败', error: null })
+            return
+          }
+          setAction({ status: 'done', message: '已删除部署目标主机 ' + aliasKey + '。', error: null })
+          void loadRemoteCatalog()
+          if (projectId) void loadTargets(projectId)
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setAction({ status: 'error', message: (error && error.message) || '删除目标主机失败', error: null })
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadRemoteCatalog, loadTargets, projectId])
+
       const loadV3Tokens = useCallback(async (uid) => {
         if (!uid) {
           setV3Tokens((prev) => ({ ...prev, status: 'ready', items: [], error: null }))
@@ -4966,29 +5528,30 @@ window.__ModuleLoader__.load({
         if (view === 'approvals') void loadApprovals()
         if (view === 'rbac') { void loadAuth(); void loadRbac() }
         if (view === 'secrets') void loadSecrets(projectId)
-        if (view === 'runners') void loadRunners()
+        if (view === 'runners') { void loadRunners(); void loadRemoteCatalog() }
         if (view === 'environments') { void loadEnvironments(projectId); void loadLocks() }
         if (view === 'insights') void loadInsights(projectId, insightsDays)
         if (view === 'guide') void loadGuide(projectId)
-      }, [clearArmed, clearRollback, clearCancelArmed, loadProjects, loadTargets, loadRuns, loadTriggers, loadReleases, projectId, targetName, view, loadAudit, auditLimit, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadEnvironments, loadLocks, loadInsights, insightsDays, loadGuide])
+      }, [clearArmed, clearRollback, clearCancelArmed, loadProjects, loadTargets, loadRuns, loadTriggers, loadReleases, projectId, targetName, view, loadAudit, auditLimit, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadRemoteCatalog, loadEnvironments, loadLocks, loadInsights, insightsDays, loadGuide])
 
-      // 首屏静默拉一次引导与待审批计数，确保导航徽标立刻反映真实状态。
+      // 首屏静默拉一次引导、待审批计数与当前身份，确保顶栏身份胶囊与导航徽标立刻反映真实状态。
       useEffect(() => {
         if (projects.status !== 'ready') return
         void loadGuide(projectId)
         void loadApprovals()
+        void loadAuth()
         if (projectId) void loadTriggers(projectId)
-      }, [projects.status, projectId, loadGuide, loadApprovals, loadTriggers])
+      }, [projects.status, projectId, loadGuide, loadApprovals, loadAuth, loadTriggers])
 
       useEffect(() => {
         if (view === 'approvals') void loadApprovals()
         if (view === 'rbac') { void loadAuth(); void loadRbac() }
         if (view === 'secrets') void loadSecrets(projectId)
-        if (view === 'runners') void loadRunners()
+        if (view === 'runners') { void loadRunners(); void loadRemoteCatalog() }
         if (view === 'environments') { void loadEnvironments(projectId); void loadLocks() }
         if (view === 'insights') void loadInsights(projectId, insightsDays)
         if (view === 'guide') void loadGuide(projectId)
-      }, [view, projectId, insightsDays, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadEnvironments, loadLocks, loadInsights, loadGuide])
+      }, [view, projectId, insightsDays, loadApprovals, loadAuth, loadRbac, loadSecrets, loadRunners, loadRemoteCatalog, loadEnvironments, loadLocks, loadInsights, loadGuide])
 
       const goViewDirect = useCallback((next) => {
         clearRollback()
@@ -5438,45 +6001,22 @@ window.__ModuleLoader__.load({
               onClick: () => setProdGuard(null),
             }, '取消')))
 
-      // 工具条按视图上下文收敛：此刻没用的，就不出现。
-      const hideToolbar = view === 'create' || view === 'runners' || view === 'rbac' || view === 'audit'
-      const showTargetSelect = view === 'run' || view === 'releases' || view === 'editor'
-      const showRunControls = view === 'run'
+      // 运行控制条仅在「运行与总览」显示（项目切换器已提升至全局常驻顶栏，切换视图不再跳动或丢失项目上下文）。
       const showRunnerSelect = view === 'run' && (runners.items.length > 0 || Boolean(runnerId))
-
-      const toolbar = hideToolbar
+      const toolbar = view !== 'run'
         ? null
         : h('div', { className: 'cicd-toolbar' },
           h('div', { className: 'cicd-toolbar-group' },
-            h('span', { className: 'cicd-label' }, '项目'),
+            h('span', { className: 'cicd-label' }, '目标'),
             h('select', {
-              className: 'cicd-select cicd-project-select cicd-project-picker',
-              value: projectId,
-              disabled: projects.status !== 'ready' || projects.items.length === 0,
-              onChange: (event) => {
-                const value = event.currentTarget.value
-                if (value === '__new__') { toggleCreate(); return }
-                onSelectProject(value)
-              },
-              'aria-label': '选择项目',
-            },
-              projects.items.length === 0
-                ? h('option', { value: '' }, '（没有项目）')
-                : projects.items.map((project) => h('option', { key: project.id, value: project.id }, project.name || project.id)),
-              h('option', { value: '__new__', disabled: projects.status !== 'ready' }, '+ 新建项目…'))),
-          showTargetSelect
-            ? h('div', { className: 'cicd-toolbar-group' },
-              h('span', { className: 'cicd-label' }, '目标'),
-              h('select', {
-                className: 'cicd-select cicd-target-select',
-                value: targetName,
-                disabled: targets.status !== 'ready' || targets.items.length === 0,
-                onChange: (event) => onSelectTarget(event.currentTarget.value),
-                'aria-label': '选择部署目标',
-              }, targets.items.length === 0
-                ? h('option', { value: '' }, '（没有目标）')
-                : targets.items.map((target) => h('option', { key: target.name, value: target.name }, target.name))))
-            : null,
+              className: 'cicd-select cicd-target-select',
+              value: targetName,
+              disabled: targets.status !== 'ready' || targets.items.length === 0,
+              onChange: (event) => onSelectTarget(event.currentTarget.value),
+              'aria-label': '选择部署目标',
+            }, targets.items.length === 0
+              ? h('option', { value: '' }, '（没有目标）')
+              : targets.items.map((target) => h('option', { key: target.name, value: target.name }, target.name)))),
           showRunnerSelect
             ? h('div', { className: 'cicd-toolbar-group' },
               h('span', { className: 'cicd-label' }, '构建主机'),
@@ -5491,29 +6031,22 @@ window.__ModuleLoader__.load({
                 runners.items.map((runner) => h('option', { key: runner.runnerId, value: runner.runnerId }, runner.runnerId + (runner.status === 'offline' ? '（离线）' : '')))))
             : null,
           h('div', { className: 'cicd-toolbar-group' },
-            showRunControls
-              ? h('button', { className: 'cicd-button cicd-plan-open', type: 'button', onClick: runPlan, disabled: busy || !targetName || Boolean(plan && plan.status === 'loading') }, plan && plan.status === 'loading' ? '计划中…' : '计划')
-              : null,
-            showRunControls
-              ? h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: () => void startRun(true), disabled: busy || !targetName }, busy ? '干跑中…' : '干跑')
-              : null,
-            showRunControls
-              ? h('span', { className: 'cicd-arm-group' },
-                h('button', {
-                  className: 'cicd-button cicd-run-now' + (armed ? ' cicd-button-armed' : ' cicd-button-primary'),
-                  type: 'button',
-                  'aria-pressed': armed,
-                  onClick: requestRun,
-                  disabled: busy || !targetName,
-                  title: armed ? '10 秒内再点一次确认运行（Esc 可取消）' : '执行流水线并部署到当前目标',
-                }, busy ? '运行中…' : armed ? '确认运行' : '运行'),
-                armed
-                  ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: clearArmed }, '取消')
-                  : null)
-              : null,
-            h('button', { className: 'cicd-button cicd-refresh', type: 'button', onClick: refreshAll, disabled: projects.status === 'loading' }, projects.status === 'loading' ? '刷新中…' : '刷新')),
+            h('button', { className: 'cicd-button cicd-plan-open', type: 'button', onClick: runPlan, disabled: busy || !targetName || Boolean(plan && plan.status === 'loading') }, plan && plan.status === 'loading' ? '计划中…' : '计划'),
+            h('button', { className: 'cicd-button cicd-dry-run', type: 'button', onClick: () => void startRun(true), disabled: busy || !targetName }, busy ? '干跑中…' : '干跑'),
+            h('span', { className: 'cicd-arm-group' },
+              h('button', {
+                className: 'cicd-button cicd-run-now' + (armed ? ' cicd-button-armed' : ' cicd-button-primary'),
+                type: 'button',
+                'aria-pressed': armed,
+                onClick: requestRun,
+                disabled: busy || !targetName,
+                title: armed ? '10 秒内再点一次确认运行（Esc 可取消）' : '执行流水线并部署到当前目标',
+              }, busy ? '运行中…' : armed ? '确认运行' : '运行'),
+              armed
+                ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: clearArmed }, '取消')
+                : null)),
           h('div', { className: 'cicd-toolbar-spacer' }),
-          isRunning && view === 'run'
+          isRunning
             ? h('span', { className: 'cicd-poll' },
               h('span', { className: 'cicd-poll-dot', 'aria-hidden': 'true' }),
               log.live ? '运行中 · 实时日志' : '运行中 · 自动刷新')
@@ -5521,6 +6054,11 @@ window.__ModuleLoader__.load({
           armed
             ? h('span', { className: 'cicd-hint' }, '将执行命令并部署到 ' + targetName + (runnerId ? '（构建主机：' + runnerId + '）' : '') + '。10 秒内再点「确认运行」，或按 Esc 取消。')
             : null)
+
+      const openTargetHostsTab = () => {
+        setInfraTab('targets')
+        goView('runners')
+      }
 
       const body = view === 'audit'
         ? h(AuditView, {
@@ -5578,6 +6116,7 @@ window.__ModuleLoader__.load({
           busy,
           hasTarget: Boolean(targetName),
           remoteCatalog,
+          onOpenHosts: openTargetHostsTab,
           onOpenRemote: handleOpenRemote,
           onReload: () => void loadEditor(projectId),
           // 保留上一次预览内容，避免每敲一个字就闪白；500ms 防抖后平滑替换。
@@ -5663,7 +6202,7 @@ window.__ModuleLoader__.load({
           project: projectId,
           onRefresh: () => { void loadEnvironments(projectId); void loadLocks() },
           onOpenReleases: () => goView('releases'),
-          onOpenRemote: handleOpenRemote,
+          onOpenRemote: openTargetHostsTab,
           onForceReleaseLock: (targetKey) => void forceReleaseLock(targetKey),
           onResetOrphanLocks: () => void resetOrphanLocks(),
           onPromote: (toEnv, fromEnv, digestVal) => void promoteToEnv(toEnv, fromEnv, digestVal),
@@ -5676,18 +6215,35 @@ window.__ModuleLoader__.load({
         : view === 'runners'
         ? h(RunnersView, {
           state: runners,
+          remoteCatalog,
+          activeSubTab: infraTab,
+          onSubTab: (nextTab) => setInfraTab(nextTab),
+          publicOrigin,
+          onPublicOrigin: updatePublicOrigin,
+          mintedJoinToken,
+          onRotateJoinToken: rotateJoinToken,
           onRefresh: () => void loadRunners(),
+          onRefreshRemote: () => void loadRemoteCatalog(),
+          onSaveRemoteHost: saveRemoteHost,
+          onDeleteRemoteHost: deleteRemoteHost,
+          onOpenRemote: handleOpenRemote,
           onRevoke: (id) => void revokeRunner(id),
+          projectId,
+          triggers: triggersState,
           busy,
         })
-        : h('div', { className: 'cicd-columns' },
+        : h('div', { className: 'cicd-columns is-two-col' },
           h(OverviewColumn, {
             projects: { ...projects, retry: () => void loadProjects() },
             projectId,
             projectMetas,
-            onSelectProject,
             onOpenCreate: () => goView('create'),
+            onOpenEditor: () => goView('editor'),
+            onOpenHosts: openTargetHostsTab,
+            onOpenReleases: () => goView('releases'),
+            onRemoveProject: (rmId) => void removeProject(rmId),
             triggers: triggersState,
+            publicOrigin,
             onCopyWebhook: (urlText) => {
               try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5706,7 +6262,6 @@ window.__ModuleLoader__.load({
             targets: { ...targets, retry: () => void loadTargets(projectId) },
             targetName,
             onSelectTarget,
-            onOpenRemote: handleOpenRemote,
           }),
           h(RunsDetailColumn, {
             runs: { ...runs, retry: () => void loadRuns(projectId, false) },
@@ -5728,45 +6283,31 @@ window.__ModuleLoader__.load({
             onDisarmCancel: clearCancelArmed,
             onOpenApprovals: () => goView('approvals'),
             busy,
-          }),
-          h(ReleasesColumn, {
-            state: releases,
-            targetName,
-            onRefresh: () => void loadReleases(targetName),
-            rollbackId,
-            onRollback: (release) => void requestRollback(release),
-            onDisarmRollback: clearRollback,
-            busy,
           }))
 
       const pendingApprovals = approvals.items.filter((item) => item.status === 'pending' || !item.status).length
-      const guideRemaining = guide.status === 'ready' && !guide.complete ? Math.max(0, (guide.total || 0) - (guide.doneCount || 0)) : 0
+      const activeNavKey = (view === 'releases' || view === 'approvals')
+        ? 'environments'
+        : view === 'audit'
+          ? 'insights'
+          : view
+      // 收敛为 2 组 × 7 个高内聚导航项：告别 12 项平铺与重复入口，子视图通过顶部原生分段 Tab 切换。
       const navSections = [
         {
-          title: '流水线',
+          title: '当前项目',
           entries: [
-            { view: 'guide', label: '引导', hint: '还差什么才能真的发一次', badge: guideRemaining },
-            { view: 'run', label: '运行', hint: '阶段 / 运行历史 / 发布三栏' },
-            { view: 'insights', label: '效能', hint: 'DORA 指标、阶段耗时、缓存命中与磁盘水位' },
-            { view: 'environments', label: '环境', hint: 'prod 跑的是什么、部署锁与晋级指针' },
-            { view: 'releases', label: '发布记录', hint: '当前目标的发布记录与回滚' },
-            { view: 'approvals', label: '审批', hint: '待审批的 prod 部署', badge: pendingApprovals },
+            { view: 'run', label: '运行与总览', hint: '项目状态、阶段计划、运行记录与实时日志' },
+            { view: 'editor', label: '流水线编排', hint: '快捷表单 + pipe.yml 源码 + 实时展开预览' },
+            { view: 'environments', label: '环境与发布', hint: '环境指针、晋级、发布回滚与生产审批', badge: pendingApprovals },
+            { view: 'secrets', label: '密钥管理', hint: 'AES-256-GCM 加密密钥（不回流明文）' },
           ],
         },
         {
-          title: '配置',
+          title: '平台与安全',
           entries: [
-            { view: 'editor', label: 'pipe.yml', hint: '在线编辑并校验流水线定义' },
-            { view: 'create', label: '新建项目', hint: '登记本地目录或 Git 仓库' },
-          ],
-        },
-        {
-          title: '管理',
-          entries: [
-            { view: 'runners', label: '构建主机', hint: '已注册的构建主机与吊销' },
-            { view: 'secrets', label: '密钥', hint: '项目级密钥（不回流明文）' },
-            { view: 'rbac', label: '身份令牌', hint: '账号登录态与 API 令牌管理' },
-            { view: 'audit', label: '审计', hint: '操作记录与哈希链校验' },
+            { view: 'runners', label: '主机与云端', hint: '构建主机 Runner、SSH 部署目标主机与云端连接' },
+            { view: 'insights', label: '效能与审计', hint: 'DORA 效能指标、健康水位与审计哈希链' },
+            { view: 'rbac', label: '成员与权限', hint: '团队 RBAC 角色、账号登录态与 API 令牌' },
           ],
         },
       ]
@@ -5779,7 +6320,7 @@ window.__ModuleLoader__.load({
             key: entry.view,
             className: 'cicd-nav-item cicd-nav-' + entry.view,
             type: 'button',
-            'aria-current': view === entry.view ? 'page' : undefined,
+            'aria-current': activeNavKey === entry.view ? 'page' : undefined,
             title: entry.hint,
             onClick: () => goView(entry.view),
           },
@@ -5795,23 +6336,45 @@ window.__ModuleLoader__.load({
           : null)
 
       const currentProject = projects.items.find((project) => project.id === projectId) || null
-      const viewEntry = navSections
-        .reduce((all, section) => all.concat(section.entries), [])
-        .find((entry) => entry.view === view)
-      const routeTrail = [
-        h('button', {
-          key: 'project',
-          className: 'cicd-route-link',
-          type: 'button',
-          onClick: () => goView('run'),
-          title: '回到运行视图',
-        }, currentProject ? (currentProject.name || currentProject.id) : '未选择项目'),
-        h('span', { key: 'sep', 'aria-hidden': 'true' }, '›'),
-        h('span', { key: 'view' }, viewEntry ? viewEntry.label : '运行'),
-        view === 'run' && selectedRunId
-          ? h('span', { key: 'run', title: selectedRunId }, '› ', h('span', { className: 'cicd-mono' }, shortId(selectedRunId, 16)))
-          : null,
-      ]
+      const viewLabelMap = {
+        run: '运行与总览', editor: '流水线编排', create: '新建项目',
+        environments: '环境状态与晋级', releases: '发布记录与回滚', approvals: '审批门',
+        secrets: '密钥管理', runners: '主机与云端', insights: 'DORA 效能', audit: '审计日志',
+        rbac: '成员与权限', guide: '起步引导',
+      }
+      const actorInfo = authState && authState.data ? authState.data.actor : null
+      const authIsBoot = Boolean(authState && authState.data && authState.data.bootstrap)
+      const identityLabel = authIsBoot
+        ? '本机 Owner'
+        : actorInfo
+          ? ((actorInfo.displayName || actorInfo.email || actorInfo.id) + ' · ' + (actorInfo.role || 'owner'))
+          : '未登录'
+
+      const subTabBar = (view === 'environments' || view === 'releases' || view === 'approvals')
+        ? h('div', { className: 'cicd-subtabs', role: 'tablist', 'aria-label': '环境与发布子视图' },
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': view === 'environments', onClick: () => goView('environments') }, '环境状态与晋级'),
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': view === 'releases', onClick: () => goView('releases') }, '发布记录与回滚'),
+          h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': view === 'approvals', onClick: () => goView('approvals') },
+            '审批门', pendingApprovals > 0 ? h('span', { className: 'cicd-nav-badge' }, String(pendingApprovals)) : null))
+        : (view === 'insights' || view === 'audit')
+          ? h('div', { className: 'cicd-subtabs', role: 'tablist', 'aria-label': '效能与审计子视图' },
+            h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': view === 'insights', onClick: () => goView('insights') }, 'DORA 效能与健康'),
+            h('button', { className: 'cicd-subtab', type: 'button', role: 'tab', 'aria-selected': view === 'audit', onClick: () => goView('audit') }, '审计日志与哈希链'))
+          : null
+
+      const nextGuideStep = guide && Array.isArray(guide.steps) ? guide.steps.find((st) => st && !st.done) || null : null
+      const guideStrip = (view === 'run' && guide.status === 'ready' && !guide.complete && !guideBannerDismissed && nextGuideStep)
+        ? h('div', { className: 'cicd-guide-banner', role: 'status' },
+          h('div', { className: 'cicd-guide-banner-text' },
+            h('span', { className: 'cicd-ws-tag is-dsh' }, '起步进度 ' + (guide.doneCount || 0) + '/' + (guide.total || 4)),
+            h('span', null, '下一步：' + nextGuideStep.title + (nextGuideStep.next ? ' — ' + nextGuideStep.next : ''))),
+          h('span', { className: 'cicd-arm-group' },
+            nextGuideStep.action
+              ? h('button', { className: 'cicd-button cicd-button-primary cicd-button-sm', type: 'button', onClick: () => goView(ROUTE_VIEWS.indexOf(nextGuideStep.action) >= 0 ? nextGuideStep.action : 'run') }, '去完成')
+              : null,
+            h('button', { className: 'cicd-button cicd-button-sm', type: 'button', onClick: () => goView('guide') }, '查看全部'),
+            h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: () => setGuideBannerDismissed(true), title: '暂时收起起步提示条' }, '收起')))
+        : null
 
       useEffect(() => {
         if (typeof window === 'undefined' || !window.addEventListener) return undefined
@@ -5827,11 +6390,16 @@ window.__ModuleLoader__.load({
       }, [])
 
       const paletteItems = useMemo(() => {
-        const list = []
-        list.push({ id: 'view:environments', kind: '视图', label: '环境', hint: 'prod 跑的是什么、谁能发、护栏长什么样', run: () => goView('environments') })
+        const list = [
+          { id: 'view:create', kind: '操作', label: '+ 新建或接入项目', hint: '从 DeepSeek Harness 工作区或 Git 仓库新建', run: () => goView('create') },
+          { id: 'view:releases', kind: '视图', label: '发布记录与回滚', hint: '查看当前目标历史发布并一键回滚', run: () => goView('releases') },
+          { id: 'view:approvals', kind: '视图', label: '审批门', hint: '处理待审批的生产环境部署', run: () => goView('approvals') },
+          { id: 'view:audit', kind: '视图', label: '审计日志与哈希链', hint: '按动作/操作人检索操作审计', run: () => goView('audit') },
+          { id: 'view:targets', kind: '视图', label: '部署目标主机 (SSH)', hint: '直接在 CI/CD 内新增/编辑/删除多台目标主机', run: () => { setInfraTab('targets'); goView('runners') } },
+          { id: 'view:cloud', kind: '视图', label: '云端连接配置', hint: '配置公网地址、Webhook 与云端构建机接入', run: () => { setInfraTab('cloud'); goView('runners') } },
+        ]
         navSections.forEach((section) => {
           section.entries.forEach((entry) => {
-            if (entry.view === 'environments') return
             list.push({
               id: 'view:' + entry.view,
               kind: '视图',
@@ -5839,6 +6407,15 @@ window.__ModuleLoader__.load({
               hint: entry.hint,
               run: () => goView(entry.view),
             })
+          })
+        })
+        projects.items.forEach((projItem) => {
+          list.push({
+            id: 'proj:' + projItem.id,
+            kind: '项目',
+            label: projItem.name || projItem.id,
+            hint: projItem.path || '切换项目',
+            run: () => { onSelectProject(projItem.id); goView('run') },
           })
         })
         targets.items.forEach((target) => {
@@ -5860,11 +6437,43 @@ window.__ModuleLoader__.load({
           })
         })
         return list
-      }, [navSections, targets.items, runs.items, goView, onSelectTarget, selectRun])
+      }, [navSections, projects.items, targets.items, runs.items, goView, onSelectProject, onSelectTarget, selectRun])
 
-      const routeBar = h('div', { className: 'cicd-route' },
-        routeTrail,
+      // 常驻统一顶栏（带 data-window-drag 符合 DeepSeek Harness 无边框桌面窗规范）：随时可切项目、新建、看身份与搜索。
+      const routeBar = h('div', { className: 'cicd-route', 'data-window-drag': '' },
+        h('select', {
+          className: 'cicd-select cicd-project-select cicd-project-picker',
+          value: projectId,
+          disabled: projects.status !== 'ready' || projects.items.length === 0,
+          onChange: (event) => {
+            const val = event.currentTarget.value
+            if (val === '__new__') { toggleCreate(); return }
+            onSelectProject(val)
+          },
+          'aria-label': '切换当前项目',
+        },
+          projects.items.length === 0
+            ? h('option', { value: '' }, '（暂无项目）')
+            : projects.items.map((proj) => h('option', { key: proj.id, value: proj.id }, proj.name || proj.id)),
+          h('option', { value: '__new__', disabled: projects.status !== 'ready' }, '+ 新建或接入项目…')),
+        h('button', {
+          className: 'cicd-button cicd-button-sm' + (view === 'create' ? ' cicd-button-primary' : ''),
+          type: 'button',
+          onClick: toggleCreate,
+          title: '从 DeepSeek Harness 工作区或 Git 仓库新建项目',
+        }, '+ 新建'),
+        h('span', { 'aria-hidden': 'true' }, '›'),
+        h('span', null, viewLabelMap[view] || '运行与总览'),
+        view === 'run' && selectedRunId
+          ? h('span', { title: selectedRunId }, '› ', h('span', { className: 'cicd-mono' }, shortId(selectedRunId, 14)))
+          : null,
         h('span', { style: { flex: '1 1 auto' } }),
+        h('button', {
+          className: 'cicd-topbar-id',
+          type: 'button',
+          onClick: () => goView('rbac'),
+          title: '当前身份与权限角色（点击管理成员与 API 令牌）',
+        }, identityLabel),
         h('button', {
           className: 'cicd-button cicd-button-sm cicd-palette-open',
           type: 'button',
@@ -5903,7 +6512,13 @@ window.__ModuleLoader__.load({
             }
             fail()
           },
-        }, copiedLink ? '已复制 ✓' : '复制链接'))
+        }, copiedLink ? '已复制 ✓' : '复制链接'),
+        h('button', {
+          className: 'cicd-button cicd-button-sm cicd-refresh',
+          type: 'button',
+          onClick: refreshAll,
+          disabled: projects.status === 'loading',
+        }, projects.status === 'loading' ? '刷新中…' : '刷新'))
 
       const paletteNode = h(CommandPalette, {
         open: palette,
@@ -5915,6 +6530,8 @@ window.__ModuleLoader__.load({
       const main = h('div', { className: 'cicd-main' },
         routeBar,
         toolbar,
+        subTabBar,
+        guideStrip,
         dirtyGuardBar,
         actionBar,
         prodGuardBar,
@@ -5978,8 +6595,52 @@ window.__ModuleLoader__.load({
       inject: ['slots'],
       apply(ctx) {
         dshHostClientCtx = ctx
-        ctx.effect(() => () => { if (dshHostClientCtx === ctx) dshHostClientCtx = null }, 'dsh-cicd: client ctx ref')
+        ctx.effect(() => () => {
+          if (dshHostClientCtx === ctx) dshHostClientCtx = null
+          dshSessionsSvc = null
+          dshUiWorkspaceSvc = null
+          dshLayoutSvc = null
+        }, 'dsh-cicd: client ctx ref')
         ctx.effect(() => installStyles(), 'dsh-cicd: page styles')
+
+        // 遵循 DeepSeek Harness 官方 Cordis 可选服务注入规范（与 dsh-sidebar-layout / dsh-media-desk 对齐）
+        if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['sessions'], (subCtx) => {
+              dshSessionsSvc = subCtx.sessions || subCtx.get?.('sessions') || null
+              subCtx.effect?.(() => () => { dshSessionsSvc = null })
+            })
+          } catch (error) { /* optional service */ }
+          try {
+            ctx.inject(['uiWorkspace'], (subCtx) => {
+              dshUiWorkspaceSvc = subCtx.uiWorkspace || subCtx.get?.('uiWorkspace') || null
+              subCtx.effect?.(() => () => { dshUiWorkspaceSvc = null })
+            })
+          } catch (error) { /* optional service */ }
+          try {
+            ctx.inject(['layout'], (subCtx) => {
+              dshLayoutSvc = subCtx.layout || subCtx.get?.('layout') || null
+              subCtx.effect?.(() => () => { dshLayoutSvc = null })
+            })
+          } catch (error) { /* optional service */ }
+          // 若用户启用了 dsh-better-sidebar，顺带注册原生工作台页签（与 dsh-media-desk 一致）。
+          try {
+            ctx.inject(['betterSidebar'], (subCtx) => {
+              const bs = subCtx.betterSidebar || subCtx.get?.('betterSidebar')
+              if (bs && typeof bs.registerTab === 'function') {
+                subCtx.effect?.(() => bs.registerTab({
+                  id: PANEL_ID + ':workbench',
+                  title: () => '流水线',
+                  description: () => '构建、多机发布、审批、构建主机与 RBAC 权限管理',
+                  icon: (size) => h(CicdPanelIcon, { size }),
+                  order: 70,
+                  single: true,
+                  component: CicdPanelPage,
+                }), 'dsh-cicd: better-sidebar tab')
+              }
+            })
+          } catch (error) { /* optional plugin */ }
+        }
 
         // 不再注册 conversation.view（与 dsh-aihot / SPEC.md §4 一致）：会话内 View 与宿主 composer
         // 同属 conversation.content，整页应用放进去下面永远跟着聊天输入框；keyed 'main' 槽才是独立页面。

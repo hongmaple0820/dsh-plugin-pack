@@ -18,13 +18,13 @@
 
 import { createHash, timingSafeEqual, randomBytes } from 'node:crypto'
 import { Readable } from 'node:stream'
-import fs, { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, createWriteStream } from 'node:fs'
+import fs, { chmodSync, existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, createWriteStream } from 'node:fs'
 // v3.0-P7 混沌：磁盘满不是「日志写不进去」就完了——SQLite 写库、CAS 落盘、release 目录都同时跟着死。
 // statfs 只在出问题时调用（它本身也可能失败），所以按名字取，缺失时返回 null 而不是抛。
 const statfsOf = (target) => (typeof fs.statfs === 'function' ? fs.statfs(target, { bigint: true }) : null)
 import { homedir, tmpdir } from 'node:os'
 import { pipeline } from 'node:stream/promises'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parsePipe, planPipeline, interpolate, matchArtifacts, isHostSelector, parseHostSelector, explainWhen, stageConditionOf } from './lib/pipe.js'
 import { createStore, DEFAULT_WORK_DIR } from './lib/store.js'
 import { DatabaseSync } from 'node:sqlite'
@@ -582,6 +582,19 @@ function createRuntime(ctx, config) {
   // heartbeatSec 不在这里传：库里的 runner 行存的是注册那一刻的 intervalSec，
   // 换配置只影响之后的注册，不去改已有机器的心跳约定（否则改一次间隔，所有在线机器同时被判死）。
   const runners = createRunnerRegistry({ db: store.db, now: options.runners?.now })
+  // Runner Join Token：优先使用插件配置里的 runners.joinToken；未显式配置时可从 <workDir>/runner-join.token
+  // 读取，也支持在面板里一键生成/重置（无需手改 cordis.patch.yml 或重启宿主）。
+  const joinTokenFile = join(options.workDir, 'runner-join.token')
+  let joinTokenSource = options.runners?.joinToken ? 'config' : 'none'
+  if (!options.runners?.joinToken && existsSync(joinTokenFile)) {
+    try {
+      const savedToken = readFileSync(joinTokenFile, 'utf8').trim()
+      if (savedToken) {
+        options.runners.joinToken = savedToken
+        joinTokenSource = 'file'
+      }
+    } catch { /* ignore unreadable token file */ }
+  }
   // 云流水线 M1：协议 v2 服务（register/heartbeat/claim/logs/complete，Bearer token 认证）。
   // 纯调度层挂在 runtime 上，HTTP 适配器由 registerHttpRoutes 注册成 handler 路由——
   // resource 路由只答 GET，v2 的 POST/JSON body/长轮询必须走 handler 路由。
@@ -2658,8 +2671,8 @@ function createRuntime(ctx, config) {
       }
       throw Object.assign(new Error(`未知 action “${action}”（支持 list / resolve / install / lock / gc / remove）`), { code: 'COMMAND_INVALID' })
     },
-    /** 扫描宿主工作区与本地相邻项目目录，供「新建项目」直接点选（只读、有界 <=32 条）。 */
-    discoverWorkspaces() {
+    /** 扫描 DeepSeek Harness 宿主工作区（实时会话 + 历史会话 + ~/.dsh/sessions）与本地相邻目录（只读、有界 <=32 条）。 */
+    async discoverWorkspaces() {
       const seen = new Set()
       const registeredPaths = new Set(options.projects.filter((p) => p && p.path).map((p) => resolve(String(p.path)).toLowerCase()))
       const out = []
@@ -2685,6 +2698,62 @@ function createRuntime(ctx, config) {
           source,
         })
       }
+      const dirCache = new Map()
+      const listSubDirs = (parentDir) => {
+        if (dirCache.has(parentDir)) return dirCache.get(parentDir)
+        let res = []
+        try {
+          res = readdirSync(parentDir, { withFileTypes: true })
+            .filter((e) => {
+              if (e.isDirectory()) return true
+              if (e.isSymbolicLink()) {
+                try { return statSync(join(parentDir, e.name)).isDirectory() } catch { return false }
+              }
+              return false
+            })
+            .map((e) => e.name)
+        } catch { res = [] }
+        dirCache.set(parentDir, res)
+        return res
+      }
+      const decodeDshSessionDir = (encodedName) => {
+        const m = String(encodedName || '').match(/^--(.+)--$/)
+        if (!m) return ''
+        const inner = m[1]
+        let baseRoot = '/'
+        let initialRest = inner
+        if (process.platform === 'win32') {
+          const winDrive = inner.match(/^([A-Za-z])-(.+)$/)
+          if (!winDrive) return ''
+          baseRoot = `${winDrive[1].toUpperCase()}:\\`
+          initialRest = winDrive[2]
+        }
+        let budget = 64
+        const dfs = (cur, rest) => {
+          if (!rest) return cur
+          if (budget <= 0) return ''
+          budget -= 1
+          const names = listSubDirs(cur)
+          const candidates = []
+          for (const dName of names) {
+            if (rest.length === dName.length && rest.toLowerCase() === dName.toLowerCase()) {
+              return join(cur, dName)
+            }
+            const prefix = `${dName}-`
+            if (rest.length > prefix.length && rest.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase()) {
+              candidates.push({ dName, nextRest: rest.slice(prefix.length) })
+            }
+          }
+          // 先试更长目录名（如 scale-engine），不匹配时回溯到短目录名（如 foo/bar）
+          candidates.sort((a, b) => b.dName.length - a.dName.length)
+          for (const cand of candidates) {
+            const hit = dfs(join(cur, cand.dName), cand.nextRest)
+            if (hit) return hit
+          }
+          return ''
+        }
+        return dfs(baseRoot, initialRest)
+      }
       const scanChildren = (parentDir, source) => {
         if (!parentDir || out.length >= 32) return
         let entries = []
@@ -2696,29 +2765,71 @@ function createRuntime(ctx, config) {
           if (MARKERS.some((m) => existsSync(join(child, m)))) pushDir(child, source)
         }
       }
-      // 1) 宿主侧可选暴露的 sessions / workspace 服务
+      // 1) 真实 DSH Host 服务：sessions.list() + sessionQuery.listSessions() + workspace/uiWorkspace
+      try {
+        const ss = ctx?.get?.('sessions')
+        if (ss && typeof ss.list === 'function') {
+          const liveList = ss.list()
+          if (liveList && typeof liveList[Symbol.iterator] === 'function') {
+            for (const s of liveList) pushDir(s?.header?.cwd || s?.cwd || s?.workspace, 'dsh')
+          }
+        }
+      } catch { /* optional host service */ }
+      try {
+        const ss = ctx?.get?.('sessions')
+        const snap = ss?.list?.getSnapshot?.()
+        const byId = snap?.byId && typeof snap.byId === 'object' ? Object.values(snap.byId) : []
+        for (const s of byId) pushDir(s?.cwd || s?.workspace || s?.workingDirectory || s?.projectPath, 'dsh')
+      } catch { /* optional host service */ }
+      try {
+        const sq = ctx?.get?.('sessionQuery')
+        if (sq && typeof sq.listSessions === 'function') {
+          const recs = await sq.listSessions()
+          if (Array.isArray(recs)) {
+            for (const rec of recs) pushDir(rec?.header?.cwd || rec?.cwd, 'dsh')
+          }
+        }
+      } catch { /* optional host service */ }
       try {
         const wsSvc = ctx?.get?.('workspace') || ctx?.get?.('uiWorkspace')
         const snap = wsSvc?.getSnapshot?.() || wsSvc?.list?.()
         const wsList = Array.isArray(snap) ? snap : (Array.isArray(snap?.workspaces) ? snap.workspaces : [])
         for (const item of wsList) pushDir(typeof item === 'string' ? item : (item?.path || item?.cwd || item?.root), 'dsh')
       } catch { /* optional host service */ }
+      // 2) DSH 本地磁盘会话目录（~/.dsh/sessions/--<path>--），离线/预览模式也能直接识别所有真实 DSH 工作区
       try {
-        const sesSvc = ctx?.get?.('sessions')
-        const snap = sesSvc?.list?.getSnapshot?.()
-        const byId = snap?.byId && typeof snap.byId === 'object' ? Object.values(snap.byId) : []
-        for (const s of byId) pushDir(s?.cwd || s?.workspace || s?.workingDirectory || s?.projectPath, 'dsh')
-      } catch { /* optional host service */ }
-      // 2) 当前工作目录及其一级项目子目录
+        const dshSessionsRoot = join(homedir(), '.dsh', 'sessions')
+        if (existsSync(dshSessionsRoot)) {
+          for (const entry of readdirSync(dshSessionsRoot, { withFileTypes: true })) {
+            if (out.length >= 32) break
+            if (!entry.isDirectory()) continue
+            const decoded = decodeDshSessionDir(entry.name)
+            if (decoded) pushDir(decoded, 'dsh')
+          }
+        }
+      } catch { /* ignore unreadable ~/.dsh/sessions */ }
+      // 3) 当前工作目录及其一级项目子目录
       const cwdPath = process.cwd()
       pushDir(cwdPath, 'cwd')
       scanChildren(cwdPath, 'cwd-child')
-      // 3) 已登记项目的父目录下相邻项目
+      // 4) 已登记项目的父目录下相邻项目
       for (const proj of options.projects) {
         if (!proj?.path) continue
         try { scanChildren(dirname(resolve(proj.path)), 'sibling') } catch { /* ignore */ }
       }
       return out
+    },
+    /** 从流水线列表中移除项目登记（只删 SQLite 与内存注册，绝不删除用户磁盘源码）。 */
+    removeProject({ id = '', by = '' } = {}) {
+      const targetId = String(id || '').trim()
+      if (!targetId) throw Object.assign(new Error('缺少项目 ID'), { code: 'PROJECT_NOT_FOUND' })
+      const idx = options.projects.findIndex((p) => p && p.id === targetId)
+      if (idx < 0) throw projectError(options.projects, targetId)
+      const [removed] = options.projects.splice(idx, 1)
+      try { store.deleteProject(targetId) } catch { /* ignore if config-only */ }
+      try { store.appendOperation({ action: 'project-remove', project: targetId, status: 'ok', detail: removed.path || '' }) } catch { /* best effort */ }
+      try { audit.record({ action: 'project.remove', actorId: by || 'local', authMethod: 'session', resourceType: 'project', resourceId: targetId, result: 'allow', reason: 'ui_remove' }) } catch { /* best effort */ }
+      return { ok: true, id: targetId, removed: true }
     },
     listProjects() {
       return {
@@ -2825,6 +2936,9 @@ function createRuntime(ctx, config) {
           hosts: Array.isArray(spec.hosts) ? spec.hosts : [],
           mode: spec.mode || 'native',
           service: spec.service || '',
+          runtime: spec.runtime || 'static',
+          onHostFailure: spec.onHostFailure || 'stop',
+          app: spec.app || '',
         } : null,
         vars: envRows,
         secretCount: secretNames.size,
@@ -3024,8 +3138,25 @@ function createRuntime(ctx, config) {
       return {
         path: `${ROUTE_PREFIX}${RUNNER_V2_PATH}`,
         joinTokenConfigured: Boolean(options.runners?.joinToken),
+        joinTokenSource,
         runners: runners.list().filter((row) => row.protocol === 2).map((row) => ({ runnerId: row.runnerId, status: row.status, lastSeenAt: row.lastSeenAt, version: row.version })),
       }
+    },
+    /** 在 UI 里一键生成/重置构建主机接入令牌（持久化到 <workDir>/runner-join.token，免改配置免重启）。 */
+    rotateRunnerJoinToken({ by = '' } = {}) {
+      if (joinTokenSource === 'config') {
+        const err = new Error('当前 joinToken 来自插件配置文件（cordis.patch.yml 的 runners.joinToken），请直接修改配置')
+        err.code = 'RUNNER_JOIN_TOKEN_FIXED'
+        throw err
+      }
+      const nextToken = `rjt_${randomBytes(24).toString('hex')}`
+      mkdirSync(options.workDir, { recursive: true })
+      writeFileSync(joinTokenFile, `${nextToken}\n`, { encoding: 'utf8', mode: 0o600 })
+      try { chmodSync(joinTokenFile, 0o600) } catch { /* Windows / restricted FS */ }
+      options.runners.joinToken = nextToken
+      joinTokenSource = 'file'
+      try { audit.record({ action: 'runner.join_token_rotated', actorId: by || 'local', authMethod: 'session', resourceType: 'runner', resourceId: 'join-token', result: 'allow', reason: 'ui_rotate' }) } catch { /* best effort */ }
+      return { ok: true, joinToken: nextToken, joinTokenConfigured: true, joinTokenSource }
     },
     /** 管理员吊销：立即生效（不能等心跳超时），并取消它正在跑的任务。 */
     runnerRevoke({ runnerId, by = '', reason = '' } = {}) {
@@ -6088,7 +6219,7 @@ function errorStatus(error) {
   if (code === 'REMOTE_UNAVAILABLE') return 503
   if (code === 'HEALTH_FAILED') return 502
   if (code === 'PIPE_NOT_FOUND') return 404
-  if (code === 'PROD_CONFIRM_REQUIRED' || code === 'DEPLOY_IN_PROGRESS' || code === 'DEPLOY_LOCKED') return 409
+  if (code === 'PROD_CONFIRM_REQUIRED' || code === 'DEPLOY_IN_PROGRESS' || code === 'DEPLOY_LOCKED' || code === 'RUNNER_JOIN_TOKEN_FIXED') return 409
   // v3.0-P7：锁表读不出来是「服务端此刻不敢放行」，不是客户端的错，也不是 5xx —— 重试即可。
   if (code === 'LOCK_UNAVAILABLE') return 503
   // v3.0-P0：身份与授权。401 = 没身份/身份失效；403 = 有身份但没权限。
@@ -6351,12 +6482,26 @@ function requireWrite(request, params, options = {}) {
 async function projectsResource(request, runtime) {
   if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求', code: 'CSRF_ORIGIN' }, 403)
   const params = queryOf(request)
-  const bad = unsupportedParams(params, new Set())
+  const bad = unsupportedParams(params, new Set(['action', 'project', 'confirm']))
   if (bad) return json({ ok: false, error: bad }, 400)
+  const action = params.get('action') || ''
+  if (action === 'remove') {
+    const targetId = params.get('project') || ''
+    const guard = authorize(request, params, {
+      runtime, action: ACTIONS.MANAGE_PROJECT,
+      resource: { type: 'project', id: targetId, projectId: targetId },
+    })
+    if (guard) return guard
+    try {
+      const actor = request.__cicdActor || null
+      return json(runtime.removeProject({ id: targetId, by: actor?.email || actor?.id || 'local' }))
+    } catch (error) { return errorJson(error) }
+  }
+  if (action) return json({ ok: false, error: `未知 action "${action}"（支持 remove）` }, 400)
   // v3.0-P0：读也要身份——「谁能看到所有项目」本身就是权限信息。
   const guard = authorizeRead(request, params, { runtime, resource: { type: 'project', id: '' } })
   if (guard) return guard
-  return json({ ok: true, ...runtime.listProjects(), workspaces: runtime.discoverWorkspaces() })
+  return json({ ok: true, ...runtime.listProjects(), workspaces: await runtime.discoverWorkspaces() })
 }
 
 async function projectMetaResource(request, runtime) {
@@ -7059,7 +7204,18 @@ async function runnersResource(request, runtime) {
       return json({ ok: true, ...data })
     } catch (error) { return errorJson(error) }
   }
-  if (action) return json({ ok: false, error: `未知 action "${action}"（支持 revoke）` }, 400)
+  if (action === 'rotate-join-token') {
+    const guard = authorize(request, params, {
+      runtime, action: ACTIONS.MANAGE_RUNNER,
+      resource: { type: 'runner', id: 'join-token', projectId: '' },
+    })
+    if (guard) return guard
+    try {
+      const actor = request.__cicdActor || null
+      return json(runtime.rotateRunnerJoinToken({ by: actor?.email || actor?.id || 'local' }), 200, { 'cache-control': 'no-store' })
+    } catch (error) { return errorJson(error) }
+  }
+  if (action) return json({ ok: false, error: `未知 action "${action}"（支持 revoke / rotate-join-token）` }, 400)
   const guard = authorizeRead(request, params, { runtime, resource: { type: 'runner', id: '' } })
   if (guard) return guard
   try {

@@ -7604,6 +7604,115 @@ checkAsync('v3 RBAC /users：按项目作用域授予/变更/移除角色，且 
   }
 })
 
+check('package.json：DSH 宿主打包规范（lib 全目录含 actuator、exports/engines/icon 齐全）', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(Array.isArray(pkg.files) && pkg.files.includes('lib'), 'files 必须包含完整 lib 目录，避免 install_bundle 丢失 lib/actuator/*.js')
+  assert.equal(pkg.icon, './icon.svg')
+  assert.equal(pkg.exports?.['./package.json'], './package.json')
+  assert.equal(pkg.exports?.['./cordis.patch.yml'], './cordis.patch.yml')
+  assert.ok(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.length > 0, '应声明 engines.dsh 版本范围')
+})
+
+checkAsync('GET /runners?action=rotate-join-token：免重启一键生成并持久生效，config 来源报 409', async () => {
+  const isoDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-join-rotate-'))
+  const isoCtx = fakeContext()
+  const isoRt = internals.createRuntime(isoCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false } })
+  try {
+    internals.registerHttpRoutes(isoCtx, isoRt)
+    const rRoute = isoCtx.routes.find((r) => r.path === '/api/plugins/cicd/runners')
+    // 缺 confirm=1 → 400
+    const noConf = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners?action=rotate-join-token', {
+      method: 'GET',
+      headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(noConf.status, 400)
+    // 生成新 joinToken 并实时生效于 Runner v2 注册
+    const rot = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners?action=rotate-join-token&confirm=1', {
+      method: 'GET',
+      headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(rot.status, 200)
+    const rotBody = await rot.json()
+    assert.ok(typeof rotBody.joinToken === 'string' && rotBody.joinToken.startsWith('rjt_'))
+    assert.equal(rotBody.joinTokenSource, 'file')
+    const regRes = await v2Call('/register', { body: { runnerId: 'cloud-node-1', joinToken: rotBody.joinToken, protocol: 2, tools: ['git'] } }, isoCtx.routes)
+    assert.equal(regRes.status, 200, '刚生成的 joinToken 应立即对 Runner v2 注册生效')
+    // 列表查询绝不泄露明文
+    const listResp = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners', {
+      method: 'GET',
+      headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    const listText = await listResp.text()
+    assert.equal(listText.includes(rotBody.joinToken), false, 'GET /runners 列表不可回流明文 joinToken')
+  } finally {
+    isoRt.dispose()
+  }
+  // 重启后应从 <workDir>/runner-join.token 自动恢复，无需重新配置
+  const rebootCtx = fakeContext()
+  const rebootRt = internals.createRuntime(rebootCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false } })
+  try {
+    const infoAfterReboot = rebootRt.runnerV2Info()
+    assert.equal(infoAfterReboot.joinTokenConfigured, true, '重启后应自动加载已落盘的 runner-join.token')
+    assert.equal(infoAfterReboot.joinTokenSource, 'file')
+  } finally {
+    rebootRt.dispose()
+    rmSync(isoDir, { recursive: true, force: true })
+  }
+  // config 来源时旋转应报 409 RUNNER_JOIN_TOKEN_FIXED
+  const fixedDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-join-fixed-'))
+  const fixedCtx = fakeContext()
+  const fixedRt = internals.createRuntime(fixedCtx, { workDir: fixedDir, projects: [], scheduler: { enabled: false }, runners: { joinToken: 'cfg-fixed-secret' } })
+  try {
+    internals.registerHttpRoutes(fixedCtx, fixedRt)
+    const rRoute = fixedCtx.routes.find((r) => r.path === '/api/plugins/cicd/runners')
+    const res = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners?action=rotate-join-token&confirm=1', {
+      method: 'GET',
+      headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(res.status, 409)
+    const body = await res.json()
+    assert.equal(body.code, 'RUNNER_JOIN_TOKEN_FIXED')
+  } finally {
+    fixedRt.dispose()
+    rmSync(fixedDir, { recursive: true, force: true })
+  }
+})
+
+checkAsync('GET /projects?action=remove：仅移出登记表，不删除磁盘源码，且要求 confirm=1', async () => {
+  const isoDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-proj-rm-'))
+  const isoCtx = fakeContext()
+  const isoRt = internals.createRuntime(isoCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false } })
+  try {
+    internals.registerHttpRoutes(isoCtx, isoRt)
+    const cRoute = isoCtx.routes.find((r) => r.path === '/api/plugins/cicd/project-create')
+    const pRoute = isoCtx.routes.find((r) => r.path === '/api/plugins/cicd/projects')
+    const projPath = join(isoDir, 'removable-app')
+    const cr = await cRoute.resource(new Request(
+      `http://127.0.0.1/api/plugins/cicd/project-create?name=removable-app&path=${encodeURIComponent(projPath)}&kind=static&confirm=1`,
+      { method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' } },
+    ))
+    assert.equal(cr.status, 200)
+    // 缺 confirm=1 → 400
+    const noConf = await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/projects?action=remove&project=removable-app', {
+      method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(noConf.status, 400)
+    // 带 confirm=1 → 200，列表不再包含，磁盘 pipe.yml 完好无损
+    const rmRes = await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/projects?action=remove&project=removable-app&confirm=1', {
+      method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))
+    assert.equal(rmRes.status, 200)
+    const afterList = await (await pRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/projects', {
+      method: 'GET', headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
+    }))).json()
+    assert.equal(afterList.projects.some((p) => p.id === 'removable-app'), false)
+    assert.equal(existsSync(join(projPath, 'pipe.yml')), true, '移出项目绝不能删除用户磁盘源码')
+  } finally {
+    isoRt.dispose()
+    rmSync(isoDir, { recursive: true, force: true })
+  }
+})
+
 let passed = 0
 for (const item of checks) {
   try {
