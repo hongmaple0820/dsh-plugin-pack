@@ -127,11 +127,12 @@ export function apply(ctx, config = {}) {
 
   const actions = {
     async loginStatus(sessionId) {
-      const summary = auth.summary()
-      // 轮询态必须覆盖 summary 的 status：先铺 summary 再写 status，否则未登录时
-      // summary 的 'none' 会盖掉 pollScan 的 'pending'，二维码一闪而过。
-      if (sessionId) return { ...summary, status: await auth.pollScan(sessionId) }
-      return summary
+      // 必须先执行 pollScan（确认成功时内部会落盘 .credentials.json），再读 summary 才能带上 nickname/headImg/expireAt。
+      if (sessionId) {
+        const status = await auth.pollScan(sessionId)
+        return { ...auth.summary(), status }
+      }
+      return auth.summary()
     },
 
     async search(query, exec) {
