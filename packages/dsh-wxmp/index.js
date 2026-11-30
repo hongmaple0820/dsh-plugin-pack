@@ -30,6 +30,7 @@ import { exportAccount } from './lib/export.js'
 import { pollSubscriptions } from './lib/poll.js'
 import { notifyWebhooks } from './lib/webhook.js'
 import { analyzeHotArticles } from './lib/hot.js'
+import { createDiscoverCache, discoverHotArticles, fetchPublicArticle } from './lib/discover.js'
 
 const ALLOWED_IMAGE_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn', 'res.wx.qq.com'])
 const SAFE_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
@@ -150,6 +151,7 @@ export function apply(ctx, config = {}) {
   const listWebhooks = () => [...webhookUrls]
 
   const dataDir = config.dataDir || '.data/dsh-wxmp'
+  const discoverCache = createDiscoverCache()
   const auth = createAuth({ dataDir, fetchImpl, timeoutMs })
   // 优先 DSH storage 域持久化；取不到时 openStore 内部退回 sqlite/内存。
   const storage = (typeof ctx.get === 'function' ? ctx.get('storage') : undefined) ?? ctx.storage ?? undefined
@@ -549,6 +551,45 @@ export function apply(ctx, config = {}) {
       })
     },
 
+    /** 拉取全网公开热榜与跨平台话题雷达（免登录、不受微信 200013 频控限制）。 */
+    async discoverHot({
+      channel = 'ai_tech',
+      source = '',
+      topic = '',
+      keyword = '',
+      limit = 40,
+      refresh = false,
+    } = {}, exec) {
+      return discoverHotArticles({
+        channel,
+        source,
+        topic,
+        keyword,
+        limit: Math.max(1, Math.min(Number(limit) || 40, 100)),
+        refresh: Boolean(refresh),
+        fetchImpl,
+        timeoutMs: Math.min(timeoutMs, 10000),
+        cache: discoverCache.sourceCache,
+        hintCache: discoverCache.hintCache,
+        signal: exec?.signal,
+      })
+    },
+
+    /** 安全精读精选公开热点源文章正文（白名单校验；若为微信文章则走微信解析）。 */
+    async readPublicArticle(url, exec) {
+      if (typeof url !== 'string' || !url.trim()) throw new RangeError('url 必填')
+      const trimmed = url.trim()
+      if (/^https:\/\/mp\.weixin\.qq\.com\//i.test(trimmed)) {
+        return actions.readArticle(trimmed, exec)
+      }
+      return fetchPublicArticle(trimmed, {
+        fetchImpl,
+        timeoutMs: Math.min(timeoutMs, 12000),
+        signal: exec?.signal,
+        hintCache: discoverCache.hintCache,
+      })
+    },
+
     /** 生成供 AI 直接研读的结构化简报（一次调用即可掌握多号近期动态）。 */
     aiDigest({ fakeid, category, keyword, days = 7, limit = 20 } = {}) {
       const lim = Math.max(1, Math.min(Number(limit) || 20, 60))
@@ -895,6 +936,47 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_discover_hot',
+    description: '实时拉取全网科技/AI/开发者/商业深度公开热榜与跨平台热点话题雷达（36氪/量子位/虎嗅/爱范儿/少数派/稀土掘金/CSDN/知乎/澎湃/IT之家/微信读书），免登录且不受微信 200013 频控影响。返回跨平台热点话题、精选榜单与 AI 研报。',
+    parameters: {
+      type: 'object',
+      properties: {
+        channel: { type: 'string', enum: ['ai_tech', 'dev', 'business', 'all'], default: 'ai_tech', description: '频道：ai_tech（AI与科技）/ dev（开发者）/ business（商业与深度）/ all（全部来源）' },
+        source: { type: 'string', maxLength: 32, description: '只看单个数据源 ID（如 36kr/qbitai/huxiu/ifanr/sspai/juejin/zhihu/thepaper/ithome/weread/csdn）' },
+        topic: { type: 'string', maxLength: 64, description: '按跨平台热点话题过滤（可选）' },
+        keyword: { type: 'string', maxLength: 64, description: '按标题或摘要关键词过滤（可选）' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, default: 25, description: '最多返回条数' },
+        refresh: { type: 'boolean', default: false, description: '是否强制忽略 5 分钟缓存重新拉取' },
+      },
+      additionalProperties: false,
+    },
+    run: async (a, exec) => {
+      const r = await actions.discoverHot({ ...a, limit: Math.min(Number(a.limit) || 25, 30) }, exec)
+      return {
+        channel: r.channel,
+        source: r.source,
+        loadedSources: r.loadedSources.map((s) => ({ id: s.id, name: s.name, count: s.count })),
+        failedSources: r.failedSources,
+        totalScanned: r.totalScanned,
+        topics: r.topics,
+        articles: r.articles.map((x) => ({
+          rank: x.rank,
+          discoverScore: x.discoverScore,
+          sourceName: x.sourceName,
+          sourceRank: x.sourceRank,
+          title: x.title,
+          url: x.url,
+          hotValue: x.hotValue,
+          reasons: x.reasons,
+          digest: x.digest ? String(x.digest).slice(0, 120) : '',
+        })),
+        aiBriefing: r.aiBriefing,
+        fetchedAt: r.fetchedAt,
+      }
+    },
+  })
+
+  registerTool({
     name: 'wxmp_ai_digest',
     description: '一键生成本地公众号文章的结构化 Markdown 研读简报（含标题、公众号、时间、摘要与正文节选），适合快速总结近期动态或专题分析。',
     parameters: {
@@ -1144,6 +1226,19 @@ export function apply(ctx, config = {}) {
         dedupe: q.get('dedupe') !== '0' && q.get('dedupe') !== 'false',
         limit: q.get('limit') ? Number(q.get('limit')) : 30,
       })
+    })
+    route('/api/plugins/wxmp/hot/discover', async (q) => actions.discoverHot({
+      channel: q.get('channel') || 'ai_tech',
+      source: q.get('source') || '',
+      topic: q.get('topic') || '',
+      keyword: q.get('keyword') || '',
+      limit: q.get('limit') ? Number(q.get('limit')) : 40,
+      refresh: q.get('refresh') === '1' || q.get('refresh') === 'true',
+    }))
+    route('/api/plugins/wxmp/hot/read', async (q) => {
+      const url = q.get('url') || ''
+      const article = await actions.readPublicArticle(url)
+      return { article }
     })
     //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。
     //   GET /article?_method=clip&link=… → 抓取任意微信文章并剪藏入本地库。

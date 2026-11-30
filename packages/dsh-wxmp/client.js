@@ -249,7 +249,8 @@ window.__ModuleLoader__.load({
 .wxmp-warn-body{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px}
 .wxmp-warn-title{font-size:13px;line-height:19px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .wxmp-warn-text{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:normal}
-.wxmp-seg{display:inline-flex;align-items:center;padding:2px;border-radius:var(--dsw-radius-sm, 7px);background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2);gap:2px;flex:none}
+.wxmp-seg{display:inline-flex;align-items:center;padding:2px;border-radius:var(--dsw-radius-sm, 7px);background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2);gap:2px;flex:0 1 auto;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.wxmp-seg::-webkit-scrollbar{display:none}
 .wxmp-seg-btn{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;font-weight:500;height:24px;padding:0 10px;border-radius:5px;cursor:pointer;white-space:nowrap;transition:background-color var(--wx-dur-fast) var(--wx-ease-std),color var(--wx-dur-fast) var(--wx-ease-std)}
 .wxmp-seg-btn:hover{color:var(--dsw-alias-label-primary)}
 .wxmp-seg-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3)}
@@ -1384,7 +1385,10 @@ window.__ModuleLoader__.load({
         const controller = new AbortController()
         let alive = true
         setState({ status: 'loading', article: null, error: '', errorCode: '', verifyUrl: '' })
-        const qs = `/api/plugins/wxmp/article?link=${encodeURIComponent(url)}` + (fetchReq.force ? '&refresh=1' : '')
+        const isExt = Boolean(target.isExternal) || !WX_ARTICLE_RE.test(url)
+        const qs = isExt
+          ? `/api/plugins/wxmp/hot/read?url=${encodeURIComponent(url)}`
+          : (`/api/plugins/wxmp/article?link=${encodeURIComponent(url)}` + (fetchReq.force ? '&refresh=1' : ''))
         getJson(qs, controller.signal)
           .then((payload) => { if (alive) setState({ status: 'ready', article: payload.article || null, error: '', errorCode: '', verifyUrl: '' }) })
           .catch((err) => {
@@ -1503,15 +1507,16 @@ window.__ModuleLoader__.load({
       const buildFullMd = useCallback((withAiPrompt) => {
         const art = state.article
         if (!art) return ''
-        const title = art.title || (shown && shown.title) || '微信公众号文章'
+        const isExt = Boolean(art.isExternal || (shown && shown.isExternal))
+        const title = art.title || (shown && shown.title) || (isExt ? '热点文章' : '微信公众号文章')
         const meta = [
-          art.author || (shown && shown.author) ? `作者：${art.author || shown.author}` : '',
+          art.author || (shown && shown.author) ? `${isExt ? '来源' : '作者'}：${art.author || shown.author}` : '',
           art.publishTimeStr || (shown && shown.publishTimeStr) ? `发布时间：${fullDateTitle(art.publishTime || art.publishTimeStr || shown.publishTime || shown.publishTimeStr)}` : '',
           art.sourceUrl || (shown && (shown.sourceUrl || shown.link)) ? `原文：${art.sourceUrl || shown.sourceUrl || shown.link}` : '',
         ].filter(Boolean).join(' | ')
         const body = `# ${title}\n\n${meta ? `> ${meta}\n\n` : ''}${art.markdown || ''}`.trim()
         if (!withAiPrompt) return body
-        return `请帮我深度研读以下微信公众号文章，提炼：\n1. 核心论点与结论（3-5 条）\n2. 关键事实、数据或案例\n3. 值得关注的启发或行动建议\n\n---\n\n${body}`
+        return `请帮我深度研读以下${isExt ? '文章' : '微信公众号文章'}，提炼：\n1. 核心论点与结论（3-5 条）\n2. 关键事实、数据或案例\n3. 值得关注的启发或行动建议\n\n---\n\n${body}`
       }, [state.article, shown])
 
       const copyContent = useCallback(async (mode) => {
@@ -1549,6 +1554,7 @@ window.__ModuleLoader__.load({
       const author = (art && art.author) || shown.author || ''
       const timeVal = (art && (art.publishTime || art.publishTimeStr)) || shown.publishTime || shown.publishTimeStr
       const sourceUrl = (art && art.sourceUrl) || shown.sourceUrl || shown.link || ''
+      const isExternal = Boolean((art && art.isExternal) || shown.isExternal || (sourceUrl && !WX_ARTICLE_RE.test(sourceUrl)))
       const stats = art && art.markdown ? readingStats(art.markdown) : null
       const inLibrary = Boolean((art && art.inLibrary) || shown.id || clippedDone)
       const starred = Boolean(sourceUrl && isStarred && isStarred(sourceUrl))
@@ -1594,7 +1600,7 @@ window.__ModuleLoader__.load({
                       onClick: () => onToggleStar(sourceUrl),
                     }, h(Icon, { name: starred ? 'star-fill' : 'star', className: starred ? 'wxmp-pop' : '' }))
                   : null,
-                state.status === 'ready' && art && art.markdown && !inLibrary
+                state.status === 'ready' && art && art.markdown && !inLibrary && !isExternal
                   ? h('button', {
                       className: 'wxmp-button wxmp-button-sm',
                       type: 'button',
@@ -1631,6 +1637,26 @@ window.__ModuleLoader__.load({
                       type: 'button',
                       title: '下载单篇 .md 文件（含 YAML frontmatter，可直接导入 Obsidian / Logseq）',
                       onClick: () => {
+                        if (isExternal) {
+                          const yaml = [
+                            '---',
+                            `title: ${JSON.stringify(title)}`,
+                            author ? `source: ${JSON.stringify(author)}` : '',
+                            `url: ${JSON.stringify(sourceUrl)}`,
+                            '---',
+                            '',
+                            `# ${title}`,
+                            '',
+                            art.markdown || '',
+                          ].filter((x, i) => x !== '' || i >= 4).join('\n')
+                          const blob = new Blob([yaml], { type: 'text/markdown;charset=utf-8' })
+                          const objUrl = URL.createObjectURL(blob)
+                          const safeFile = title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 48) || 'article'
+                          triggerDownload(objUrl, encodeURIComponent(safeFile + '.md'))
+                          window.setTimeout(() => URL.revokeObjectURL(objUrl), 2000)
+                          showToast('已开始下载单篇 Markdown', 'success')
+                          return
+                        }
                         const dlUrl = art.id
                           ? `/api/plugins/wxmp/feed/article.md?id=${encodeURIComponent(art.id)}`
                           : `/api/plugins/wxmp/feed/article.md?link=${encodeURIComponent(sourceUrl)}`
@@ -1647,7 +1673,7 @@ window.__ModuleLoader__.load({
                       onClick: toggleFont,
                     }, largeFont ? 'A-' : 'A+')
                   : null,
-                state.status === 'ready' && art && art.cached
+                state.status === 'ready' && art && art.cached && !isExternal
                   ? h('button', {
                       className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
                       type: 'button',
@@ -1669,8 +1695,9 @@ window.__ModuleLoader__.load({
                 art && art.contentType && CONTENT_TYPE_LABELS[art.contentType]
                   ? h('span', { className: 'wxmp-verify-badge' }, CONTENT_TYPE_LABELS[art.contentType])
                   : null,
-                art && art.cached ? h('span', { className: 'wxmp-badge' }, '本地缓存') : null,
-                sourceUrl ? h('a', {
+                isExternal ? h('span', { className: 'wxmp-verify-badge' }, '全网公开源') : null,
+                art && art.cached && !isExternal ? h('span', { className: 'wxmp-badge' }, '本地缓存') : null,
+                sourceUrl && /^https?:\/\//i.test(sourceUrl) ? h('a', {
                   className: 'wxmp-link',
                   href: sourceUrl,
                   target: '_blank',
@@ -2142,7 +2169,7 @@ window.__ModuleLoader__.load({
                     : null)))
     }
 
-    /* ── Tab 2: Hot Radar (Auto-Scored Trending Articles + Cross-Account Topic Radar + Dedupe) ── */
+    /* ── Tab 2: Hot Radar (Live External Public Discovery + Local Subscription Radar) ── */
 
     const HOT_WINDOWS = [
       { days: 1, label: '24h' },
@@ -2152,10 +2179,46 @@ window.__ModuleLoader__.load({
       { days: 0, label: '全部' },
     ]
 
+    const DISCOVER_CHANNEL_LIST = [
+      { id: 'ai_tech', label: 'AI 与科技' },
+      { id: 'dev', label: '开发者' },
+      { id: 'business', label: '商业与深度' },
+      { id: 'all', label: '全部来源' },
+    ]
+
     function HotTab({
       subscriptions, activeArticle, onOpenArticle, onSync, syncing, refreshSignal,
       onGoSubs, showToast, readSet, starSet, onToggleStar,
     }) {
+      const hasLocalArticles = useMemo(
+        () => (subscriptions || []).some((s) => (Number(s.articleCount) || 0) > 0),
+        [subscriptions],
+      )
+      // 系统能判断的，不留给用户：本地文章库为空时自动落到「全网热点发现」，打开即见真实热点
+      const [mode, setMode] = useState(() => (hasLocalArticles ? 'local' : 'discover'))
+      const userPickedModeRef = useRef(false)
+      useEffect(() => {
+        if (!userPickedModeRef.current && hasLocalArticles && mode === 'discover') {
+          setMode('local')
+        }
+      }, [hasLocalArticles, mode])
+
+      const switchMode = useCallback((nextMode) => {
+        userPickedModeRef.current = true
+        setMode(nextMode)
+        setBriefCopied(false)
+      }, [])
+
+      /* ── Discover Mode State ── */
+      const [channel, setChannel] = useState('ai_tech')
+      const [sourceId, setSourceId] = useState('')
+      const [discoverTopic, setDiscoverTopic] = useState('')
+      const [discoverKeyword, setDiscoverKeyword] = useState('')
+      const [discoverNonce, setDiscoverNonce] = useState(0)
+      const discoverForceRef = useRef(false)
+      const [discoverState, setDiscoverState] = useState({ status: 'idle', data: null, error: '' })
+
+      /* ── Local Subscription Hot Radar State ── */
       const [days, setDays] = useState(7)
       const [catFilter, setCatFilter] = useState('')
       const [topic, setTopic] = useState('')
@@ -2166,7 +2229,7 @@ window.__ModuleLoader__.load({
       const [expandedRelated, setExpandedRelated] = useState({})
       const [nonce, setNonce] = useState(0)
       const [briefCopied, setBriefCopied] = useState(false)
-      const [state, setState] = useState({ status: 'loading', data: null, error: '' })
+      const [state, setState] = useState({ status: 'idle', data: null, error: '' })
       const briefTimerRef = useRef(0)
 
       useEffect(() => () => window.clearTimeout(briefTimerRef.current), [])
@@ -2184,7 +2247,39 @@ window.__ModuleLoader__.load({
         if (catFilter && !categories.includes(catFilter)) setCatFilter('')
       }, [catFilter, categories])
 
+      /* Fetch Live Public External Hot Discovery */
       useEffect(() => {
+        if (mode !== 'discover') return
+        const ac = new AbortController()
+        let alive = true
+        const force = discoverForceRef.current
+        discoverForceRef.current = false
+        setDiscoverState((prev) => {
+          const sameScope = prev.data && prev.data.channel === channel && (prev.data.source || '') === sourceId
+          return { ...prev, status: (sameScope && !force) ? 'ready' : 'loading', error: '' }
+        })
+        const params = new URLSearchParams({
+          channel,
+          limit: '60',
+        })
+        if (sourceId) params.set('source', sourceId)
+        if (discoverTopic) params.set('topic', discoverTopic)
+        if (force) params.set('refresh', '1')
+        getJson(`/api/plugins/wxmp/hot/discover?${params.toString()}`, ac.signal)
+          .then((payload) => {
+            if (!alive) return
+            setDiscoverState({ status: 'ready', data: payload, error: '' })
+          })
+          .catch((err) => {
+            if (!alive || (err && err.name === 'AbortError')) return
+            setDiscoverState({ status: 'error', data: null, error: (err && err.message) || '全网热点获取失败' })
+          })
+        return () => { alive = false; ac.abort() }
+      }, [mode, channel, sourceId, discoverTopic, discoverNonce])
+
+      /* Fetch Local Subscription Hot Radar */
+      useEffect(() => {
+        if (mode !== 'local') return
         const ac = new AbortController()
         let alive = true
         setState((prev) => ({ ...prev, status: prev.data ? 'ready' : 'loading', error: '' }))
@@ -2208,201 +2303,407 @@ window.__ModuleLoader__.load({
             setState({ status: 'error', data: null, error: (err && err.message) || '热点分析失败' })
           })
         return () => { alive = false; ac.abort() }
-      }, [days, catFilter, topic, onlyHeadline, onlyCrossAccount, onlyDeep, dedupe, nonce, refreshSignal])
+      }, [mode, days, catFilter, topic, onlyHeadline, onlyCrossAccount, onlyDeep, dedupe, nonce, refreshSignal])
 
       const copyHotBriefing = useCallback(async () => {
-        const text = state.data && state.data.aiBriefing
+        const text = mode === 'discover'
+          ? (discoverState.data && discoverState.data.aiBriefing)
+          : (state.data && state.data.aiBriefing)
         if (!text) return
         const ok = await copyText(text)
         if (!ok) { showToast('复制失败', 'error'); return }
         setBriefCopied(true)
-        showToast('已复制 AI 热点研报指令，可直接粘贴给 AI 总结', 'success')
+        showToast(mode === 'discover' ? '已复制 AI 全网热点研报指令，可直接粘贴给 AI 总结' : '已复制 AI 热点研报指令，可直接粘贴给 AI 总结', 'success')
         window.clearTimeout(briefTimerRef.current)
         briefTimerRef.current = window.setTimeout(() => setBriefCopied(false), 2000)
-      }, [state.data, showToast])
+      }, [mode, discoverState.data, state.data, showToast])
 
+      /* Discover derived data */
+      const dData = discoverState.data || {}
+      const dTopics = Array.isArray(dData.topics) ? dData.topics : []
+      const dRawArticles = Array.isArray(dData.articles) ? dData.articles : []
+      const dLoadedMap = useMemo(() => {
+        const m = new Map()
+        for (const s of (dData.loadedSources || [])) m.set(s.id, s)
+        return m
+      }, [dData.loadedSources])
+      const dChannelSources = useMemo(() => {
+        const all = Array.isArray(dData.availableSources) ? dData.availableSources : []
+        return channel === 'all' ? all : all.filter((s) => s.channel === channel)
+      }, [dData.availableSources, channel])
+      const dArticles = useMemo(() => {
+        const kw = discoverKeyword.trim().toLowerCase()
+        if (!kw) return dRawArticles
+        return dRawArticles.filter((a) =>
+          String(a.title || '').toLowerCase().includes(kw)
+          || String(a.digest || '').toLowerCase().includes(kw)
+          || String(a.sourceName || '').toLowerCase().includes(kw))
+      }, [dRawArticles, discoverKeyword])
+      const dFailed = Array.isArray(dData.failedSources) ? dData.failedSources : []
+      const dHasFilters = Boolean(sourceId || discoverTopic || discoverKeyword.trim())
+
+      /* Local derived data */
       const data = state.data || {}
       const topics = Array.isArray(data.topics) ? data.topics : []
       const articles = Array.isArray(data.articles) ? data.articles : []
       const hasFilters = Boolean(topic || catFilter || onlyHeadline || onlyCrossAccount || onlyDeep)
+      const activeListCount = mode === 'discover' ? dArticles.length : articles.length
 
       return h('div', { className: 'wxmp-body wxmp-view-enter' },
-        /* Top Filter & Action Toolbar */
+        /* Top Mode Switcher & Global Actions */
         h('div', { className: 'wxmp-toolbar' },
-          h('div', { className: 'wxmp-seg', role: 'group', 'aria-label': '时间范围' },
-            HOT_WINDOWS.map((w) =>
-              h('button', {
-                key: w.days,
-                className: 'wxmp-seg-btn',
-                type: 'button',
-                'aria-pressed': days === w.days,
-                onClick: () => { setDays(w.days); setTopic('') },
-              }, w.label))),
+          h('div', { className: 'wxmp-seg', role: 'group', 'aria-label': '热点数据来源' },
+            h('button', {
+              className: 'wxmp-seg-btn',
+              type: 'button',
+              'aria-pressed': mode === 'discover',
+              onClick: () => switchMode('discover'),
+            }, '全网热点发现'),
+            h('button', {
+              className: 'wxmp-seg-btn',
+              type: 'button',
+              'aria-pressed': mode === 'local',
+              onClick: () => switchMode('local'),
+            }, '我的订阅热点')),
           h('div', { className: 'wxmp-row-actions', style: { marginLeft: 'auto' } },
-            articles.length > 0
+            activeListCount > 0
               ? h('button', {
                   className: 'wxmp-button wxmp-button-primary' + (briefCopied ? ' wxmp-button-success' : ''),
                   type: 'button',
-                  title: '复制当前热点榜单与高频话题，直接粘贴让 AI 输出热点研报',
+                  title: mode === 'discover' ? '复制全网热点榜单与跨平台话题，直接粘贴给 AI 输出热点研报' : '复制当前热点榜单与高频话题，直接粘贴让 AI 输出热点研报',
                   onClick: copyHotBriefing,
                 },
                   h(Icon, { name: briefCopied ? 'check' : 'sparkle', className: briefCopied ? 'wxmp-pop' : '' }),
-                  briefCopied ? '已复制研报' : 'AI 热点研报')
+                  briefCopied ? '已复制研报' : (mode === 'discover' ? 'AI 全网研报' : 'AI 热点研报'))
               : null,
-            h('button', {
-              className: 'wxmp-button',
-              type: 'button',
-              onClick: () => setNonce((v) => v + 1),
-              title: '重新计算热点评分与话题聚合',
-            }, h(Icon, { name: 'refresh' }), '重新分析'))),
-
-        /* Smart Preset Filter Chips */
-        h('div', { className: 'wxmp-chip-bar', 'aria-label': '热门筛选维度' },
-          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyHeadline, onClick: () => setOnlyHeadline((v) => !v) }, '仅看头条'),
-          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyCrossAccount, onClick: () => setOnlyCrossAccount((v) => !v) }, '跨号热点'),
-          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyDeep, onClick: () => setOnlyDeep((v) => !v) }, '深度长文'),
-          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': dedupe, onClick: () => setDedupe((v) => !v), title: '自动折叠多个公众号的同题重复报道，保留热度最高主篇' },
-            dedupe ? '同题已折叠' : '展开同题'),
-          categories.map((c) =>
-            h('button', { key: c, className: 'wxmp-chip', type: 'button', 'aria-pressed': catFilter === c, onClick: () => setCatFilter((prev) => (prev === c ? '' : c)) }, c)),
-          hasFilters
-            ? h('button', {
-                className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
-                type: 'button',
-                onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) },
-              }, '清空筛选')
-            : null),
-
-        /* Trending Topics Radar Bar */
-        topics.length > 0
-          ? h('div', { className: 'wxmp-hot-topics', 'aria-label': '热点话题雷达' },
-              h('span', { className: 'wxmp-meta', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '2px' } },
-                h(Icon, { name: 'flame' }), '热点话题'),
-              topics.map((t) =>
-                h('button', {
-                  key: t.label,
+            mode === 'discover'
+              ? h('button', {
+                  className: 'wxmp-button',
                   type: 'button',
-                  className: 'wxmp-topic-pill',
-                  'aria-pressed': topic.toLowerCase() === t.label.toLowerCase(),
-                  title: `${t.accountCount} 个公众号、${t.articleCount} 篇文章提及「${t.label}」`,
-                  onClick: () => setTopic((prev) => (prev.toLowerCase() === t.label.toLowerCase() ? '' : t.label)),
-                },
-                  h('span', null, t.label),
-                  h('span', { className: 'wxmp-topic-meta' }, t.accountCount >= 2 ? `${t.accountCount}号·${t.articleCount}篇` : `${t.articleCount}篇`))))
-          : null,
+                  disabled: discoverState.status === 'loading',
+                  onClick: () => { discoverForceRef.current = true; setDiscoverNonce((v) => v + 1) },
+                  title: '忽略 5 分钟缓存，立即从公开热榜重新拉取最新热点',
+                }, h(Icon, { name: 'refresh' }), discoverState.status === 'loading' ? '拉取中…' : '刷新热榜')
+              : h('button', {
+                  className: 'wxmp-button',
+                  type: 'button',
+                  onClick: () => setNonce((v) => v + 1),
+                  title: '重新计算热点评分与话题聚合',
+                }, h(Icon, { name: 'refresh' }), '重新分析'))),
 
-        /* Summary Bar */
-        state.status === 'ready' && data.totalScanned > 0
-          ? h('div', { className: 'wxmp-section-head' },
-              h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } },
-                `已扫描 ${data.totalScanned} 篇文章（覆盖 ${data.accountCount || 0} 个公众号），筛出 ${articles.length} 篇精选` +
-                (data.clusteredCount > 0 ? `，已折叠 ${data.clusteredCount} 篇同题重复报道` : '')),
-              h('span', { className: 'wxmp-meta', style: { whiteSpace: 'normal' } },
-                '评分 = 跨号共振(40) + 头条位(22) + 时效(20) + 深度(18)'))
-          : null,
+        mode === 'discover'
+          ? h(React.Fragment, null,
+              /* Channel Switcher + Instant Keyword Search */
+              h('div', { className: 'wxmp-toolbar' },
+                h('div', { className: 'wxmp-seg', role: 'group', 'aria-label': '全网热点频道' },
+                  DISCOVER_CHANNEL_LIST.map((ch) =>
+                    h('button', {
+                      key: ch.id,
+                      className: 'wxmp-seg-btn',
+                      type: 'button',
+                      'aria-pressed': channel === ch.id && !sourceId,
+                      onClick: () => { setChannel(ch.id); setSourceId(''); setDiscoverTopic('') },
+                    }, ch.label))),
+                h('input', {
+                  className: 'wxmp-input',
+                  type: 'search',
+                  value: discoverKeyword,
+                  placeholder: '筛选当前热榜关键词…',
+                  'aria-label': '筛选全网热点关键词',
+                  style: { flex: '1 1 180px', minWidth: '140px' },
+                  onChange: (e) => setDiscoverKeyword(e.target.value),
+                })),
 
-        /* Ranked Hot Articles List */
-        state.status === 'loading' ? h(Skeleton, { rows: 4 })
-          : state.status === 'error' ? h(ErrorState, { message: state.error, onRetry: () => setNonce((v) => v + 1) })
-          : articles.length === 0
-            ? h(EmptyState, {
-                kind: 'articles',
-                title: hasFilters ? '当前筛选条件下暂无匹配的热门文章' : '还没有可供分析的文章数据',
-                text: hasFilters
-                  ? '试试放宽时间窗口或清空「仅看头条 / 跨号热点 / 深度长文」筛选。'
-                  : (subscriptions && subscriptions.length > 0
-                      ? '先同步已订阅公众号的文章（或在「工具」页剪藏几篇文章），系统即可自动计算热点话题与综合热度榜。'
-                      : '先去「订阅」关注几个同领域公众号并同步文章，系统会自动发现跨号热点与高价值头条。'),
-                action: hasFilters
-                  ? h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
-                      h('button', { className: 'wxmp-button', type: 'button', onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) } }, '清空筛选'),
-                      days > 0 ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: () => setDays(0) }, '查看全部时间') : null)
-                  : subscriptions && subscriptions.length > 0
-                    ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', disabled: syncing, onClick: onSync }, syncing ? '同步中…' : '立即同步文章')
-                    : h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onGoSubs }, '去订阅公众号'),
-              })
-            : h('div', { className: 'wxmp-list' }, articles.map((article) => {
-                const linkKey = article.link || article.sourceUrl || ''
-                const isActive = activeArticle && (activeArticle.link === linkKey || activeArticle.sourceUrl === linkKey)
-                const isRead = Boolean(linkKey && readSet && readSet.has(linkKey))
-                const isStar = Boolean(linkKey && starSet && starSet.has(linkKey))
-                const timeStr = friendlyDate(article.publishTime || article.publishTimeStr)
-                const bd = article.scoreBreakdown || {}
-                const scoreTip = `热度 ${article.hotScore} 分：跨号共振 ${bd.resonance || 0} + 头条位 ${bd.headline || 0} + 时效 ${bd.freshness || 0} + 内容深度 ${bd.depth || 0}`
-                const relKey = `${article.fakeid || ''}:${linkKey || article.id}`
-                const relOpen = Boolean(expandedRelated[relKey])
-                const safeHref = /^https?:\/\//i.test(linkKey) ? linkKey : ''
-                return h('div', {
-                  key: relKey,
-                  className: 'wxmp-article-item' + (isActive ? ' is-active' : '') + (isRead ? ' is-read' : ''),
-                  role: 'button',
-                  tabIndex: 0,
-                  onClick: () => onOpenArticle(article),
-                  onKeyDown: (e) => {
-                    if (e.target !== e.currentTarget) return
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenArticle(article) }
-                  },
-                },
-                  h('span', { className: 'wxmp-rank-badge' + (article.rank <= 3 ? ` is-${article.rank}` : '') }, article.rank),
-                  h('div', { className: 'wxmp-article-body' },
-                    h('div', { className: 'wxmp-article-head' },
-                      h('span', { className: 'wxmp-article-title' }, article.title || '（无标题）')),
-                    article.digest ? h('p', { className: 'wxmp-article-digest' }, article.digest) : null,
-                    h('div', { className: 'wxmp-reason-row' },
-                      h('span', { className: 'wxmp-score-pill' + (article.hotScore >= 65 ? ' is-high' : ''), title: scoreTip },
-                        h(Icon, { name: 'flame' }), `${article.hotScore}`),
-                      (article.reasons || []).map((r, idx) =>
-                        h('span', { key: r + '#' + idx, className: 'wxmp-reason-tag' + (idx === 0 && /同议|头条/.test(r) ? ' is-hot' : '') }, r)),
-                      article.relatedCount > 0
-                        ? h('button', {
-                            type: 'button',
-                            className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
-                            style: { height: '20px', fontSize: '11px', padding: '0 6px' },
-                            'aria-expanded': relOpen,
-                            onClick: (e) => {
-                              e.stopPropagation()
-                              setExpandedRelated((prev) => ({ ...prev, [relKey]: !prev[relKey] }))
-                            },
-                          }, relOpen ? '收起同题' : `+${article.relatedCount} 篇同题报道`)
-                        : null),
-                    relOpen && Array.isArray(article.related) && article.related.length > 0
-                      ? h('div', { className: 'wxmp-related-list', onClick: (e) => e.stopPropagation() },
-                          article.related.map((rel, ri) =>
-                            h('button', {
-                              key: (rel.link || '') + '#' + ri,
-                              type: 'button',
-                              className: 'wxmp-related-item',
-                              onClick: (e) => {
-                                e.stopPropagation()
-                                onOpenArticle({ title: rel.title, link: rel.link, sourceUrl: rel.link, author: rel.nickname, publishTime: rel.publishTime })
-                              },
-                            },
-                              h('span', { className: 'wxmp-badge' }, rel.nickname || '同题'),
-                              h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, rel.title))))
-                      : null,
-                    h('div', { className: 'wxmp-article-meta' },
-                      article.nickname ? h('span', null, article.nickname) : null,
-                      timeStr ? h('span', { title: fullDateTitle(article.publishTime || article.publishTimeStr) }, timeStr) : null,
-                      linkKey ? h('button', {
+              /* Individual Public Source Pills */
+              dChannelSources.length > 0
+                ? h('div', { className: 'wxmp-chip-bar', 'aria-label': '公开数据源筛选' },
+                    dChannelSources.map((s) => {
+                      const loaded = dLoadedMap.get(s.id)
+                      const active = sourceId === s.id
+                      return h('button', {
+                        key: s.id,
+                        className: 'wxmp-chip',
                         type: 'button',
-                        className: 'wxmp-star-btn' + (isStar ? ' is-starred' : ''),
-                        title: isStar ? '取消收藏' : '收藏',
-                        'aria-label': isStar ? '取消收藏' : '收藏',
-                        onClick: (e) => { e.stopPropagation(); onToggleStar(linkKey) },
-                      }, h(Icon, { name: isStar ? 'star-fill' : 'star', className: isStar ? 'wxmp-pop' : '' })) : null,
-                      safeHref ? h('a', {
-                        className: 'wxmp-link',
-                        href: safeHref,
-                        target: '_blank',
-                        rel: 'noreferrer',
-                        referrerPolicy: 'no-referrer',
-                        style: { marginLeft: 'auto' },
-                        onClick: (e) => e.stopPropagation(),
-                      }, '原文 ↗') : null)),
-                  article.cover ? h(ArticleCover, { src: article.cover }) : null)
-              })),
-        h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', opacity: 0.8 } },
-          '注：微信公众平台接口不公开文章私有阅读量/点赞数，热度分完全基于跨号共振话题、头条位（idx=1）、正文深度与发布时效透明计算。'))
+                        'aria-pressed': active,
+                        title: `${s.name}（${s.tag}）`,
+                        onClick: () => { setSourceId((prev) => (prev === s.id ? '' : s.id)); setDiscoverTopic('') },
+                      }, loaded ? `${s.name} · ${loaded.count}` : s.name)
+                    }),
+                    dHasFilters
+                      ? h('button', {
+                          className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
+                          type: 'button',
+                          onClick: () => { setSourceId(''); setDiscoverTopic(''); setDiscoverKeyword('') },
+                        }, '清空筛选')
+                      : null)
+                : null,
+
+              /* Cross-Platform Trending Topics Radar */
+              dTopics.length > 0
+                ? h('div', { className: 'wxmp-hot-topics', 'aria-label': '跨平台热点话题雷达' },
+                    h('span', { className: 'wxmp-meta', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '2px' } },
+                      h(Icon, { name: 'flame' }), '跨平台热议'),
+                    dTopics.map((t) =>
+                      h('button', {
+                        key: t.label,
+                        type: 'button',
+                        className: 'wxmp-topic-pill',
+                        'aria-pressed': discoverTopic.toLowerCase() === t.label.toLowerCase(),
+                        title: `${t.sourceCount} 个平台（${(t.sources || []).join(' / ')}）共 ${t.articleCount} 条热榜提及「${t.label}」`,
+                        onClick: () => setDiscoverTopic((prev) => (prev.toLowerCase() === t.label.toLowerCase() ? '' : t.label)),
+                      },
+                        h('span', null, t.label),
+                        h('span', { className: 'wxmp-topic-meta' }, t.sourceCount >= 2 ? `${t.sourceCount}平台·${t.articleCount}条` : `${t.articleCount}条`))))
+                : null,
+
+              /* Live Source Summary */
+              discoverState.status === 'ready' && (dData.loadedSources || []).length > 0
+                ? h('div', { className: 'wxmp-section-head' },
+                    h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } },
+                      `已实时聚合 ${dData.loadedSources.length} 个公开平台 · 扫描 ${dData.totalScanned || 0} 条热榜，当前展示 ${dArticles.length} 条（免登录 · 不受微信频控限制）`),
+                    dFailed.length > 0
+                      ? h('span', { className: 'wxmp-meta', style: { whiteSpace: 'normal' } },
+                          `暂未响应：${dFailed.map((f) => f.name).join('、')}`)
+                      : h('span', { className: 'wxmp-meta', style: { whiteSpace: 'normal' } },
+                          '点击任意条目可内嵌精读并一键喂给 AI'))
+                : null,
+
+              /* Discover Ranked Cards */
+              discoverState.status === 'loading' || discoverState.status === 'idle' ? h(Skeleton, { rows: 5 })
+                : discoverState.status === 'error'
+                  ? h(ErrorState, { message: discoverState.error, onRetry: () => { discoverForceRef.current = true; setDiscoverNonce((v) => v + 1) } })
+                  : dArticles.length === 0
+                    ? h(EmptyState, {
+                        kind: 'articles',
+                        title: '当前筛选条件下暂无匹配的热榜内容',
+                        text: '试试清空关键词或话题筛选，或切换到「全部来源」查看更多公开平台热榜。',
+                        action: h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                          dHasFilters ? h('button', { className: 'wxmp-button', type: 'button', onClick: () => { setSourceId(''); setDiscoverTopic(''); setDiscoverKeyword('') } }, '清空筛选') : null,
+                          channel !== 'all' ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: () => { setChannel('all'); setSourceId(''); setDiscoverTopic('') } }, '查看全部来源') : null),
+                      })
+                    : h('div', { className: 'wxmp-list' }, dArticles.map((item) => {
+                        const linkKey = item.url || ''
+                        const isActive = activeArticle && (activeArticle.link === linkKey || activeArticle.sourceUrl === linkKey)
+                        const isRead = Boolean(linkKey && readSet && readSet.has(linkKey))
+                        const isStar = Boolean(linkKey && starSet && starSet.has(linkKey))
+                        const safeHref = /^https?:\/\//i.test(linkKey) ? linkKey : ''
+                        const timeStr = item.publishTime ? friendlyDate(item.publishTime) : ''
+                        const bd = item.scoreBreakdown || {}
+                        const scoreTip = `综合推荐 ${item.discoverScore} 分：源榜排名 ${bd.rank || 0} + 跨平台共振 ${bd.resonance || 0}`
+                        const openDiscoverItem = () => onOpenArticle({
+                          title: item.title,
+                          link: item.url,
+                          sourceUrl: item.url,
+                          author: item.sourceName,
+                          publishTime: item.publishTime || null,
+                          publishTimeStr: item.publishTimeStr || '',
+                          isExternal: true,
+                        })
+                        return h('div', {
+                          key: item.id || linkKey,
+                          className: 'wxmp-article-item' + (isActive ? ' is-active' : '') + (isRead ? ' is-read' : ''),
+                          role: 'button',
+                          tabIndex: 0,
+                          onClick: openDiscoverItem,
+                          onKeyDown: (e) => {
+                            if (e.target !== e.currentTarget) return
+                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDiscoverItem() }
+                          },
+                        },
+                          h('span', { className: 'wxmp-rank-badge' + (item.rank <= 3 ? ` is-${item.rank}` : '') }, item.rank),
+                          h('div', { className: 'wxmp-article-body' },
+                            h('div', { className: 'wxmp-article-head' },
+                              h('span', { className: 'wxmp-article-title' }, item.title || '（无标题）')),
+                            item.digest ? h('p', { className: 'wxmp-article-digest' }, item.digest) : null,
+                            h('div', { className: 'wxmp-reason-row' },
+                              h('span', { className: 'wxmp-score-pill' + (item.discoverScore >= 65 ? ' is-high' : ''), title: scoreTip },
+                                h(Icon, { name: 'flame' }), `${item.discoverScore}`),
+                              (item.reasons || []).map((r, idx) =>
+                                h('span', { key: r + '#' + idx, className: 'wxmp-reason-tag' + (/共议/.test(r) ? ' is-hot' : '') }, r))),
+                            h('div', { className: 'wxmp-article-meta' },
+                              h('span', null, item.sourceName),
+                              item.sourceTag ? h('span', null, item.sourceTag) : null,
+                              timeStr ? h('span', { title: fullDateTitle(item.publishTime) }, timeStr) : null,
+                              linkKey ? h('button', {
+                                type: 'button',
+                                className: 'wxmp-star-btn' + (isStar ? ' is-starred' : ''),
+                                title: isStar ? '取消收藏' : '收藏',
+                                'aria-label': isStar ? '取消收藏' : '收藏',
+                                onClick: (e) => { e.stopPropagation(); onToggleStar(linkKey) },
+                              }, h(Icon, { name: isStar ? 'star-fill' : 'star', className: isStar ? 'wxmp-pop' : '' })) : null,
+                              safeHref ? h('a', {
+                                className: 'wxmp-link',
+                                href: safeHref,
+                                target: '_blank',
+                                rel: 'noreferrer',
+                                referrerPolicy: 'no-referrer',
+                                style: { marginLeft: 'auto' },
+                                onClick: (e) => e.stopPropagation(),
+                              }, '原文 ↗') : null)),
+                          item.cover ? h(ArticleCover, { src: item.cover }) : null)
+                      })),
+              h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', opacity: 0.8 } },
+                '数据来源：36氪、量子位（RSS）、爱范儿、少数派、IT之家、稀土掘金、CSDN、虎嗅、澎湃新闻、知乎热榜、微信读书等公开实时热榜，完全免登录且不受微信公众平台频控影响。'))
+          : h(React.Fragment, null,
+              /* Local Time Window Bar */
+              h('div', { className: 'wxmp-toolbar' },
+                h('div', { className: 'wxmp-seg', role: 'group', 'aria-label': '时间范围' },
+                  HOT_WINDOWS.map((w) =>
+                    h('button', {
+                      key: w.days,
+                      className: 'wxmp-seg-btn',
+                      type: 'button',
+                      'aria-pressed': days === w.days,
+                      onClick: () => { setDays(w.days); setTopic('') },
+                    }, w.label)))),
+
+              /* Smart Preset Filter Chips */
+              h('div', { className: 'wxmp-chip-bar', 'aria-label': '热门筛选维度' },
+                h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyHeadline, onClick: () => setOnlyHeadline((v) => !v) }, '仅看头条'),
+                h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyCrossAccount, onClick: () => setOnlyCrossAccount((v) => !v) }, '跨号热点'),
+                h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyDeep, onClick: () => setOnlyDeep((v) => !v) }, '深度长文'),
+                h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': dedupe, onClick: () => setDedupe((v) => !v), title: '自动折叠多个公众号的同题重复报道，保留热度最高主篇' },
+                  dedupe ? '同题已折叠' : '展开同题'),
+                categories.map((c) =>
+                  h('button', { key: c, className: 'wxmp-chip', type: 'button', 'aria-pressed': catFilter === c, onClick: () => setCatFilter((prev) => (prev === c ? '' : c)) }, c)),
+                hasFilters
+                  ? h('button', {
+                      className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
+                      type: 'button',
+                      onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) },
+                    }, '清空筛选')
+                  : null),
+
+              /* Trending Topics Radar Bar */
+              topics.length > 0
+                ? h('div', { className: 'wxmp-hot-topics', 'aria-label': '热点话题雷达' },
+                    h('span', { className: 'wxmp-meta', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '2px' } },
+                      h(Icon, { name: 'flame' }), '热点话题'),
+                    topics.map((t) =>
+                      h('button', {
+                        key: t.label,
+                        type: 'button',
+                        className: 'wxmp-topic-pill',
+                        'aria-pressed': topic.toLowerCase() === t.label.toLowerCase(),
+                        title: `${t.accountCount} 个公众号、${t.articleCount} 篇文章提及「${t.label}」`,
+                        onClick: () => setTopic((prev) => (prev.toLowerCase() === t.label.toLowerCase() ? '' : t.label)),
+                      },
+                        h('span', null, t.label),
+                        h('span', { className: 'wxmp-topic-meta' }, t.accountCount >= 2 ? `${t.accountCount}号·${t.articleCount}篇` : `${t.articleCount}篇`))))
+                : null,
+
+              /* Summary Bar */
+              state.status === 'ready' && data.totalScanned > 0
+                ? h('div', { className: 'wxmp-section-head' },
+                    h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } },
+                      `已扫描 ${data.totalScanned} 篇文章（覆盖 ${data.accountCount || 0} 个公众号），筛出 ${articles.length} 篇精选` +
+                      (data.clusteredCount > 0 ? `，已折叠 ${data.clusteredCount} 篇同题重复报道` : '')),
+                    h('span', { className: 'wxmp-meta', style: { whiteSpace: 'normal' } },
+                      '评分 = 跨号共振(40) + 头条位(22) + 时效(20) + 深度(18)'))
+                : null,
+
+              /* Ranked Local Hot Articles List */
+              state.status === 'loading' || state.status === 'idle' ? h(Skeleton, { rows: 4 })
+                : state.status === 'error' ? h(ErrorState, { message: state.error, onRetry: () => setNonce((v) => v + 1) })
+                : articles.length === 0
+                  ? h(EmptyState, {
+                      kind: 'articles',
+                      title: hasFilters ? '当前筛选条件下暂无匹配的热门文章' : '本地订阅库暂无文章',
+                      text: hasFilters
+                        ? '试试放宽时间窗口或清空「仅看头条 / 跨号热点 / 深度长文」筛选。'
+                        : '同步已订阅公众号的文章（或在「工具」页剪藏微信文章）即可生成专属热点榜；若当前触发微信频控，可直接看「全网热点发现」。',
+                      action: hasFilters
+                        ? h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                            h('button', { className: 'wxmp-button', type: 'button', onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) } }, '清空筛选'),
+                            days > 0 ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: () => setDays(0) }, '查看全部时间') : null)
+                        : h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                            h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: () => switchMode('discover') }, '切换全网热点发现'),
+                            subscriptions && subscriptions.length > 0
+                              ? h('button', { className: 'wxmp-button', type: 'button', disabled: syncing, onClick: onSync }, syncing ? '同步中…' : '同步订阅文章')
+                              : h('button', { className: 'wxmp-button', type: 'button', onClick: onGoSubs }, '去订阅公众号')),
+                    })
+                  : h('div', { className: 'wxmp-list' }, articles.map((article) => {
+                      const linkKey = article.link || article.sourceUrl || ''
+                      const isActive = activeArticle && (activeArticle.link === linkKey || activeArticle.sourceUrl === linkKey)
+                      const isRead = Boolean(linkKey && readSet && readSet.has(linkKey))
+                      const isStar = Boolean(linkKey && starSet && starSet.has(linkKey))
+                      const timeStr = friendlyDate(article.publishTime || article.publishTimeStr)
+                      const bd = article.scoreBreakdown || {}
+                      const scoreTip = `热度 ${article.hotScore} 分：跨号共振 ${bd.resonance || 0} + 头条位 ${bd.headline || 0} + 时效 ${bd.freshness || 0} + 内容深度 ${bd.depth || 0}`
+                      const relKey = `${article.fakeid || ''}:${linkKey || article.id}`
+                      const relOpen = Boolean(expandedRelated[relKey])
+                      const safeHref = /^https?:\/\//i.test(linkKey) ? linkKey : ''
+                      return h('div', {
+                        key: relKey,
+                        className: 'wxmp-article-item' + (isActive ? ' is-active' : '') + (isRead ? ' is-read' : ''),
+                        role: 'button',
+                        tabIndex: 0,
+                        onClick: () => onOpenArticle(article),
+                        onKeyDown: (e) => {
+                          if (e.target !== e.currentTarget) return
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenArticle(article) }
+                        },
+                      },
+                        h('span', { className: 'wxmp-rank-badge' + (article.rank <= 3 ? ` is-${article.rank}` : '') }, article.rank),
+                        h('div', { className: 'wxmp-article-body' },
+                          h('div', { className: 'wxmp-article-head' },
+                            h('span', { className: 'wxmp-article-title' }, article.title || '（无标题）')),
+                          article.digest ? h('p', { className: 'wxmp-article-digest' }, article.digest) : null,
+                          h('div', { className: 'wxmp-reason-row' },
+                            h('span', { className: 'wxmp-score-pill' + (article.hotScore >= 65 ? ' is-high' : ''), title: scoreTip },
+                              h(Icon, { name: 'flame' }), `${article.hotScore}`),
+                            (article.reasons || []).map((r, idx) =>
+                              h('span', { key: r + '#' + idx, className: 'wxmp-reason-tag' + (idx === 0 && /同议|头条/.test(r) ? ' is-hot' : '') }, r)),
+                            article.relatedCount > 0
+                              ? h('button', {
+                                  type: 'button',
+                                  className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
+                                  style: { height: '20px', fontSize: '11px', padding: '0 6px' },
+                                  'aria-expanded': relOpen,
+                                  onClick: (e) => {
+                                    e.stopPropagation()
+                                    setExpandedRelated((prev) => ({ ...prev, [relKey]: !prev[relKey] }))
+                                  },
+                                }, relOpen ? '收起同题' : `+${article.relatedCount} 篇同题报道`)
+                              : null),
+                          relOpen && Array.isArray(article.related) && article.related.length > 0
+                            ? h('div', { className: 'wxmp-related-list', onClick: (e) => e.stopPropagation() },
+                                article.related.map((rel, ri) =>
+                                  h('button', {
+                                    key: (rel.link || '') + '#' + ri,
+                                    type: 'button',
+                                    className: 'wxmp-related-item',
+                                    onClick: (e) => {
+                                      e.stopPropagation()
+                                      onOpenArticle({ title: rel.title, link: rel.link, sourceUrl: rel.link, author: rel.nickname, publishTime: rel.publishTime })
+                                    },
+                                  },
+                                    h('span', { className: 'wxmp-badge' }, rel.nickname || '同题'),
+                                    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, rel.title))))
+                            : null,
+                          h('div', { className: 'wxmp-article-meta' },
+                            article.nickname ? h('span', null, article.nickname) : null,
+                            timeStr ? h('span', { title: fullDateTitle(article.publishTime || article.publishTimeStr) }, timeStr) : null,
+                            linkKey ? h('button', {
+                              type: 'button',
+                              className: 'wxmp-star-btn' + (isStar ? ' is-starred' : ''),
+                              title: isStar ? '取消收藏' : '收藏',
+                              'aria-label': isStar ? '取消收藏' : '收藏',
+                              onClick: (e) => { e.stopPropagation(); onToggleStar(linkKey) },
+                            }, h(Icon, { name: isStar ? 'star-fill' : 'star', className: isStar ? 'wxmp-pop' : '' })) : null,
+                            safeHref ? h('a', {
+                              className: 'wxmp-link',
+                              href: safeHref,
+                              target: '_blank',
+                              rel: 'noreferrer',
+                              referrerPolicy: 'no-referrer',
+                              style: { marginLeft: 'auto' },
+                              onClick: (e) => e.stopPropagation(),
+                            }, '原文 ↗') : null)),
+                        article.cover ? h(ArticleCover, { src: article.cover }) : null)
+                    })),
+              h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', opacity: 0.8 } },
+                '注：微信公众平台接口不公开文章私有阅读量/点赞数，本地热度分完全基于跨号共振话题、头条位（idx=1）、正文深度与发布时效透明计算。')))
     }
 
     /* ── Inline Category Pill Editor ── */
