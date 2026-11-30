@@ -6,7 +6,7 @@
  * 无 Cordis 依赖，store/auth/wx/sleep 全部依赖注入，可单测。
  */
 
-import { LoginExpiredError, InvalidFakeidError } from './wechat.js'
+import { LoginExpiredError, InvalidFakeidError, FreqControlError } from './wechat.js'
 import { notifyWebhooks as defaultNotifyWebhook } from './webhook.js'
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -24,7 +24,7 @@ const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * @param {Function} [options.sleep] 限频等待函数（测试注入零延迟）
  * @param {string[]} [options.webhooks=[]] 本轮有新文章时通知的 webhook URL 列表（空表示不通知）
  * @param {Function} [options.notifyWebhook] 通知函数，默认 lib/webhook.js 的 notifyWebhooks
- * @returns {Promise<{added:number, failed:Array<{fakeid:string, error:string}>, loginExpired?:boolean, polled:number, webhook?:object}>}
+ * @returns {Promise<{added:number, failed:Array<{fakeid:string, error:string}>, loginExpired?:boolean, freqControl?:boolean, polled:number, skippedBlacklisted?:number, webhook?:object}>}
  */
 export async function pollSubscriptions(ctx, {
   store,
@@ -43,6 +43,7 @@ export async function pollSubscriptions(ctx, {
   const newItems = [] // 本轮新入库的文章明细（webhook payload 用）
   let added = 0
   let loginExpired = false
+  let freqControl = false
 
   // 登录态前置检查：auth.getCredentials 在未登录/过期时抛普通 Error（非 LoginExpiredError）
   let credentials
@@ -54,7 +55,10 @@ export async function pollSubscriptions(ctx, {
     return { added: 0, failed: [], loginExpired: true, polled: 0 }
   }
 
-  const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
+  const allSubs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
+  const isBl = typeof store.isBlacklisted === 'function' ? (fid) => store.isBlacklisted(fid) : () => false
+  const subs = allSubs.filter((s) => !isBl(s.fakeid))
+  const skippedBlacklisted = allSubs.length - subs.length
   const listArticles = wx.listArticles
   const fetchArticle = wx.fetchArticle
   const htmlToMarkdown = wx.htmlToMarkdown
@@ -96,15 +100,22 @@ export async function pollSubscriptions(ctx, {
         // 登录态过期：清理凭证，停止本轮
         loginExpired = true
         try { auth.logout?.() } catch { /* 清理失败不阻塞 */ }
-        failed.push({ fakeid, error: '登录已过期：' + (error.message || '请重新扫码登录') })
+        failed.push({ fakeid, nickname: sub.nickname ?? '', error: '登录已过期：' + (error.message || '请重新扫码登录') })
+        break
+      }
+      if (error instanceof FreqControlError) {
+        // 触发微信频控 200013：立刻中止本轮后续账号，避免继续请求延长冷却窗口
+        freqControl = true
+        failed.push({ fakeid, nickname: sub.nickname ?? '', code: 'freq_control', error: error.message })
         break
       }
       if (error instanceof InvalidFakeidError) {
-        // 失效订阅：清理
+        // 失效订阅：清理并记录到黑名单
         try { store.removeSubscription(fakeid) } catch { /* 忽略 */ }
-        failed.push({ fakeid, error: '订阅已失效，已移除：' + (error.message || String(error)) })
+        try { store.addBlacklist?.({ fakeid, nickname: sub.nickname ?? '', reason: 'invalid_fakeid', note: '微信返回 200002 invalid args，账号已注销或失效' }) } catch { /* 忽略 */ }
+        failed.push({ fakeid, nickname: sub.nickname ?? '', error: '订阅已失效，已移除：' + (error.message || String(error)) })
       } else {
-        failed.push({ fakeid, error: error?.message || String(error) })
+        failed.push({ fakeid, nickname: sub.nickname ?? '', error: error?.message || String(error) })
       }
     }
     if (i < subs.length - 1 && intervalMs > 0) await sleep(intervalMs)
@@ -124,5 +135,13 @@ export async function pollSubscriptions(ctx, {
     }
   }
 
-  return { added, failed, loginExpired, polled: subs.length, ...(webhook ? { webhook } : {}) }
+  return {
+    added,
+    failed,
+    loginExpired,
+    ...(freqControl ? { freqControl: true } : {}),
+    ...(skippedBlacklisted ? { skippedBlacklisted } : {}),
+    polled: subs.length,
+    ...(webhook ? { webhook } : {}),
+  }
 }

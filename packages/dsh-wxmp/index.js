@@ -9,13 +9,19 @@
  * 数据来源：微信公众平台（需公众号管理员扫码登录，凭证 4 天有效）。
  */
 
+import http from 'node:http'
+import https from 'node:https'
 import { createAuth } from './lib/auth.js'
 import {
   LoginExpiredError,
   InvalidFakeidError,
+  FreqControlError,
+  CaptchaRequiredError,
+  ArticleUnavailableError,
   fetchArticle,
   htmlToMarkdown,
   searchBiz,
+  accountInfo as wxAccountInfo,
   listArticles as wxListArticles,
 } from './lib/wechat.js'
 import { openStore } from './lib/store.js'
@@ -23,6 +29,86 @@ import { generateRss } from './lib/rss.js'
 import { exportAccount } from './lib/export.js'
 import { pollSubscriptions } from './lib/poll.js'
 import { notifyWebhooks } from './lib/webhook.js'
+
+const ALLOWED_IMAGE_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn', 'res.wx.qq.com'])
+const SAFE_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
+const MAX_IMAGE_BYTES = 30 * 1024 * 1024
+
+/** 当默认 globalThis.fetch 在代理 Fake-IPv4（如 198.18.x.x）上发生 TLS ECONNRESET 时，自动回退 IPv6 直连。 */
+function httpsFallback(urlStr, init = {}, family = 6) {
+  return new Promise((resolve, reject) => {
+    if (init.signal?.aborted) { reject(new Error('请求已取消')); return }
+    const u = new URL(urlStr)
+    const mod = u.protocol === 'https:' ? https : http
+    const headers = { ...(init.headers || {}) }
+    const body = init.body ? (typeof init.body === 'string' ? Buffer.from(init.body, 'utf8') : Buffer.from(init.body)) : null
+    if (body && !headers['Content-Length'] && !headers['content-length']) headers['Content-Length'] = String(body.length)
+    let settled = false
+    const onAbort = () => r.destroy(new Error('请求已取消'))
+    const done = (fn, val) => {
+      if (settled) return
+      settled = true
+      if (init.signal) init.signal.removeEventListener('abort', onAbort)
+      fn(val)
+    }
+    const r = mod.request(u, { method: init.method || 'GET', headers, family, timeout: 15000 }, (res) => {
+      const chunks = []
+      let total = 0
+      res.on('data', (c) => {
+        total += c.length
+        if (total > MAX_IMAGE_BYTES) {
+          r.destroy(new Error('响应超过 30MB 上限'))
+          return
+        }
+        chunks.push(c)
+      })
+      res.on('error', (err) => done(reject, err))
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks)
+        const setCookies = Array.isArray(res.headers['set-cookie'])
+          ? res.headers['set-cookie']
+          : (res.headers['set-cookie'] ? [res.headers['set-cookie']] : [])
+        const hdrMap = new Map()
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (k.toLowerCase() === 'set-cookie') continue
+          hdrMap.set(k.toLowerCase(), Array.isArray(v) ? v.join(', ') : String(v))
+        }
+        done(resolve, {
+          status: res.statusCode || 0,
+          ok: (res.statusCode || 0) >= 200 && (res.statusCode || 0) < 300,
+          headers: {
+            get: (name) => {
+              const lk = String(name).toLowerCase()
+              if (lk === 'set-cookie') return setCookies.join(', ') || null
+              return hdrMap.get(lk) ?? null
+            },
+            getSetCookie: () => setCookies,
+          },
+          arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+          text: async () => buf.toString('utf8'),
+        })
+      })
+    })
+    r.on('error', (err) => done(reject, err))
+    r.on('timeout', () => r.destroy(new Error('请求超时')))
+    if (init.signal) init.signal.addEventListener('abort', onAbort, { once: true })
+    if (body) r.write(body)
+    r.end()
+  })
+}
+
+async function resilientDefaultFetch(urlStr, init = {}) {
+  try {
+    return await globalThis.fetch(urlStr, init)
+  } catch (err) {
+    const code = err?.cause?.code || err?.code || ''
+    if (init?.signal?.aborted) throw err
+    if (code === 'ECONNRESET' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || /fetch failed/i.test(err?.message || '')) {
+      return httpsFallback(urlStr, init, 6)
+    }
+    throw err
+  }
+}
 
 class NotFoundError extends Error {
   constructor(message = '资源不存在') {
@@ -55,7 +141,7 @@ export function apply(ctx, config = {}) {
   const perMin = Number.isFinite(config.rateLimitGlobalPerMin) && config.rateLimitGlobalPerMin > 0 ? config.rateLimitGlobalPerMin : 10
   const articleIntervalMs = Number.isFinite(config.articleIntervalMs) && config.articleIntervalMs >= 0 ? config.articleIntervalMs : 3000
   const cacheTtlMs = Number.isFinite(config.cacheTtlMs) && config.cacheTtlMs >= 0 ? config.cacheTtlMs : 60000
-  const fetchImpl = typeof config.fetch === 'function' ? config.fetch : globalThis.fetch
+  const fetchImpl = typeof config.fetch === 'function' ? config.fetch : resilientDefaultFetch
   const pollIntervalMs = Number.isFinite(config.pollIntervalMs) && config.pollIntervalMs >= 0 ? config.pollIntervalMs : 600000
   const pollLimit = Number.isInteger(config.pollLimit) && config.pollLimit > 0 ? config.pollLimit : 10
   // webhook 列表是运行期可维护的内存态，初值来自 config，路由可增删。
@@ -145,7 +231,115 @@ export function apply(ctx, config = {}) {
     },
     async articles({ fakeid, begin = 0, count = 10, keyword }, exec) {
       if (!fakeid) throw new RangeError('参数 fakeid 必填')
-      return guard(() => wxListArticles({ fakeid, begin, count, keyword, credentials: credentials() }, req(exec?.signal)))
+      const res = await guard(() => wxListArticles({ fakeid, begin, count, keyword, credentials: credentials() }, req(exec?.signal)))
+      // 在线拉取到的列表顺手落库（仅元数据），方便后续本地筛选/增量/导出；不影响返回结果。
+      if (Array.isArray(res?.articles) && res.articles.length > 0) {
+        try { store.saveArticles(String(fakeid), res.articles) } catch { /* 忽略 */ }
+      }
+      return res
+    },
+    async accountInfo(fakeid, exec) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const key = 'acctinfo:' + fakeid
+      const hit = cacheGet(key)
+      if (hit) return hit
+      const value = await guard(() => wxAccountInfo({ fakeid, credentials: credentials() }, req(exec?.signal)))
+      cacheSet(key, value)
+      return value
+    },
+    blacklist({ method = 'list', fakeid, nickname, reason, note } = {}) {
+      const m = String(method || 'list').toLowerCase()
+      if (m === 'list') return { blacklist: typeof store.listBlacklist === 'function' ? store.listBlacklist() : [] }
+      if (m === 'add') {
+        if (!fakeid) throw new RangeError('参数 fakeid 必填')
+        const rec = store.addBlacklist?.({ fakeid, nickname: nickname || '', reason: reason || 'manual', note: note || '手动添加' })
+        return { added: rec, blacklist: store.listBlacklist?.() || [] }
+      }
+      if (m === 'remove') {
+        if (!fakeid) throw new RangeError('参数 fakeid 必填')
+        const removed = store.removeBlacklist?.(fakeid)
+        if (!removed) throw new NotFoundError('黑名单中无此公众号：' + fakeid)
+        return { removed: String(fakeid), blacklist: store.listBlacklist?.() || [] }
+      }
+      throw new RangeError('_method 需为 list、add 或 remove')
+    },
+    feedArticles({ since = 0, fakeid, limit = 50, origin = '' } = {}) {
+      const s = Number.isFinite(Number(since)) && Number(since) >= 0 ? Number(since) : 0
+      const lim = Math.max(1, Math.min(Number(limit) || 50, 200))
+      const raw = store.listArticles(fakeid || undefined, { since: null, limit: 5000 }).articles || []
+      const subs = new Map(store.listSubscriptions().map((sub) => [String(sub.fakeid), sub.nickname || '']))
+      const base = String(origin || '').replace(/\/+$/, '')
+      const proxyCover = (c) => {
+        if (!c || !base) return c || ''
+        try { return ALLOWED_IMAGE_HOSTS.has(new URL(c).hostname) ? `${base}/api/plugins/wxmp/image?url=${encodeURIComponent(c)}` : c } catch { return c }
+      }
+      const asc = raw
+        .filter((a) => (a.publishTime || 0) > s)
+        .sort((a, b) => (a.publishTime || 0) - (b.publishTime || 0))
+        .slice(0, lim)
+        .map((a) => ({
+          id: a.id,
+          fakeid: a.fakeid,
+          nickname: subs.get(String(a.fakeid)) || '',
+          title: a.title || '',
+          digest: a.digest || '',
+          author: a.author || '',
+          publish_time: a.publishTime || 0,
+          link: a.link || '',
+          cover: proxyCover(a.cover),
+          content_fetched: Boolean(a.hasContent),
+          markdown_path: a.id ? `/api/plugins/wxmp/feed/article.md?id=${a.id}` : `/api/plugins/wxmp/feed/article.md?link=${encodeURIComponent(a.link || '')}`,
+        }))
+      const next_since = asc.length ? asc[asc.length - 1].publish_time : s
+      return { articles: asc, next_since }
+    },
+    stats() {
+      const subs = store.listSubscriptions()
+      const artStats = typeof store.getArticleStats === 'function'
+        ? store.getArticleStats()
+        : (() => {
+            const allArts = store.listArticles(undefined, { since: null, limit: 100000 }).articles || []
+            return {
+              total: allArts.length,
+              withContent: allArts.filter((a) => a.hasContent).length,
+              clipped: allArts.filter((a) => a.fakeid === '__clipped__').length,
+            }
+          })()
+      const bl = typeof store.listBlacklist === 'function' ? store.listBlacklist() : []
+      const now = Date.now()
+      const windowElapsed = now - windowStart.at
+      const usedThisMinute = windowElapsed >= 60000 ? 0 : windowStart.count
+      const resetInSec = windowElapsed >= 60000 ? 0 : Math.ceil((60000 - windowElapsed) / 1000)
+      return {
+        auth: auth.summary(),
+        poller: {
+          paused: pollState.paused,
+          pollIntervalMs,
+          pollLimit,
+          lastPollAt: pollState.lastPollAt,
+          lastPollAdded: pollState.lastPollAdded,
+          lastPollFailed: pollState.lastPollFailed,
+          freqControlAt: pollState.freqControlAt,
+          timerRegistered: pollState.timerService,
+        },
+        rateLimit: {
+          usedThisMinute,
+          limitPerMin: perMin,
+          resetInSec,
+          articleIntervalMs,
+        },
+        library: {
+          subscriptions: subs.filter((s) => s.fakeid !== '__clipped__').length,
+          clippedCount: artStats.clipped,
+          totalArticles: artStats.total,
+          withContent: artStats.withContent,
+          categories: [...new Set(subs.map((s) => String(s.category || '').trim()).filter(Boolean))].length,
+          blacklisted: bl.filter((b) => b.active).length,
+          webhooks: listWebhooks().length,
+          storageBackend: store.backend,
+        },
+        tools: registeredToolNames.slice(),
+      }
     },
     async readArticle(url, exec) {
       if (!/^https:\/\/mp\.weixin\.qq\.com\//.test(url || '')) throw new RangeError('参数 url 需为 mp.weixin.qq.com 文章链接')
@@ -239,7 +433,8 @@ export function apply(ctx, config = {}) {
       return { ...result, articles }
     },
     async sync(exec) {
-      const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
+      const isBl = typeof store.isBlacklisted === 'function' ? (fid) => store.isBlacklisted(fid) : () => false
+      const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__' && !isBl(s.fakeid))
       let added = 0
       for (let i = 0; i < subs.length; i++) {
         const sub = subs[i]
@@ -249,36 +444,44 @@ export function apply(ctx, config = {}) {
           store.touchSubscription(sub.fakeid)
           if (i < subs.length - 1) await new Promise((r) => setTimeout(r, 3000))
         } catch (error) {
-          if (error instanceof InvalidFakeidError) store.removeSubscription(sub.fakeid)
-          else throw error
+          if (error instanceof InvalidFakeidError) {
+            store.removeSubscription(sub.fakeid)
+            try { store.addBlacklist?.({ fakeid: sub.fakeid, nickname: sub.nickname ?? '', reason: 'invalid_fakeid', note: '微信返回 200002 invalid args，账号已失效' }) } catch { /* 忽略 */ }
+          } else throw error
         }
       }
       return { added, subscriptions: subs.length }
     },
 
-    /** 深度拉取指定公众号的历史文章（自动按已有篇数向后翻页并补全正文）。 */
-    async fetchHistory({ fakeid, count = 10, begin } = {}, exec) {
+    /** 深度拉取指定公众号的历史文章（自动按已有篇数向后翻页，支持可选补全正文）。 */
+    async fetchHistory({ fakeid, count = 10, begin, fetchContent = true } = {}, exec) {
       if (!fakeid) throw new RangeError('参数 fakeid 必填')
       const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(fakeid))
       if (!sub) throw new NotFoundError('未订阅该公众号：' + fakeid)
-      const targetCount = Math.max(1, Math.min(Number(count) || 10, 50))
+      const targetCount = Math.max(1, Math.min(Number(count) || 10, 100))
       const existing = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
       const hasContentSet = new Set(existing.filter((a) => a.hasContent).map((a) => a.link))
       let offset = Number.isInteger(Number(begin)) && Number(begin) >= 0 ? Number(begin) : existing.length
       let fetched = 0
       let added = 0
+      let contentFetched = 0
       while (fetched < targetCount) {
         const step = Math.min(10, targetCount - fetched)
         const page = await guard(() => wxListArticles({ fakeid, begin: offset, count: step, credentials: credentials() }, req(exec?.signal)))
         const list = Array.isArray(page?.articles) ? page.articles : []
         if (list.length === 0) break
-        for (const item of list) {
-          if (item?.link && !hasContentSet.has(item.link)) {
-            try {
-              const detail = await guardArticle(() => fetchArticle(item.link, req(exec?.signal)))
-              if (detail?.contentHtml) item.content = htmlToMarkdown(detail.contentHtml)
-              if (detail?.publishTime) item.publishTime = detail.publishTime
-            } catch { /* 单篇失败保留元数据 */ }
+        if (fetchContent) {
+          for (const item of list) {
+            if (item?.link && !hasContentSet.has(item.link)) {
+              try {
+                const detail = await guardArticle(() => fetchArticle(item.link, req(exec?.signal)))
+                if (detail?.contentHtml) {
+                  item.content = htmlToMarkdown(detail.contentHtml)
+                  contentFetched++
+                }
+                if (detail?.publishTime) item.publishTime = detail.publishTime
+              } catch { /* 单篇失败保留元数据 */ }
+            }
           }
         }
         added += store.saveArticles(String(fakeid), list)
@@ -287,7 +490,7 @@ export function apply(ctx, config = {}) {
         if (!page.hasMore) break
       }
       store.touchSubscription(String(fakeid))
-      return { ok: true, fakeid: String(fakeid), nickname: sub.nickname, fetched, added, nextBegin: offset }
+      return { ok: true, fakeid: String(fakeid), nickname: sub.nickname, fetched, added, contentFetched, nextBegin: offset }
     },
 
     /** 将任意单篇微信文章剪藏入本地库（未订阅该作者时自动归入「剪藏文章」分组）。 */
@@ -345,7 +548,11 @@ export function apply(ctx, config = {}) {
         store,
         auth,
         wx: {
-          listArticles: (args) => guard(() => wxListArticles(args, req(exec?.signal))),
+          // pollSubscriptions 把 { credentials } 作为第二参传入，必须转发给 wxListArticles 否则会漏发 token/Cookie 触发 200003！
+          listArticles: (args, wxCtx) => guard(() => wxListArticles(
+            { ...args, credentials: args?.credentials ?? wxCtx?.credentials ?? credentials() },
+            req(exec?.signal),
+          )),
           fetchArticle: (url) => guardArticle(() => fetchArticle(url, req(exec?.signal))),
           htmlToMarkdown,
         },
@@ -364,7 +571,14 @@ export function apply(ctx, config = {}) {
 
   /* -------------------------------------------------------------- 定时轮询 */
 
-  const pollState = { paused: false, lastPollAt: null, timerService: false }
+  const pollState = {
+    paused: false,
+    lastPollAt: null,
+    lastPollAdded: 0,
+    lastPollFailed: [],
+    freqControlAt: null,
+    timerService: false,
+  }
   let pollBusy = false
 
   const pollOnce = async () => {
@@ -374,6 +588,10 @@ export function apply(ctx, config = {}) {
     try {
       const result = await actions.poll()
       pollState.lastPollAt = Date.now()
+      pollState.lastPollAdded = Number(result?.added) || 0
+      pollState.lastPollFailed = Array.isArray(result?.failed) ? result.failed : []
+      if (result?.freqControl) pollState.freqControlAt = Date.now()
+      else if (pollState.lastPollFailed.length === 0) pollState.freqControlAt = null
       return result
     } finally {
       pollBusy = false
@@ -406,7 +624,10 @@ export function apply(ctx, config = {}) {
 
   /* -------------------------------------------------------------- 工具 */
 
+  const registeredToolNames = []
+
   function registerTool({ name, description, parameters, run }) {
+    registeredToolNames.push(name)
     const dispose = ctx.tools.register({
       name,
       description,
@@ -612,6 +833,34 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_account_info',
+    description: '获取指定公众号的主体认证信息（认证主体名称、认证类型、原创文章总数）。需已扫码登录。',
+    parameters: {
+      type: 'object',
+      properties: { fakeid: { type: 'string', description: '公众号 fakeid（必填）' } },
+      required: ['fakeid'],
+      additionalProperties: false,
+    },
+    run: (a, exec) => actions.accountInfo(a.fakeid, exec),
+  })
+
+  registerTool({
+    name: 'wxmp_blacklist',
+    description: '管理公众号黑名单（list 查看 / add 加入 / remove 移出）；黑名单中的公众号在定时轮询时会自动跳过。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'remove'], default: 'list' },
+        fakeid: { type: 'string', description: '公众号 fakeid（add/remove 时必填）' },
+        nickname: { type: 'string', description: '公众号名称（可选）' },
+        note: { type: 'string', description: '备注原因（可选）' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => actions.blacklist({ method: a.action || 'list', fakeid: a.fakeid, nickname: a.nickname, note: a.note }),
+  })
+
+  registerTool({
     name: 'wxmp_export_account',
     description: '导出整个公众号的本地文章为 md/html/json/xlsx/docx/epub/pdf（纯读本地库，不触发微信抓取；docx/epub/pdf 会现抓微信图片内嵌）。返回导出信息与下载链接。',
     parameters: {
@@ -667,7 +916,17 @@ export function apply(ctx, config = {}) {
       } catch (error) {
         if (error instanceof RangeError) return json({ ok: false, error: error.message }, 400)
         if (error instanceof NotFoundError) return json({ ok: false, error: error.message }, 404)
-        if (error instanceof LoginExpiredError) return json({ ok: false, error: error.message, loginExpired: true }, 401)
+        if (error instanceof LoginExpiredError) return json({ ok: false, error: error.message, loginExpired: true, code: 'login_expired' }, 401)
+        if (error instanceof FreqControlError) {
+          pollState.freqControlAt = Date.now()
+          return json({ ok: false, error: error.message, code: 'freq_control', freqControl: true }, 429)
+        }
+        if (error instanceof CaptchaRequiredError) {
+          return json({ ok: false, error: error.message, code: 'captcha_required', verifyUrl: error.verifyUrl || '' }, 429)
+        }
+        if (error instanceof ArticleUnavailableError) {
+          return json({ ok: false, error: error.message, code: 'unavailable', reason: error.reason }, 410)
+        }
         return json({ ok: false, error: error?.message || String(error) }, 502)
       }
     }
@@ -840,8 +1099,178 @@ export function apply(ctx, config = {}) {
         fakeid: q.get('fakeid') || '',
         count: q.get('count') ? Number(q.get('count')) : 10,
         begin: q.get('begin') ? Number(q.get('begin')) : undefined,
+        fetchContent: q.get('fetchContent') !== '0',
       })
     })
+    route('/api/plugins/wxmp/online/articles', async (q) => actions.articles({
+      fakeid: q.get('fakeid') || '',
+      begin: q.get('begin') ? Number(q.get('begin')) : 0,
+      count: q.get('count') ? Number(q.get('count')) : 10,
+      keyword: q.get('keyword') || '',
+    }))
+    route('/api/plugins/wxmp/account/info', async (q) => actions.accountInfo(q.get('fakeid') || ''))
+    route('/api/plugins/wxmp/blacklist', async (q) => actions.blacklist({
+      method: q.get('_method') || 'list',
+      fakeid: q.get('fakeid') || undefined,
+      nickname: q.get('nickname') || undefined,
+      reason: q.get('reason') || undefined,
+      note: q.get('note') || undefined,
+    }))
+    route('/api/plugins/wxmp/stats', async () => actions.stats())
+    route('/api/plugins/wxmp/feed/articles.json', async (q, request) => {
+      const origin = new URL(request.url).origin
+      return actions.feedArticles({
+        since: q.get('since') ? Number(q.get('since')) : 0,
+        fakeid: q.get('fakeid') || undefined,
+        limit: q.get('limit') ? Number(q.get('limit')) : 50,
+        origin,
+      })
+    })
+
+    // 单篇 Markdown 下载（带 YAML frontmatter，支持 ?id=N 或 ?link=...，方便 Obsidian / Logseq 直接导入）。
+    const disposeFeedMd = web.register({
+      kind: 'exact',
+      path: '/api/plugins/wxmp/feed/article.md',
+      resource: async (request) => {
+        const url = new URL(request.url)
+        if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: '只支持 GET' }, 405)
+        try {
+          const id = Number(url.searchParams.get('id'))
+          const link = url.searchParams.get('link') || ''
+          let article = null
+          if (Number.isInteger(id) && id > 0) article = store.getArticle(id)
+          else if (link) {
+            article = typeof store.getArticleByLink === 'function' ? store.getArticleByLink(link) : null
+            if ((!article || !article.markdown || !article.markdown.trim()) && /^https:\/\/mp\.weixin\.qq\.com\//.test(link)) {
+              const live = await actions.readArticle(link)
+              if (article && article.fakeid) {
+                try {
+                  store.saveArticles(article.fakeid, [{
+                    title: live.title || article.title,
+                    link,
+                    author: live.author || article.author,
+                    content: live.contentHtml || live.markdown || '',
+                    publishTime: live.publishTime || article.publishTime,
+                  }])
+                } catch { /* 忽略回填失败 */ }
+              }
+              article = { ...(article || {}), ...live, link, sourceUrl: link, markdown: live.markdown || '' }
+            }
+          }
+          if (!article) return json({ ok: false, error: '文章不存在' }, 404)
+          if (!article.markdown || !article.markdown.trim()) {
+            return json({ ok: false, error: '文章正文尚未抓取，请先打开阅读或同步' }, 422)
+          }
+          const sub = article.fakeid ? store.listSubscriptions().find((s) => String(s.fakeid) === String(article.fakeid)) : null
+          const nickname = (sub && sub.nickname) || article.author || ''
+          const pt = Number(article.publishTime) || 0
+          const dateStr = article.publishTimeStr ? String(article.publishTimeStr).slice(0, 16).replace('T', ' ') : ''
+          const safeTitle = String(article.title || 'wechat-article').replace(/[\r\n]+/g, ' ').trim()
+          const yq = (v) => JSON.stringify(String(v ?? '').replace(/[\r\n]+/g, ' '))
+          const fm = [
+            '---',
+            `title: ${yq(safeTitle)}`,
+            `author: ${yq(article.author || nickname)}`,
+            `nickname: ${yq(nickname)}`,
+            ...(article.fakeid ? [`fakeid: ${yq(article.fakeid)}`] : []),
+            ...(dateStr ? [`date: ${yq(dateStr)}`] : []),
+            ...(pt ? [`publish_time: ${pt}`] : []),
+            `source_url: ${yq(article.link || article.sourceUrl || '')}`,
+            '---',
+            '',
+            `# ${safeTitle}`,
+            '',
+            article.markdown,
+            '',
+          ].join('\n')
+          const cleanName = safeTitle.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 72) || 'article'
+          const rfc5987 = encodeURIComponent(cleanName + '.md').replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+          return new Response(fm, {
+            headers: {
+              'content-type': 'text/markdown; charset=utf-8',
+              'content-disposition': `attachment; filename="article.md"; filename*=UTF-8''${rfc5987}`,
+              'cache-control': 'no-store',
+            },
+          })
+        } catch (error) {
+          if (error instanceof RangeError) return json({ ok: false, error: error.message }, 400)
+          if (error instanceof CaptchaRequiredError) return json({ ok: false, error: error.message, code: 'captcha_required', verifyUrl: error.verifyUrl || '' }, 429)
+          if (error instanceof ArticleUnavailableError) return json({ ok: false, error: error.message, code: 'unavailable' }, 410)
+          return json({ ok: false, error: error?.message || String(error) }, 502)
+        }
+      },
+    })
+    ctx.effect(() => disposeFeedMd)
+
+    // 微信 CDN 图片代理（仅允许微信官方图床白名单 + 安全光栅 MIME 白名单 + 禁止重定向防 SSRF + nosniff/sandbox 防 XSS + 流式 30MB 上限）。
+    const disposeImage = web.register({
+      kind: 'exact',
+      path: '/api/plugins/wxmp/image',
+      resource: async (request) => {
+        const reqUrl = new URL(request.url)
+        if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: '只支持 GET' }, 405)
+        const target = reqUrl.searchParams.get('url') || ''
+        if (!target) return json({ ok: false, error: '参数 url 必填' }, 400)
+        let parsed
+        try { parsed = new URL(target) } catch { return json({ ok: false, error: '图片 URL 非法' }, 400) }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return json({ ok: false, error: '仅支持 HTTP/HTTPS' }, 400)
+        if (parsed.port || parsed.username || parsed.password) return json({ ok: false, error: '图片 URL 不允许携带端口或认证信息' }, 403)
+        if (!ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) return json({ ok: false, error: '仅允许代理微信 CDN 图片域名' }, 403)
+        const ac = new AbortController()
+        const timer = setTimeout(() => ac.abort(), timeoutMs)
+        try {
+          const up = await fetchImpl(parsed.href, {
+            method: 'GET',
+            redirect: 'manual',
+            signal: ac.signal,
+            headers: { 'User-Agent': UA, Referer: 'https://mp.weixin.qq.com/' },
+          })
+          if (up.status !== 200) return json({ ok: false, error: '上游图片拉取失败：HTTP ' + up.status }, 502)
+          const rawCt = String(up.headers.get?.('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase()
+          if (!SAFE_IMAGE_MIMES.has(rawCt)) {
+            return json({ ok: false, error: '不允许的响应类型：' + rawCt }, 415)
+          }
+          const cl = Number(up.headers.get?.('content-length') || 0)
+          if (cl > MAX_IMAGE_BYTES) return json({ ok: false, error: '图片超过 30MB 上限' }, 413)
+          let outBytes
+          if (up.body && typeof up.body.getReader === 'function') {
+            const reader = up.body.getReader()
+            const parts = []
+            let total = 0
+            while (true) {
+              const { done, value } = await reader.read()
+              if (done) break
+              if (value) {
+                total += value.byteLength
+                if (total > MAX_IMAGE_BYTES) {
+                  try { await reader.cancel() } catch { /* 忽略 */ }
+                  return json({ ok: false, error: '图片超过 30MB 上限' }, 413)
+                }
+                parts.push(value)
+              }
+            }
+            outBytes = Buffer.concat(parts.map((p) => Buffer.from(p.buffer, p.byteOffset, p.byteLength)))
+          } else {
+            const ab = await up.arrayBuffer()
+            if (ab.byteLength > MAX_IMAGE_BYTES) return json({ ok: false, error: '图片超过 30MB 上限' }, 413)
+            outBytes = new Uint8Array(ab)
+          }
+          return new Response(outBytes instanceof Uint8Array ? outBytes : new Uint8Array(outBytes), {
+            headers: {
+              'content-type': rawCt === 'image/jpg' ? 'image/jpeg' : rawCt,
+              'x-content-type-options': 'nosniff',
+              'content-security-policy': "default-src 'none'; sandbox",
+              'cache-control': 'public, max-age=86400',
+            },
+          })
+        } catch (error) {
+          return json({ ok: false, error: '图片代理失败：' + (error?.message || String(error)) }, 502)
+        } finally {
+          clearTimeout(timer)
+        }
+      },
+    })
+    ctx.effect(() => disposeImage)
     route('/api/plugins/wxmp/sync', async (q) => {
       if ((q.get('_method') || '').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')
       return actions.sync()
@@ -860,12 +1289,12 @@ export function apply(ctx, config = {}) {
           const rest = url.pathname.slice('/api/plugins/wxmp/rss/'.length)
           if (rest === 'poll') {
             const method = (url.searchParams.get('_method') || 'post').toLowerCase()
-            if (method === 'pause') { pollState.paused = true; return json({ ok: true, paused: true, pollIntervalMs, lastPollAt: pollState.lastPollAt }) }
-            if (method === 'resume') { pollState.paused = false; return json({ ok: true, paused: false, pollIntervalMs, lastPollAt: pollState.lastPollAt }) }
-            if (method === 'status') return json({ ok: true, paused: pollState.paused, pollIntervalMs, lastPollAt: pollState.lastPollAt })
+            if (method === 'pause') { pollState.paused = true; return json({ ok: true, paused: true, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt }) }
+            if (method === 'resume') { pollState.paused = false; return json({ ok: true, paused: false, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt }) }
+            if (method === 'status') return json({ ok: true, paused: pollState.paused, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt })
             if (method === 'post') {
               const result = await pollOnce()
-              return json({ ok: true, ...result, pollIntervalMs, paused: pollState.paused, lastPollAt: pollState.lastPollAt })
+              return json({ ok: true, ...result, pollIntervalMs, paused: pollState.paused, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt })
             }
             throw new RangeError('_method 需为 post、pause、resume 或 status')
           }

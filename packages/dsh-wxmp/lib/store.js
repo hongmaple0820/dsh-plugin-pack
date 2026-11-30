@@ -111,6 +111,11 @@ function createDurable(facility, core) {
   /** 打开后把持久层记录并入进程内副本；本地已有同键记录时本地优先。 */
   function mergeFromDomain(d) {
     for (const [key, raw] of d.table('subscriptions').entries()) {
+      if (String(key).startsWith(BL_KEY_PREFIX)) {
+        const blRec = normalizeBlacklist(raw)
+        if (blRec && !core.blacklist.has(blRec.fakeid)) core.blacklist.set(blRec.fakeid, blRec)
+        continue
+      }
       const rec = normalizeSub(raw)
       if (rec && !core.subs.has(key)) core.subs.set(key, rec)
     }
@@ -131,6 +136,7 @@ function createDurable(facility, core) {
     }
     // 进程内已有记录回写持久层（upgrade 场景下的种子数据）。
     for (const [key, rec] of core.subs) queue({ kind: 'put', table: 'subscriptions', key, value: rec })
+    for (const [fid, blRec] of core.blacklist) queue({ kind: 'put', table: 'subscriptions', key: BL_KEY_PREFIX + fid, value: blRec })
     for (const [key, row] of core.arts) queue({ kind: 'put', table: 'articles', key, value: row })
   }
 
@@ -146,6 +152,22 @@ function createDurable(facility, core) {
       await chain
       if (domain) await domain.close()
     },
+  }
+}
+
+const BL_KEY_PREFIX = '__wxmp_bl__:'
+
+/** 黑名单记录规整。 */
+function normalizeBlacklist(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.fakeid) return null
+  return {
+    fakeid: String(raw.fakeid),
+    nickname: String(raw.nickname ?? ''),
+    reason: String(raw.reason ?? 'manual'),
+    note: String(raw.note ?? ''),
+    active: raw.active !== false,
+    createdAt: Number(raw.createdAt) || Date.now(),
+    updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || Date.now(),
   }
 }
 
@@ -178,13 +200,16 @@ function normalizeArticle(raw) {
 function openKvStore(facility) {
   const subs = new Map() // fakeid -> 订阅记录
   const arts = new Map() // String(id) -> 文章行
+  const blacklist = new Map() // fakeid -> 黑名单记录
   const seqRef = { value: 0 }
-  const core = { subs, arts, seqRef }
+  const core = { subs, arts, blacklist, seqRef }
   let durable = facility ? createDurable(facility, core) : null
 
   const putSub = (rec) => durable?.put('subscriptions', rec.fakeid, rec)
   const delSub = (key) => durable?.delete('subscriptions', key)
   const putArt = (row) => durable?.put('articles', String(row.id), row)
+  const putBl = (rec) => durable?.put('subscriptions', BL_KEY_PREFIX + rec.fakeid, rec)
+  const delBl = (fid) => durable?.delete('subscriptions', BL_KEY_PREFIX + fid)
 
   return {
     get backend() { return durable ? 'storage' : 'memory' },
@@ -276,6 +301,49 @@ function openKvStore(facility) {
       }
       return null
     },
+    addBlacklist({ fakeid, nickname = '', reason = 'manual', note = '' }) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const fid = String(fakeid)
+      const now = Date.now()
+      const prev = blacklist.get(fid)
+      const rec = {
+        fakeid: fid,
+        nickname: nickname || prev?.nickname || subs.get(fid)?.nickname || '',
+        reason: String(reason || 'manual'),
+        note: String(note || ''),
+        active: true,
+        createdAt: prev?.createdAt ?? now,
+        updatedAt: now,
+      }
+      blacklist.set(fid, rec)
+      putBl(rec)
+      return rec
+    },
+    removeBlacklist(fakeid) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const fid = String(fakeid)
+      const existed = blacklist.delete(fid)
+      if (existed) delBl(fid)
+      return existed
+    },
+    listBlacklist() {
+      return [...blacklist.values()].sort((a, b) => b.updatedAt - a.updatedAt)
+    },
+    isBlacklisted(fakeid) {
+      const r = blacklist.get(String(fakeid ?? ''))
+      return Boolean(r && r.active)
+    },
+    getArticleStats() {
+      let total = 0
+      let withContent = 0
+      let clipped = 0
+      for (const row of arts.values()) {
+        total++
+        if (row.content && String(row.content).trim()) withContent++
+        if (row.fakeid === '__clipped__') clipped++
+      }
+      return { total, withContent, clipped }
+    },
     /** 等待域打开与持久层载入完成（内存后端立即落定）；供重启后首次读前调用。 */
     async ready() { await durable?.ready() },
     /** 内存后端运行期升级为 storage 域后端（storage 服务晚于 apply 可用时）。 */
@@ -321,6 +389,15 @@ function openSqliteStore(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_articles_fakeid_time
       ON articles(fakeid, publish_time DESC);
+    CREATE TABLE IF NOT EXISTS blacklist (
+      fakeid TEXT PRIMARY KEY,
+      nickname TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL DEFAULT 'manual',
+      note TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER,
+      updated_at INTEGER
+    );
   `)
   // 旧库兼容：subscriptions 无 category 列时补上（默认 ''）。
   const subCols = db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name)
@@ -334,6 +411,27 @@ function openSqliteStore(db) {
   const stListSubs = db.prepare('SELECT * FROM subscriptions ORDER BY created_at DESC')
   const stSetCategory = db.prepare('UPDATE subscriptions SET category = ? WHERE fakeid = ?')
   const stTouchPoll = db.prepare('UPDATE subscriptions SET last_poll = ? WHERE fakeid = ?')
+  let stAddBl = null
+  let stRemoveBl = null
+  let stListBl = null
+  let stIsBl = null
+  let stGetBl = null
+  let stGetSubNick = null
+  let stArtStats = null
+  try {
+    stAddBl = db.prepare(
+      'INSERT INTO blacklist (fakeid,nickname,reason,note,active,created_at,updated_at) VALUES (?,?,?,?,1,?,?) ' +
+      "ON CONFLICT(fakeid) DO UPDATE SET nickname = CASE WHEN excluded.nickname <> '' THEN excluded.nickname ELSE blacklist.nickname END, " +
+      'reason=excluded.reason, note=excluded.note, active=1, updated_at=excluded.updated_at')
+    stRemoveBl = db.prepare('DELETE FROM blacklist WHERE fakeid = ?')
+    stListBl = db.prepare('SELECT * FROM blacklist ORDER BY updated_at DESC')
+    stIsBl = db.prepare('SELECT active FROM blacklist WHERE fakeid = ?')
+    stGetBl = db.prepare('SELECT * FROM blacklist WHERE fakeid = ?')
+    stGetSubNick = db.prepare('SELECT nickname FROM subscriptions WHERE fakeid = ?')
+    stArtStats = db.prepare(
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN content IS NOT NULL AND TRIM(content) <> '' THEN 1 ELSE 0 END) AS with_content, " +
+      "SUM(CASE WHEN fakeid = '__clipped__' THEN 1 ELSE 0 END) AS clipped FROM articles")
+  } catch { /* 兼容仅支持 subscriptions/articles 的测试假库 */ }
   const stSave = db.prepare(
     'INSERT OR IGNORE INTO articles (fakeid,aid,title,link,digest,cover,author,content,publish_time,fetched_at) ' +
     'VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -433,6 +531,48 @@ function openSqliteStore(db) {
       const row = stGetArtByLink.get(String(link))
       return row ? toArticleWithMarkdown(row) : null
     },
+    addBlacklist({ fakeid, nickname = '', reason = 'manual', note = '' }) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const fid = String(fakeid)
+      const now = Date.now()
+      const resolvedNick = String(nickname || '') || (stGetSubNick ? String(stGetSubNick.get(fid)?.nickname || '') : '')
+      if (!stAddBl) {
+        return { fakeid: fid, nickname: resolvedNick, reason: String(reason || 'manual'), note: String(note || ''), active: true, createdAt: now, updatedAt: now }
+      }
+      stAddBl.run(fid, resolvedNick, String(reason || 'manual'), String(note || ''), now, now)
+      const row = stGetBl ? stGetBl.get(fid) : null
+      return row
+        ? { fakeid: row.fakeid, nickname: row.nickname ?? '', reason: row.reason ?? 'manual', note: row.note ?? '', active: Boolean(row.active), createdAt: row.created_at, updatedAt: row.updated_at }
+        : { fakeid: fid, nickname: resolvedNick, reason: String(reason || 'manual'), note: String(note || ''), active: true, createdAt: now, updatedAt: now }
+    },
+    removeBlacklist(fakeid) {
+      if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      if (!stRemoveBl) return false
+      return stRemoveBl.run(String(fakeid)).changes > 0
+    },
+    listBlacklist() {
+      if (!stListBl) return []
+      return stListBl.all().map((r) => ({
+        fakeid: r.fakeid, nickname: r.nickname ?? '', reason: r.reason ?? 'manual',
+        note: r.note ?? '', active: Boolean(r.active), createdAt: r.created_at, updatedAt: r.updated_at,
+      }))
+    },
+    isBlacklisted(fakeid) {
+      if (!stIsBl) return false
+      return Boolean(stIsBl.get(String(fakeid ?? ''))?.active)
+    },
+    getArticleStats() {
+      if (!stArtStats) {
+        const all = stListArtsAll.all(null, null, 100000)
+        return {
+          total: all.length,
+          withContent: all.filter((r) => r.content && String(r.content).trim()).length,
+          clipped: all.filter((r) => r.fakeid === '__clipped__').length,
+        }
+      }
+      const r = stArtStats.get() || {}
+      return { total: Number(r.total) || 0, withContent: Number(r.with_content) || 0, clipped: Number(r.clipped) || 0 }
+    },
     close() { db.close() },
   }
 }
@@ -455,8 +595,9 @@ function toArticleWithMarkdown(r) {
   const a = rowToArticle(r)
   const content = r.content ?? ''
   return {
-    id: a.id, title: a.title, author: a.author,
-    publishTimeStr: a.publishTimeStr, link: a.link, sourceUrl: a.link,
+    id: a.id, fakeid: a.fakeid, title: a.title, author: a.author,
+    publishTime: a.publishTime, publishTimeStr: a.publishTimeStr,
+    link: a.link, sourceUrl: a.link,
     markdown: content.trim() ? htmlToMarkdown(content) : '',
   }
 }

@@ -15,7 +15,7 @@ export const BASE = 'https://mp.weixin.qq.com'
 export const WXMP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 
-/** 登录已过期（ret=-1/需要重新登录）。 */
+/** 登录已过期（ret=-1 / 200003 invalid session / 200040 invalid csrf token）。 */
 export class LoginExpiredError extends Error {
   constructor(message = '微信公众平台登录已过期，请重新扫码登录') {
     super(message)
@@ -28,6 +28,35 @@ export class InvalidFakeidError extends Error {
   constructor(fakeid) {
     super('fakeid 无效：' + (fakeid ?? '') + '（微信返回 200002 / invalid arg）')
     this.name = 'InvalidFakeidError'
+  }
+}
+
+/** 微信接口频控（ret=200013 freq control）。 */
+export class FreqControlError extends Error {
+  constructor(message = '触发微信接口频控（ret=200013 freq control）：当前公众号文章列表接口暂时受限，请等待 30–60 分钟后再试；期间仍可直接粘贴文章链接阅读') {
+    super(message)
+    this.name = 'FreqControlError'
+    this.code = 'freq_control'
+  }
+}
+
+/** 触发微信文章页安全验证（可重试，需在浏览器完成验证）。 */
+export class CaptchaRequiredError extends Error {
+  constructor(url = '') {
+    super('触发微信安全验证（环境异常），请在浏览器打开原文链接完成验证后重试')
+    this.name = 'CaptchaRequiredError'
+    this.code = 'captcha_required'
+    this.verifyUrl = url
+  }
+}
+
+/** 文章在微信侧永久不可用（已删除/违规/隐私设置/辟谣）。 */
+export class ArticleUnavailableError extends Error {
+  constructor(reason = '内容暂时无法查看') {
+    super('文章不可用：' + reason)
+    this.name = 'ArticleUnavailableError'
+    this.code = 'unavailable'
+    this.reason = reason
   }
 }
 
@@ -93,15 +122,18 @@ export async function requestWechat(url, { query, credentials, headers } = {}, c
   }
 }
 
-/** 校验 ret 字段并抛出对应错误（LoginExpiredError / InvalidFakeidError）。 */
+/** 校验 ret 字段并抛出对应错误（LoginExpiredError / InvalidFakeidError / FreqControlError）。 */
 function assertRet(json, label) {
   if (!json) throw new Error(label + '：返回不是合法 JSON')
   const ret = json.base_resp?.ret ?? json.ret
   if (ret === 0) return
-  if (ret === 200013) throw new Error('触发微信接口频控（freq control）：请求过于频繁或触达上限，请等待几分钟后再试')
-  if (ret === -1) throw new LoginExpiredError()
-  if (ret === 200002) throw new InvalidFakeidError(json.base_resp?.err_msg || '')
-  throw new Error(label + '失败：ret=' + ret + '，err_msg=' + (json.base_resp?.err_msg ?? json.err_msg ?? '未知'))
+  const errMsg = String(json.base_resp?.err_msg ?? json.err_msg ?? '')
+  if (ret === 200013 || /freq\s*control/i.test(errMsg)) throw new FreqControlError()
+  if (ret === -1 || ret === 200003 || ret === 200040 || /invalid\s*session|csrf/i.test(errMsg)) {
+    throw new LoginExpiredError()
+  }
+  if (ret === 200002) throw new InvalidFakeidError(errMsg)
+  throw new Error(label + '失败：ret=' + ret + '，err_msg=' + (errMsg || '未知'))
 }
 
 /** 深层字段可能是 JSON 字符串，安全解析。 */
@@ -126,6 +158,9 @@ export async function searchBiz({ query, begin = 0, count = 5, credentials } = {
     query: {
       action: 'search_biz',
       token: cred?.token,
+      lang: 'zh_CN',
+      f: 'json',
+      ajax: 1,
       random: Math.random().toString(36).slice(2),
       query: q,
       begin: b,
@@ -133,6 +168,7 @@ export async function searchBiz({ query, begin = 0, count = 5, credentials } = {
     },
     // credentials 既可放第一个参数（index.js 的调用形态），也可放 ctx（poll.js/测试的形态）。
     credentials: credentials ?? ctx.credentials,
+    headers: { Referer: BASE + '/' },
   }, ctx)
   assertRet(res.json, '搜索公众号')
   const list = Array.isArray(res.json.list) ? res.json.list : []
@@ -162,6 +198,7 @@ export async function listArticles({ fakeid, begin = 0, count = 10, keyword = ''
   const res = await requestWechat('/cgi-bin/appmsgpublish', {
     query: {
       sub: isSearch ? 'search' : 'list',
+      search_field: isSearch ? '7' : 'null',
       begin: b,
       count: c,
       query: isSearch ? String(keyword) : '',
@@ -170,6 +207,7 @@ export async function listArticles({ fakeid, begin = 0, count = 10, keyword = ''
       free_publish_type: 1,
       sub_action: 'list_ex',
       token: cred?.token,
+      lang: 'zh_CN',
       f: 'json',
       ajax: 1,
     },
@@ -198,16 +236,18 @@ export async function listArticles({ fakeid, begin = 0, count = 10, keyword = ''
       }
     }
   }
+  const total = Number(page.total_count ?? 0)
   return {
     articles,
+    total,
     nextBegin: b + c,
-    hasMore: articles.length > 0 && page.is_continue === 1,
+    hasMore: articles.length > 0 && (page.is_continue === 1 || (total > 0 && b + publishList.length < total)),
   }
 }
 
 /**
  * 账号认证信息。GET /mp/authorinfo?wxtoken=777&biz=fakeid&__biz=fakeid&x5=0&f=json
- * @returns {Promise<{identityName:string,isVerify:boolean,originalCount:number}>}
+ * @returns {Promise<{identityName:string,isVerify:boolean,verifyType:number,originalCount:number}>}
  */
 export async function accountInfo({ fakeid, credentials } = {}, ctx = {}) {
   const fid = assertNonEmpty(fakeid, 'fakeid')
@@ -218,28 +258,209 @@ export async function accountInfo({ fakeid, credentials } = {}, ctx = {}) {
   }, ctx)
   assertRet(res.json, '查询账号信息')
   const d = res.json
+  const verifyType = Number(d.is_verify ?? 0)
   return {
     identityName: d.identity_name ?? '',
-    isVerify: Boolean(d.is_verify),
+    isVerify: Boolean(verifyType),
+    verifyType,
     originalCount: Number(d.original_article_count ?? 0),
   }
 }
 
 /* ---------------------------------------------------------------- 文章页解析 */
 
+/** 检测微信安全验证页面（环境异常，可重试）。 */
+export function isVerificationPage(html) {
+  if (typeof html !== 'string' || !html) return false
+  return html.includes('环境异常') && (html.includes('完成验证后即可继续访问') || html.includes('去验证'))
+}
+
+/** 检测文章永久不可用原因（已删除 / 违规 / 隐私设置 / 暂时无法查看 / 辟谣）；正常或可重试返回 null。 */
+export function getUnavailableReason(html) {
+  if (typeof html !== 'string' || !html) return null
+  if (isVerificationPage(html)) return null
+  if (html.includes('该内容已被发布者删除') || html.includes('内容已删除')) return '已被发布者删除'
+  if (html.includes('此内容因违规无法查看') || html.includes('接相关投诉，此内容违反')) return '因违规无法查看'
+  if (html.includes('涉嫌违反相关法律法规和政策')) return '涉嫌违规被限制'
+  if (html.includes('此内容发送失败无法查看')) return '发送失败无法查看'
+  if (html.includes('该文章已被第三方辟谣')) return '已被第三方辟谣'
+  if (/<title>\s*该内容暂时无法查看\s*<\/title>/i.test(html)) return '暂时无法查看'
+  // 隐私设置页：空 Vue 壳 + 空 title + 无正文容器（10-30KB）
+  const hasContentContainer = /id=["'](?:js_content|page-content)["']|class=["'][^"']*rich_media_content/i.test(html)
+  if (!hasContentContainer && html.includes('<div id="app"></div>') && /<title>\s*<\/title>/i.test(html) && html.length >= 4000 && html.length <= 40000) {
+    return '根据作者隐私设置不可查看'
+  }
+  return null
+}
+
+/** JsDecode 字符串反转义（\xNN + 双重 HTML 实体）。 */
+function unescapeJsDecode(s) {
+  const unhex = String(s || '').replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  return decodeEntities(decodeEntities(unhex)).replace(/\\n/g, '\n')
+}
+
+/** 提取 item_show_type（'0' | '7' | '8' | '10' | null）。 */
+function getItemShowType(html) {
+  const m = html.match(/window\.item_show_type\s*=\s*['"](\d+)['"]/)
+  return m ? m[1] : null
+}
+
+/** 检测音频文章（严格匹配 HTML 标签，避免误判 JS 代码）。 */
+function isAudioMessage(html) {
+  return html.includes('<mpvoice')
+    || /<mp-common-mpaudio[^>]*>/i.test(html)
+    || /<div[^>]+id=["']js_editor_audio[^"']*["']/i.test(html)
+}
+
+const WX_IMAGE_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn'])
+
+/** HTML 属性/文本转义，防止合成 HTML 时注入标签或破坏正文。 */
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/** 校验并规范化图片 URL（仅允许 http/https，可选限制微信 CDN 域名）。 */
+function safeHttpUrl(raw, wxOnly = false) {
+  const clean = String(raw || '').replace(/\\x26amp;/g, '&').replace(/\\x26/g, '&').trim()
+  if (!clean) return ''
+  try {
+    const u = new URL(clean)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+    if (wxOnly && !WX_IMAGE_HOSTS.has(u.hostname)) return ''
+    return u.href
+  } catch {
+    return ''
+  }
+}
+
+/** 提取 item_show_type=8 图文消息（小绿书多图+短文）。 */
+function extractImageText(html) {
+  const images = []
+  const addImg = (u) => {
+    const clean = safeHttpUrl(u, true)
+    if (clean && !images.includes(clean)) images.push(clean)
+  }
+  const simpleIdx = html.indexOf('picture_page_info_list = [')
+  if (simpleIdx >= 0) {
+    const block = extractBracketBlock(html, html.indexOf('[', simpleIdx))
+    for (const part of block.split(/\n\s{2,12}\{/).slice(1)) {
+      const m = part.match(/cdn_url:\s*['"]([^'"]+)['"]/)
+      if (m) addImg(m[1])
+    }
+  }
+  if (!images.length) {
+    const jsd = html.match(/picture_page_info_list:\s*\[/)
+    if (jsd && jsd.index != null) {
+      const block = extractBracketBlock(html, jsd.index + jsd[0].length - 1)
+      for (const part of block.split(/\n\s{4,32}\{(?=\s*\n\s*cdn_url)/)) {
+        const m = part.match(/cdn_url:\s*JsDecode\('([^']+)'\)/)
+        if (m) addImg(m[1])
+      }
+    }
+  }
+  let desc = ''
+  const metaDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i)
+  if (metaDesc) desc = stripTags(unescapeJsDecode(metaDesc[1])).trim()
+  if (!desc) {
+    const cd = html.match(/content_desc:\s*JsDecode\('([^']*)'\)/)
+    if (cd) desc = stripTags(unescapeJsDecode(cd[1])).trim()
+  }
+  if (!images.length && !desc) return null
+  const parts = []
+  for (const img of images) {
+    const esc = escapeHtml(img)
+    parts.push(`<p><img src="${esc}" data-src="${esc}" alt=""/></p>`)
+  }
+  for (const line of desc.split(/\n+/)) {
+    const t = line.trim()
+    if (t) parts.push(`<p>${escapeHtml(t)}</p>`)
+  }
+  return {
+    contentType: 'image_text',
+    contentHtml: parts.join('\n'),
+    plainText: desc || `[图文消息，共 ${images.length} 张图片]`,
+    images,
+  }
+}
+
+function extractBracketBlock(html, start) {
+  if (start < 0) return ''
+  let depth = 0
+  const maxEnd = Math.min(html.length, start + 30000)
+  for (let i = start; i < maxEnd; i++) {
+    if (html[i] === '[') depth++
+    else if (html[i] === ']') {
+      depth--
+      if (depth === 0) return html.slice(start, i + 1)
+    }
+  }
+  return html.slice(start, maxEnd)
+}
+
+/** 提取 item_show_type=10 短内容/转发消息。 */
+function extractShortContent(html) {
+  let text = ''
+  for (const key of ['content_noencode', 'content']) {
+    const mJs = html.match(new RegExp(`\\b${key}\\s*:\\s*JsDecode\\('([^']*)'\\)`))
+    if (mJs && mJs[1].length > 10) {
+      text = unescapeJsDecode(mJs[1]).trim()
+      break
+    }
+    const cands = [...html.matchAll(new RegExp(`\\b${key}\\s*:\\s*'([^']*)'`, 'g'))].map((m) => m[1])
+    if (cands.length) {
+      const longest = cands.reduce((a, b) => (b.length > a.length ? b : a), '')
+      if (longest.length > 10) {
+        text = unescapeJsDecode(longest).trim()
+        break
+      }
+    }
+  }
+  if (!text) {
+    const og = html.match(/<meta\s+property=["']og:(?:title|description)["']\s+content=["']([^"']{20,})["']/i)
+    if (og) text = unescapeJsDecode(og[1]).trim()
+  }
+  if (!text) return null
+  const contentHtml = text.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => `<p>${escapeHtml(l)}</p>`).join('\n')
+  return { contentType: 'short_content', contentHtml, plainText: text, images: [] }
+}
+
+/** 提取 item_show_type=7 音频/视频分享页。 */
+function extractAudioShare(html) {
+  const rawCover = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1] || ''
+  const cover = safeHttpUrl(decodeEntities(rawCover))
+  const images = cover ? [cover] : []
+  const parts = []
+  if (cover) parts.push(`<p><img src="${escapeHtml(cover)}" alt=""/></p>`)
+  parts.push('<p>🎵 音频/视频分享内容：微信通过动态脚本加载音频播放器，请在微信原文中收听完整音频。</p>')
+  return {
+    contentType: 'audio_share',
+    contentHtml: parts.join('\n'),
+    plainText: '🎵 音频/视频分享内容（动态加载，请在微信中查看完整内容）',
+    images,
+  }
+}
+
 /**
  * 抓取文章正文（无 cookie，仅 Referer）。
- * @returns {Promise<{title,author,contentHtml,plainText,images:string[],publishTime,publishTimeStr}>}
+ * 先尝试正常解析正文（避免正常文章引用“内容已删除/环境异常”字样时误判），仅在无正文容器时分类为验证页或不可用状态。
+ * @returns {Promise<{title,author,contentHtml,plainText,images:string[],publishTime,publishTimeStr,contentType:string}>}
  */
 export async function fetchArticle(url, ctx = {}) {
   assertNonEmpty(url, 'url')
   const res = await requestWechat(url, { headers: { Referer: BASE + '/' } }, ctx)
   if (res.status !== 200) throw new Error('抓取文章失败：HTTP ' + res.status + '（' + url + '）')
   const article = parseArticleHtml(res.text)
-  if (!article) {
-    throw new Error('解析文章失败：页面中找不到正文容器（js_content / rich_media_content），可能文章已被删除：' + url)
-  }
-  return article
+  if (article && (article.plainText || article.images.length > 0)) return article
+  if (isVerificationPage(res.text)) throw new CaptchaRequiredError(url)
+  const unavailable = getUnavailableReason(res.text)
+  if (unavailable) throw new ArticleUnavailableError(unavailable)
+  if (article) return article
+  throw new Error('解析文章失败：页面中找不到正文容器（js_content / rich_media_content），可能文章已被删除：' + url)
 }
 
 /**
@@ -276,30 +497,63 @@ export function parseArticleHtml(html) {
   const author =
     matchOr(html, /<(?:span|a)[^>]*id="js_name"[^>]*>([\s\S]*?)<\/(?:span|a)>/i) ??
     matchOr(html, /var\s+nickname\s*=\s*'([^']*)'/) ??
-    matchOr(html, /var\s+nickname\s*=\s*"([^"]*)"/)
+    matchOr(html, /var\s+nickname\s*=\s*"([^"]*)"/) ??
+    matchOr(html, /<meta[^>]+property="og:article:author"[^>]+content="([^"]*)"/i)
   let timeSec = matchOr(html, /var\s+publish_time\s*=\s*["']?(\d{9,11})/)
+  if (timeSec === null) timeSec = matchOr(html, /var\s+ct\s*=\s*["']?(\d{9,11})/)
   if (timeSec === null) timeSec = matchOr(html, /[?&]ct=(\d{9,11})/)
+
+  const baseMeta = {
+    title: decodeEntities((title ?? '').trim()),
+    author: decodeEntities((author ?? '').trim()),
+    publishTime: timeSec ? Number(timeSec) : null,
+    publishTimeStr: timeSec ? new Date(Number(timeSec) * 1000).toISOString() : null,
+  }
+
+  const showType = getItemShowType(html)
+  if (showType === '8') {
+    const it = extractImageText(html)
+    if (it) return { ...baseMeta, ...it }
+  }
+  if (showType === '10') {
+    const sc = extractShortContent(html)
+    if (sc) return { ...baseMeta, ...sc }
+  }
+  if (showType === '7') {
+    return { ...baseMeta, ...extractAudioShare(html) }
+  }
+
   const rawInner =
     extractDivInner(html, /<div[^>]*\bid=["']js_content["'][^>]*>/i) ??
     extractDivInner(html, /<div[^>]*\bclass=["'][^"']*rich_media_content[^"']*["'][^>]*>/i) ??
     extractDivInner(html, /<div[^>]*\bid=["']page-content["'][^>]*>/i)
-  if (rawInner === null) return null
+  if (rawInner === null) {
+    // 兜底：部分无 item_show_type 标记的音频页或短文页
+    if (isAudioMessage(html)) return { ...baseMeta, ...extractAudioShare(html), contentType: 'audio' }
+    return null
+  }
   // 保留 HTML 实体，避免把代码块里的 &lt;div&gt; 提前反转义成真标签而被后续 stripTags 删掉。
   const contentHtml = stripTags(rawInner, 'script|style').trim()
-  const plainText = decodeEntities(stripTags(contentHtml)).replace(/[ \t\r]+/g, ' ').trim()
+  let plainText = decodeEntities(stripTags(contentHtml)).replace(/[ \t\r]+/g, ' ').trim()
   const images = []
   for (const tag of contentHtml.match(/<img[^>]*>/gi) || []) {
-    const src = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1]
-    if (src && !images.includes(src)) images.push(decodeEntities(src))
+    const rawSrc = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1]
+    const src = rawSrc ? safeHttpUrl(decodeEntities(rawSrc)) : ''
+    if (src && !images.includes(src)) images.push(src)
+  }
+  let contentType = 'article'
+  if (isAudioMessage(html)) {
+    contentType = 'audio'
+  } else if (!plainText && images.length > 0) {
+    contentType = 'pure_image'
+    plainText = `[纯图片文章，共 ${images.length} 张图片]`
   }
   return {
-    title: decodeEntities((title ?? '').trim()),
-    author: decodeEntities((author ?? '').trim()),
+    ...baseMeta,
     contentHtml,
     plainText,
     images,
-    publishTime: timeSec ? Number(timeSec) : null,
-    publishTimeStr: timeSec ? new Date(Number(timeSec) * 1000).toISOString() : null,
+    contentType,
   }
 }
 

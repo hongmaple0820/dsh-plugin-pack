@@ -73,7 +73,7 @@ export function generateRss({
   out.push('  <generator>dsh-wxmp</generator>')
   if (sub?.headImg) {
     out.push('  <image>')
-    out.push('    <url>' + escapeXml(sub.headImg) + '</url>')
+    out.push('    <url>' + escapeXml(proxyWxImage(sub.headImg, base)) + '</url>')
     out.push('    <title>' + escapeXml(nickname) + '</title>')
     out.push('    <link>' + escapeXml(channelLink) + '</link>')
     out.push('  </image>')
@@ -84,7 +84,7 @@ export function generateRss({
     const title = a?.title || '(无标题)'
     const pubDate = rfc822(a?.publishTime ?? a?.publishTimeStr)
     const guid = link || (fakeid ? fakeid + ':' + (a?.id ?? a?.aid ?? '') : String(a?.id ?? ''))
-    const desc = buildDescription(a)
+    const desc = buildDescription(a, base)
     out.push('  <item>')
     out.push('    <title>' + escapeXml(title) + '</title>')
     if (link) out.push('    <link>' + escapeXml(link) + '</link>')
@@ -100,22 +100,38 @@ export function generateRss({
   return out.join('\n') + '\n'
 }
 
-/**
- * 组装 item 的 description：正文 HTML 片段（<img> 用封面）、摘要与阅读原文链接。
- * 返回未转义的 HTML 字符串，由调用方统一转义。
- */
-function buildDescription(article) {
+/** 微信防盗链 CDN 域名：有 siteUrl 时自动改写为本站图片代理，避免 RSS 阅读器裂图。 */
+const WX_IMG_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn', 'res.wx.qq.com'])
+
+function proxyWxImage(url, base) {
+  const s = String(url ?? '').replace(/&amp;/gi, '&').trim()
+  if (!s || !base) return s
+  try {
+    const u = new URL(s)
+    if (WX_IMG_HOSTS.has(u.hostname)) {
+      return base + '/api/plugins/wxmp/image?url=' + encodeURIComponent(u.href)
+    }
+  } catch { /* 保留原地址 */ }
+  return s
+}
+
+/** 组装 item 的 description：正文 HTML 片段（<img> 自动代理防盗链、属性安全转义）、摘要与阅读原文链接。 */
+function buildDescription(article, base = '') {
   const a = article || {}
   const parts = []
-  const cover = a.cover || a.headImg || ''
-  if (cover) parts.push('<p><img src="' + String(cover) + '" alt="' + String(a.title || '') + '"/></p>')
-  const text = typeof a.content === 'string' && a.content.trim()
+  const cover = proxyWxImage(a.cover || a.headImg || '', base)
+  if (cover) parts.push('<p><img src="' + escapeXml(cover) + '" alt="' + escapeXml(a.title || '') + '"/></p>')
+  const rawText = typeof a.content === 'string' && a.content.trim()
     ? a.content
     : (a.digest || a.summary || a.plainText || '')
-  if (text) {
-    const clipped = text.length > 2000 ? text.slice(0, 2000) + '…' : text
-    parts.push('<div>' + clipped + '</div>')
+  if (rawText) {
+    let text = rawText.length > 4000 ? rawText.slice(0, 4000) + '…' : rawText
+    if (base) {
+      text = text.replace(/https?:\/\/(?:mmbiz\.qpic\.cn|mmbiz\.qlogo\.cn|wx\.qlogo\.cn|res\.wx\.qq\.com)\/[^\s"'<>)]+/gi,
+        (m) => proxyWxImage(m, base))
+    }
+    parts.push('<div>' + text + '</div>')
   }
-  if (a.link) parts.push('<p><a href="' + String(a.link) + '">阅读原文</a></p>')
+  if (a.link) parts.push('<p><a href="' + escapeXml(a.link) + '">阅读原文</a></p>')
   return parts.join('\n')
 }
