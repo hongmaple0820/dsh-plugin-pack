@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({
 .wxmp-input-clear{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background-color var(--wx-dur-fast) var(--wx-ease-std),color var(--wx-dur-fast) var(--wx-ease-std)}
 .wxmp-input-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 
-.wxmp-tab:focus-visible,.wxmp-button:focus-visible,.wxmp-chip:focus-visible,.wxmp-account-pill:focus-visible,.wxmp-article-item:focus-visible,.wxmp-export-fmt:focus-visible,.wxmp-name-btn:focus-visible,.wxmp-cat-tag:focus-visible,.wxmp-input-clear:focus-visible,.wxmp-link:focus-visible,.wxmp-star-btn:focus-visible,.wxmp-toc-pill:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.wxmp-tab:focus-visible,.wxmp-button:focus-visible,.wxmp-chip:focus-visible,.wxmp-account-pill:focus-visible,.wxmp-article-item:focus-visible,.wxmp-export-fmt:focus-visible,.wxmp-name-btn:focus-visible,.wxmp-cat-tag:focus-visible,.wxmp-input-clear:focus-visible,.wxmp-link:focus-visible,.wxmp-star-btn:focus-visible,.wxmp-toc-pill:focus-visible,.wxmp-topic-pill:focus-visible,.wxmp-seg-btn:focus-visible,.wxmp-related-item:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 
 .wxmp-chip{appearance:none;display:inline-flex;align-items:center;gap:5px;height:26px;box-sizing:border-box;padding:0 10px;border:.5px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;border-radius:var(--dsw-radius-sm, 6px);cursor:pointer;white-space:nowrap;transition:background-color var(--wx-dur-fast) var(--wx-ease-std),color var(--wx-dur-fast) var(--wx-ease-std),border-color var(--wx-dur-fast) var(--wx-ease-std),transform var(--wx-dur-press) var(--wx-ease-std)}
 .wxmp-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -271,6 +271,27 @@ window.__ModuleLoader__.load({
 .wxmp-tool-chip{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:18px;padding:2px 8px;border-radius:99px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l2)}
 .wxmp-verify-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:16px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-brand-primary);font-weight:500}
 
+/* ── Hot Radar & Ranked Cards ── */
+.wxmp-hot-topics{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--dsw-radius-lg, 10px);background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2)}
+.wxmp-topic-pill{appearance:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:99px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;font-weight:500;cursor:pointer;transition:background-color var(--wx-dur-fast) var(--wx-ease-std),border-color var(--wx-dur-fast) var(--wx-ease-std),transform var(--wx-dur-press) var(--wx-ease-std)}
+.wxmp-topic-pill:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.wxmp-topic-pill:active{transform:scale(0.97)}
+.wxmp-topic-pill[aria-pressed="true"]{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-on-brand, #fff)}
+.wxmp-topic-pill[aria-pressed="true"] .wxmp-topic-meta{color:rgba(255,255,255,.82)}
+.wxmp-topic-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.wxmp-rank-badge{flex:none;width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l2);margin-top:1px}
+.wxmp-rank-badge.is-1{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary, #d97706) 16%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-warn-primary, #d97706);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary, #d97706) 40%,transparent)}
+.wxmp-rank-badge.is-2{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}
+.wxmp-rank-badge.is-3{background:color-mix(in srgb,var(--dsw-alias-state-error-primary, #dc2626) 12%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary, #dc2626);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary, #dc2626) 32%,transparent)}
+.wxmp-score-pill{display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:16px;padding:1px 7px;border-radius:99px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l2)}
+.wxmp-score-pill.is-high{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary, #d97706) 14%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-warn-primary, #d97706);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary, #d97706) 35%,transparent)}
+.wxmp-reason-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px}
+.wxmp-reason-tag{font-size:11px;line-height:16px;padding:1px 7px;border-radius:5px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+.wxmp-reason-tag.is-hot{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-brand-primary);font-weight:500}
+.wxmp-related-list{margin-top:6px;padding:6px 10px;border-radius:7px;background:var(--dsw-alias-bg-base);border:.5px solid var(--dsw-alias-border-l2);display:flex;flex-direction:column;gap:4px}
+.wxmp-related-item{appearance:none;border:0;background:transparent;font:inherit;width:100%;text-align:left;display:flex;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:3px 5px;border-radius:4px}
+.wxmp-related-item:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+
 /* ── Floating Toast ── */
 .wxmp-toast-wrap{position:fixed;left:50%;bottom:24px;z-index:1050;transform:translateX(-50%);pointer-events:none}
 .wxmp-toast{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:.5px solid var(--dsw-alias-border-l3);box-shadow:0 8px 24px rgba(0,0,0,.16);font-size:12px;line-height:18px;font-weight:500;opacity:0;transform:translateY(10px) scale(0.96);transition:transform var(--wx-dur-med) var(--wx-ease-spring),opacity var(--wx-dur-fast) var(--wx-ease-out);cursor:pointer}
@@ -316,6 +337,7 @@ window.__ModuleLoader__.load({
 
     const TABS = [
       { id: 'articles', label: '文章' },
+      { id: 'hot', label: '热点' },
       { id: 'subs', label: '订阅' },
       { id: 'tools', label: '工具' },
       { id: 'system', label: '系统' },
@@ -531,6 +553,7 @@ window.__ModuleLoader__.load({
       if (name === 'info') return h('svg', props, h('circle', { cx: 8, cy: 8, r: 5.5 }), h('path', { d: 'M8 7.5v3.2M8 5.2h.01' }))
       if (name === 'image') return h('svg', props, h('rect', { x: 2.5, y: 3, width: 11, height: 10, rx: 1.5 }), h('circle', { cx: 6, cy: 6.2, r: 1 }), h('path', { d: 'M2.8 11l3-3 2.2 2 2-1.8 3.2 2.8' }))
       if (name === 'globe') return h('svg', props, h('circle', { cx: 8, cy: 8, r: 5.5 }), h('path', { d: 'M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11' }))
+      if (name === 'flame') return h('svg', props, h('path', { d: 'M8.5 2c.3 2.2-1.2 3.3-1.2 5 0 .9.7 1.5 1.5 1.5 1.1 0 1.8-1 1.7-2.4 1.6 1.2 2.5 2.8 2.5 4.7a5 5 0 1 1-10 0c0-2.6 1.7-4.8 3.6-6.2.7-.5 1.4-1.4 1.9-2.6z' }))
       return null
     }
 
@@ -2119,6 +2142,269 @@ window.__ModuleLoader__.load({
                     : null)))
     }
 
+    /* ── Tab 2: Hot Radar (Auto-Scored Trending Articles + Cross-Account Topic Radar + Dedupe) ── */
+
+    const HOT_WINDOWS = [
+      { days: 1, label: '24h' },
+      { days: 3, label: '近3天' },
+      { days: 7, label: '近7天' },
+      { days: 30, label: '近30天' },
+      { days: 0, label: '全部' },
+    ]
+
+    function HotTab({
+      subscriptions, activeArticle, onOpenArticle, onSync, syncing, refreshSignal,
+      onGoSubs, showToast, readSet, starSet, onToggleStar,
+    }) {
+      const [days, setDays] = useState(7)
+      const [catFilter, setCatFilter] = useState('')
+      const [topic, setTopic] = useState('')
+      const [onlyHeadline, setOnlyHeadline] = useState(false)
+      const [onlyCrossAccount, setOnlyCrossAccount] = useState(false)
+      const [onlyDeep, setOnlyDeep] = useState(false)
+      const [dedupe, setDedupe] = useState(true)
+      const [expandedRelated, setExpandedRelated] = useState({})
+      const [nonce, setNonce] = useState(0)
+      const [briefCopied, setBriefCopied] = useState(false)
+      const [state, setState] = useState({ status: 'loading', data: null, error: '' })
+      const briefTimerRef = useRef(0)
+
+      useEffect(() => () => window.clearTimeout(briefTimerRef.current), [])
+
+      const categories = useMemo(() => {
+        const list = []
+        for (const s of subscriptions || []) {
+          const c = String(s.category || '').trim()
+          if (c && !list.includes(c)) list.push(c)
+        }
+        return list
+      }, [subscriptions])
+
+      useEffect(() => {
+        if (catFilter && !categories.includes(catFilter)) setCatFilter('')
+      }, [catFilter, categories])
+
+      useEffect(() => {
+        const ac = new AbortController()
+        let alive = true
+        setState((prev) => ({ ...prev, status: prev.data ? 'ready' : 'loading', error: '' }))
+        const params = new URLSearchParams({
+          days: String(days),
+          dedupe: dedupe ? '1' : '0',
+          limit: '30',
+        })
+        if (catFilter) params.set('category', catFilter)
+        if (topic) params.set('topic', topic)
+        if (onlyHeadline) params.set('onlyHeadline', '1')
+        if (onlyCrossAccount) params.set('onlyCrossAccount', '1')
+        if (onlyDeep) params.set('onlyDeep', '1')
+        getJson(`/api/plugins/wxmp/hot?${params.toString()}`, ac.signal)
+          .then((payload) => {
+            if (!alive) return
+            setState({ status: 'ready', data: payload, error: '' })
+          })
+          .catch((err) => {
+            if (!alive || (err && err.name === 'AbortError')) return
+            setState({ status: 'error', data: null, error: (err && err.message) || '热点分析失败' })
+          })
+        return () => { alive = false; ac.abort() }
+      }, [days, catFilter, topic, onlyHeadline, onlyCrossAccount, onlyDeep, dedupe, nonce, refreshSignal])
+
+      const copyHotBriefing = useCallback(async () => {
+        const text = state.data && state.data.aiBriefing
+        if (!text) return
+        const ok = await copyText(text)
+        if (!ok) { showToast('复制失败', 'error'); return }
+        setBriefCopied(true)
+        showToast('已复制 AI 热点研报指令，可直接粘贴给 AI 总结', 'success')
+        window.clearTimeout(briefTimerRef.current)
+        briefTimerRef.current = window.setTimeout(() => setBriefCopied(false), 2000)
+      }, [state.data, showToast])
+
+      const data = state.data || {}
+      const topics = Array.isArray(data.topics) ? data.topics : []
+      const articles = Array.isArray(data.articles) ? data.articles : []
+      const hasFilters = Boolean(topic || catFilter || onlyHeadline || onlyCrossAccount || onlyDeep)
+
+      return h('div', { className: 'wxmp-body wxmp-view-enter' },
+        /* Top Filter & Action Toolbar */
+        h('div', { className: 'wxmp-toolbar' },
+          h('div', { className: 'wxmp-seg', role: 'group', 'aria-label': '时间范围' },
+            HOT_WINDOWS.map((w) =>
+              h('button', {
+                key: w.days,
+                className: 'wxmp-seg-btn',
+                type: 'button',
+                'aria-pressed': days === w.days,
+                onClick: () => { setDays(w.days); setTopic('') },
+              }, w.label))),
+          h('div', { className: 'wxmp-row-actions', style: { marginLeft: 'auto' } },
+            articles.length > 0
+              ? h('button', {
+                  className: 'wxmp-button wxmp-button-primary' + (briefCopied ? ' wxmp-button-success' : ''),
+                  type: 'button',
+                  title: '复制当前热点榜单与高频话题，直接粘贴让 AI 输出热点研报',
+                  onClick: copyHotBriefing,
+                },
+                  h(Icon, { name: briefCopied ? 'check' : 'sparkle', className: briefCopied ? 'wxmp-pop' : '' }),
+                  briefCopied ? '已复制研报' : 'AI 热点研报')
+              : null,
+            h('button', {
+              className: 'wxmp-button',
+              type: 'button',
+              onClick: () => setNonce((v) => v + 1),
+              title: '重新计算热点评分与话题聚合',
+            }, h(Icon, { name: 'refresh' }), '重新分析'))),
+
+        /* Smart Preset Filter Chips */
+        h('div', { className: 'wxmp-chip-bar', 'aria-label': '热门筛选维度' },
+          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyHeadline, onClick: () => setOnlyHeadline((v) => !v) }, '仅看头条'),
+          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyCrossAccount, onClick: () => setOnlyCrossAccount((v) => !v) }, '跨号热点'),
+          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': onlyDeep, onClick: () => setOnlyDeep((v) => !v) }, '深度长文'),
+          h('button', { className: 'wxmp-chip', type: 'button', 'aria-pressed': dedupe, onClick: () => setDedupe((v) => !v), title: '自动折叠多个公众号的同题重复报道，保留热度最高主篇' },
+            dedupe ? '同题已折叠' : '展开同题'),
+          categories.map((c) =>
+            h('button', { key: c, className: 'wxmp-chip', type: 'button', 'aria-pressed': catFilter === c, onClick: () => setCatFilter((prev) => (prev === c ? '' : c)) }, c)),
+          hasFilters
+            ? h('button', {
+                className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
+                type: 'button',
+                onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) },
+              }, '清空筛选')
+            : null),
+
+        /* Trending Topics Radar Bar */
+        topics.length > 0
+          ? h('div', { className: 'wxmp-hot-topics', 'aria-label': '热点话题雷达' },
+              h('span', { className: 'wxmp-meta', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '2px' } },
+                h(Icon, { name: 'flame' }), '热点话题'),
+              topics.map((t) =>
+                h('button', {
+                  key: t.label,
+                  type: 'button',
+                  className: 'wxmp-topic-pill',
+                  'aria-pressed': topic.toLowerCase() === t.label.toLowerCase(),
+                  title: `${t.accountCount} 个公众号、${t.articleCount} 篇文章提及「${t.label}」`,
+                  onClick: () => setTopic((prev) => (prev.toLowerCase() === t.label.toLowerCase() ? '' : t.label)),
+                },
+                  h('span', null, t.label),
+                  h('span', { className: 'wxmp-topic-meta' }, t.accountCount >= 2 ? `${t.accountCount}号·${t.articleCount}篇` : `${t.articleCount}篇`))))
+          : null,
+
+        /* Summary Bar */
+        state.status === 'ready' && data.totalScanned > 0
+          ? h('div', { className: 'wxmp-section-head' },
+              h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } },
+                `已扫描 ${data.totalScanned} 篇文章（覆盖 ${data.accountCount || 0} 个公众号），筛出 ${articles.length} 篇精选` +
+                (data.clusteredCount > 0 ? `，已折叠 ${data.clusteredCount} 篇同题重复报道` : '')),
+              h('span', { className: 'wxmp-meta', style: { whiteSpace: 'normal' } },
+                '评分 = 跨号共振(40) + 头条位(22) + 时效(20) + 深度(18)'))
+          : null,
+
+        /* Ranked Hot Articles List */
+        state.status === 'loading' ? h(Skeleton, { rows: 4 })
+          : state.status === 'error' ? h(ErrorState, { message: state.error, onRetry: () => setNonce((v) => v + 1) })
+          : articles.length === 0
+            ? h(EmptyState, {
+                kind: 'articles',
+                title: hasFilters ? '当前筛选条件下暂无匹配的热门文章' : '还没有可供分析的文章数据',
+                text: hasFilters
+                  ? '试试放宽时间窗口或清空「仅看头条 / 跨号热点 / 深度长文」筛选。'
+                  : (subscriptions && subscriptions.length > 0
+                      ? '先同步已订阅公众号的文章（或在「工具」页剪藏几篇文章），系统即可自动计算热点话题与综合热度榜。'
+                      : '先去「订阅」关注几个同领域公众号并同步文章，系统会自动发现跨号热点与高价值头条。'),
+                action: hasFilters
+                  ? h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                      h('button', { className: 'wxmp-button', type: 'button', onClick: () => { setTopic(''); setCatFilter(''); setOnlyHeadline(false); setOnlyCrossAccount(false); setOnlyDeep(false) } }, '清空筛选'),
+                      days > 0 ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: () => setDays(0) }, '查看全部时间') : null)
+                  : subscriptions && subscriptions.length > 0
+                    ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', disabled: syncing, onClick: onSync }, syncing ? '同步中…' : '立即同步文章')
+                    : h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onGoSubs }, '去订阅公众号'),
+              })
+            : h('div', { className: 'wxmp-list' }, articles.map((article) => {
+                const linkKey = article.link || article.sourceUrl || ''
+                const isActive = activeArticle && (activeArticle.link === linkKey || activeArticle.sourceUrl === linkKey)
+                const isRead = Boolean(linkKey && readSet && readSet.has(linkKey))
+                const isStar = Boolean(linkKey && starSet && starSet.has(linkKey))
+                const timeStr = friendlyDate(article.publishTime || article.publishTimeStr)
+                const bd = article.scoreBreakdown || {}
+                const scoreTip = `热度 ${article.hotScore} 分：跨号共振 ${bd.resonance || 0} + 头条位 ${bd.headline || 0} + 时效 ${bd.freshness || 0} + 内容深度 ${bd.depth || 0}`
+                const relKey = `${article.fakeid || ''}:${linkKey || article.id}`
+                const relOpen = Boolean(expandedRelated[relKey])
+                const safeHref = /^https?:\/\//i.test(linkKey) ? linkKey : ''
+                return h('div', {
+                  key: relKey,
+                  className: 'wxmp-article-item' + (isActive ? ' is-active' : '') + (isRead ? ' is-read' : ''),
+                  role: 'button',
+                  tabIndex: 0,
+                  onClick: () => onOpenArticle(article),
+                  onKeyDown: (e) => {
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenArticle(article) }
+                  },
+                },
+                  h('span', { className: 'wxmp-rank-badge' + (article.rank <= 3 ? ` is-${article.rank}` : '') }, article.rank),
+                  h('div', { className: 'wxmp-article-body' },
+                    h('div', { className: 'wxmp-article-head' },
+                      h('span', { className: 'wxmp-article-title' }, article.title || '（无标题）')),
+                    article.digest ? h('p', { className: 'wxmp-article-digest' }, article.digest) : null,
+                    h('div', { className: 'wxmp-reason-row' },
+                      h('span', { className: 'wxmp-score-pill' + (article.hotScore >= 65 ? ' is-high' : ''), title: scoreTip },
+                        h(Icon, { name: 'flame' }), `${article.hotScore}`),
+                      (article.reasons || []).map((r, idx) =>
+                        h('span', { key: r + '#' + idx, className: 'wxmp-reason-tag' + (idx === 0 && /同议|头条/.test(r) ? ' is-hot' : '') }, r)),
+                      article.relatedCount > 0
+                        ? h('button', {
+                            type: 'button',
+                            className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
+                            style: { height: '20px', fontSize: '11px', padding: '0 6px' },
+                            'aria-expanded': relOpen,
+                            onClick: (e) => {
+                              e.stopPropagation()
+                              setExpandedRelated((prev) => ({ ...prev, [relKey]: !prev[relKey] }))
+                            },
+                          }, relOpen ? '收起同题' : `+${article.relatedCount} 篇同题报道`)
+                        : null),
+                    relOpen && Array.isArray(article.related) && article.related.length > 0
+                      ? h('div', { className: 'wxmp-related-list', onClick: (e) => e.stopPropagation() },
+                          article.related.map((rel, ri) =>
+                            h('button', {
+                              key: (rel.link || '') + '#' + ri,
+                              type: 'button',
+                              className: 'wxmp-related-item',
+                              onClick: (e) => {
+                                e.stopPropagation()
+                                onOpenArticle({ title: rel.title, link: rel.link, sourceUrl: rel.link, author: rel.nickname, publishTime: rel.publishTime })
+                              },
+                            },
+                              h('span', { className: 'wxmp-badge' }, rel.nickname || '同题'),
+                              h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, rel.title))))
+                      : null,
+                    h('div', { className: 'wxmp-article-meta' },
+                      article.nickname ? h('span', null, article.nickname) : null,
+                      timeStr ? h('span', { title: fullDateTitle(article.publishTime || article.publishTimeStr) }, timeStr) : null,
+                      linkKey ? h('button', {
+                        type: 'button',
+                        className: 'wxmp-star-btn' + (isStar ? ' is-starred' : ''),
+                        title: isStar ? '取消收藏' : '收藏',
+                        'aria-label': isStar ? '取消收藏' : '收藏',
+                        onClick: (e) => { e.stopPropagation(); onToggleStar(linkKey) },
+                      }, h(Icon, { name: isStar ? 'star-fill' : 'star', className: isStar ? 'wxmp-pop' : '' })) : null,
+                      safeHref ? h('a', {
+                        className: 'wxmp-link',
+                        href: safeHref,
+                        target: '_blank',
+                        rel: 'noreferrer',
+                        referrerPolicy: 'no-referrer',
+                        style: { marginLeft: 'auto' },
+                        onClick: (e) => e.stopPropagation(),
+                      }, '原文 ↗') : null)),
+                  article.cover ? h(ArticleCover, { src: article.cover }) : null)
+              })),
+        h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', opacity: 0.8 } },
+          '注：微信公众平台接口不公开文章私有阅读量/点赞数，热度分完全基于跨号共振话题、头条位（idx=1）、正文深度与发布时效透明计算。'))
+    }
+
     /* ── Inline Category Pill Editor ── */
 
     function CategoryTag({ value, busy, onSave }) {
@@ -3486,6 +3772,20 @@ window.__ModuleLoader__.load({
           onGoSystem: goSystem,
           syncAlert,
           onDismissSyncAlert: dismissSyncAlert,
+          showToast,
+          readSet,
+          starSet,
+          onToggleStar: toggleStar,
+        }) : null,
+
+        tab === 'hot' ? h(HotTab, {
+          subscriptions: subsState.list,
+          activeArticle: articleTarget,
+          onOpenArticle: openArticle,
+          onSync: sync,
+          syncing,
+          refreshSignal,
+          onGoSubs: goSubs,
           showToast,
           readSet,
           starSet,

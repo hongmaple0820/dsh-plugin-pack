@@ -29,6 +29,7 @@ import { generateRss } from './lib/rss.js'
 import { exportAccount } from './lib/export.js'
 import { pollSubscriptions } from './lib/poll.js'
 import { notifyWebhooks } from './lib/webhook.js'
+import { analyzeHotArticles } from './lib/hot.js'
 
 const ALLOWED_IMAGE_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn', 'res.wx.qq.com'])
 const SAFE_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
@@ -513,6 +514,41 @@ export function apply(ctx, config = {}) {
       return { ok: true, added, fakeid, article: { ...detail, link: url, sourceUrl: url, cached: true } }
     },
 
+    /** 自动分析并筛选热门文章与跨号热点话题（基于跨号共振 + 头条位 + 时效衰减 + 内容深度透明打分）。 */
+    hotArticles({
+      days = 7,
+      category = '',
+      fakeid = '',
+      topic = '',
+      onlyHeadline = false,
+      onlyCrossAccount = false,
+      onlyDeep = false,
+      dedupe = true,
+      limit = 30,
+    } = {}) {
+      const subs = store.listSubscriptions()
+      const wantCat = String(category || '').trim().slice(0, 64)
+      const wantTopic = String(topic || '').trim().slice(0, 64)
+      const parsedDays = Number(days)
+      const safeDays = Number.isFinite(parsedDays) && parsedDays >= 0 ? Math.min(365, Math.floor(parsedDays)) : 7
+      const catMap = new Map(subs.map((s) => [String(s.fakeid), s.category ?? '']))
+      const raw = store.listArticles(fakeid || undefined, { since: null, limit: 2000 }).articles || []
+      const pool = raw
+        .map((a) => ({ ...a, category: catMap.get(String(a.fakeid)) ?? '' }))
+        .filter((a) => !wantCat || a.category === wantCat)
+      return analyzeHotArticles({
+        articles: pool,
+        subscriptions: subs,
+        days: safeDays,
+        topic: wantTopic,
+        onlyHeadline: Boolean(onlyHeadline),
+        onlyCrossAccount: Boolean(onlyCrossAccount),
+        onlyDeep: Boolean(onlyDeep),
+        dedupe: dedupe !== false,
+        limit: Math.max(1, Math.min(Number(limit) || 30, 100)),
+      })
+    },
+
     /** 生成供 AI 直接研读的结构化简报（一次调用即可掌握多号近期动态）。 */
     aiDigest({ fakeid, category, keyword, days = 7, limit = 20 } = {}) {
       const lim = Math.max(1, Math.min(Number(limit) || 20, 60))
@@ -816,6 +852,49 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_hot_articles',
+    description: '自动分析筛选热门微信公众号文章与高频热点话题：综合跨号热点共振（多号同议）、微信头条位（idx=1）、内容深度与时效衰减透明打分（0-100），支持同题去重聚合与一键生成 AI 热点研报。',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', minimum: 0, maximum: 365, default: 7, description: '时间窗口天数（1/3/7/30，0 表示全部）' },
+        category: { type: 'string', maxLength: 64, description: '只看某个分类（可选）' },
+        fakeid: { type: 'string', description: '只看某个公众号（可选）' },
+        topic: { type: 'string', maxLength: 64, description: '按热点话题关键词筛选（可选）' },
+        onlyHeadline: { type: 'boolean', default: false, description: '是否仅看头条文章（idx=1）' },
+        onlyCrossAccount: { type: 'boolean', default: false, description: '是否仅看多个公众号共同报道的跨号热点' },
+        onlyDeep: { type: 'boolean', default: false, description: '是否仅看深度长文（正文 >= 1500 字）' },
+        dedupe: { type: 'boolean', default: true, description: '是否自动折叠同题重复报道（默认 true）' },
+        limit: { type: 'integer', minimum: 1, maximum: 60, default: 20, description: '最多返回篇数' },
+      },
+      additionalProperties: false,
+    },
+    run: (a) => {
+      const r = actions.hotArticles({ ...a, limit: Math.min(Number(a.limit) || 20, 30) })
+      // 工具输出紧凑字段投影，避免 limit 较大时 JSON 超过 48KB 被截断
+      return {
+        windowDays: r.windowDays,
+        totalScanned: r.totalScanned,
+        accountCount: r.accountCount,
+        clusteredCount: r.clusteredCount,
+        topics: r.topics,
+        articles: r.articles.map((x) => ({
+          rank: x.rank,
+          hotScore: x.hotScore,
+          title: x.title,
+          nickname: x.nickname,
+          link: x.link,
+          publishTimeStr: x.publishTimeStr,
+          reasons: x.reasons,
+          relatedCount: x.relatedCount,
+          digest: x.digest ? String(x.digest).slice(0, 120) : '',
+        })),
+        aiBriefing: r.aiBriefing,
+      }
+    },
+  })
+
+  registerTool({
     name: 'wxmp_ai_digest',
     description: '一键生成本地公众号文章的结构化 Markdown 研读简报（含标题、公众号、时间、摘要与正文节选），适合快速总结近期动态或专题分析。',
     parameters: {
@@ -1052,6 +1131,20 @@ export function apply(ctx, config = {}) {
       since: q.get('since') ? Number(q.get('since')) : null,
       limit: Number(q.get('limit')) || 50,
     }))
+    route('/api/plugins/wxmp/hot', async (q) => {
+      const rawDays = (q.get('days') || '').trim()
+      return actions.hotArticles({
+        days: rawDays !== '' ? Number(rawDays) : 7,
+        category: q.get('category') || '',
+        fakeid: q.get('fakeid') || '',
+        topic: q.get('topic') || '',
+        onlyHeadline: q.get('onlyHeadline') === '1' || q.get('onlyHeadline') === 'true',
+        onlyCrossAccount: q.get('onlyCrossAccount') === '1' || q.get('onlyCrossAccount') === 'true',
+        onlyDeep: q.get('onlyDeep') === '1' || q.get('onlyDeep') === 'true',
+        dedupe: q.get('dedupe') !== '0' && q.get('dedupe') !== 'false',
+        limit: q.get('limit') ? Number(q.get('limit')) : 30,
+      })
+    })
     //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。
     //   GET /article?_method=clip&link=… → 抓取任意微信文章并剪藏入本地库。
     //   GET /article?id=N                → 读本地库单篇（仅 sqlite 后端有该 id）

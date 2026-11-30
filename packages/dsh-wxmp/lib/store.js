@@ -579,7 +579,20 @@ function openSqliteStore(db) {
 
 /* ---------------------------------------------------------------- 公共映射 */
 
+/** 计算正文有效字数（去除 script/style 与 HTML 标签及多余空白，防止微信内联样式膨胀字数）。 */
+function visibleContentLength(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return 0
+  return raw
+    .replace(/<\s*(?:script|style)[\s\S]*?<\s*\/\s*(?:script|style)\s*>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .length
+}
+
 function rowToArticle(r) {
+  const rawContent = typeof r.content === 'string' ? r.content : ''
+  const hasContent = rawContent.trim().length > 0
   return {
     id: r.id, fakeid: r.fakeid, aid: r.aid, title: r.title, link: r.link,
     digest: r.digest, cover: r.cover, author: r.author,
@@ -587,7 +600,8 @@ function rowToArticle(r) {
     publishTimeStr: tsToStr(r.publish_time ?? r.publishTime),
     fetchedAt: r.fetched_at ?? r.fetchedAt ?? null,
     sourceUrl: r.link,
-    hasContent: Boolean(r.content && String(r.content).trim()),
+    hasContent,
+    contentLength: hasContent ? visibleContentLength(rawContent) : 0,
   }
 }
 
