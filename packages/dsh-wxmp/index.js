@@ -9,6 +9,8 @@
  * 数据来源：微信公众平台（需公众号管理员扫码登录，凭证 4 天有效）。
  */
 
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import http from 'node:http'
 import https from 'node:https'
 import { createAuth } from './lib/auth.js'
@@ -23,6 +25,14 @@ import {
   searchBiz,
   accountInfo as wxAccountInfo,
   listArticles as wxListArticles,
+  makeAlbumFakeid,
+  parseAlbumFakeid,
+  isAlbumFakeid,
+  parseAlbumUrl,
+  safeWechatArticleUrl,
+  isSafeHeaderCookie,
+  fetchAlbumArticles,
+  fetchWeReadLatest,
 } from './lib/wechat.js'
 import { openStore } from './lib/store.js'
 import { generateRss } from './lib/rss.js'
@@ -110,7 +120,13 @@ async function resilientDefaultFetch(urlStr, init = {}) {
   } catch (err) {
     const code = err?.cause?.code || err?.code || ''
     if (init?.signal?.aborted) throw err
-    if (code === 'ECONNRESET' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || /fetch failed/i.test(err?.message || '')) {
+    if (
+      code === 'ECONNRESET' ||
+      code === 'ECONNREFUSED' ||
+      code === 'ETIMEDOUT' ||
+      /fetch failed|socket disconnected|TLS|ECONNRESET/i.test(err?.message || '') ||
+      /socket disconnected|TLS|ECONNRESET/i.test(err?.cause?.message || '')
+    ) {
       return httpsFallback(urlStr, init, 6)
     }
     throw err
@@ -156,6 +172,44 @@ export function apply(ctx, config = {}) {
   const listWebhooks = () => [...webhookUrls]
 
   const dataDir = config.dataDir || '.data/dsh-wxmp'
+  const wereadCookieFile = join(dataDir, '.weread-cookie.json')
+  const readWereadCookie = () => {
+    try {
+      if (!existsSync(wereadCookieFile)) return null
+      const parsed = JSON.parse(readFileSync(wereadCookieFile, 'utf8'))
+      if (parsed && typeof parsed.cookie === 'string' && parsed.cookie.trim()) {
+        return { cookie: parsed.cookie.trim(), updatedAt: Number(parsed.updatedAt) || 0 }
+      }
+      return null
+    } catch { return null }
+  }
+  const saveWereadCookie = (raw) => {
+    const cleaned = String(raw || '').trim()
+    if (!cleaned) throw new RangeError('微信读书 Cookie 不能为空')
+    if (cleaned.length > 4096) throw new RangeError('微信读书 Cookie 过长（≤4096 字符）')
+    if (!isSafeHeaderCookie(cleaned)) {
+      throw new RangeError('微信读书 Cookie 包含非法控制字符、换行或非 ASCII 字符，请仅复制纯 ASCII 的 Cookie 值')
+    }
+    if (!/(?:^|;\s*)(?:wr_vid|wr_skey|wr_rt)=/i.test(cleaned)) {
+      throw new RangeError('Cookie 需包含微信读书登录字段（wr_vid / wr_skey）')
+    }
+    mkdirSync(dataDir, { recursive: true })
+    const now = Date.now()
+    const payload = JSON.stringify({ cookie: cleaned, updatedAt: now }, null, 2)
+    const tmp = `${wereadCookieFile}.${process.pid}.${now}.tmp`
+    writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600 })
+    renameSync(tmp, wereadCookieFile)
+    return { configured: true, updatedAt: now }
+  }
+  const clearWereadCookie = () => {
+    try { if (existsSync(wereadCookieFile)) unlinkSync(wereadCookieFile) } catch { /* ignore */ }
+    return { configured: false, updatedAt: 0 }
+  }
+  const wereadStatus = () => {
+    const rec = readWereadCookie()
+    return { configured: Boolean(rec?.cookie), updatedAt: rec?.updatedAt || 0 }
+  }
+
   const discoverCache = createDiscoverCache()
   const trendTracker = createTrendTracker({ dataDir })
   const watchRadar = createWatchRadar({ dataDir })
@@ -246,8 +300,30 @@ export function apply(ctx, config = {}) {
       cacheSet(key, value)
       return value
     },
-    async articles({ fakeid, begin = 0, count = 10, keyword }, exec) {
+    async articles({ fakeid, begin = 0, count = 10, keyword, beginMsgid = '', beginItemidx = '' }, exec) {
       if (!fakeid) throw new RangeError('参数 fakeid 必填')
+      const albumInfo = parseAlbumFakeid(fakeid)
+      if (albumInfo) {
+        const res = await fetchAlbumArticles({
+          biz: albumInfo.biz,
+          albumId: albumInfo.albumId,
+          beginMsgid,
+          beginItemidx,
+          count: Math.max(1, Math.min(Number(count) || 10, 20)),
+        }, req(exec?.signal))
+        const kw = String(keyword || '').trim().toLowerCase()
+        const filtered = kw
+          ? res.articles.filter((a) => `${a.title || ''}\n${a.author || ''}`.toLowerCase().includes(kw))
+          : res.articles
+        if (res.articles.length > 0) {
+          try { store.saveArticles(String(fakeid), res.articles) } catch { /* 忽略 */ }
+        }
+        return {
+          ...res,
+          articles: filtered,
+          nextBegin: (Number(begin) || 0) + res.articles.length,
+        }
+      }
       const res = await guard(() => wxListArticles({ fakeid, begin, count, keyword, credentials: credentials() }, req(exec?.signal)))
       // 在线拉取到的列表顺手落库（仅元数据），方便后续本地筛选/增量/导出；不影响返回结果。
       if (Array.isArray(res?.articles) && res.articles.length > 0) {
@@ -363,12 +439,14 @@ export function apply(ctx, config = {}) {
         },
         library: {
           subscriptions: subs.filter((s) => s.fakeid !== '__clipped__').length,
+          albumSubscriptions: subs.filter((s) => isAlbumFakeid(s.fakeid)).length,
           clippedCount: artStats.clipped,
           totalArticles: artStats.total,
           withContent: artStats.withContent,
           categories: [...new Set(subs.map((s) => String(s.category || '').trim()).filter(Boolean))].length,
           blacklisted: bl.filter((b) => b.active).length,
           webhooks: listWebhooks().length,
+          wereadConfigured: wereadStatus().configured,
           storageBackend: store.backend,
         },
         tools: registeredToolNames.slice(),
@@ -467,17 +545,25 @@ export function apply(ctx, config = {}) {
     },
     async sync(exec) {
       const isBl = typeof store.isBlacklisted === 'function' ? (fid) => store.isBlacklisted(fid) : () => false
-      const subs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__' && !isBl(s.fakeid))
+      const rawSubs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__' && !isBl(s.fakeid))
+      // 免频控合集订阅优先执行，避免普通 MP 账号触发登录过期或 200013 中断合集同步
+      const subs = [
+        ...rawSubs.filter((s) => isAlbumFakeid(s.fakeid)),
+        ...rawSubs.filter((s) => !isAlbumFakeid(s.fakeid)),
+      ]
       let added = 0
       for (let i = 0; i < subs.length; i++) {
         const sub = subs[i]
+        const albumInfo = parseAlbumFakeid(sub.fakeid)
         try {
-          const page = await guard(() => wxListArticles({ fakeid: sub.fakeid, begin: 0, count: 10, credentials: credentials() }, req(exec?.signal)))
+          const page = albumInfo
+            ? await fetchAlbumArticles({ biz: albumInfo.biz, albumId: albumInfo.albumId, count: 10 }, req(exec?.signal))
+            : await guard(() => wxListArticles({ fakeid: sub.fakeid, begin: 0, count: 10, credentials: credentials() }, req(exec?.signal)))
           added += store.saveArticles(sub.fakeid, page.articles || [])
           store.touchSubscription(sub.fakeid)
-          if (i < subs.length - 1) await new Promise((r) => setTimeout(r, 3000))
+          if (i < subs.length - 1) await new Promise((r) => setTimeout(r, albumInfo ? 600 : 3000))
         } catch (error) {
-          if (error instanceof InvalidFakeidError) {
+          if (!albumInfo && error instanceof InvalidFakeidError) {
             store.removeSubscription(sub.fakeid)
             try { store.addBlacklist?.({ fakeid: sub.fakeid, nickname: sub.nickname ?? '', reason: 'invalid_fakeid', note: '微信返回 200002 invalid args，账号已失效' }) } catch { /* 忽略 */ }
           } else throw error
@@ -486,14 +572,255 @@ export function apply(ctx, config = {}) {
       return { added, subscriptions: subs.length }
     },
 
-    /** 深度拉取指定公众号的历史文章（自动按已有篇数向后翻页，支持可选补全正文）。 */
-    async fetchHistory({ fakeid, count = 10, begin, fetchContent = true } = {}, exec) {
+    /** 从任意微信公众号文章链接或合集链接自动识别合集信息（免登录、免 200013）。 */
+    async discoverAlbumsFromUrl(rawUrl, exec) {
+      const cleaned = safeWechatArticleUrl(rawUrl)
+      if (!cleaned) {
+        throw new RangeError('请粘贴微信公众号文章链接（mp.weixin.qq.com/s/…）或合集链接（mp.weixin.qq.com/mp/appmsgalbum?…）')
+      }
+      const parsedAlbum = parseAlbumUrl(cleaned)
+      if (parsedAlbum) {
+        const page = await fetchAlbumArticles({
+          biz: parsedAlbum.biz,
+          albumId: parsedAlbum.albumId,
+          count: 10,
+        }, req(exec?.signal))
+        let nickname = ''
+        if (page.articles.length > 0 && page.articles[0].link) {
+          try {
+            const firstArt = await actions.readArticle(page.articles[0].link, exec)
+            if (firstArt?.author) nickname = firstArt.author
+          } catch { /* 首篇正文解析失败不阻断合集发现 */ }
+        }
+        const title = page.albumTitle || `合集 ${parsedAlbum.albumId}`
+        return {
+          kind: 'album',
+          biz: parsedAlbum.biz,
+          albumId: parsedAlbum.albumId,
+          nickname: nickname || title,
+          albumTitle: title,
+          total: page.total,
+          albums: [{
+            biz: parsedAlbum.biz,
+            albumId: parsedAlbum.albumId,
+            title,
+            url: `https://mp.weixin.qq.com/mp/appmsgalbum?action=getalbum&__biz=${encodeURIComponent(parsedAlbum.biz)}&album_id=${parsedAlbum.albumId}`,
+          }],
+          sampleArticles: page.articles.slice(0, 5),
+        }
+      }
+      const art = await actions.readArticle(cleaned, exec)
+      return {
+        kind: 'article',
+        biz: art.biz || '',
+        nickname: art.author || '',
+        albums: Array.isArray(art.albums) ? art.albums : [],
+        article: {
+          title: art.title || '',
+          author: art.author || '',
+          link: cleaned,
+          publishTime: art.publishTime || null,
+          publishTimeStr: art.publishTimeStr || null,
+        },
+      }
+    },
+
+    /** 订阅微信公众号合集（免登录、免 200013），并可立即同步最新真实文章与正文入库。 */
+    async subscribeAlbum({
+      biz = '',
+      albumId = '',
+      url = '',
+      nickname = '',
+      albumTitle = '',
+      category = '',
+      fetchNow = true,
+      count = 10,
+    } = {}, exec) {
+      let resolvedBiz = String(biz || '').trim()
+      let resolvedAlbumId = String(albumId || '').trim()
+      let resolvedNick = String(nickname || '').trim()
+      let resolvedTitle = String(albumTitle || '').trim()
+
+      if ((!resolvedBiz || !resolvedAlbumId) && url) {
+        const discovered = await actions.discoverAlbumsFromUrl(url, exec)
+        if (!discovered.albums || discovered.albums.length === 0) {
+          throw new RangeError('该文章未归属任何微信公众号合集，无法按合集订阅；可先点击「剪藏此文」保存单篇，或换一篇带底部「合集」标签的文章链接')
+        }
+        const first = discovered.albums[0]
+        resolvedBiz = first.biz
+        resolvedAlbumId = first.albumId
+        if (!resolvedNick && discovered.nickname) resolvedNick = discovered.nickname
+        if (!resolvedTitle && first.title) resolvedTitle = first.title
+      }
+
+      const fakeid = makeAlbumFakeid(resolvedBiz, resolvedAlbumId)
+      const fetchLimit = Math.max(1, Math.min(Number(count) || 10, 20))
+      const page = await fetchAlbumArticles({
+        biz: resolvedBiz,
+        albumId: resolvedAlbumId,
+        count: fetchLimit,
+      }, req(exec?.signal))
+
+      const finalAlbumTitle = resolvedTitle || page.albumTitle || `合集 ${resolvedAlbumId}`
+      const list = Array.isArray(page.articles) ? page.articles.slice(0, fetchLimit) : []
+
+      let contentFetched = 0
+      const existingRows = store.listArticles(fakeid, { since: null, limit: 2000 }).articles || []
+      const known = new Set(existingRows.map((a) => a.link))
+      const hasContentSet = new Set(existingRows.filter((a) => a.hasContent).map((a) => a.link))
+
+      if (fetchNow && list.length > 0) {
+        // 首次订阅优先补全最新 3 篇完整 Markdown 正文（控制响应在数秒内），其余文章点开阅读或定时轮询自动补全
+        let enriched = 0
+        for (const item of list) {
+          if (enriched >= 3) break
+          if (!item?.link || hasContentSet.has(item.link)) continue
+          try {
+            const detail = await guardArticle(() => fetchArticle(item.link, req(exec?.signal)))
+            if (detail?.contentHtml) {
+              item.content = htmlToMarkdown(detail.contentHtml)
+              contentFetched++
+            }
+            if (detail?.publishTime) item.publishTime = detail.publishTime
+            if (detail?.author) {
+              item.author = detail.author
+              if (!resolvedNick) resolvedNick = detail.author
+            }
+            if (detail?.plainText && !item.digest) item.digest = detail.plainText.slice(0, 140)
+            enriched++
+          } catch { /* 单篇正文拉取失败不阻断合集入库 */ }
+        }
+      }
+
+      const displayName = (resolvedNick && finalAlbumTitle && resolvedNick !== finalAlbumTitle)
+        ? `${resolvedNick} · ${finalAlbumTitle}`
+        : (finalAlbumTitle || resolvedNick || fakeid)
+
+      store.addSubscription({
+        fakeid,
+        nickname: displayName,
+        alias: `album:${resolvedAlbumId}`,
+        headImg: list[0]?.cover || '',
+        category: String(category || '').trim(),
+      })
+
+      let added = 0
+      if (fetchNow && list.length > 0) {
+        added = store.saveArticles(fakeid, list)
+        store.touchSubscription(fakeid)
+        const newlyAdded = list.filter((it) => it?.link && !known.has(it.link))
+        if (newlyAdded.length > 0) {
+          try {
+            await watchRadar.scanItems(
+              newlyAdded.map((it) => ({ title: it.title, digest: it.digest || '', url: it.link, sourceName: displayName })),
+              { sourceKind: 'wechat', notify: pushRadarAlerts },
+            )
+          } catch { /* 关注词扫描异常不影响主流程 */ }
+        }
+      }
+
+      return {
+        ok: true,
+        fakeid,
+        biz: resolvedBiz,
+        albumId: resolvedAlbumId,
+        nickname: displayName,
+        albumTitle: finalAlbumTitle,
+        fetched: list.length,
+        added,
+        contentFetched,
+        total: page.total,
+      }
+    },
+
+    /** 微信读书（WeRead）备用通道 Cookie 管理（仅用于普通 MP 订阅撞到 200013 时的回退拉取，绝不回显原文）。 */
+    wereadCookie({ method = 'status', cookie = '' } = {}) {
+      const m = String(method || 'status').toLowerCase()
+      if (m === 'status') return wereadStatus()
+      if (m === 'set') return { ok: true, ...saveWereadCookie(cookie) }
+      if (m === 'clear') return { ok: true, ...clearWereadCookie() }
+      throw new RangeError('_method 需为 status、set 或 clear')
+    },
+
+    /** 深度拉取指定公众号的历史文章（合集订阅走免频控游标翻页；普通号按偏移量向后翻页）。 */
+    async fetchHistory({ fakeid, count = 10, begin, beginMsgid = '', beginItemidx = '', fetchContent = true } = {}, exec) {
       if (!fakeid) throw new RangeError('参数 fakeid 必填')
       const sub = store.listSubscriptions().find((s) => String(s.fakeid) === String(fakeid))
       if (!sub) throw new NotFoundError('未订阅该公众号：' + fakeid)
       const targetCount = Math.max(1, Math.min(Number(count) || 10, 100))
       const existing = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
       const hasContentSet = new Set(existing.filter((a) => a.hasContent).map((a) => a.link))
+
+      const albumInfo = parseAlbumFakeid(fakeid)
+      if (albumInfo) {
+        let fetched = 0
+        let added = 0
+        let contentFetched = 0
+        let cursorMsgid = String(beginMsgid || '').trim()
+        let cursorItemidx = String(beginItemidx || '').trim()
+        // 未显式指定游标且非从头拉取（begin !== 0）时，从本地最旧文章的 mid/idx 继续向更早历史翻页
+        if (!cursorMsgid && begin !== 0 && existing.length > 0) {
+          const oldest = existing.reduce((min, cur) => ((cur.publishTime || Infinity) < (min.publishTime || Infinity) ? cur : min), existing[existing.length - 1])
+          const aidMatch = String(oldest?.aid || '').match(/^(\d{6,30})_(\d{1,10})$/)
+          if (aidMatch) {
+            cursorMsgid = aidMatch[1]
+            cursorItemidx = aidMatch[2]
+          } else if (oldest?.link) {
+            try {
+              const u = new URL(oldest.link)
+              const mid = u.searchParams.get('mid') || ''
+              const idx = u.searchParams.get('idx') || '1'
+              if (/^\d{6,30}$/.test(mid)) {
+                cursorMsgid = mid
+                cursorItemidx = /^\d{1,10}$/.test(idx) ? idx : '1'
+              }
+            } catch { /* ignore */ }
+          }
+        }
+        const seenCursors = new Set()
+        if (cursorMsgid) seenCursors.add(`${cursorMsgid}_${cursorItemidx || '1'}`)
+        let pages = 0
+        while (fetched < targetCount && pages < 10) {
+          const step = Math.min(20, targetCount - fetched)
+          const page = await fetchAlbumArticles({
+            biz: albumInfo.biz,
+            albumId: albumInfo.albumId,
+            beginMsgid: cursorMsgid,
+            beginItemidx: cursorItemidx,
+            count: step,
+          }, req(exec?.signal))
+          pages++
+          const list = Array.isArray(page?.articles) ? page.articles : []
+          if (list.length === 0) break
+          if (fetchContent) {
+            for (const item of list) {
+              if (item?.link && !hasContentSet.has(item.link)) {
+                try {
+                  const detail = await guardArticle(() => fetchArticle(item.link, req(exec?.signal)))
+                  if (detail?.contentHtml) {
+                    item.content = htmlToMarkdown(detail.contentHtml)
+                    hasContentSet.add(item.link)
+                    contentFetched++
+                  }
+                  if (detail?.publishTime) item.publishTime = detail.publishTime
+                  if (detail?.author && !item.author) item.author = detail.author
+                  if (detail?.plainText && !item.digest) item.digest = detail.plainText.slice(0, 140)
+                } catch { /* 单篇失败保留元数据 */ }
+              }
+            }
+          }
+          added += store.saveArticles(String(fakeid), list)
+          fetched += list.length
+          const nextCursorKey = page.nextBeginMsgid ? `${page.nextBeginMsgid}_${page.nextBeginItemidx || '1'}` : ''
+          if (!page.hasMore || !nextCursorKey || seenCursors.has(nextCursorKey)) break
+          seenCursors.add(nextCursorKey)
+          cursorMsgid = page.nextBeginMsgid
+          cursorItemidx = page.nextBeginItemidx || '1'
+        }
+        store.touchSubscription(String(fakeid))
+        return { ok: true, fakeid: String(fakeid), nickname: sub.nickname, fetched, added, contentFetched, nextBegin: existing.length + added }
+      }
+
       let offset = Number.isInteger(Number(begin)) && Number(begin) >= 0 ? Number(begin) : existing.length
       let fetched = 0
       let added = 0
@@ -780,7 +1107,8 @@ export function apply(ctx, config = {}) {
       return { count: filtered.length, markdown: lines.join('\n') }
     },
 
-    async poll(exec) {
+    async poll(exec, { skipMp = false } = {}) {
+      const wrRec = readWereadCookie()
       return pollSubscriptions(ctx, {
         store,
         auth,
@@ -790,6 +1118,15 @@ export function apply(ctx, config = {}) {
             { ...args, credentials: args?.credentials ?? wxCtx?.credentials ?? credentials() },
             req(exec?.signal),
           )),
+          listAlbumArticles: (args) => fetchAlbumArticles(args, req(exec?.signal)),
+          ...(wrRec?.cookie
+            ? {
+                fetchWeReadLatest: ({ fakeid }) => fetchWeReadLatest(
+                  { fakeid, wereadCookie: wrRec.cookie },
+                  req(exec?.signal),
+                ),
+              }
+            : {}),
           fetchArticle: (url) => guardArticle(() => fetchArticle(url, req(exec?.signal))),
           htmlToMarkdown,
         },
@@ -798,6 +1135,7 @@ export function apply(ctx, config = {}) {
         sleep: (ms) => new Promise((r) => setTimeout(r, exec?.signal?.aborted ? 0 : ms)),
         webhooks: listWebhooks(),
         resumeFakeids: pollState.pendingFakeids,
+        skipMp,
         onProgress: (p) => { pollState.progress = { running: p.running !== false, ...p } },
         onNewArticles: async (items) => {
           await watchRadar.scanItems(
@@ -854,43 +1192,52 @@ export function apply(ctx, config = {}) {
     rotatedCount: pollState.rotatedCount,
     progress: { ...pollState.progress },
     accountsCount: auth.listAccounts().length,
+    albumCount: store.listSubscriptions().filter((s) => isAlbumFakeid(s.fakeid)).length,
+    wereadConfigured: wereadStatus().configured,
   })
 
   const pollOnce = async ({ manual = false, exec } = {}) => {
     if (pollBusy) return { added: 0, failed: [], skipped: true, reason: 'busy' }
     if (!manual && pollState.paused) return { added: 0, failed: [], skipped: true, reason: 'paused' }
     const now = Date.now()
-    if (!manual && pollState.backoffUntil && now < pollState.backoffUntil) {
+    const inMpBackoff = Boolean(!manual && pollState.backoffUntil && now < pollState.backoffUntil)
+    const hasAlbums = store.listSubscriptions().some((s) => isAlbumFakeid(s.fakeid))
+    if (inMpBackoff && !hasAlbums) {
       return { added: 0, failed: [], skipped: true, reason: 'backoff', backoffUntil: pollState.backoffUntil }
     }
     pollBusy = true
     pollState.progress = { running: true, done: 0, total: 0, currentFakeid: '', currentNickname: '', added: 0, rotatedCount: 0 }
     try {
-      const result = await actions.poll(exec)
+      const result = await actions.poll(exec, { skipMp: inMpBackoff })
       const doneAt = Date.now()
       pollState.lastPollAt = doneAt
       pollState.lastPollAdded = Number(result?.added) || 0
-      pollState.lastPollFailed = Array.isArray(result?.failed) ? result.failed : []
-      pollState.rotatedCount = Number(result?.rotatedCount) || 0
+      if (!inMpBackoff) {
+        pollState.lastPollFailed = Array.isArray(result?.failed) ? result.failed : []
+        pollState.rotatedCount = Number(result?.rotatedCount) || 0
+      }
 
       // 登录态前置失败（尚未开始拉取）时保留原有断点与冷却态，不丢失续传队列
       if (result?.loginExpired && result.polled === 0) {
         return result
       }
 
-      pollState.pendingFakeids = Array.isArray(result?.pendingFakeids) ? result.pendingFakeids : []
+      // 仅在非 MP 退避期间更新 MP 断点与退避窗口，确保合集定时直采不会清掉 MP 退避状态
+      if (!inMpBackoff) {
+        pollState.pendingFakeids = Array.isArray(result?.pendingFakeids) ? result.pendingFakeids : []
 
-      if (result?.freqControl) {
-        pollState.freqControlAt = doneAt
-        pollState.backoffLevel = Math.min(BACKOFF_MINUTES.length, (pollState.backoffLevel || 0) + 1)
-        const waitMs = BACKOFF_MINUTES[pollState.backoffLevel - 1] * 60 * 1000
-        pollState.backoffUntil = doneAt + waitMs
-        pollState.nextPollAt = pollState.backoffUntil
-      } else {
-        pollState.backoffLevel = 0
-        pollState.backoffUntil = null
-        if (pollState.lastPollFailed.length === 0) pollState.freqControlAt = null
-        pollState.nextPollAt = pollIntervalMs > 0 && !pollState.paused ? doneAt + pollIntervalMs : null
+        if (result?.freqControl) {
+          pollState.freqControlAt = doneAt
+          pollState.backoffLevel = Math.min(BACKOFF_MINUTES.length, (pollState.backoffLevel || 0) + 1)
+          const waitMs = BACKOFF_MINUTES[pollState.backoffLevel - 1] * 60 * 1000
+          pollState.backoffUntil = doneAt + waitMs
+          pollState.nextPollAt = pollState.backoffUntil
+        } else {
+          pollState.backoffLevel = 0
+          pollState.backoffUntil = null
+          if (pollState.lastPollFailed.length === 0) pollState.freqControlAt = null
+          pollState.nextPollAt = pollIntervalMs > 0 && !pollState.paused ? doneAt + pollIntervalMs : null
+        }
       }
       return result
     } finally {
@@ -1261,6 +1608,34 @@ export function apply(ctx, config = {}) {
   })
 
   registerTool({
+    name: 'wxmp_subscribe_album',
+    description: '免登录、免 200013 频控订阅微信公众号合集：粘贴任意微信文章链接（mp.weixin.qq.com/s/...）或合集链接（mp.weixin.qq.com/mp/appmsgalbum?...），自动识别合集并立即拉取最新真实公众号文章入库。',
+    parameters: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: '微信公众号文章链接或合集链接（与 biz+albumId 二选一）' },
+        biz: { type: 'string', description: '公众号 __biz（可选，直接指定合集时必填）' },
+        albumId: { type: 'string', description: '数字 album_id（可选，直接指定合集时必填）' },
+        nickname: { type: 'string', description: '公众号名称（可选）' },
+        albumTitle: { type: 'string', description: '合集标题（可选）' },
+        category: { type: 'string', maxLength: 64, description: '订阅分类（可选）' },
+        count: { type: 'integer', minimum: 1, maximum: 20, default: 10, description: '首次立即拉取篇数（1-20，默认 10）' },
+      },
+      additionalProperties: false,
+    },
+    run: (a, exec) => actions.subscribeAlbum({
+      url: a.url || '',
+      biz: a.biz || '',
+      albumId: a.albumId || '',
+      nickname: a.nickname || '',
+      albumTitle: a.albumTitle || '',
+      category: a.category || '',
+      fetchNow: true,
+      count: a.count || 10,
+    }, exec),
+  })
+
+  registerTool({
     name: 'wxmp_account_info',
     description: '获取指定公众号的主体认证信息（认证主体名称、认证类型、原创文章总数）。需已扫码登录。',
     parameters: {
@@ -1524,6 +1899,27 @@ export function apply(ctx, config = {}) {
       push: q.get('push') === '1' || q.get('push') === 'true',
     }, { signal: request?.signal }))
     route('/api/plugins/wxmp/packs', async () => actions.packs())
+    route('/api/plugins/wxmp/album/discover', async (q, request) => actions.discoverAlbumsFromUrl(
+      q.get('url') || '',
+      { signal: request?.signal },
+    ))
+    route('/api/plugins/wxmp/album/subscribe', async (q, request) => {
+      if ((q.get('_method') || 'post').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')
+      return actions.subscribeAlbum({
+        biz: q.get('biz') || '',
+        albumId: q.get('albumId') || '',
+        url: q.get('url') || '',
+        nickname: q.get('nickname') || '',
+        albumTitle: q.get('albumTitle') || '',
+        category: q.get('category') || '',
+        fetchNow: q.get('fetchNow') !== '0' && q.get('fetchNow') !== 'false',
+        count: q.get('count') ? Number(q.get('count')) : 10,
+      }, { signal: request?.signal })
+    })
+    route('/api/plugins/wxmp/weread/cookie', async (q, request) => actions.wereadCookie({
+      method: q.get('_method') || 'status',
+      cookie: request?.headers?.get?.('x-weread-cookie') || q.get('cookie') || '',
+    }))
     //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。
     //   GET /article?_method=clip&link=… → 抓取任意微信文章并剪藏入本地库。
     //   GET /article?id=N                → 读本地库单篇（仅 sqlite 后端有该 id）
@@ -1579,6 +1975,8 @@ export function apply(ctx, config = {}) {
       begin: q.get('begin') ? Number(q.get('begin')) : 0,
       count: q.get('count') ? Number(q.get('count')) : 10,
       keyword: q.get('keyword') || '',
+      beginMsgid: q.get('beginMsgid') || '',
+      beginItemidx: q.get('beginItemidx') || '',
     }))
     route('/api/plugins/wxmp/account/info', async (q) => actions.accountInfo(q.get('fakeid') || ''))
     route('/api/plugins/wxmp/blacklist', async (q) => actions.blacklist({

@@ -267,6 +267,222 @@ export async function accountInfo({ fakeid, credentials } = {}, ctx = {}) {
   }
 }
 
+/* ---------------------------------------------------------------- 免频控合集（appmsgalbum）与微信读书备用通道 */
+
+/** 构造合集订阅的唯一 fakeid：album:<biz>:<albumId>。 */
+export function makeAlbumFakeid(biz, albumId) {
+  const b = String(biz || '').trim()
+  const a = String(albumId || '').trim()
+  if (!/^[A-Za-z0-9+/=_-]{6,64}$/.test(b) || !/^\d{6,30}$/.test(a)) {
+    throw new RangeError('合集参数非法：需要有效的 __biz 与数字 album_id')
+  }
+  return `album:${b}:${a}`
+}
+
+/** 解析合集 fakeid，非合集返回 null。 */
+export function parseAlbumFakeid(fakeid) {
+  const s = String(fakeid || '').trim()
+  const m = s.match(/^album:([A-Za-z0-9+/=_-]{6,64}):(\d{6,30})$/)
+  return m ? { biz: m[1], albumId: m[2] } : null
+}
+
+export function isAlbumFakeid(fakeid) {
+  return parseAlbumFakeid(fakeid) !== null
+}
+
+/** 严格校验微信公众号链接（仅允许 https/http 的 mp.weixin.qq.com，无自定义端口与认证信息，防 SSRF）。 */
+export function safeWechatArticleUrl(raw) {
+  const clean = decodeEntities(String(raw || '')).replace(/\\x26amp;/g, '&').replace(/\\x26/g, '&').replace(/#rd$/i, '').trim()
+  if (!clean) return ''
+  try {
+    const u = new URL(clean)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+    if (u.hostname.toLowerCase() !== 'mp.weixin.qq.com') return ''
+    if (u.port || u.username || u.password) return ''
+    u.protocol = 'https:'
+    return u.href
+  } catch {
+    return ''
+  }
+}
+
+/** 校验 HTTP Cookie 头值是否安全（禁止 CR/LF、控制字符与非 ASCII 字符）。 */
+export function isSafeHeaderCookie(raw) {
+  const s = String(raw || '').trim()
+  if (!s || s.length > 4096) return false
+  return !/[\x00-\x1f\x7f]|[^\x20-\x7e]/.test(s)
+}
+
+/** 解析微信合集/专辑链接（mp.weixin.qq.com/mp/appmsgalbum?__biz=...&album_id=...）。 */
+export function parseAlbumUrl(rawUrl) {
+  const s = String(rawUrl || '').trim()
+  if (!s) return null
+  try {
+    const u = new URL(s)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    if (u.hostname.toLowerCase() !== 'mp.weixin.qq.com') return null
+    if (u.port || u.username || u.password) return null
+    if (u.pathname.replace(/\/+$/, '').toLowerCase() !== '/mp/appmsgalbum') return null
+    const biz = (u.searchParams.get('__biz') || '').trim()
+    const albumId = (u.searchParams.get('album_id') || '').trim()
+    if (!/^[A-Za-z0-9+/=_-]{6,64}$/.test(biz) || !/^\d{6,30}$/.test(albumId)) return null
+    return { biz, albumId }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 从微信公众号公开「合集/专辑」接口拉取文章列表（免登录、免 Cookie、不触发 200013 频控）。
+ * GET /mp/appmsgalbum?action=getalbum&__biz=...&album_id=...&count=10&f=json
+ */
+export async function fetchAlbumArticles({
+  biz,
+  albumId,
+  beginMsgid = '',
+  beginItemidx = '',
+  count = 10,
+} = {}, ctx = {}) {
+  const b = assertNonEmpty(biz, 'biz')
+  const aid = assertNonEmpty(albumId, 'albumId')
+  if (!/^[A-Za-z0-9+/=_-]{6,64}$/.test(b)) throw new RangeError('参数 biz 格式非法')
+  if (!/^\d{6,30}$/.test(aid)) throw new RangeError('参数 albumId 必须为数字')
+  const c = Math.max(1, Math.min(Number(count) || 10, 20))
+  const query = {
+    action: 'getalbum',
+    __biz: b,
+    album_id: aid,
+    count: c,
+    f: 'json',
+  }
+  const cleanMsgid = String(beginMsgid || '').trim()
+  const cleanItemidx = String(beginItemidx || '').trim()
+  if (cleanMsgid) {
+    if (!/^\d{1,30}$/.test(cleanMsgid)) throw new RangeError('参数 beginMsgid 必须为数字')
+    query.begin_msgid = cleanMsgid
+    if (cleanItemidx) {
+      if (!/^\d{1,10}$/.test(cleanItemidx)) throw new RangeError('参数 beginItemidx 必须为数字')
+      query.begin_itemidx = cleanItemidx
+    }
+  }
+  const res = await requestWechat('/mp/appmsgalbum', {
+    query,
+    headers: { Referer: BASE + '/' },
+  }, ctx)
+  assertRet(res.json, '拉取合集文章列表')
+  const resp = res.json?.getalbum_resp || {}
+  const rawList = Array.isArray(resp.article_list) ? resp.article_list : (resp.article_list ? [resp.article_list] : [])
+  const albumTitle = decodeEntities(String(resp.base_info?.title || '').trim())
+  const articles = rawList
+    .filter((a) => a && (a.url || a.title))
+    .map((a) => {
+      const safeLink = safeWechatArticleUrl(a.url || '')
+      const ts = Number(a.create_time) || 0
+      const msgid = String(a.msgid || '')
+      const itemidx = String(a.itemidx || '1')
+      return {
+        aid: msgid ? `${msgid}_${itemidx}` : String(a.key || ''),
+        msgid,
+        itemidx,
+        title: decodeEntities(String(a.title || '').trim()),
+        link: safeLink,
+        updateTime: ts,
+        createTime: ts,
+        publishTime: ts,
+        digest: '',
+        cover: safeHttpUrl(a.cover_img_1_1 || a.cover || '', true),
+        author: albumTitle,
+      }
+    })
+    .filter((a) => Boolean(a.link))
+  const last = articles[articles.length - 1]
+  const continueFlag = String(resp.continue_flag ?? '0') === '1'
+  return {
+    albumTitle,
+    biz: b,
+    albumId: aid,
+    articles,
+    total: Number(resp.base_info?.article_count || articles.length),
+    hasMore: continueFlag && articles.length > 0 && Boolean(last?.msgid),
+    nextBeginMsgid: last?.msgid || '',
+    nextBeginItemidx: last?.itemidx || '',
+  }
+}
+
+/**
+ * 微信读书（WeRead）备用公众号增量接口：当 mp.weixin.qq.com 返回 200013 时，
+ * 若用户提供了微信读书 Cookie（含 wr_vid / wr_skey），尝试读取目标公众号最新一期文章。
+ */
+export async function fetchWeReadLatest({ fakeid, wereadCookie } = {}, ctx = {}) {
+  const fid = assertNonEmpty(fakeid, 'fakeid')
+  const ck = String(wereadCookie || '').trim()
+  if (!ck) throw new RangeError('缺少微信读书 Cookie')
+  if (!isSafeHeaderCookie(ck)) throw new RangeError('微信读书 Cookie 包含非法控制字符或非 ASCII 字符')
+  let bizNum = ''
+  try {
+    const decoded = Buffer.from(fid, 'base64').toString('utf8').trim()
+    if (/^\d{6,20}$/.test(decoded)) bizNum = decoded
+  } catch { /* ignore */ }
+  if (!bizNum) throw new RangeError('无法从 fakeid 解析微信读书书号')
+  const fetchImpl = ctx.fetchImpl
+  if (typeof fetchImpl !== 'function') throw new Error('缺少 fetchImpl')
+  const url = `https://weread.qq.com/api/mp/cover?bookId=MP_WXS_${encodeURIComponent(bizNum)}`
+  const ac = new AbortController()
+  const onParentAbort = () => ac.abort()
+  if (ctx.signal) {
+    if (ctx.signal.aborted) ac.abort()
+    else ctx.signal.addEventListener('abort', onParentAbort, { once: true })
+  }
+  const timer = setTimeout(() => ac.abort(), Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : 15000)
+  try {
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: ac.signal,
+      headers: {
+        'User-Agent': WXMP_UA,
+        Referer: 'https://weread.qq.com/',
+        Cookie: ck,
+        Accept: 'application/json',
+      },
+    })
+    const text = typeof res.text === 'function' ? await res.text() : ''
+    let data = null
+    try { data = JSON.parse(text) } catch { data = null }
+    if (!res.ok || !data || data.errCode || data.errcode) {
+      const code = Number(data?.errCode ?? data?.errcode ?? 0)
+      const msg = data?.errMsg || data?.errmsg || data?.data?.errmsg || `HTTP ${res.status}`
+      const err = new Error(`微信读书备用通道不可用：${msg}`)
+      if (res.status === 401 || code === -2010 || code === -2012 || /login/i.test(String(msg))) {
+        err.authFailed = true
+      }
+      throw err
+    }
+    const items = Array.isArray(data?.items) ? data.items : (data?.title ? [data] : [])
+    const articles = items
+      .map((it) => {
+        const safe = safeWechatArticleUrl(it?.url || it?.contentUrl || it?.link || '')
+        if (!safe || !it?.title) return null
+        const ts = Number(it.publishTime || it.createTime || it.updateTime || 0)
+        return {
+          aid: String(it.reviewId || it.id || ''),
+          title: decodeEntities(String(it.title).trim()),
+          link: safe,
+          publishTime: ts > 1e11 ? Math.floor(ts / 1000) : ts,
+          updateTime: ts > 1e11 ? Math.floor(ts / 1000) : ts,
+          digest: decodeEntities(String(it.abstract || it.digest || '').trim()),
+          cover: safeHttpUrl(it.cover || '', true),
+          author: decodeEntities(String(it.author || '').trim()),
+        }
+      })
+      .filter(Boolean)
+    return { articles, source: 'weread' }
+  } finally {
+    clearTimeout(timer)
+    if (ctx.signal) ctx.signal.removeEventListener('abort', onParentAbort)
+  }
+}
+
 /* ---------------------------------------------------------------- 文章页解析 */
 
 /** 检测微信安全验证页面（环境异常，可重试）。 */
@@ -451,16 +667,17 @@ function extractAudioShare(html) {
  * @returns {Promise<{title,author,contentHtml,plainText,images:string[],publishTime,publishTimeStr,contentType:string}>}
  */
 export async function fetchArticle(url, ctx = {}) {
-  assertNonEmpty(url, 'url')
-  const res = await requestWechat(url, { headers: { Referer: BASE + '/' } }, ctx)
-  if (res.status !== 200) throw new Error('抓取文章失败：HTTP ' + res.status + '（' + url + '）')
+  const safeUrl = safeWechatArticleUrl(assertNonEmpty(url, 'url'))
+  if (!safeUrl) throw new RangeError('参数 url 必须是有效的 mp.weixin.qq.com 文章链接')
+  const res = await requestWechat(safeUrl, { headers: { Referer: BASE + '/' } }, ctx)
+  if (res.status !== 200) throw new Error('抓取文章失败：HTTP ' + res.status + '（' + safeUrl + '）')
   const article = parseArticleHtml(res.text)
   if (article && (article.plainText || article.images.length > 0)) return article
-  if (isVerificationPage(res.text)) throw new CaptchaRequiredError(url)
+  if (isVerificationPage(res.text)) throw new CaptchaRequiredError(safeUrl)
   const unavailable = getUnavailableReason(res.text)
   if (unavailable) throw new ArticleUnavailableError(unavailable)
   if (article) return article
-  throw new Error('解析文章失败：页面中找不到正文容器（js_content / rich_media_content），可能文章已被删除：' + url)
+  throw new Error('解析文章失败：页面中找不到正文容器（js_content / rich_media_content），可能文章已被删除：' + safeUrl)
 }
 
 /**
@@ -485,6 +702,119 @@ function extractDivInner(html, openRe) {
   return html.slice(start)
 }
 
+/** 从文章页 HTML 中提取公众号 __biz。 */
+function extractArticleBiz(html) {
+  const direct =
+    html.match(/\bvar\s+biz\s*=\s*["']([A-Za-z0-9+/=_-]{6,64})["']/)?.[1] ??
+    html.match(/\bwindow\.biz\s*=\s*["']([A-Za-z0-9+/=_-]{6,64})["']/)?.[1] ??
+    html.match(/\b__biz\s*=\s*["']([A-Za-z0-9+/=_-]{6,64})["']/)?.[1]
+  if (direct && /^[A-Za-z0-9+/=_-]{6,64}$/.test(direct)) return direct
+  const qs = html.match(/[?&]__biz=([A-Za-z0-9+/=_%-]{6,80})/)?.[1]
+  if (qs) {
+    try {
+      const dec = decodeURIComponent(qs).trim()
+      if (/^[A-Za-z0-9+/=_-]{6,64}$/.test(dec)) return dec
+    } catch { /* ignore */ }
+  }
+  return ''
+}
+
+/** 提取配对的 { ... } 或 [ ... ] 代码块（限制扫描长度防大文件退化）。 */
+function extractDelimitedBlock(html, start, openCh, closeCh, maxLen = 30000) {
+  if (start < 0 || html[start] !== openCh) return ''
+  let depth = 0
+  let inQuote = ''
+  let escaped = false
+  const maxEnd = Math.min(html.length, start + maxLen)
+  for (let i = start; i < maxEnd; i++) {
+    const ch = html[i]
+    if (inQuote) {
+      if (escaped) { escaped = false; continue }
+      if (ch === '\\') { escaped = true; continue }
+      if (ch === inQuote) inQuote = ''
+      continue
+    }
+    if (ch === '"' || ch === "'") { inQuote = ch; continue }
+    if (ch === openCh) depth++
+    else if (ch === closeCh) {
+      depth--
+      if (depth === 0) return html.slice(start, i + 1)
+    }
+  }
+  return html.slice(start, maxEnd)
+}
+
+/** 从文章页 HTML 中自动发现该文章所属的微信合集/专辑列表（用于免登录、免 200013 持续订阅）。 */
+function extractArticleAlbums(html, fallbackBiz = '') {
+  if (typeof html !== 'string' || !html) return []
+  const byId = new Map()
+  const add = (biz, albumId, rawTitle) => {
+    const b = String(biz || fallbackBiz || '').trim()
+    const aid = String(albumId || '').trim()
+    if (!/^[A-Za-z0-9+/=_-]{6,64}$/.test(b) || !/^\d{6,30}$/.test(aid)) return
+    const cleanedTitle = stripTags(unescapeJsDecode(String(rawTitle || ''))).replace(/^#+/, '').trim().slice(0, 80)
+    const existing = byId.get(aid)
+    if (existing) {
+      if (!existing.hasRealTitle && cleanedTitle) {
+        existing.title = cleanedTitle
+        existing.hasRealTitle = true
+      }
+      return
+    }
+    byId.set(aid, {
+      biz: b,
+      albumId: aid,
+      title: cleanedTitle || `合集 ${aid}`,
+      hasRealTitle: Boolean(cleanedTitle),
+      url: `${BASE}/mp/appmsgalbum?action=getalbum&__biz=${encodeURIComponent(b)}&album_id=${aid}`,
+    })
+  }
+
+  const parseAlbumObject = (objText) => {
+    const idMatch = objText.match(/(?:['"])?\b(?:album_id|id)\b(?:['"])?\s*:\s*['"](\d{10,30})['"]/)
+    if (!idMatch) return
+    const titleMatch =
+      objText.match(/(?:['"])?\btitle\b(?:['"])?\s*:\s*(?:JsDecode\(\s*)?'([^'\\]*(?:\\.[^'\\]*)*)'/) ??
+      objText.match(/(?:['"])?\btitle\b(?:['"])?\s*:\s*(?:JsDecode\(\s*)?"([^"\\]*(?:\\.[^"\\]*)*)"/)
+    add(fallbackBiz, idMatch[1], titleMatch ? titleMatch[1] : '')
+  }
+
+  // 1) 仅在 appmsgalbuminfo / appmsg_album_info / album_list 作用域块内提取合集对象（避免误命中视频/广告/代码块中的 id+title）
+  for (const m of html.matchAll(/(?:['"])?\b(?:appmsgalbuminfo|appmsg_album_info|album_list)\b(?:['"])?\s*[:=]\s*([\[{])/gi)) {
+    const openIdx = m.index + m[0].length - 1
+    const openCh = m[1]
+    const block = extractDelimitedBlock(html, openIdx, openCh, openCh === '[' ? ']' : '}', 24000)
+    if (!block) continue
+    if (openCh === '{') {
+      parseAlbumObject(block)
+    } else {
+      // 逐个抽取数组内的顶层 { ... } 对象，绝不跨对象边界匹配
+      let pos = 0
+      while (pos < block.length) {
+        const braceIdx = block.indexOf('{', pos)
+        if (braceIdx < 0) break
+        const obj = extractDelimitedBlock(block, braceIdx, '{', '}', 4000)
+        if (obj) parseAlbumObject(obj)
+        pos = braceIdx + Math.max(1, obj.length)
+      }
+    }
+  }
+  // 2) HTML 标签属性 data-album_id / data-albumid
+  for (const m of html.matchAll(/data-album[_-]?id=["'](\d{10,30})["'][^>]*>([\s\S]{1,160}?)<\/(?:span|a|div)/gi)) {
+    add(fallbackBiz, m[1], m[2])
+  }
+  // 3) 页面内嵌的 appmsgalbum 链接
+  for (const m of html.matchAll(/https?:\/\/mp\.weixin\.qq\.com\/mp\/appmsgalbum\?[^"'\s<>]+/gi)) {
+    const cleaned = decodeEntities(m[0].replace(/\\x26amp;/g, '&').replace(/\\x26/g, '&'))
+    const parsed = parseAlbumUrl(cleaned)
+    if (parsed) add(parsed.biz, parsed.albumId, '')
+  }
+
+  return [...byId.values()]
+    .slice(0, 10)
+    .map(({ biz, albumId, title, url }) => ({ biz, albumId, title, url }))
+}
+
 /**
  * 从文章页 HTML 提取结构化正文。找不到正文容器时返回 null（由 fetchArticle 转成中文错误）。
  */
@@ -502,12 +832,16 @@ export function parseArticleHtml(html) {
   let timeSec = matchOr(html, /var\s+publish_time\s*=\s*["']?(\d{9,11})/)
   if (timeSec === null) timeSec = matchOr(html, /var\s+ct\s*=\s*["']?(\d{9,11})/)
   if (timeSec === null) timeSec = matchOr(html, /[?&]ct=(\d{9,11})/)
+  const biz = extractArticleBiz(html)
+  const albums = extractArticleAlbums(html, biz)
 
   const baseMeta = {
     title: decodeEntities((title ?? '').trim()),
     author: decodeEntities((author ?? '').trim()),
     publishTime: timeSec ? Number(timeSec) : null,
     publishTimeStr: timeSec ? new Date(Number(timeSec) * 1000).toISOString() : null,
+    ...(biz ? { biz } : {}),
+    albums,
   }
 
   const showType = getItemShowType(html)

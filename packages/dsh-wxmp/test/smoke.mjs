@@ -120,7 +120,7 @@ test('fetchArticle + parseArticleHtml：标题/作者/时间/图片', async () =
   assert.match(a.plainText, /第一段文字/)
   // 残缺页面直接抛中文错误
   const bad = async () => ({ status: 200, text: BROKEN_HTML, headers: new Headers() })
-  await assert.rejects(fetchArticle('https://x', { fetchImpl: bad }), /正文容器/)
+  await assert.rejects(fetchArticle('https://mp.weixin.qq.com/s/broken', { fetchImpl: bad }), /正文容器/)
 })
 
 test('parseArticleHtml：js_content 缺失返回 null', () => {

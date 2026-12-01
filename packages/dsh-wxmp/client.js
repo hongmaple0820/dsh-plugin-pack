@@ -353,6 +353,11 @@ window.__ModuleLoader__.load({
   .wxmp-drawer-resizer{display:none}
 }
 
+.wxmp-album-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 28%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 5%,var(--dsw-alias-bg-layer-1))}
+.wxmp-album-pill-ok{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;color:var(--dsw-alias-state-success-primary,#16a34a);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 13%,transparent);white-space:nowrap}
+.wxmp-album-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;border-radius:8px;border:.5px solid color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 30%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 5%,var(--dsw-alias-bg-layer-1));margin-bottom:10px}
+.wxmp-album-found{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+
 /* ── Reduced Motion ── */
 @media (prefers-reduced-motion:reduce){
   .wxmp-panel,.wxmp-panel *,.wxmp-panel *::before,.wxmp-panel *::after,
@@ -533,8 +538,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    async function getJson(path, signal) {
-      const response = await fetch(path, { signal, headers: { accept: 'application/json' } })
+    async function getJson(path, signal, extraHeaders) {
+      const response = await fetch(path, {
+        signal,
+        headers: { accept: 'application/json', ...(extraHeaders || {}) },
+      })
       const payload = await response.json().catch(() => null)
       if (!response.ok || payload === null || payload.ok !== true) {
         if (payload && payload.loginExpired) {
@@ -1440,7 +1448,7 @@ window.__ModuleLoader__.load({
 
     /* ── Editorial Article Reader Drawer (Follow-Hand Resize + Drag-to-Close + AI Prompt & Clip) ── */
 
-    function ArticleDrawer({ target, onClose, showToast, isStarred, onToggleStar, onClipped }) {
+    function ArticleDrawer({ target, subscriptions, onClose, showToast, isStarred, onToggleStar, onClipped, onAlbumSubscribed }) {
       const { mounted, open } = useAnimatedOpen(Boolean(target), 320)
       const [shown, setShown] = useState(target)
       const [state, setState] = useState({ status: 'idle', article: null, error: '', errorCode: '', verifyUrl: '' })
@@ -1448,6 +1456,8 @@ window.__ModuleLoader__.load({
       const [copiedMode, setCopiedMode] = useState('') // '' | 'md' | 'ai'
       const [clipping, setClipping] = useState(false)
       const [clippedDone, setClippedDone] = useState(false)
+      const [subscribingAlbumId, setSubscribingAlbumId] = useState('')
+      const subscribedIds = useMemo(() => new Set((subscriptions || []).map((s) => String(s.fakeid))), [subscriptions])
       const [scrollProgress, setScrollProgress] = useState(0)
       const [largeFont, setLargeFont] = useState(() => loadNumber(STORAGE_FONT_KEY, 0, 0, 1) === 1)
       const [drawerWidth, setDrawerWidth] = useState(() => loadNumber(STORAGE_WIDTH_KEY, 580, 380, 960))
@@ -1654,6 +1664,29 @@ window.__ModuleLoader__.load({
         }
       }, [state.article, shown, clipping, showToast, onClipped])
 
+      const subscribeFoundAlbum = useCallback(async (album) => {
+        if (!album || !album.biz || !album.albumId || subscribingAlbumId) return
+        setSubscribingAlbumId(album.albumId)
+        try {
+          const params = new URLSearchParams({
+            _method: 'post',
+            biz: album.biz,
+            albumId: album.albumId,
+            nickname: (state.article && state.article.author) || (shown && shown.author) || '',
+            albumTitle: album.title || '',
+            fetchNow: '1',
+            count: '10',
+          })
+          const res = await getJson(`/api/plugins/wxmp/album/subscribe?${params.toString()}`)
+          showToast(`已免频控订阅合集「${res.albumTitle || album.title}」，同步 ${res.added || res.fetched || 0} 篇文章`, 'success')
+          if (typeof onAlbumSubscribed === 'function') onAlbumSubscribed()
+        } catch (err) {
+          showToast((err && err.message) || '合集订阅失败', 'error')
+        } finally {
+          setSubscribingAlbumId('')
+        }
+      }, [state.article, shown, subscribingAlbumId, showToast, onAlbumSubscribed])
+
       const art = state.article
       const headings = useMemo(() => (art && art.markdown ? extractHeadings(art.markdown) : []), [art])
 
@@ -1814,6 +1847,22 @@ window.__ModuleLoader__.load({
                   referrerPolicy: 'no-referrer',
                   style: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '3px' },
                 }, '查看原文', h(Icon, { name: 'external' })) : null),
+              state.status === 'ready' && !isExternal && art && Array.isArray(art.albums) && art.albums.length > 0
+                ? h('div', { className: 'wxmp-album-bar' },
+                    h('span', { className: 'wxmp-album-pill-ok' }, '发现合集 · 免频控'),
+                    art.albums.map((al) => {
+                      const done = subscribedIds.has(`album:${al.biz}:${al.albumId}`)
+                      const busy = subscribingAlbumId === al.albumId
+                      return h('button', {
+                        key: al.albumId,
+                        type: 'button',
+                        className: 'wxmp-button wxmp-button-sm' + (done ? ' wxmp-button-success' : ''),
+                        disabled: Boolean(subscribingAlbumId) || done,
+                        title: `订阅「${al.title}」合集并立即拉取该合集最新文章（免登录、零 200013）`,
+                        onClick: () => subscribeFoundAlbum(al),
+                      }, busy ? '订阅同步中…' : (done ? `已订阅《${al.title}》` : `+ 订阅《${al.title}》`))
+                    }))
+                : null,
               state.status === 'ready' && headings.length >= 2
                 ? h('nav', { className: 'wxmp-toc', 'aria-label': '文章目录' },
                     h('span', { className: 'wxmp-toc-label' }, '目录'),
@@ -1940,6 +1989,8 @@ window.__ModuleLoader__.load({
                 articles: normalized,
                 nextSince: null,
                 nextBegin: Number(payload.nextBegin) || 10,
+                nextBeginMsgid: payload.nextBeginMsgid || '',
+                nextBeginItemidx: payload.nextBeginItemidx || '',
                 hasMore: Boolean(payload.hasMore),
                 total: Number(payload.total) || normalized.length,
                 loadingMore: false,
@@ -1987,6 +2038,8 @@ window.__ModuleLoader__.load({
           try {
             const params = new URLSearchParams({ fakeid: selectedAccount, begin: String(state.nextBegin || 0), count: '10' })
             if (debouncedKw) params.set('keyword', debouncedKw)
+            if (state.nextBeginMsgid) params.set('beginMsgid', state.nextBeginMsgid)
+            if (state.nextBeginItemidx) params.set('beginItemidx', state.nextBeginItemidx)
             const payload = await getJson(`/api/plugins/wxmp/online/articles?${params.toString()}`)
             if (ver !== filterVerRef.current) return
             const raw = Array.isArray(payload.articles) ? payload.articles : []
@@ -2003,6 +2056,8 @@ window.__ModuleLoader__.load({
                 ...prev,
                 articles: [...prev.articles, ...more.filter((a) => !seen.has(a.link))],
                 nextBegin: Number(payload.nextBegin) || (prev.nextBegin + 10),
+                nextBeginMsgid: payload.nextBeginMsgid || '',
+                nextBeginItemidx: payload.nextBeginItemidx || '',
                 hasMore: Boolean(payload.hasMore),
                 loadingMore: false,
               }
@@ -2036,7 +2091,7 @@ window.__ModuleLoader__.load({
           setState((prev) => ({ ...prev, loadingMore: false }))
           showToast((err && err.message) || '加载更多失败', 'error')
         }
-      }, [sourceMode, state.nextSince, state.nextBegin, state.hasMore, state.loadingMore, selectedAccount, catFilter, debouncedKw, showToast])
+      }, [sourceMode, state.nextSince, state.nextBegin, state.nextBeginMsgid, state.nextBeginItemidx, state.hasMore, state.loadingMore, selectedAccount, catFilter, debouncedKw, showToast, onOpenLogin])
 
       const unreadArticles = useMemo(
         () => state.articles.filter((a) => {
@@ -2136,9 +2191,11 @@ window.__ModuleLoader__.load({
                     className: 'wxmp-seg-btn',
                     type: 'button',
                     'aria-pressed': sourceMode === 'online',
-                    title: '直接从微信公众平台实时查询该号文章并支持号内关键词搜索',
+                    title: String(selectedAccount).startsWith('album:')
+                      ? '免登录直连微信合集接口实时拉取文章列表（零 200013 频控）'
+                      : '直接从微信公众平台实时查询该号文章并支持号内关键词搜索',
                     onClick: () => {
-                      if (authState.status !== 'logged_in') { onOpenLogin(); return }
+                      if (!String(selectedAccount).startsWith('album:') && authState.status !== 'logged_in') { onOpenLogin(); return }
                       setSourceMode('online')
                     },
                   }, '实时线上'))
@@ -2256,11 +2313,13 @@ window.__ModuleLoader__.load({
                       kind: 'articles',
                       title: authState.status === 'logged_in' ? '还没有订阅公众号' : '开始使用公众号助手',
                       text: authState.status === 'logged_in'
-                        ? '去「订阅」搜索关注公众号，或直接在上方粘贴任意微信文章链接阅读。'
-                        : '扫码登录后可搜索并自动同步公众号；不登录也可以在上方直接粘贴微信文章链接阅读。',
-                      action: authState.status === 'logged_in'
-                        ? h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onGoSubs }, '去添加订阅')
-                        : h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onOpenLogin }, '扫码登录'),
+                        ? '去「订阅」粘贴公众号文章/合集链接（免频控直采）或搜索关注公众号，也可在上方直接粘贴文章链接阅读。'
+                        : '免登录即可去「订阅」粘贴微信文章或合集链接直采同步，或在上方直接粘贴文章链接阅读；扫码登录可搜索公众号。',
+                      action: h('div', { className: 'wxmp-row-actions', style: { justifyContent: 'center' } },
+                        h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onGoSubs }, '去添加免频控合集订阅'),
+                        authState.status !== 'logged_in'
+                          ? h('button', { className: 'wxmp-button', type: 'button', onClick: onOpenLogin }, '扫码登录')
+                          : null),
                     }))
               : h(React.Fragment, null,
                   h('div', { className: 'wxmp-list' }, visibleArticles.map((article) => {
@@ -3339,10 +3398,17 @@ window.__ModuleLoader__.load({
     /* ── Tab 2: Subscriptions ── */
 
     function SubsTab({
-      subscriptions, subsState, authState, onReloadSubs, onSync, syncing,
+      subscriptions, subsState, authState, onReloadSubs, onArticlesChanged, onSync, syncing,
       pollStatus, pollBusy, onPollToggle, onOpenLogin, onOpenExport, onOpenHistory, onJumpAccount,
       showToast,
     }) {
+      const [albumUrl, setAlbumUrl] = useState('')
+      const [albumCategory, setAlbumCategory] = useState('')
+      const [albumBusy, setAlbumBusy] = useState(false)
+      const [albumError, setAlbumError] = useState('')
+      const [albumDiscovered, setAlbumDiscovered] = useState(null)
+      const [albumSubResult, setAlbumSubResult] = useState(null)
+      const [albumSubBusyId, setAlbumSubBusyId] = useState('')
       const [query, setQuery] = useState('')
       const [results, setResults] = useState(null)
       const [searching, setSearching] = useState(false)
@@ -3486,13 +3552,121 @@ window.__ModuleLoader__.load({
 
       const openHistoryModal = useCallback((entry) => {
         if (!entry || !entry.fakeid) return
-        if (authState.status !== 'logged_in') {
-          showToast('拉取历史文章需要先扫码登录', 'info')
+        const isAlbum = String(entry.fakeid).startsWith('album:')
+        if (!isAlbum && authState.status !== 'logged_in') {
+          showToast('拉取普通公众号历史文章需要先扫码登录', 'info')
           onOpenLogin()
           return
         }
         if (typeof onOpenHistory === 'function') onOpenHistory(entry)
       }, [authState.status, onOpenLogin, onOpenHistory, showToast])
+
+      const albumSeqRef = useRef(0)
+      const albumAcRef = useRef(null)
+      const albumSubLockRef = useRef(false)
+      useEffect(() => () => {
+        if (albumAcRef.current) albumAcRef.current.abort()
+      }, [])
+
+      const cancelAlbumOp = useCallback(() => {
+        albumSeqRef.current += 1
+        if (albumAcRef.current) {
+          albumAcRef.current.abort()
+          albumAcRef.current = null
+        }
+        setAlbumBusy(false)
+      }, [])
+
+      const subscribeOneAlbum = useCallback(async (al, nickOverride = '') => {
+        if (!al || !al.biz || !al.albumId || albumSubLockRef.current) return null
+        albumSubLockRef.current = true
+        setAlbumSubBusyId(al.albumId)
+        setAlbumError('')
+        try {
+          const params = new URLSearchParams({
+            _method: 'post',
+            biz: al.biz,
+            albumId: al.albumId,
+            nickname: nickOverride || (albumDiscovered && albumDiscovered.nickname) || '',
+            albumTitle: al.title || '',
+            category: albumCategory.trim(),
+            fetchNow: '1',
+            count: '10',
+          })
+          const res = await getJson(`/api/plugins/wxmp/album/subscribe?${params.toString()}`)
+          setAlbumSubResult(res)
+          showToast(`已免频控订阅「${res.nickname || al.title}」，同步 ${res.added || res.fetched || 0} 篇文章`, 'success')
+          if (typeof onArticlesChanged === 'function') onArticlesChanged()
+          else onReloadSubs()
+          return res
+        } catch (err) {
+          const msg = (err && err.message) || '合集订阅失败'
+          setAlbumError(msg)
+          showToast(msg, 'error')
+          return null
+        } finally {
+          albumSubLockRef.current = false
+          setAlbumSubBusyId('')
+        }
+      }, [albumDiscovered, albumCategory, onReloadSubs, onArticlesChanged, showToast])
+
+      const discoverAndSubscribeAlbum = useCallback(async () => {
+        const raw = albumUrl.trim()
+        if (!raw || albumBusy || albumSubLockRef.current) return
+        if (albumAcRef.current) albumAcRef.current.abort()
+        const ac = new AbortController()
+        albumAcRef.current = ac
+        const seq = ++albumSeqRef.current
+        setAlbumBusy(true)
+        setAlbumError('')
+        setAlbumDiscovered(null)
+        setAlbumSubResult(null)
+        try {
+          const disc = await getJson(`/api/plugins/wxmp/album/discover?url=${encodeURIComponent(raw)}`, ac.signal)
+          if (seq !== albumSeqRef.current || ac.signal.aborted) return
+          const found = Array.isArray(disc.albums) ? disc.albums : []
+          if (found.length === 1) {
+            setAlbumDiscovered(disc)
+            const subRes = await subscribeOneAlbum(found[0], disc.nickname || '')
+            if (seq === albumSeqRef.current && subRes) setAlbumUrl('')
+          } else {
+            setAlbumDiscovered(disc)
+            if (found.length === 0) {
+              showToast('该文章未归属合集，可下方一键剪藏此文或换一篇带合集标签的文章', 'info')
+            } else {
+              showToast(`识别到 ${found.length} 个合集，可一键订阅并拉取文章`, 'success')
+            }
+          }
+        } catch (err) {
+          if (seq !== albumSeqRef.current || (err && err.name === 'AbortError')) return
+          const msg = (err && err.message) || '链接识别失败'
+          setAlbumError(msg)
+          showToast(msg, 'error')
+        } finally {
+          if (seq === albumSeqRef.current) {
+            albumAcRef.current = null
+            setAlbumBusy(false)
+          }
+        }
+      }, [albumUrl, albumBusy, subscribeOneAlbum, showToast])
+
+      const clipNoAlbumArticle = useCallback(async () => {
+        const link = albumDiscovered && albumDiscovered.article && albumDiscovered.article.link
+        if (!link || albumBusy || albumSubLockRef.current) return
+        albumSubLockRef.current = true
+        setAlbumBusy(true)
+        try {
+          await getJson(`/api/plugins/wxmp/article?_method=clip&link=${encodeURIComponent(link)}`)
+          showToast('已将该文章剪藏入本地文章库', 'success')
+          if (typeof onArticlesChanged === 'function') onArticlesChanged()
+          else onReloadSubs()
+        } catch (err) {
+          showToast((err && err.message) || '剪藏失败', 'error')
+        } finally {
+          albumSubLockRef.current = false
+          setAlbumBusy(false)
+        }
+      }, [albumDiscovered, albumBusy, onReloadSubs, onArticlesChanged, showToast])
 
       const saveCategory = useCallback(async (entry, nextCategory) => {
         setCatBusy(entry.fakeid)
@@ -3607,11 +3781,94 @@ window.__ModuleLoader__.load({
       const liveProg = pollStatus && pollStatus.progress && pollStatus.progress.running ? pollStatus.progress : null
 
       return h('div', { className: 'wxmp-body wxmp-view-enter' },
+        /* Zero-Login / Zero-200013 WeChat Album Direct Sync Card */
+        h('div', { className: 'wxmp-album-card' },
+          h('div', { className: 'wxmp-section-head' },
+            h('span', { className: 'wxmp-section-label', style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+              h(Icon, { name: 'link' }), '免频控直采 · 粘贴微信文章或合集链接'),
+            h('span', { className: 'wxmp-album-pill-ok' }, '免登录 · 零 200013')),
+          h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', lineHeight: '18px' } },
+            '微信官方已收紧公众平台后台文章列表接口（易持续返回 200013 频控）。粘贴任意带底部「#合集」标签的公众号文章链接或合集链接，即可免登录直连公开合集接口，立即拉取真实公众号文章并持续自动同步。'),
+          h('div', { className: 'wxmp-toolbar' },
+            h('div', { className: 'wxmp-search' },
+              h(Icon, { name: 'link' }),
+              h('input', {
+                type: 'url',
+                value: albumUrl,
+                placeholder: '粘贴 https://mp.weixin.qq.com/s/… 或 mp.weixin.qq.com/mp/appmsgalbum?…',
+                'aria-label': '微信文章或合集链接',
+                spellCheck: false,
+                onChange: (e) => { setAlbumUrl(e.target.value); if (albumError) setAlbumError('') },
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); discoverAndSubscribeAlbum() }
+                  if (e.key === 'Escape') { e.stopPropagation(); cancelAlbumOp(); setAlbumUrl(''); setAlbumError(''); setAlbumDiscovered(null) }
+                },
+              }),
+              albumUrl ? h('button', {
+                className: 'wxmp-input-clear',
+                type: 'button',
+                'aria-label': '清空链接',
+                onClick: () => { cancelAlbumOp(); setAlbumUrl(''); setAlbumError(''); setAlbumDiscovered(null); setAlbumSubResult(null) },
+              }, h(Icon, { name: 'close' })) : null),
+            h('div', { className: 'wxmp-search', style: { flex: '0 1 130px', minWidth: '100px' } },
+              h('input', {
+                type: 'text',
+                value: albumCategory,
+                placeholder: '分类（可选）',
+                'aria-label': '合集订阅分类',
+                maxLength: 32,
+                spellCheck: false,
+                onChange: (e) => setAlbumCategory(e.target.value),
+                onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); discoverAndSubscribeAlbum() } },
+              })),
+            h('button', {
+              className: 'wxmp-button wxmp-button-primary',
+              type: 'button',
+              disabled: albumBusy || !albumUrl.trim(),
+              onClick: discoverAndSubscribeAlbum,
+            }, albumBusy ? '识别同步中…' : '识别并订阅同步')),
+          albumError ? h('p', { className: 'wxmp-alert' }, albumError) : null,
+          albumSubResult ? h('div', { className: 'wxmp-status-bar' },
+            h('span', { className: 'wxmp-sub', style: { color: 'var(--dsw-alias-label-primary)', whiteSpace: 'normal' } },
+              `已订阅「${albumSubResult.nickname}」· 拉取 ${albumSubResult.fetched || 0} 篇，新增 ${albumSubResult.added || 0} 篇` +
+              (albumSubResult.contentFetched ? `（已预缓存 ${albumSubResult.contentFetched} 篇完整正文）` : '')),
+            h('button', {
+              className: 'wxmp-button wxmp-button-primary wxmp-button-sm',
+              type: 'button',
+              onClick: () => onJumpAccount(albumSubResult.fakeid),
+            }, '立即阅读文章')) : null,
+          albumDiscovered && Array.isArray(albumDiscovered.albums) && albumDiscovered.albums.length > 1
+            ? h('div', { className: 'wxmp-album-found' },
+                h('span', { className: 'wxmp-meta' }, `从「${albumDiscovered.nickname || '该文章'}」识别到 ${albumDiscovered.albums.length} 个合集，选择订阅：`),
+                h('div', { className: 'wxmp-chip-bar' }, albumDiscovered.albums.map((al) => {
+                  const fid = `album:${al.biz}:${al.albumId}`
+                  const already = subscribedIds.has(fid)
+                  return h('button', {
+                    key: al.albumId,
+                    type: 'button',
+                    className: 'wxmp-button wxmp-button-sm' + (already ? ' wxmp-button-success' : ' wxmp-button-primary'),
+                    disabled: Boolean(albumSubBusyId),
+                    onClick: () => subscribeOneAlbum(al, albumDiscovered.nickname || ''),
+                  }, albumSubBusyId === al.albumId ? '订阅中…' : (already ? `已订阅《${al.title}》` : `+ 订阅《${al.title}》`))
+                })))
+            : null,
+          albumDiscovered && albumDiscovered.kind === 'article' && (!albumDiscovered.albums || albumDiscovered.albums.length === 0)
+            ? h('div', { className: 'wxmp-status-bar' },
+                h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal' } },
+                  `《${(albumDiscovered.article && albumDiscovered.article.title) || '该文章'}》未归属任何合集。可先单篇剪藏入库，或挑一篇底部带「#合集」标签的文章链接。`),
+                h('button', {
+                  className: 'wxmp-button wxmp-button-sm',
+                  type: 'button',
+                  disabled: albumBusy,
+                  onClick: clipNoAlbumArticle,
+                }, h(Icon, { name: 'bookmark' }), '剪藏此文'))
+            : null),
+
         authState.status !== 'logged_in'
           ? h('div', { className: 'wxmp-banner' },
               h('div', { className: 'wxmp-banner-text' },
-                h('span', { className: 'wxmp-name' }, '尚未登录微信公众平台'),
-                h('span', { className: 'wxmp-sub' }, '搜索新公众号和同步更新需要先扫码登录（凭证约 4 天有效）')),
+                h('span', { className: 'wxmp-name' }, '尚未登录微信公众平台（可选）'),
+                h('span', { className: 'wxmp-sub' }, '上方合集直采免登录可用；如需按名称搜索普通公众号，可扫码登录（凭证约 4 天有效）')),
               h('button', { className: 'wxmp-button wxmp-button-primary', type: 'button', onClick: onOpenLogin }, '立即扫码登录'))
           : null,
 
@@ -3850,6 +4107,7 @@ window.__ModuleLoader__.load({
                   text: catFilter ? '点击上方「全部」查看其它订阅。' : '在上方输入公众号名称搜索，或使用「批量添加」一次关注多个号。',
                 })
               : h('div', { className: 'wxmp-list' }, visibleSubs.map((entry) => {
+                  const isAlbum = String(entry.fakeid || '').startsWith('album:')
                   const info = acctInfos[entry.fakeid]
                   const verifyLabel = info && info.data
                     ? (info.data.verifyType === 1 ? '微信认证' : info.data.verifyType === 2 ? '新媒体认证' : '未认证')
@@ -3864,6 +4122,9 @@ window.__ModuleLoader__.load({
                           title: '查看该公众号的文章',
                           onClick: () => onJumpAccount(entry.fakeid),
                         }, entry.nickname || '（未命名）'),
+                        isAlbum
+                          ? h('span', { className: 'wxmp-album-pill-ok', title: '走公开合集直采接口，免登录、零 200013 频控' }, '合集直采 · 免频控')
+                          : null,
                         h(CategoryTag, {
                           value: entry.category || '',
                           busy: catBusy === entry.fakeid,
@@ -3878,7 +4139,7 @@ window.__ModuleLoader__.load({
                         (entry.lastPoll ? ` · ${relativeTime(entry.lastPoll)}同步` : ' · 尚未同步') +
                         (entry.alias ? ` · ${entry.alias}` : ''))),
                     h('div', { className: 'wxmp-row-actions' },
-                      entry.fakeid !== '__clipped__' && !(info && info.data)
+                      entry.fakeid !== '__clipped__' && !isAlbum && !(info && info.data)
                         ? h('button', {
                             className: 'wxmp-button wxmp-button-ghost wxmp-button-sm',
                             type: 'button',
@@ -4139,6 +4400,9 @@ window.__ModuleLoader__.load({
       const [blFakeid, setBlFakeid] = useState('')
       const [blNick, setBlNick] = useState('')
       const [blBusy, setBlBusy] = useState(false)
+      const [wereadStatus, setWereadStatus] = useState({ configured: false, updatedAt: 0 })
+      const [wereadInput, setWereadInput] = useState('')
+      const [wereadBusy, setWereadBusy] = useState(false)
       const acRef = useRef(null)
 
       const loadAll = useCallback(() => {
@@ -4150,10 +4414,12 @@ window.__ModuleLoader__.load({
         Promise.all([
           getJson('/api/plugins/wxmp/stats', ac.signal),
           getJson('/api/plugins/wxmp/blacklist?_method=list', ac.signal),
-        ]).then(([st, bl]) => {
+          getJson('/api/plugins/wxmp/weread/cookie?_method=status', ac.signal).catch(() => ({ configured: false, updatedAt: 0 })),
+        ]).then(([st, bl, wr]) => {
           if (ac.signal.aborted) return
           if (st) setStats(st)
           if (bl && Array.isArray(bl.blacklist)) setBlacklist(bl.blacklist)
+          if (wr) setWereadStatus({ configured: Boolean(wr.configured), updatedAt: Number(wr.updatedAt) || 0 })
           setStatsLoading(false)
         }).catch((err) => {
           if (ac.signal.aborted || (err && err.name === 'AbortError')) return
@@ -4206,6 +4472,38 @@ window.__ModuleLoader__.load({
           setBlBusy(false)
         }
       }, [showToast, loadAll])
+
+      const saveWeread = useCallback(async () => {
+        const ck = wereadInput.trim()
+        if (!ck || wereadBusy) return
+        setWereadBusy(true)
+        try {
+          const res = await getJson('/api/plugins/wxmp/weread/cookie?_method=set', undefined, { 'x-weread-cookie': ck })
+          setWereadStatus({ configured: Boolean(res.configured), updatedAt: Number(res.updatedAt) || Date.now() })
+          setWereadInput('')
+          showToast('已本地保存微信读书备用通道 Cookie（权限 0600，绝不回显）', 'success')
+          loadAll()
+        } catch (err) {
+          showToast((err && err.message) || '保存 Cookie 失败', 'error')
+        } finally {
+          setWereadBusy(false)
+        }
+      }, [wereadInput, wereadBusy, showToast, loadAll])
+
+      const clearWeread = useCallback(async () => {
+        if (wereadBusy) return
+        setWereadBusy(true)
+        try {
+          await getJson('/api/plugins/wxmp/weread/cookie?_method=clear')
+          setWereadStatus({ configured: false, updatedAt: 0 })
+          showToast('已清除微信读书备用通道 Cookie', 'info')
+          loadAll()
+        } catch (err) {
+          showToast((err && err.message) || '清除失败', 'error')
+        } finally {
+          setWereadBusy(false)
+        }
+      }, [wereadBusy, showToast, loadAll])
 
       const lib = (stats && stats.library) || {}
       const rl = (stats && stats.rateLimit) || {}
@@ -4307,6 +4605,42 @@ window.__ModuleLoader__.load({
                     disabled: blBusy,
                     onClick: () => removeBl(item.fakeid),
                   }, '移出黑名单'))))),
+
+        /* Optional WeRead Fallback Channel (for MP accounts hitting 200013) */
+        h('div', { className: 'wxmp-section' },
+          h('div', { className: 'wxmp-section-head' },
+            h('p', { className: 'wxmp-section-label' }, '微信读书（WeRead）备用通道（可选）'),
+            wereadStatus.configured
+              ? h('span', { className: 'wxmp-album-pill-ok' }, `已配置${wereadStatus.updatedAt ? ` · ${relativeTime(wereadStatus.updatedAt)}` : ''}`)
+              : h('span', { className: 'wxmp-badge' }, '未配置')),
+          h('span', { className: 'wxmp-sub', style: { whiteSpace: 'normal', lineHeight: '18px' } },
+            '若普通公众号订阅（非合集直采）遇到微信 200013 频控且无备用 MP 账号，可在此配置微信读书网页版 Cookie（含 wr_vid / wr_skey），系统会自动尝试通过微信读书接口回退获取该号最新一期文章。Cookie 仅本地 0600 落盘且绝不回显。'),
+          h('div', { className: 'wxmp-toolbar' },
+            h('div', { className: 'wxmp-search' },
+              h(Icon, { name: 'shield' }),
+              h('input', {
+                type: 'password',
+                value: wereadInput,
+                placeholder: '粘贴微信读书 Cookie（如 wr_vid=...; wr_skey=...）',
+                'aria-label': '微信读书 Cookie',
+                spellCheck: false,
+                onChange: (e) => setWereadInput(e.target.value),
+                onKeyDown: (e) => { if (e.key === 'Enter') saveWeread() },
+              })),
+            h('button', {
+              className: 'wxmp-button wxmp-button-primary',
+              type: 'button',
+              disabled: wereadBusy || !wereadInput.trim(),
+              onClick: saveWeread,
+            }, wereadBusy ? '保存中…' : '保存 Cookie'),
+            wereadStatus.configured
+              ? h('button', {
+                  className: 'wxmp-button wxmp-button-ghost',
+                  type: 'button',
+                  disabled: wereadBusy,
+                  onClick: clearWeread,
+                }, '清除')
+              : null)),
 
         /* Embedded Webhooks Manager */
         h(WebhooksTab, { showToast, embedded: true }))
@@ -4707,8 +5041,9 @@ window.__ModuleLoader__.load({
       }, [tabAutoPicked, authState.status, subsState.status, subsState.list.length])
 
       const sync = useCallback(async () => {
-        if (authState.status !== 'logged_in') {
-          showToast('请先扫码登录微信公众平台', 'info')
+        const hasAlbumSubs = (subsState.list || []).some((s) => String(s.fakeid || '').startsWith('album:'))
+        if (authState.status !== 'logged_in' && !hasAlbumSubs) {
+          showToast('请先添加免频控合集订阅，或扫码登录微信公众平台', 'info')
           setAccountModalOpen(true)
           return
         }
@@ -4716,27 +5051,46 @@ window.__ModuleLoader__.load({
         try {
           const payload = await getJson('/api/plugins/wxmp/rss/poll?_method=post')
           setPollStatus(parsePollPayload({ ...payload, lastPollAt: payload.lastPollAt || Date.now() }))
-          if (payload.loginExpired) {
+          if (payload.loginExpired && !payload.albumPolled) {
             setAuthState((prev) => ({ ...prev, status: 'expired' }))
-            setSyncAlert({ title: '微信登录凭证已过期', message: '请重新扫码登录后再同步公众号文章。', freqControl: false })
+            setSyncAlert({ title: '微信登录凭证已过期', message: '请重新扫码登录后再同步普通公众号文章（免频控合集订阅无需登录）。', freqControl: false })
             showToast('微信登录已过期，请重新扫码', 'error')
             setAccountModalOpen(true)
+          } else if (payload.loginExpired && payload.albumPolled > 0) {
+            setAuthState((prev) => ({ ...prev, status: 'expired' }))
+            setSyncAlert({
+              title: '合集直采已完成，但普通公众号未同步（微信登录已过期）',
+              message: `本次已免登录同步 ${payload.albumPolled} 个合集（新增 ${payload.added || 0} 篇）；如需同步其余普通公众号，请点右上角重新扫码登录。`,
+              freqControl: false,
+            })
+            showToast(payload.added > 0 ? `合集新增 ${payload.added} 篇（普通号需重新扫码登录）` : '合集已是最新，普通号需重新扫码登录', payload.added > 0 ? 'success' : 'info')
           } else if (payload.skipped) {
             showToast(payload.reason === 'busy' ? '已有同步任务正在进行中' : '自动更新已暂停，请先恢复后再同步', 'info')
           } else if (Array.isArray(payload.failed) && payload.failed.length > 0) {
             const firstErr = payload.failed[0].error || '同步失败'
             const isFreq = Boolean(payload.freqControl || /200013|freq\s*control|频控/i.test(firstErr))
             setSyncAlert({
-              title: isFreq ? '微信文章列表接口触发频控（ret=200013）' : `同步遇到 ${payload.failed.length} 个异常`,
+              title: isFreq ? '普通公众号接口触发频控（ret=200013）' : `同步遇到 ${payload.failed.length} 个异常`,
               message: isFreq
-                ? '系统已记录断点并进入智能退避冷却（冷却结束后自动续传剩余公众号）。若你拥有第 2 个公众号，可点右上角账号头像「+ 扫码添加」加入凭证池实现自动轮换；期间可逛「热点 → 全网热点发现」或在「工具」页直读链接。'
+                ? (payload.added > 0
+                    ? `免频控合集已成功新增 ${payload.added} 篇真实公众号文章！普通公众号列表接口触发 200013，建议前往「订阅」使用顶部「免频控合集直采」替代。`
+                    : '微信官方已收紧普通公众号 appmsgpublish 列表接口（ret=200013）。推荐使用「订阅 → 免频控直采」粘贴任意文章/合集链接零频控同步，或在「系统」页配置微信读书备用通道。')
                 : firstErr,
               freqControl: isFreq,
             })
-            showToast(isFreq ? '触发 200013 频控，已记录断点进入自动退避冷却' : `同步失败：${firstErr}`, 'error')
+            showToast(
+              payload.added > 0
+                ? `合集直采新增 ${payload.added} 篇文章（普通号触发 200013）`
+                : (isFreq ? '普通号触发 200013 频控，推荐使用「免频控合集直采」' : `同步失败：${firstErr}`),
+              payload.added > 0 ? 'success' : 'error',
+            )
           } else if (payload.added > 0) {
             setSyncAlert(null)
-            showToast(`同步完成，新增 ${payload.added} 篇文章` + (payload.rotatedCount > 0 ? `（已自动轮换凭证 ${payload.rotatedCount} 次）` : ''), 'success')
+            const extra = []
+            if (payload.albumPolled > 0) extra.push(`合集直采 ${payload.albumPolled} 个`)
+            if (payload.wereadFallbackCount > 0) extra.push(`微信读书回退 ${payload.wereadFallbackCount} 个`)
+            if (payload.rotatedCount > 0) extra.push(`凭证轮换 ${payload.rotatedCount} 次`)
+            showToast(`同步完成，新增 ${payload.added} 篇文章${extra.length ? `（${extra.join(' · ')}）` : ''}`, 'success')
           } else {
             setSyncAlert(null)
             showToast('已是最新，暂无新文章', 'info')
@@ -4754,7 +5108,7 @@ window.__ModuleLoader__.load({
         } finally {
           setSyncing(false)
         }
-      }, [authState.status, parsePollPayload, reloadSubs, loadAuth, loadRadar, showToast])
+      }, [authState.status, subsState.list, parsePollPayload, reloadSubs, loadAuth, loadRadar, showToast])
 
       const togglePoll = useCallback(async (method) => {
         setPollBusy(true)
@@ -4888,6 +5242,7 @@ window.__ModuleLoader__.load({
           subsState,
           authState,
           onReloadSubs: reloadSubs,
+          onArticlesChanged: handleClipped,
           onSync: sync,
           syncing,
           pollStatus,
@@ -4916,11 +5271,13 @@ window.__ModuleLoader__.load({
 
         h(ArticleDrawer, {
           target: articleTarget,
+          subscriptions: subsState.list,
           onClose: closeArticle,
           showToast,
           isStarred,
           onToggleStar: toggleStar,
           onClipped: handleClipped,
+          onAlbumSubscribed: handleClipped,
         }),
         h(ExportModal, { target: exportTarget, onClose: closeExport, showToast }),
         h(HistoryModal, {

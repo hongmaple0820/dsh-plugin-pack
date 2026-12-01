@@ -9,7 +9,7 @@
  * 无 Cordis 依赖，store/auth/wx/sleep 全部依赖注入，可单测。
  */
 
-import { LoginExpiredError, InvalidFakeidError, FreqControlError } from './wechat.js'
+import { LoginExpiredError, InvalidFakeidError, FreqControlError, parseAlbumFakeid } from './wechat.js'
 import { notifyWebhooks as defaultNotifyWebhook } from './webhook.js'
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -87,6 +87,7 @@ export async function pollSubscriptions(ctx, {
   webhooks = [],
   notifyWebhook = defaultNotifyWebhook,
   resumeFakeids = [],
+  skipMp = false,
   onProgress,
   onNewArticles,
   nowMs = Date.now(),
@@ -100,74 +101,159 @@ export async function pollSubscriptions(ctx, {
   let loginExpired = false
   let freqControl = false
   let rotatedCount = 0
-  let pendingFakeids = []
+  let albumPolled = 0
+  let wereadFallbackCount = 0
+  let mpFreqControlled = false
+  let wereadAuthFailed = false
+  let pendingFakeids = skipMp ? [...(Array.isArray(resumeFakeids) ? resumeFakeids : [])] : []
   const triedAccountIds = new Set()
-
-  // 登录态前置检查：auth.getCredentials 在未登录/过期时抛普通 Error（非 LoginExpiredError）
-  let credentials
-  try {
-    credentials = auth.getCredentials()
-  } catch (error) {
-    // 若当前激活账号过期，尝试从多账号池切到有效备用号
-    const fallback = typeof auth.rotateAccount === 'function' ? auth.rotateAccount(triedAccountIds) : null
-    if (fallback) {
-      credentials = fallback
-      rotatedCount++
-    } else {
-      loginExpired = true
-      log('dsh-wxmp 轮询跳过：' + (error?.message || '未登录'))
-      return { added: 0, failed: [], loginExpired: true, polled: 0, pendingFakeids: [] }
-    }
-  }
-  if (credentials?.id) triedAccountIds.add(credentials.id)
-  if (credentials?.fakeid) triedAccountIds.add(credentials.fakeid)
 
   const allSubs = store.listSubscriptions().filter((s) => String(s.fakeid) !== '__clipped__')
   const isBl = typeof store.isBlacklisted === 'function' ? (fid) => store.isBlacklisted(fid) : () => false
   const eligible = allSubs.filter((s) => !isBl(s.fakeid))
   const skippedBlacklisted = allSubs.length - eligible.length
-  const subs = prioritizeSubscriptions(eligible, store, { nowMs, resumeFakeids })
+
+  const albumEligible = eligible.filter((s) => parseAlbumFakeid(s.fakeid) !== null)
+  const mpEligible = skipMp ? [] : eligible.filter((s) => parseAlbumFakeid(s.fakeid) === null)
+
+  // 登录态检查：合集直采（album:*）免登录且不受 200013 频控影响；仅在需要拉取普通 MP 订阅或无合集订阅时校验凭证。
+  let credentials = null
+  const needMpAuth = !skipMp && (mpEligible.length > 0 || albumEligible.length === 0)
+  if (needMpAuth) {
+    try {
+      credentials = auth.getCredentials()
+    } catch (error) {
+      const fallback = typeof auth.rotateAccount === 'function' ? auth.rotateAccount(triedAccountIds) : null
+      if (fallback) {
+        credentials = fallback
+        rotatedCount++
+      } else {
+        loginExpired = true
+        if (albumEligible.length === 0) {
+          log('dsh-wxmp 轮询跳过：' + (error?.message || '未登录'))
+          return { added: 0, failed: [], loginExpired: true, polled: 0, pendingFakeids: [] }
+        }
+        log('dsh-wxmp 未登录微信公众平台，跳过普通订阅，继续执行免登录合集直采')
+      }
+    }
+  }
+  if (credentials?.id) triedAccountIds.add(credentials.id)
+  if (credentials?.fakeid) triedAccountIds.add(credentials.fakeid)
+
+  const orderedAlbums = prioritizeSubscriptions(albumEligible, store, { nowMs, resumeFakeids })
+  const orderedMp = credentials ? prioritizeSubscriptions(mpEligible, store, { nowMs, resumeFakeids }) : []
+  const subs = [...orderedAlbums, ...orderedMp]
 
   const listArticles = wx.listArticles
+  const listAlbumArticles = wx.listAlbumArticles
+  const fetchWeReadLatest = wx.fetchWeReadLatest
   const fetchArticle = wx.fetchArticle
   const htmlToMarkdown = wx.htmlToMarkdown
+
+  const enrichAndSave = async (fakeid, nickname, rawList) => {
+    const list = Array.isArray(rawList) ? rawList.slice(0, limit) : []
+    // 入库前先查本地已知链接与是否已有正文：已入库且有正文的文章不再重复抓微信正文页（降 10 倍无效请求防封控）。
+    const existingRows = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
+    const known = new Set(existingRows.map((a) => a.link))
+    const hasContentSet = new Set(existingRows.filter((a) => a.hasContent).map((a) => a.link))
+    for (const item of list) {
+      if (item?.link && hasContentSet.has(item.link)) continue
+      if (typeof fetchArticle !== 'function' || !item?.link) continue
+      try {
+        const detail = await fetchArticle(item.link)
+        if (detail?.contentHtml && typeof htmlToMarkdown === 'function') {
+          item.content = htmlToMarkdown(detail.contentHtml)
+        }
+        if (detail?.publishTime) item.publishTime = detail.publishTime
+        if (detail?.author && !item.author) item.author = detail.author
+        if (detail?.plainText && !item.digest) item.digest = detail.plainText.slice(0, 140)
+      } catch (error) {
+        log('dsh-wxmp 轮询抓正文失败 ' + fakeid + '：' + (error?.message || error))
+      }
+    }
+    added += store.saveArticles(fakeid, list)
+    for (const item of list) {
+      if (!item?.link || known.has(item.link)) continue
+      newItems.push({
+        fakeid, nickname: nickname ?? '', title: item.title ?? '',
+        digest: item.digest ?? '', link: item.link, publishTime: item.publishTime ?? null,
+      })
+    }
+    store.touchSubscription(fakeid)
+  }
 
   let completed = 0
   for (let i = 0; i < subs.length; i++) {
     const sub = subs[i]
     const fakeid = String(sub.fakeid)
+    const albumInfo = parseAlbumFakeid(fakeid)
     try { onProgress?.({ done: completed, total: subs.length, currentFakeid: fakeid, currentNickname: sub.nickname || fakeid, added, rotatedCount }) } catch { /* ignore */ }
-    try {
-      const page = await listArticles({ fakeid, begin: 0, count: limit }, { credentials })
-      const list = Array.isArray(page?.articles) ? page.articles.slice(0, limit) : []
-      // 入库前先查本地已知链接与是否已有正文：已入库且有正文的文章不再重复抓微信正文页（降 10 倍无效请求防封控）。
-      const existingRows = store.listArticles(String(fakeid), { since: null, limit: 2000 }).articles || []
-      const known = new Set(existingRows.map((a) => a.link))
-      const hasContentSet = new Set(existingRows.filter((a) => a.hasContent).map((a) => a.link))
-      for (const item of list) {
-        if (item?.link && hasContentSet.has(item.link)) continue
-        try {
-          const detail = await fetchArticle(item.link)
-          if (detail?.contentHtml && typeof htmlToMarkdown === 'function') {
-            item.content = htmlToMarkdown(detail.contentHtml)
-          }
-          if (detail?.publishTime) item.publishTime = detail.publishTime
-        } catch (error) {
-          log('dsh-wxmp 轮询抓正文失败 ' + fakeid + '：' + (error?.message || error))
+
+    const runWeReadFallback = async (mpErrorMessage) => {
+      if (typeof fetchWeReadLatest !== 'function' || wereadAuthFailed) return 'unavailable'
+      try {
+        const wr = await fetchWeReadLatest({ fakeid })
+        if (Array.isArray(wr?.articles) && wr.articles.length > 0) {
+          await enrichAndSave(fakeid, sub.nickname, wr.articles)
+          wereadFallbackCount++
+          completed++
+          return 'ok'
         }
-      }
-      added += store.saveArticles(fakeid, list)
-      for (const item of list) {
-        if (!item?.link || known.has(item.link)) continue
-        newItems.push({
-          fakeid, nickname: sub.nickname ?? '', title: item.title ?? '',
-          digest: item.digest ?? '', link: item.link, publishTime: item.publishTime ?? null,
+        failed.push({
+          fakeid,
+          nickname: sub.nickname ?? '',
+          code: 'weread_empty',
+          error: `微信读书备用通道未返回该号文章（MP 接口受 200013 频控限制）`,
         })
+        completed++
+        return 'miss'
+      } catch (wrErr) {
+        log('dsh-wxmp 微信读书备用通道回退失败 ' + fakeid + '：' + (wrErr?.message || wrErr))
+        if (wrErr?.authFailed) {
+          wereadAuthFailed = true
+          failed.push({
+            fakeid,
+            nickname: sub.nickname ?? '',
+            code: 'weread_auth_failed',
+            error: `${wrErr.message || '微信读书 Cookie 已失效'}（${mpErrorMessage || 'MP 接口受 200013 频控'}）`,
+          })
+          return 'auth_failed'
+        }
+        failed.push({
+          fakeid,
+          nickname: sub.nickname ?? '',
+          code: 'weread_error',
+          error: `${wrErr?.message || String(wrErr)}（MP 接口受 200013 频控）`,
+        })
+        completed++
+        return 'miss'
       }
-      store.touchSubscription(fakeid)
-      completed++
+    }
+
+    try {
+      if (albumInfo) {
+        if (typeof listAlbumArticles !== 'function') {
+          throw new Error('未配置合集直采能力（listAlbumArticles）')
+        }
+        const page = await listAlbumArticles({ biz: albumInfo.biz, albumId: albumInfo.albumId, count: limit })
+        albumPolled++
+        await enrichAndSave(fakeid, sub.nickname, page?.articles)
+        completed++
+      } else if (mpFreqControlled) {
+        // 本轮 MP 凭证已确认受 200013 频控且无备用 MP 号，不再重复冲击 MP 接口，直接走微信读书回退
+        const outcome = await runWeReadFallback('MP 接口已触发 200013 频控')
+        if (outcome === 'unavailable' || outcome === 'auth_failed') {
+          freqControl = true
+          pendingFakeids = subs.slice(i).filter((s) => !parseAlbumFakeid(s.fakeid)).map((s) => String(s.fakeid))
+          break
+        }
+      } else {
+        const page = await listArticles({ fakeid, begin: 0, count: limit }, { credentials })
+        await enrichAndSave(fakeid, sub.nickname, page?.articles)
+        completed++
+      }
     } catch (error) {
-      if (error instanceof LoginExpiredError) {
+      if (!albumInfo && error instanceof LoginExpiredError) {
         // 先尝试从多账号池切换到另一个有效账号
         const rotated = typeof auth.rotateAccount === 'function' ? auth.rotateAccount(triedAccountIds) : null
         if (rotated) {
@@ -182,11 +268,11 @@ export async function pollSubscriptions(ctx, {
         loginExpired = true
         try { auth.logout?.(credentials?.id) } catch { /* 清理失败不阻塞 */ }
         failed.push({ fakeid, nickname: sub.nickname ?? '', error: '登录已过期：' + (error.message || '请重新扫码登录') })
-        pendingFakeids = subs.slice(i).map((s) => String(s.fakeid))
+        pendingFakeids = subs.slice(i).filter((s) => !parseAlbumFakeid(s.fakeid)).map((s) => String(s.fakeid))
         break
       }
-      if (error instanceof FreqControlError) {
-        // 触发微信频控 200013：标记当前账号冷却，尝试轮换备用号无缝继续；无备用号则保存断点中止本轮
+      if (!albumInfo && error instanceof FreqControlError) {
+        // 触发微信频控 200013：标记当前账号冷却，先尝试轮换备用号无缝继续
         try { auth.markFreqControl?.(credentials?.id || credentials?.fakeid) } catch { /* ignore */ }
         const rotated = typeof auth.rotateAccount === 'function' ? auth.rotateAccount(triedAccountIds) : null
         if (rotated) {
@@ -198,12 +284,20 @@ export async function pollSubscriptions(ctx, {
           i-- // 用备用号重试当前订阅
           continue
         }
+        mpFreqControlled = true
+        const outcome = await runWeReadFallback(error.message)
+        if (outcome === 'ok' || outcome === 'miss') {
+          if (i < subs.length - 1 && intervalMs > 0) await sleep(intervalMs)
+          continue
+        }
         freqControl = true
-        failed.push({ fakeid, nickname: sub.nickname ?? '', code: 'freq_control', error: error.message })
-        pendingFakeids = subs.slice(i).map((s) => String(s.fakeid))
+        if (outcome === 'unavailable') {
+          failed.push({ fakeid, nickname: sub.nickname ?? '', code: 'freq_control', error: error.message })
+        }
+        pendingFakeids = subs.slice(i).filter((s) => !parseAlbumFakeid(s.fakeid)).map((s) => String(s.fakeid))
         break
       }
-      if (error instanceof InvalidFakeidError) {
+      if (!albumInfo && error instanceof InvalidFakeidError) {
         try { store.removeSubscription(fakeid) } catch { /* 忽略 */ }
         try { store.addBlacklist?.({ fakeid, nickname: sub.nickname ?? '', reason: 'invalid_fakeid', note: '微信返回 200002 invalid args，账号已注销或失效' }) } catch { /* 忽略 */ }
         failed.push({ fakeid, nickname: sub.nickname ?? '', error: '订阅已失效，已移除：' + (error.message || String(error)) })
@@ -243,6 +337,8 @@ export async function pollSubscriptions(ctx, {
     ...(freqControl ? { freqControl: true } : {}),
     ...(skippedBlacklisted ? { skippedBlacklisted } : {}),
     ...(rotatedCount ? { rotatedCount } : {}),
+    ...(albumPolled ? { albumPolled } : {}),
+    ...(wereadFallbackCount ? { wereadFallbackCount } : {}),
     pendingFakeids,
     polled: subs.length,
     completed,
