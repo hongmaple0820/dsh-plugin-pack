@@ -12,9 +12,9 @@
  * 无 Cordis 依赖、无全局状态，fetchImpl 必须注入。
  */
 
-import { mkdirSync, readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, unlinkSync, existsSync, renameSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { BASE, WXMP_UA, searchBiz } from './wechat.js'
 
 /** 凭证有效期：4 天（微信后台实际约 4 天过期）。 */
@@ -61,6 +61,7 @@ export function createAuth(options = {}) {
   if (typeof fetchImpl !== 'function') throw new RangeError('参数 fetchImpl 必须是函数')
   const dir = resolve(dataDir)
   const credPath = join(dir, '.credentials.json')
+  const poolPath = join(dir, '.credentials-pool.json')
   /** 会话态：sessionId -> { cookieJar, uuid }（纯内存，重启即失效，可重新 startLogin）。 */
   const sessions = new Map()
 
@@ -91,18 +92,111 @@ export function createAuth(options = {}) {
     }
   }
 
-  /** 读取落盘凭证；不存在或字段缺失返回 null。 */
-  function readCred() {
+  function accountIdFor(c) {
+    if (c?.id && !String(c.id).startsWith('tk:')) return String(c.id)
+    if (c?.fakeid) return String(c.fakeid)
+    const nick = String(c?.nickname || '').trim()
+    if (nick && nick !== '已登录公众号') return 'nick:' + nick
+    return 'tk:' + createHash('sha256').update(String(c?.token || '')).digest('hex').slice(0, 12)
+  }
+
+  function writeJsonAtomic(filePath, data) {
+    const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
+    writeFileSync(tmp, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 })
+    renameSync(tmp, filePath)
+  }
+
+  /** 读取单文件 .credentials.json（兼容旧版与直接写文件单测）。 */
+  function readSingleCredFile() {
     try {
       if (!existsSync(credPath)) return null
       const c = JSON.parse(readFileSync(credPath, 'utf8'))
-      return c && c.token && c.cookie ? c : null
+      return c && c.token && c.cookie ? { ...c, id: accountIdFor(c) } : null
     } catch {
       return null
     }
   }
 
-  /** 判断凭证是否已过期。 */
+  /** 读取多账号凭证池，并自动兼容单独写入的 .credentials.json（避免删除后被旧单文件复活）。 */
+  function readPool() {
+    let pool = { activeId: '', accounts: [] }
+    let poolExists = false
+    let poolMtime = 0
+    try {
+      if (existsSync(poolPath)) {
+        poolExists = true
+        try { poolMtime = statSync(poolPath).mtimeMs } catch { poolMtime = 0 }
+        const raw = JSON.parse(readFileSync(poolPath, 'utf8'))
+        if (raw && Array.isArray(raw.accounts)) {
+          pool = {
+            activeId: String(raw.activeId || ''),
+            accounts: raw.accounts.filter((a) => a && a.token && a.cookie).map((a) => ({ ...a, id: accountIdFor(a) })),
+          }
+        }
+      }
+    } catch { /* 忽略损坏池文件，回退单凭证文件 */ }
+
+    let shouldImportSingle = !poolExists
+    if (poolExists && existsSync(credPath)) {
+      try {
+        if (statSync(credPath).mtimeMs > poolMtime + 20) shouldImportSingle = true
+      } catch { /* ignore */ }
+    }
+    if (shouldImportSingle) {
+      const single = readSingleCredFile()
+      if (single) {
+        const idx = pool.accounts.findIndex((a) => a.id === single.id || a.token === single.token)
+        if (idx >= 0) {
+          pool.accounts[idx] = { ...pool.accounts[idx], ...single, id: accountIdFor(single) }
+          if (!pool.activeId) pool.activeId = pool.accounts[idx].id
+        } else {
+          pool.accounts.push(single)
+          if (!pool.activeId) pool.activeId = single.id
+        }
+      }
+    }
+    if (pool.activeId && !pool.accounts.some((a) => a.id === pool.activeId)) {
+      pool.activeId = pool.accounts[0]?.id || ''
+    }
+    return pool
+  }
+
+  function writePool(pool) {
+    mkdirSync(dir, { recursive: true })
+    const active = pool.accounts.find((a) => a.id === pool.activeId) || pool.accounts[0] || null
+    const cleanPool = { activeId: active ? active.id : '', accounts: pool.accounts }
+    if (active) {
+      writeJsonAtomic(credPath, active)
+    } else {
+      try { unlinkSync(credPath) } catch { /* 忽略 */ }
+    }
+    if (cleanPool.accounts.length > 0) {
+      writeJsonAtomic(poolPath, cleanPool)
+    } else {
+      try { unlinkSync(poolPath) } catch { /* 忽略 */ }
+    }
+  }
+
+  function upsertAccount(cred) {
+    const id = accountIdFor(cred)
+    const entry = { ...cred, id, cooldownUntilMs: 0 }
+    const pool = readPool()
+    const idx = pool.accounts.findIndex((a) => a.id === id || (cred.fakeid && a.fakeid === cred.fakeid))
+    if (idx >= 0) pool.accounts[idx] = entry
+    else pool.accounts.push(entry)
+    pool.activeId = id
+    writePool(pool)
+    return entry
+  }
+
+  /** 读取当前激活凭证；不存在或字段缺失返回 null。 */
+  function readCred() {
+    const pool = readPool()
+    if (!pool.accounts.length) return null
+    return pool.accounts.find((a) => a.id === pool.activeId) || pool.accounts[0] || null
+  }
+
+  /** 判断当前激活凭证是否已过期。 */
   function isExpired() {
     const c = readCred()
     if (!c) return true
@@ -260,7 +354,7 @@ export function createAuth(options = {}) {
         if (hit) { fakeid = hit.fakeid; headImg = hit.roundHeadImg }
       } catch { /* 搜索失败不阻塞登录 */ }
     }
-    const cred = {
+    const cred = upsertAccount({
       token,
       cookie: jarToHeader(s.jar),
       fakeid: fakeid ?? '',
@@ -268,38 +362,114 @@ export function createAuth(options = {}) {
       headImg,
       expireAtMs: Date.now() + EXPIRE_MS,
       savedAtMs: Date.now(),
-    }
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(credPath, JSON.stringify(cred, null, 2), 'utf8')
-    sessions.delete?.(cred.fakeid) // no-op，保持无副作用
+    })
     return cred
+  }
+
+  /** 列出凭证池中所有账号的安全概要（不含 token/cookie）。 */
+  function listAccounts() {
+    const now = Date.now()
+    const pool = readPool()
+    return pool.accounts.map((a) => ({
+      id: a.id,
+      fakeid: a.fakeid || '',
+      nickname: a.nickname || '已登录公众号',
+      headImg: a.headImg || '',
+      expireAt: Math.floor((a.expireAtMs || 0) / 1000),
+      expired: !(a.expireAtMs > now),
+      active: a.id === pool.activeId,
+      cooldownUntil: a.cooldownUntilMs && a.cooldownUntilMs > now ? Math.floor(a.cooldownUntilMs / 1000) : 0,
+      inCooldown: Boolean(a.cooldownUntilMs && a.cooldownUntilMs > now),
+    }))
+  }
+
+  /** 切换当前激活账号。 */
+  function switchAccount(id) {
+    const target = String(id || '').trim()
+    if (!target) throw new RangeError('参数 id 必填')
+    const pool = readPool()
+    const found = pool.accounts.find((a) => a.id === target || a.fakeid === target)
+    if (!found) throw new RangeError('凭证池中不存在该账号：' + target)
+    pool.activeId = found.id
+    writePool(pool)
+    return summary()
+  }
+
+  /** 从凭证池移除指定账号；若移除的是当前激活账号，则自动切到其他有效账号。 */
+  function removeAccount(id) {
+    const target = String(id || '').trim()
+    if (!target) throw new RangeError('参数 id 必填')
+    const pool = readPool()
+    const before = pool.accounts.length
+    pool.accounts = pool.accounts.filter((a) => a.id !== target && a.fakeid !== target)
+    if (pool.accounts.length === before) return false
+    if (!pool.accounts.some((a) => a.id === pool.activeId)) {
+      const now = Date.now()
+      const nextValid = pool.accounts.find((a) => a.expireAtMs > now) || pool.accounts[0]
+      pool.activeId = nextValid ? nextValid.id : ''
+    }
+    writePool(pool)
+    return true
+  }
+
+  /** 标记某账号触发微信 200013 频控冷却。 */
+  function markFreqControl(idOrFakeid, cooldownMs = 30 * 60 * 1000) {
+    const pool = readPool()
+    const target = String(idOrFakeid || pool.activeId || '').trim()
+    const hit = pool.accounts.find((a) => a.id === target || a.fakeid === target)
+    if (!hit) return null
+    hit.cooldownUntilMs = Date.now() + Math.max(60_000, Number(cooldownMs) || 30 * 60 * 1000)
+    writePool(pool)
+    return hit.cooldownUntilMs
+  }
+
+  /** 尝试轮换到另一个未过期且未处于 200013 冷却期的备用账号；无可用返回 null。 */
+  function rotateAccount(excludeIds = new Set()) {
+    const now = Date.now()
+    const pool = readPool()
+    const skip = excludeIds instanceof Set ? excludeIds : new Set(Array.isArray(excludeIds) ? excludeIds : [])
+    const candidate = pool.accounts.find((a) =>
+      a.id !== pool.activeId
+      && !skip.has(a.id)
+      && (!a.fakeid || !skip.has(a.fakeid))
+      && a.expireAtMs > now
+      && !(a.cooldownUntilMs > now))
+    if (!candidate) return null
+    pool.activeId = candidate.id
+    writePool(pool)
+    return { id: candidate.id, token: candidate.token, cookie: candidate.cookie, fakeid: candidate.fakeid, nickname: candidate.nickname }
   }
 
   /** 凭证概要：status 'logged_in' | 'none' | 'expired'。expireAt 为 Unix 秒。 */
   function summary() {
+    const accounts = listAccounts()
     const c = readCred()
-    if (!c) return { status: 'none' }
-    if (!(c.expireAtMs > Date.now())) return { status: 'expired' }
+    if (!c) return { status: 'none', accounts, activeAccountId: '' }
+    if (!(c.expireAtMs > Date.now())) return { status: 'expired', accounts, activeAccountId: c.id }
     return {
       status: 'logged_in',
       nickname: c.nickname || undefined,
       headImg: c.headImg || undefined,
       expireAt: Math.floor(c.expireAtMs / 1000),
       fakeid: c.fakeid || undefined,
+      activeAccountId: c.id,
+      accounts,
     }
   }
 
-  /** 取当前凭证 {token, cookie}；未登录或已过期抛中文错误。 */
+  /** 取当前凭证 {id, token, cookie, fakeid, nickname}；未登录或已过期抛中文错误。 */
   function getCredentials() {
     const c = readCred()
     if (!c) throw new Error('尚未登录微信公众平台，请先扫码登录')
     if (!(c.expireAtMs > Date.now())) throw new Error('微信公众平台登录已过期，请重新扫码登录')
-    return { token: c.token, cookie: c.cookie, fakeid: c.fakeid, nickname: c.nickname }
+    return { id: c.id, token: c.token, cookie: c.cookie, fakeid: c.fakeid, nickname: c.nickname }
   }
 
-  /** 登出：删除凭证文件。 */
-  function logout() {
+  /** 登出：传 id 仅移除该账号，不传清空当前激活凭证与凭证池。 */
+  function logout(id) {
+    if (id) { removeAccount(id); return }
     try { unlinkSync(credPath) } catch { /* 文件不存在视为已登出 */ }
+    try { unlinkSync(poolPath) } catch { /* 忽略 */ }
   }
 
   /**
@@ -337,7 +507,7 @@ export function createAuth(options = {}) {
         if (hit) { fakeid = hit.fakeid; headImg = hit.roundHeadImg }
       } catch { /* 搜号补全失败不阻塞导入 */ }
     }
-    const cred = {
+    upsertAccount({
       token: tk,
       cookie: ck,
       fakeid: fakeid ?? '',
@@ -345,11 +515,12 @@ export function createAuth(options = {}) {
       headImg,
       expireAtMs: Date.now() + EXPIRE_MS,
       savedAtMs: Date.now(),
-    }
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(credPath, JSON.stringify(cred, null, 2), 'utf8')
+    })
     return summary()
   }
 
-  return { startLogin, qrcode, pollScan, manualLogin, summary, getCredentials, isExpired, logout }
+  return {
+    startLogin, qrcode, pollScan, manualLogin, summary, getCredentials, isExpired, logout,
+    listAccounts, switchAccount, removeAccount, markFreqControl, rotateAccount,
+  }
 }

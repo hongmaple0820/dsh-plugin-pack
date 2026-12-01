@@ -31,6 +31,10 @@ import { pollSubscriptions } from './lib/poll.js'
 import { notifyWebhooks } from './lib/webhook.js'
 import { analyzeHotArticles } from './lib/hot.js'
 import { createDiscoverCache, discoverHotArticles, fetchPublicArticle } from './lib/discover.js'
+import { createTrendTracker } from './lib/trends.js'
+import { createWatchRadar } from './lib/radar.js'
+import { buildDailyBriefing, createBriefingStore, formatDateKey } from './lib/briefing.js'
+import { SUBSCRIPTION_PACKS } from './lib/packs.js'
 
 const ALLOWED_IMAGE_HOSTS = new Set(['mmbiz.qpic.cn', 'mmbiz.qlogo.cn', 'wx.qlogo.cn', 'res.wx.qq.com'])
 const SAFE_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
@@ -153,6 +157,15 @@ export function apply(ctx, config = {}) {
 
   const dataDir = config.dataDir || '.data/dsh-wxmp'
   const discoverCache = createDiscoverCache()
+  const trendTracker = createTrendTracker({ dataDir })
+  const watchRadar = createWatchRadar({ dataDir })
+  const briefingStore = createBriefingStore({ dataDir })
+  const pushRadarAlerts = async (alerts) => {
+    if (!Array.isArray(alerts) || !alerts.length) return null
+    const urls = listWebhooks()
+    if (!urls.length) return null
+    return notifyWebhooks(ctx, { webhooks: urls, payload: { event: 'watch_radar_alert', alerts }, fetchImpl })
+  }
   const auth = createAuth({ dataDir, fetchImpl, timeoutMs })
   // 优先 DSH storage 域持久化；取不到时 openStore 内部退回 sqlite/内存。
   const storage = (typeof ctx.get === 'function' ? ctx.get('storage') : undefined) ?? ctx.storage ?? undefined
@@ -314,6 +327,8 @@ export function apply(ctx, config = {}) {
       const windowElapsed = now - windowStart.at
       const usedThisMinute = windowElapsed >= 60000 ? 0 : windowStart.count
       const resetInSec = windowElapsed >= 60000 ? 0 : Math.ceil((60000 - windowElapsed) / 1000)
+      const radarSummary = watchRadar.getSummary()
+      const briefingHistory = briefingStore.history()
       return {
         auth: auth.summary(),
         poller: {
@@ -324,7 +339,21 @@ export function apply(ctx, config = {}) {
           lastPollAdded: pollState.lastPollAdded,
           lastPollFailed: pollState.lastPollFailed,
           freqControlAt: pollState.freqControlAt,
+          backoffUntil: pollState.backoffUntil,
+          nextPollAt: pollState.nextPollAt,
+          pendingCount: pollState.pendingFakeids.length,
+          rotatedCount: pollState.rotatedCount,
+          progress: { ...pollState.progress },
           timerRegistered: pollState.timerService,
+        },
+        radar: {
+          rulesCount: radarSummary.rules.length,
+          unreadCount: radarSummary.unreadCount,
+          totalAlerts: radarSummary.totalAlerts,
+        },
+        briefing: {
+          latestDate: briefingHistory[0]?.date || '',
+          historyCount: briefingHistory.length,
         },
         rateLimit: {
           usedThisMinute,
@@ -552,7 +581,7 @@ export function apply(ctx, config = {}) {
       })
     },
 
-    /** 拉取全网公开热榜与跨平台话题雷达（免登录、不受微信 200013 频控限制）。 */
+    /** 拉取全网公开热榜与跨平台话题雷达（免登录、不受微信 200013 频控限制），并自动标注热度趋势与扫描关注词。 */
     async discoverHot({
       channel = 'ai_tech',
       source = '',
@@ -561,7 +590,7 @@ export function apply(ctx, config = {}) {
       limit = 40,
       refresh = false,
     } = {}, exec) {
-      return discoverHotArticles({
+      const res = await discoverHotArticles({
         channel,
         source,
         topic,
@@ -576,6 +605,133 @@ export function apply(ctx, config = {}) {
         inFlight: discoverCache.inFlight,
         signal: exec?.signal,
       })
+      const scope = res.source ? `source:${res.source}` : `channel:${res.channel}`
+      const isFiltered = Boolean(String(topic || '').trim() || String(keyword || '').trim())
+      // 仅在未加话题/关键词过滤时落盘趋势快照，避免子集污染排名基准
+      const { articles: annotated, trendSummary } = trendTracker.recordAndAnnotate(res.articles, {
+        scope,
+        saveSnapshot: !isFiltered,
+        forceSnapshot: Boolean(refresh) && !isFiltered,
+      })
+      let radarScan = { matchedCount: 0, newAlerts: [] }
+      if (!isFiltered && annotated.length > 0) {
+        try {
+          radarScan = await watchRadar.scanItems(annotated, { sourceKind: 'discover', notify: pushRadarAlerts })
+        } catch { /* 关注词扫描异常不阻断热榜展示 */ }
+      }
+      return {
+        ...res,
+        articles: annotated,
+        trendSummary,
+        radarUnreadCount: watchRadar.getSummary().unreadCount,
+        radarNewCount: radarScan.matchedCount,
+      }
+    },
+
+    /** 多账号凭证池管理（查看 / 切换激活号 / 移除单号）。 */
+    accounts({ method = 'list', id } = {}) {
+      const m = String(method || 'list').toLowerCase()
+      if (m === 'list') return { ...auth.summary(), accounts: auth.listAccounts() }
+      if (m === 'switch') return auth.switchAccount(id)
+      if (m === 'remove') {
+        const removed = auth.removeAccount(id)
+        if (!removed) throw new NotFoundError('凭证池中无此账号：' + id)
+        return { removed: String(id), ...auth.summary() }
+      }
+      throw new RangeError('_method 需为 list、switch 或 remove')
+    },
+
+    /** 关注词雷达管理与全量扫描（同时扫描本地订阅新文与全网热榜）。 */
+    async radar({ method = 'list', keyword, id, notifyWebhook = true, enabled = true } = {}, exec) {
+      const m = String(method || 'list').toLowerCase()
+      if (m === 'list') return watchRadar.getSummary()
+      if (m === 'add') {
+        const rule = watchRadar.addRule({ keyword, notifyWebhook: Boolean(notifyWebhook) })
+        // 添加后顺手扫描一次本地最近文章，让用户立刻看到命中结果
+        const localRecent = store.listArticles(undefined, { since: null, limit: 200 }).articles || []
+        const subsMap = new Map(store.listSubscriptions().map((s) => [String(s.fakeid), s.nickname || '']))
+        await watchRadar.scanItems(
+          localRecent.map((a) => ({ title: a.title, digest: a.digest, url: a.link, sourceName: subsMap.get(String(a.fakeid)) || a.author || '' })),
+          { sourceKind: 'wechat' },
+        )
+        return { rule, ...watchRadar.getSummary() }
+      }
+      if (m === 'remove') {
+        const ok = watchRadar.removeRule(id || keyword)
+        if (!ok) throw new NotFoundError('未找到该关注词')
+        return { removed: String(id || keyword), ...watchRadar.getSummary() }
+      }
+      if (m === 'toggle') {
+        const updated = watchRadar.toggleRule(id || keyword, Boolean(enabled))
+        if (!updated) throw new NotFoundError('未找到该关注词')
+        return { rule: updated, ...watchRadar.getSummary() }
+      }
+      if (m === 'read') {
+        const marked = watchRadar.markRead(id || 'all')
+        return { marked, ...watchRadar.getSummary() }
+      }
+      if (m === 'scan') {
+        const localRecent = store.listArticles(undefined, { since: null, limit: 200 }).articles || []
+        const subsMap = new Map(store.listSubscriptions().map((s) => [String(s.fakeid), s.nickname || '']))
+        const localScan = await watchRadar.scanItems(
+          localRecent.map((a) => ({ title: a.title, digest: a.digest, url: a.link, sourceName: subsMap.get(String(a.fakeid)) || a.author || '' })),
+          { sourceKind: 'wechat', notify: pushRadarAlerts },
+        )
+        let discoverScan = { matchedCount: 0, newAlerts: [] }
+        try {
+          const d = await actions.discoverHot({ channel: 'all', limit: 80 }, exec)
+          discoverScan = { matchedCount: d.radarNewCount || 0, newAlerts: [] }
+        } catch { /* 外网不可用时保留本地扫描结果 */ }
+        return {
+          scannedLocal: localRecent.length,
+          newMatches: localScan.matchedCount + discoverScan.matchedCount,
+          ...watchRadar.getSummary(),
+        }
+      }
+      throw new RangeError('_method 需为 list、add、remove、toggle、read 或 scan')
+    },
+
+    /** 每日 AI 早报：汇总本地订阅热点 + 全网热榜 + 热度异动 + 关注词命中，支持归档与推送 Webhook。 */
+    async dailyBriefing({ date = '', refresh = false, push = false } = {}, exec) {
+      const nowMs = Date.now()
+      const todayKey = formatDateKey(nowMs)
+      const wantDate = String(date || '').trim()
+      let briefing = null
+      if (wantDate && wantDate !== todayKey) {
+        briefing = briefingStore.getByDate(wantDate)
+        if (!briefing) throw new NotFoundError('未找到该日期的早报归档：' + wantDate)
+      } else {
+        briefing = !refresh ? briefingStore.getByDate(todayKey) : null
+        if (!briefing) {
+          const localHot = actions.hotArticles({ days: 3, limit: 15 })
+          let discoverData = null
+          try {
+            discoverData = await actions.discoverHot({ channel: 'all', limit: 60, refresh: Boolean(refresh) }, exec)
+          } catch { /* 外部源失败时仍基于本地生成早报 */ }
+          const radarAlerts = watchRadar.listAlerts({ limit: 40 })
+          briefing = buildDailyBriefing({ localHot, discoverData, radarAlerts, nowMs })
+          briefingStore.save(briefing)
+        }
+      }
+      let pushed = null
+      if (push) {
+        const urls = listWebhooks()
+        if (!urls.length) throw new RangeError('尚未配置 Webhook，请先到「系统」页添加飞书/企微/钉钉或自定义 Webhook 地址')
+        pushed = await notifyWebhooks(ctx, { webhooks: urls, payload: { event: 'daily_briefing', briefing }, fetchImpl })
+      }
+      return { briefing, history: briefingStore.history(), ...(pushed ? { pushed } : {}) }
+    },
+
+    /** 返回精选领域订阅包列表，并标注已订阅个数。 */
+    packs() {
+      const subs = store.listSubscriptions()
+      const subscribedNames = new Set(subs.map((s) => String(s.nickname || '').trim().toLowerCase()))
+      return {
+        packs: SUBSCRIPTION_PACKS.map((p) => ({
+          ...p,
+          subscribedCount: p.accounts.filter((n) => subscribedNames.has(n.toLowerCase())).length,
+        })),
+      }
     },
 
     /** 安全精读精选公开热点源文章正文（白名单校验；若为微信文章则走微信解析）。 */
@@ -641,41 +797,105 @@ export function apply(ctx, config = {}) {
         intervalMs: 3000,
         sleep: (ms) => new Promise((r) => setTimeout(r, exec?.signal?.aborted ? 0 : ms)),
         webhooks: listWebhooks(),
+        resumeFakeids: pollState.pendingFakeids,
+        onProgress: (p) => { pollState.progress = { running: p.running !== false, ...p } },
+        onNewArticles: async (items) => {
+          await watchRadar.scanItems(
+            items.map((it) => ({ title: it.title, digest: it.digest, url: it.link, sourceName: it.nickname })),
+            { sourceKind: 'wechat', notify: pushRadarAlerts },
+          )
+        },
       })
     },
     rssStatus(fakeid) {
       const rssUrl = (fakeid, origin) => origin + '/api/plugins/wxmp/rss/' + encodeURIComponent(fakeid) + '.xml'
       const subs = store.listSubscriptions()
-      return { pollIntervalMs, pollLimit, paused: pollState.paused, lastPollAt: pollState.lastPollAt, subscriptions: subs.length, rssUrl: fakeid ? rssUrl(fakeid, '') : undefined, rssUrls: subs.map((s) => ({ fakeid: s.fakeid, nickname: s.nickname, url: '/api/plugins/wxmp/rss/' + encodeURIComponent(s.fakeid) + '.xml' })) }
+      return {
+        pollIntervalMs, pollLimit, paused: pollState.paused, lastPollAt: pollState.lastPollAt,
+        backoffUntil: pollState.backoffUntil, nextPollAt: pollState.nextPollAt,
+        pendingCount: pollState.pendingFakeids.length, rotatedCount: pollState.rotatedCount,
+        progress: { ...pollState.progress },
+        subscriptions: subs.length,
+        rssUrl: fakeid ? rssUrl(fakeid, '') : undefined,
+        rssUrls: subs.map((s) => ({ fakeid: s.fakeid, nickname: s.nickname, url: '/api/plugins/wxmp/rss/' + encodeURIComponent(s.fakeid) + '.xml' })),
+      }
     },
   }
 
   /* -------------------------------------------------------------- 定时轮询 */
 
+  const BACKOFF_MINUTES = [30, 45, 60]
   const pollState = {
     paused: false,
     lastPollAt: null,
     lastPollAdded: 0,
     lastPollFailed: [],
     freqControlAt: null,
+    backoffUntil: null,
+    backoffLevel: 0,
+    nextPollAt: null,
+    pendingFakeids: [],
+    rotatedCount: 0,
+    progress: { running: false, done: 0, total: 0, currentFakeid: '', currentNickname: '', added: 0, rotatedCount: 0 },
     timerService: false,
   }
   let pollBusy = false
 
-  const pollOnce = async () => {
+  const pollStatusPayload = () => ({
+    pollIntervalMs,
+    paused: pollState.paused,
+    lastPollAt: pollState.lastPollAt,
+    lastPollAdded: pollState.lastPollAdded,
+    lastPollFailed: pollState.lastPollFailed,
+    freqControlAt: pollState.freqControlAt,
+    backoffUntil: pollState.backoffUntil,
+    nextPollAt: pollState.nextPollAt,
+    pendingCount: pollState.pendingFakeids.length,
+    rotatedCount: pollState.rotatedCount,
+    progress: { ...pollState.progress },
+    accountsCount: auth.listAccounts().length,
+  })
+
+  const pollOnce = async ({ manual = false, exec } = {}) => {
     if (pollBusy) return { added: 0, failed: [], skipped: true, reason: 'busy' }
-    if (pollState.paused) return { added: 0, failed: [], skipped: true, reason: 'paused' }
+    if (!manual && pollState.paused) return { added: 0, failed: [], skipped: true, reason: 'paused' }
+    const now = Date.now()
+    if (!manual && pollState.backoffUntil && now < pollState.backoffUntil) {
+      return { added: 0, failed: [], skipped: true, reason: 'backoff', backoffUntil: pollState.backoffUntil }
+    }
     pollBusy = true
+    pollState.progress = { running: true, done: 0, total: 0, currentFakeid: '', currentNickname: '', added: 0, rotatedCount: 0 }
     try {
-      const result = await actions.poll()
-      pollState.lastPollAt = Date.now()
+      const result = await actions.poll(exec)
+      const doneAt = Date.now()
+      pollState.lastPollAt = doneAt
       pollState.lastPollAdded = Number(result?.added) || 0
       pollState.lastPollFailed = Array.isArray(result?.failed) ? result.failed : []
-      if (result?.freqControl) pollState.freqControlAt = Date.now()
-      else if (pollState.lastPollFailed.length === 0) pollState.freqControlAt = null
+      pollState.rotatedCount = Number(result?.rotatedCount) || 0
+
+      // 登录态前置失败（尚未开始拉取）时保留原有断点与冷却态，不丢失续传队列
+      if (result?.loginExpired && result.polled === 0) {
+        return result
+      }
+
+      pollState.pendingFakeids = Array.isArray(result?.pendingFakeids) ? result.pendingFakeids : []
+
+      if (result?.freqControl) {
+        pollState.freqControlAt = doneAt
+        pollState.backoffLevel = Math.min(BACKOFF_MINUTES.length, (pollState.backoffLevel || 0) + 1)
+        const waitMs = BACKOFF_MINUTES[pollState.backoffLevel - 1] * 60 * 1000
+        pollState.backoffUntil = doneAt + waitMs
+        pollState.nextPollAt = pollState.backoffUntil
+      } else {
+        pollState.backoffLevel = 0
+        pollState.backoffUntil = null
+        if (pollState.lastPollFailed.length === 0) pollState.freqControlAt = null
+        pollState.nextPollAt = pollIntervalMs > 0 && !pollState.paused ? doneAt + pollIntervalMs : null
+      }
       return result
     } finally {
       pollBusy = false
+      pollState.progress = { ...pollState.progress, running: false, currentFakeid: '', currentNickname: '' }
     }
   }
 
@@ -686,16 +906,17 @@ export function apply(ctx, config = {}) {
       // DSH timer 服务（若提供）：setInterval(ms, fn) 风格
       const timer = ctx.get?.('timer') ?? ctx.timer
       if (timer && typeof timer.setInterval === 'function') {
-        dispose = timer.setInterval(pollIntervalMs, pollOnce)
+        dispose = timer.setInterval(pollIntervalMs, () => pollOnce({ manual: false }))
         pollState.timerService = true
       } else if (typeof ctx.setInterval === 'function') {
         // Cordis ctx.setInterval：插件卸载时自动清理
-        dispose = ctx.setInterval(pollIntervalMs, pollOnce)
+        dispose = ctx.setInterval(pollIntervalMs, () => pollOnce({ manual: false }))
       }
     } catch (error) {
       ctx.logger?.warn?.('dsh-wxmp 定时轮询注册失败：' + (error?.message || error))
     }
     if (dispose) {
+      pollState.nextPollAt = Date.now() + pollIntervalMs
       try { ctx.effect(() => { try { dispose() } catch { /* 忽略 */ } }) } catch { /* 测试 ctx 无 effect */ }
     } else {
       ctx.logger?.debug?.('dsh-wxmp 未找到 timer 服务，定时轮询未注册（手动同步仍可用）')
@@ -854,9 +1075,9 @@ export function apply(ctx, config = {}) {
 
   registerTool({
     name: 'wxmp_poll',
-    description: '手动触发一轮订阅增量轮询（同定时任务），返回新增条数与失败列表。需已扫码登录。',
+    description: '手动触发一轮订阅增量轮询（同定时任务，带防重入锁、200013 智能退避与断点续传），返回新增条数与失败列表。需已扫码登录。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
-    run: async (_a, exec) => actions.poll(exec),
+    run: async (_a, exec) => pollOnce({ manual: true, exec }),
   })
 
   registerTool({
@@ -975,7 +1196,49 @@ export function apply(ctx, config = {}) {
           digest: x.digest ? String(x.digest).slice(0, 120) : '',
         })),
         aiBriefing: r.aiBriefing,
+        trendSummary: r.trendSummary,
         fetchedAt: r.fetchedAt,
+      }
+    },
+  })
+
+  registerTool({
+    name: 'wxmp_watch_radar',
+    description: '管理关注词雷达（list 查看规则与未读命中 / add 添加关注词 / remove 删除 / read 标记已读 / scan 立即扫描本地订阅与全网热榜）。支持自动推送 Webhook 提醒。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'remove', 'read', 'scan'], default: 'list' },
+        keyword: { type: 'string', maxLength: 48, description: '关注词/话题（add/remove 时必填，如 DeepSeek / 具身智能）' },
+        id: { type: 'string', description: '规则或提醒 ID（remove/read 可选，read 传 all 表示全部已读）' },
+        notifyWebhook: { type: 'boolean', default: true, description: '命中时是否同步推送到已配置 Webhook' },
+      },
+      additionalProperties: false,
+    },
+    run: (a, exec) => actions.radar({ method: a.action || 'list', keyword: a.keyword, id: a.id, notifyWebhook: a.notifyWebhook !== false }, exec),
+  })
+
+  registerTool({
+    name: 'wxmp_daily_briefing',
+    description: '生成或获取今日《每日 AI 热点早报》（综合本地订阅精选 + 全网热点 + 新上榜/飙升异动 + 关注词命中），返回结构化统计、Markdown 早报与 AI 分析提示词。',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: '查询指定历史日期 YYYY-MM-DD（可选，默认今日）' },
+        refresh: { type: 'boolean', default: false, description: '是否重新拉取最新数据生成今日早报' },
+        push: { type: 'boolean', default: false, description: '是否将今日早报推送到已配置的 Webhook' },
+      },
+      additionalProperties: false,
+    },
+    run: async (a, exec) => {
+      const r = await actions.dailyBriefing({ date: a.date, refresh: Boolean(a.refresh), push: Boolean(a.push) }, exec)
+      return {
+        date: r.briefing.date,
+        generatedAt: r.briefing.generatedAt,
+        stats: r.briefing.stats,
+        markdown: r.briefing.markdown,
+        ...(r.pushed ? { pushed: r.pushed } : {}),
+        history: r.history,
       }
     },
   })
@@ -1114,9 +1377,13 @@ export function apply(ctx, config = {}) {
       return auth.startLogin()
     })
     route('/api/plugins/wxmp/login/logout', async (q) => {
-      auth.logout()
-      return {}
+      auth.logout(q.get('id') || undefined)
+      return auth.summary()
     })
+    route('/api/plugins/wxmp/login/accounts', async (q) => actions.accounts({
+      method: q.get('_method') || 'list',
+      id: q.get('id') || '',
+    }))
     route('/api/plugins/wxmp/login/manual', async (q) => {
       if ((q.get('_method') || 'post').toLowerCase() !== 'post') throw new RangeError('只支持 _method=post')
       return auth.manualLogin({
@@ -1244,6 +1511,19 @@ export function apply(ctx, config = {}) {
       const article = await actions.readPublicArticle(url, { signal: request?.signal })
       return { article }
     })
+    route('/api/plugins/wxmp/radar', async (q, request) => actions.radar({
+      method: q.get('_method') || 'list',
+      keyword: q.get('keyword') || '',
+      id: q.get('id') || '',
+      notifyWebhook: q.get('notifyWebhook') !== '0' && q.get('notifyWebhook') !== 'false',
+      enabled: q.get('enabled') !== '0' && q.get('enabled') !== 'false',
+    }, { signal: request?.signal }))
+    route('/api/plugins/wxmp/briefing', async (q, request) => actions.dailyBriefing({
+      date: q.get('date') || '',
+      refresh: q.get('refresh') === '1' || q.get('refresh') === 'true',
+      push: q.get('push') === '1' || q.get('push') === 'true',
+    }, { signal: request?.signal }))
+    route('/api/plugins/wxmp/packs', async () => actions.packs())
     //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。
     //   GET /article?_method=clip&link=… → 抓取任意微信文章并剪藏入本地库。
     //   GET /article?id=N                → 读本地库单篇（仅 sqlite 后端有该 id）
@@ -1481,12 +1761,20 @@ export function apply(ctx, config = {}) {
           const rest = url.pathname.slice('/api/plugins/wxmp/rss/'.length)
           if (rest === 'poll') {
             const method = (url.searchParams.get('_method') || 'post').toLowerCase()
-            if (method === 'pause') { pollState.paused = true; return json({ ok: true, paused: true, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt }) }
-            if (method === 'resume') { pollState.paused = false; return json({ ok: true, paused: false, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt }) }
-            if (method === 'status') return json({ ok: true, paused: pollState.paused, pollIntervalMs, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt })
+            if (method === 'pause') {
+              pollState.paused = true
+              pollState.nextPollAt = null
+              return json({ ok: true, ...pollStatusPayload() })
+            }
+            if (method === 'resume') {
+              pollState.paused = false
+              if (pollIntervalMs > 0) pollState.nextPollAt = Math.max(Date.now() + pollIntervalMs, pollState.backoffUntil || 0)
+              return json({ ok: true, ...pollStatusPayload() })
+            }
+            if (method === 'status') return json({ ok: true, ...pollStatusPayload() })
             if (method === 'post') {
-              const result = await pollOnce()
-              return json({ ok: true, ...result, pollIntervalMs, paused: pollState.paused, lastPollAt: pollState.lastPollAt, lastPollFailed: pollState.lastPollFailed, freqControlAt: pollState.freqControlAt })
+              const result = await pollOnce({ manual: true })
+              return json({ ok: true, ...result, ...pollStatusPayload() })
             }
             throw new RangeError('_method 需为 post、pause、resume 或 status')
           }

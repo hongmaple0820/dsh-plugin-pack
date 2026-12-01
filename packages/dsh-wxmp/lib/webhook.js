@@ -16,32 +16,97 @@
  * @param {number} [options.timeoutMs=5000] 单个投递超时（毫秒）
  * @returns {Promise<{delivered:number, failed:Array<{url:string, error:string}>}>}
  */
+const BOT_HOSTS = {
+  wecom: new Set(['qyapi.weixin.qq.com']),
+  dingtalk: new Set(['oapi.dingtalk.com']),
+  feishu: new Set(['open.feishu.cn', 'open.larksuite.com']),
+}
+
+function detectBotPlatform(url) {
+  try {
+    const host = new URL(String(url || '')).hostname.toLowerCase()
+    if (BOT_HOSTS.wecom.has(host)) return 'wecom'
+    if (BOT_HOSTS.dingtalk.has(host)) return 'dingtalk'
+    if (BOT_HOSTS.feishu.has(host)) return 'feishu'
+  } catch { /* 非法 URL 当通用处理 */ }
+  return ''
+}
+
+function escapeMdText(s) {
+  return String(s ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[\[\]()*`<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function safeLinkUrl(raw) {
+  const s = String(raw || '').trim()
+  if (!s || /[\r\n\s<>]/.test(s)) return ''
+  try {
+    const u = new URL(s)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+    if (u.username || u.password) return ''
+    return u.href.replace(/\)/g, '%29')
+  } catch {
+    return ''
+  }
+}
+
 /**
- * 根据目标 URL 自动适配平台机器人协议（企业微信 / 飞书 / 钉钉），通用地址保持原始 JSON。
+ * 根据目标 URL 主机名自动适配平台机器人协议（企业微信 / 飞书 / 钉钉），通用地址保持原始 JSON。
  */
 function buildWebhookBody(url, payload) {
-  const u = String(url || '').toLowerCase()
+  const platform = detectBotPlatform(url)
   const p = payload ?? {}
-  const isBot = u.includes('qyapi.weixin.qq.com') || u.includes('oapi.dingtalk.com') || u.includes('open.feishu.cn') || u.includes('open.larksuite.com')
-  if (!isBot) return JSON.stringify(p)
+  if (!platform) return JSON.stringify(p)
 
   let text = ''
   if (p.event === 'articles_added' && Array.isArray(p.articles)) {
-    const lines = [`**公众号更新（新增 ${p.added || p.articles.length} 篇）**`]
+    const lines = [`**公众号更新（新增 ${Number(p.added) || p.articles.length} 篇）**`]
     for (const a of p.articles.slice(0, 10)) {
-      const name = a.nickname ? `【${a.nickname}】` : ''
-      const title = a.title || '新文章'
-      lines.push(a.link ? `- ${name}[${title}](${a.link})` : `- ${name}${title}`)
+      const name = a.nickname ? `【${escapeMdText(a.nickname)}】` : ''
+      const title = escapeMdText(a.title) || '新文章'
+      const href = safeLinkUrl(a.link)
+      lines.push(href ? `- ${name}[${title}](${href})` : `- ${name}${title}`)
+    }
+    text = lines.join('\n')
+  } else if (p.event === 'watch_radar_alert' && Array.isArray(p.alerts)) {
+    const lines = [`**关注词雷达命中（${p.alerts.length} 条新热点）**`]
+    for (const a of p.alerts.slice(0, 10)) {
+      const kw = a.keyword ? `【${escapeMdText(a.keyword)}】` : ''
+      const src = a.sourceName ? ` · ${escapeMdText(a.sourceName)}` : ''
+      const title = escapeMdText(a.title) || '新热点'
+      const href = safeLinkUrl(a.url)
+      lines.push(href ? `- ${kw}[${title}](${href})${src}` : `- ${kw}${title}${src}`)
+    }
+    text = lines.join('\n')
+  } else if (p.event === 'daily_briefing' && p.briefing) {
+    const b = p.briefing
+    const lines = [`**每日热点早报 · ${escapeMdText(b.date || '')}**`]
+    const topics = (b.sections?.topTopics || []).slice(0, 5).map((t) => escapeMdText(t.label)).filter(Boolean).join(' / ')
+    if (topics) lines.push(`> 高频话题：${topics}`)
+    const picks = [...(b.sections?.radarHits || []).slice(0, 3), ...(b.sections?.trendMovers || []).slice(0, 4), ...(b.sections?.discoverTop || []).slice(0, 4)]
+    const seen = new Set()
+    for (const item of picks) {
+      const href = safeLinkUrl(item.url || item.link)
+      const title = escapeMdText(item.title)
+      if (!title || (href && seen.has(href))) continue
+      if (href) seen.add(href)
+      const tagRaw = item.keyword || item.trendLabel || item.sourceName || ''
+      const tag = tagRaw ? `【${escapeMdText(tagRaw)}】` : ''
+      lines.push(href ? `- ${tag}[${title}](${href})` : `- ${tag}${title}`)
+      if (lines.length >= 11) break
     }
     text = lines.join('\n')
   } else {
-    text = `**${p.message || p.event || '公众号通知'}**\n> 时间：${new Date().toISOString().slice(0, 19).replace('T', ' ')}`
+    text = `**${escapeMdText(p.message || p.event || '公众号通知')}**\n> 时间：${new Date().toISOString().slice(0, 19).replace('T', ' ')}`
   }
 
-  if (u.includes('qyapi.weixin.qq.com')) {
+  if (platform === 'wecom') {
     return JSON.stringify({ msgtype: 'markdown', markdown: { content: text } })
   }
-  if (u.includes('oapi.dingtalk.com')) {
+  if (platform === 'dingtalk') {
     return JSON.stringify({ msgtype: 'markdown', markdown: { title: '公众号通知', text } })
   }
   // 飞书 / Lark 群机器人
