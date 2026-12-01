@@ -53,13 +53,14 @@ function httpsFallback(urlStr, init = {}, family = 6) {
       if (init.signal) init.signal.removeEventListener('abort', onAbort)
       fn(val)
     }
+    const maxBytes = Number.isFinite(init.maxBytes) && init.maxBytes > 0 ? Math.min(init.maxBytes, MAX_IMAGE_BYTES) : MAX_IMAGE_BYTES
     const r = mod.request(u, { method: init.method || 'GET', headers, family, timeout: 15000 }, (res) => {
       const chunks = []
       let total = 0
       res.on('data', (c) => {
         total += c.length
-        if (total > MAX_IMAGE_BYTES) {
-          r.destroy(new Error('响应超过 30MB 上限'))
+        if (total > maxBytes) {
+          r.destroy(new Error(`响应超过 ${(maxBytes / (1024 * 1024)).toFixed(0)}MB 上限`))
           return
         }
         chunks.push(c)
@@ -570,7 +571,9 @@ export function apply(ctx, config = {}) {
         fetchImpl,
         timeoutMs: Math.min(timeoutMs, 10000),
         cache: discoverCache.sourceCache,
+        failCache: discoverCache.failCache,
         hintCache: discoverCache.hintCache,
+        inFlight: discoverCache.inFlight,
         signal: exec?.signal,
       })
     },
@@ -578,11 +581,12 @@ export function apply(ctx, config = {}) {
     /** 安全精读精选公开热点源文章正文（白名单校验；若为微信文章则走微信解析）。 */
     async readPublicArticle(url, exec) {
       if (typeof url !== 'string' || !url.trim()) throw new RangeError('url 必填')
-      const trimmed = url.trim()
-      if (/^https:\/\/mp\.weixin\.qq\.com\//i.test(trimmed)) {
-        return actions.readArticle(trimmed, exec)
+      let normalized = url.trim()
+      try { normalized = new URL(normalized).href } catch { throw new RangeError('url 格式不正确') }
+      if (/^https:\/\/mp\.weixin\.qq\.com\//.test(normalized)) {
+        return actions.readArticle(normalized, exec)
       }
-      return fetchPublicArticle(trimmed, {
+      return fetchPublicArticle(normalized, {
         fetchImpl,
         timeoutMs: Math.min(timeoutMs, 12000),
         signal: exec?.signal,
@@ -945,7 +949,7 @@ export function apply(ctx, config = {}) {
         source: { type: 'string', maxLength: 32, description: '只看单个数据源 ID（如 36kr/qbitai/huxiu/ifanr/sspai/juejin/zhihu/thepaper/ithome/weread/csdn）' },
         topic: { type: 'string', maxLength: 64, description: '按跨平台热点话题过滤（可选）' },
         keyword: { type: 'string', maxLength: 64, description: '按标题或摘要关键词过滤（可选）' },
-        limit: { type: 'integer', minimum: 1, maximum: 50, default: 25, description: '最多返回条数' },
+        limit: { type: 'integer', minimum: 1, maximum: 30, default: 25, description: '最多返回条数（1–30）' },
         refresh: { type: 'boolean', default: false, description: '是否强制忽略 5 分钟缓存重新拉取' },
       },
       additionalProperties: false,
@@ -1227,17 +1231,17 @@ export function apply(ctx, config = {}) {
         limit: q.get('limit') ? Number(q.get('limit')) : 30,
       })
     })
-    route('/api/plugins/wxmp/hot/discover', async (q) => actions.discoverHot({
+    route('/api/plugins/wxmp/hot/discover', async (q, request) => actions.discoverHot({
       channel: q.get('channel') || 'ai_tech',
       source: q.get('source') || '',
       topic: q.get('topic') || '',
       keyword: q.get('keyword') || '',
       limit: q.get('limit') ? Number(q.get('limit')) : 40,
       refresh: q.get('refresh') === '1' || q.get('refresh') === 'true',
-    }))
-    route('/api/plugins/wxmp/hot/read', async (q) => {
+    }, { signal: request?.signal }))
+    route('/api/plugins/wxmp/hot/read', async (q, request) => {
       const url = q.get('url') || ''
-      const article = await actions.readPublicArticle(url)
+      const article = await actions.readPublicArticle(url, { signal: request?.signal })
       return { article }
     })
     //   GET /article?link=…             → 优先读本地已存正文（refresh=1 强制现抓）；现抓成功后若该文已在库中则自动回填正文。

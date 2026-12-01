@@ -584,7 +584,18 @@ export function decodeEntities(s) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&copy;/gi, '©')
+    .replace(/&reg;/gi, '®')
+    .replace(/&trade;/gi, '™')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&hellip;/gi, '…')
+    .replace(/&ldquo;/gi, '“')
+    .replace(/&rdquo;/gi, '”')
+    .replace(/&lsquo;/gi, '‘')
+    .replace(/&rsquo;/gi, '’')
+    .replace(/&middot;/gi, '·')
     .replace(/&amp;/g, '&')
 }
 
@@ -614,12 +625,19 @@ export function htmlToMarkdown(contentHtml) {
       (_, t) => '\n\n' + '#'.repeat(i) + ' ' + decodeEntities(stripTags(t)).trim() + '\n\n')
   }
   s = s.replace(/<img[^>]*>/gi, (tag) => {
-    const src = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1] ?? ''
-    const alt = tag.match(/alt=["']([^"']*)["']/)?.[1] ?? ''
-    return src ? '\n\n![' + decodeEntities(alt) + '](' + decodeEntities(src) + ')\n\n' : ''
+    const rawSrc = tag.match(/data-src=["']([^"']+)["']/)?.[1] ?? tag.match(/\ssrc=["']([^"']+)["']/)?.[1] ?? ''
+    const decodedSrc = decodeEntities(rawSrc).trim()
+    const src = safeHttpUrl(decodedSrc) ? decodedSrc.replace(/\s+/g, '').replace(/\)/g, '%29') : ''
+    const alt = decodeEntities(tag.match(/alt=["']([^"']*)["']/)?.[1] ?? '').replace(/[\[\]\r\n]+/g, ' ').trim()
+    return src ? '\n\n![' + alt + '](' + src + ')\n\n' : ''
   })
-  s = s.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, t) =>
-    '[' + decodeEntities(stripTags(t)).trim() + '](' + href + ')')
+  s = s.replace(/<a[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, rawHref, t) => {
+    const label = decodeEntities(stripTags(t)).replace(/[\[\]\r\n]+/g, ' ').trim()
+    const decodedHref = decodeEntities(rawHref).trim()
+    const href = safeHttpUrl(decodedHref) ? decodedHref.replace(/\s+/g, '').replace(/\)/g, '%29') : ''
+    if (!href) return label
+    return '[' + (label || href) + '](' + href + ')'
+  })
   s = s.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, b) =>
     '\n\n' + decodeEntities(stripTags(b)).trim().split(/\n+/).map((l) => '> ' + l.trim()).join('\n') + '\n\n')
   s = s.replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, (_, ul) =>

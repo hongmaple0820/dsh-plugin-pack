@@ -99,13 +99,15 @@ test('discoverHotArticles：多源聚合、跨平台话题共振、单源容错�
     return { ok: false, status: 404, text: async () => '' }
   }
 
-  const { sourceCache, hintCache } = createDiscoverCache()
+  const { sourceCache, failCache, hintCache, inFlight } = createDiscoverCache()
   const now = 1796000000000
   const res = await discoverHotArticles({
     channel: 'ai_tech',
     fetchImpl: mockFetch,
     cache: sourceCache,
+    failCache,
     hintCache,
+    inFlight,
     nowMs: now,
   })
 
@@ -121,29 +123,34 @@ test('discoverHotArticles：多源聚合、跨平台话题共振、单源容错�
   assert.equal(dsTopic.sourceCount, 3)
   assert.equal(res.articles[0].isCrossPlatform, true)
   assert.match(res.articles[0].title, /DeepSeek/)
+  assert.match(res.aiBriefing, /<external_hot_data>/)
   assert.match(res.aiBriefing, /DeepSeek/)
 
-  // 第二次调用（5分钟内）应命中缓存，不再请求已成功的 4 个源（仅重试失败的 sspai）
+  // 第二次调用（30 秒内）：4 个成功源命中 5 分钟缓存 + 失败源 sspai 命中 45 秒冷却负缓存 -> 零网络请求！
   const beforeSecond = fetchCount
   const cachedRes = await discoverHotArticles({
     channel: 'ai_tech',
     topic: 'DeepSeek',
     fetchImpl: mockFetch,
     cache: sourceCache,
+    failCache,
     hintCache,
+    inFlight,
     nowMs: now + 30_000,
   })
-  assert.equal(fetchCount - beforeSecond, 1, '已成功的 4 个源应命中 5 分钟缓存')
+  assert.equal(fetchCount - beforeSecond, 0, '成功缓存 + 失败负缓存应避免点话题时反复等待超时')
   assert.equal(cachedRes.articles.length, 3)
 
-  // 强制 refresh=true 应重新拉取全部 5 个源
+  // 强制 refresh=true 应跳过成功缓存和失败负缓存，重新拉取全部 5 个源
   const beforeRefresh = fetchCount
   await discoverHotArticles({
     channel: 'ai_tech',
     refresh: true,
     fetchImpl: mockFetch,
     cache: sourceCache,
+    failCache,
     hintCache,
+    inFlight,
     nowMs: now + 40_000,
   })
   assert.equal(fetchCount - beforeRefresh, 5)
@@ -163,11 +170,13 @@ test('isAllowedPublicUrl & fetchPublicArticle：严格域名白名单与重定�
   assert.equal(isAllowedPublicUrl('https://36kr.com/p/12345'), true)
   assert.equal(isAllowedPublicUrl('https://www.qbitai.com/2026/11/post.html'), true)
   assert.equal(isAllowedPublicUrl('https://zhuanlan.zhihu.com/p/999'), true)
-  // 拒绝内网、元数据、非白名单、非标准端口、带凭证及危险协议
+  // 拒绝内网、元数据、非白名单、非标准/错配端口、带凭证及危险协议
   assert.equal(isAllowedPublicUrl('http://127.0.0.1:8080/secret'), false)
   assert.equal(isAllowedPublicUrl('http://169.254.169.254/latest/meta-data/'), false)
   assert.equal(isAllowedPublicUrl('https://evil.example.com/phish'), false)
   assert.equal(isAllowedPublicUrl('https://36kr.com:8443/p/1'), false)
+  assert.equal(isAllowedPublicUrl('http://36kr.com:443/p/1'), false)
+  assert.equal(isAllowedPublicUrl('https://36kr.com:80/p/1'), false)
   assert.equal(isAllowedPublicUrl('https://user:pass@36kr.com/p/1'), false)
   assert.equal(isAllowedPublicUrl('javascript:alert(1)'), false)
 
@@ -216,6 +225,43 @@ test('isAllowedPublicUrl & fetchPublicArticle：严格域名白名单与重定�
   })
   assert.match(nestedArt.markdown, /第一段导语/)
   assert.match(nestedArt.markdown, /第二段核心正文内容依然完整保留/)
+
+  // 回归：未闭合 <header> 不得跨标签吞噬正文、og:title 含单引号不截断、&copy; 正确解码、javascript: 链接剥离
+  const edgeArt = await fetchPublicArticle('https://www.qbitai.com/2026/12/edge.html', {
+    hintCache: new Map(),
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+      text: async () => `<html><head><meta property="og:title" content="OpenAI's New Agent Architecture"></head><body><header>顶部横幅<article><p>这里是完整的量子位深度正文内容，讨论多智能体编排与安全隔离机制，确保未闭合头部标签不会吃掉主体段落。<a href="javascript:alert(1)">危险脚本</a>与<a href="https://www.qbitai.com/">官网链接</a>，版权所有&copy;2026。</p></article><footer>底部</footer></body></html>`,
+    }),
+  })
+  assert.equal(edgeArt.title, "OpenAI's New Agent Architecture")
+  assert.match(edgeArt.markdown, /版权所有©2026/)
+  assert.ok(!edgeArt.markdown.includes('javascript:'))
+  assert.match(edgeArt.markdown, /\[官网链接\]\(https:\/\/www\.qbitai\.com\/\)/)
+
+  // 回归：上游 RSS 302 跳转至内网被拦截，CDATA 内 <code>&lt;script&gt;</code> 实体保留不被提前剥离
+  const cdataRss = `<rss><channel><item><title>实体测试</title><link>https://www.qbitai.com/2026/12/code.html</link><content:encoded><![CDATA[<p>示例代码如下，展示转义尖括号在代码段内能够完整保留而不被当作标签删除，同时完整解码&copy;符号与破折号&mdash;确保排版准确：</p><pre><code>&lt;script&gt;console.log(1)&lt;/script&gt;</code></pre>]]></content:encoded></item></channel></rss>`
+  const parsedCode = parseRssFeed(cdataRss, { id: 'qbitai', name: '量子位', channel: 'ai_tech', tag: 'AI' })
+  assert.match(parsedCode.items[0].contentMarkdown, /<script>console\.log\(1\)<\/script>/)
+  assert.match(parsedCode.items[0].contentMarkdown, /©符号与破折号—/)
+
+  const ssrfFeedRes = await discoverHotArticles({
+    source: '36kr',
+    cache: new Map(),
+    failCache: new Map(),
+    hintCache: new Map(),
+    inFlight: new Map(),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 302,
+      headers: new Headers({ location: 'http://127.0.0.1/secret' }),
+    }),
+  })
+  assert.equal(ssrfFeedRes.loadedSources.length, 0)
+  assert.equal(ssrfFeedRes.failedSources.length, 1)
+  assert.match(ssrfFeedRes.failedSources[0].error, /白名单/)
 })
 
 test('index.js：/api/plugins/wxmp/hot/discover、/hot/read 与 wxmp_discover_hot 端到端', async () => {
