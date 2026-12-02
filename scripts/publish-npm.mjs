@@ -14,6 +14,7 @@ const PACKAGES = [
   'dsh-aihot',
   'dsh-remote',
   'dsh-cicd',
+  'dsh-agent-pack',
 ]
 
 function run(cmd, args, { capture = false } = {}) {

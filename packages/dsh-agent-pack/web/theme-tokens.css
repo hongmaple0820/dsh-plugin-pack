@@ -1,0 +1,69 @@
+/*
+ * Unified DSH semantic design tokens (--dsw-alias-*) for @hongmaple0820/dsh-agent-pack.
+ * Allows unmodified dsh-aihot, dsh-remote, dsh-wxmp, and dsh-cicd client.js panels
+ * to render natively in dark/light themes across standalone Web Workbench and IDE Webviews.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --dsw-alias-bg-base: #0d1016;
+  --dsw-alias-bg-layer-1: #141923;
+  --dsw-alias-bg-layer-2: #1c2331;
+  --dsw-alias-bg-layer-3: #242d3e;
+  --dsw-alias-bg-skeleton: #1a2130;
+  --dsw-alias-bg-mask-1: rgba(4, 6, 10, 0.64);
+  --dsw-alias-interactive-bg-hover: rgba(148, 163, 184, 0.12);
+  --dsw-alias-interactive-bg-active: rgba(148, 163, 184, 0.2);
+
+  --dsw-alias-label-primary: #eef2f8;
+  --dsw-alias-label-secondary: #b4bfcf;
+  --dsw-alias-label-tertiary: #7d8ba1;
+  --dsw-alias-label-dimmed: #627086;
+  --dsw-alias-label-on-brand: #ffffff;
+
+  --dsw-alias-border-l1: rgba(148, 163, 184, 0.14);
+  --dsw-alias-border-l2: rgba(148, 163, 184, 0.22);
+  --dsw-alias-border-l3: rgba(148, 163, 184, 0.34);
+
+  --dsw-alias-brand-primary: #4f8cff;
+  --dsw-alias-brand-secondary: #3b76eb;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #ef4444;
+  --dsw-alias-state-idle-primary: #64748b;
+
+  --dsw-radius-xs: 4px;
+  --dsw-radius-sm: 6px;
+  --dsw-radius-md: 8px;
+  --dsw-radius-lg: 10px;
+  --ds-font-family-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --dsw-alias-bg-base: #f7f8fa;
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #f1f4f9;
+  --dsw-alias-bg-layer-3: #e6ebf3;
+  --dsw-alias-bg-skeleton: #eaeef5;
+  --dsw-alias-bg-mask-1: rgba(15, 23, 42, 0.36);
+  --dsw-alias-interactive-bg-hover: rgba(15, 23, 42, 0.05);
+  --dsw-alias-interactive-bg-active: rgba(15, 23, 42, 0.09);
+
+  --dsw-alias-label-primary: #0f172a;
+  --dsw-alias-label-secondary: #475569;
+  --dsw-alias-label-tertiary: #64748b;
+  --dsw-alias-label-dimmed: #94a3b8;
+  --dsw-alias-label-on-brand: #ffffff;
+
+  --dsw-alias-border-l1: rgba(15, 23, 42, 0.08);
+  --dsw-alias-border-l2: rgba(15, 23, 42, 0.14);
+  --dsw-alias-border-l3: rgba(15, 23, 42, 0.24);
+
+  --dsw-alias-brand-primary: #2563eb;
+  --dsw-alias-brand-secondary: #1d4ed8;
+  --dsw-alias-state-success-primary: #16a34a;
+  --dsw-alias-state-warn-primary: #d97706;
+  --dsw-alias-state-error-primary: #dc2626;
+  --dsw-alias-state-idle-primary: #64748b;
+}

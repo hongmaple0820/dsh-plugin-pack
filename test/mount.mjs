@@ -170,6 +170,11 @@ const mounted = []
 try {
   for (const dirName of dirs) {
     const dir = join(PKG_DIR, dirName)
+    const rawPkg = existsSync(join(dir, 'package.json')) ? checkJson(join(dir, 'package.json')) : undefined
+    if (rawPkg?.dsh?.kind === 'runtime') {
+      ok(`${rawPkg.name || dirName}: 独立多 Agent 运行时包（由 test/multi-agent.mjs 验收，跳过 DSH bundle 检查）`)
+      continue
+    }
     const pkg = checkManifest(dir, `@hongmaple0820/${dirName}`) || {}
     const pkgName = pkg.name || dirName
     const entry = join(dir, 'index.js')

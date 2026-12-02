@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DSH Agent Pack · Multi-Agent Workbench</title>
+  <link rel="stylesheet" href="/shell/theme-tokens.css" />
+  <link rel="stylesheet" href="/shell/shell.css" />
+</head>
+<body>
+  <div id="root">
+    <div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font:13px sans-serif">
+      Loading DSH Agent Pack Workbench…
+    </div>
+  </div>
+  <script>
+    // Load React 18 UMD from local vendor first (offline-safe), falling back to SRI-verified mirrors.
+    (function bootReact() {
+      const REACT_SRI = 'sha384-DGyLxAyjq0fZYUmba34iccWL0tsTot97oORObWZvGi4IHswQRHLLC9QNTrDTNN9G'
+      const REACT_DOM_SRI = 'sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1'
+      const sources = [
+        [
+          { src: '/shell/vendor/react.production.min.js' },
+          { src: '/shell/vendor/react-dom.production.min.js' },
+        ],
+        [
+          { src: 'https://registry.npmmirror.com/react/18.3.1/files/umd/react.production.min.js', integrity: REACT_SRI },
+          { src: 'https://registry.npmmirror.com/react-dom/18.3.1/files/umd/react-dom.production.min.js', integrity: REACT_DOM_SRI },
+        ],
+        [
+          { src: 'https://unpkg.com/react@18.3.1/umd/react.production.min.js', integrity: REACT_SRI },
+          { src: 'https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js', integrity: REACT_DOM_SRI },
+        ],
+        [
+          { src: 'https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js', integrity: REACT_SRI },
+          { src: 'https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js', integrity: REACT_DOM_SRI },
+        ],
+      ]
+      function loadScript(spec) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script')
+          s.src = spec.src
+          s.crossOrigin = 'anonymous'
+          if (spec.integrity) s.integrity = spec.integrity
+          s.onload = () => resolve()
+          s.onerror = () => { s.remove(); reject(new Error('Failed to load ' + spec.src)) }
+          document.head.appendChild(s)
+        })
+      }
+      async function run() {
+        for (const [reactSpec, domSpec] of sources) {
+          try {
+            await loadScript(reactSpec)
+            await loadScript(domSpec)
+            if (window.React && window.ReactDOM) {
+              await loadScript({ src: '/shell/shell.js' })
+              return
+            }
+          } catch {
+            /* try next source */
+          }
+        }
+        document.getElementById('root').innerHTML =
+          '<div style="padding:32px;max-width:600px;margin:auto;color:#ef4444;font:14px/1.6 sans-serif">' +
+          '<h2>React 18 runtime unavailable offline</h2>' +
+          '<p>Place <code>react.production.min.js</code> and <code>react-dom.production.min.js</code> in ' +
+          '<code>packages/dsh-agent-pack/web/vendor/</code> for offline use.</p></div>'
+      }
+      run()
+    })()
+  </script>
+</body>
+</html>

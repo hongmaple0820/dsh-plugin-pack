@@ -1,0 +1,60 @@
+{
+  "name": "@hongmaple0820/dsh-agent-pack",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Multi-Agent universal plugin daemon, MCP Hub, stdio bridge, lifecycle manager (install/uninstall/update/auto-update), and visual Web Workbench for Antigravity, Claude Code, Codex, ZCode and DSH plugins (zero runtime dependencies).",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-agent-pack"
+  },
+  "bugs": {
+    "url": "https://github.com/hongmaple0820/dsh-plugin-pack/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-apps",
+    "ai-agent",
+    "antigravity",
+    "claude-code",
+    "codex",
+    "zcode",
+    "dsh",
+    "deepseek-harness",
+    "plugin-manager",
+    "workbench"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./lib/daemon.js",
+  "bin": {
+    "dsh-agent-pack": "./bin/daemon.mjs",
+    "dsh-agent-pack-mcp": "./bin/stdio-bridge.mjs"
+  },
+  "exports": {
+    ".": "./lib/daemon.js",
+    "./universal-ctx": "./lib/universal-ctx.js",
+    "./mcp-hub": "./lib/mcp-hub.js",
+    "./lifecycle": "./lib/lifecycle.js",
+    "./adapters": "./lib/adapters.js"
+  },
+  "files": [
+    "bin/*.mjs",
+    "lib/*.js",
+    "web/*.html",
+    "web/*.css",
+    "web/*.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "kind": "runtime"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

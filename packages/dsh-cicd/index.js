@@ -666,7 +666,10 @@ function createRuntime(ctx, config) {
       const port = ctx?.get?.('webServer')?.port
       if (port) base = `http://127.0.0.1:${port}`
     }
-    const client = createRemote({ base })
+    const client = createRemote({
+      base,
+      fetch: typeof config?.fetch === 'function' ? config.fetch : undefined,
+    })
     if (base) remoteClient = client
     return client
   }
