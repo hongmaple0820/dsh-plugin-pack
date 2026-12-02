@@ -354,7 +354,7 @@
       const saved = localStorage.getItem(STORAGE_LANG)
       if (saved === 'zh' || saved === 'en') return saved
     } catch {}
-    return (navigator.language || 'zh').toLowerCase().startsWith('en') ? 'en' : 'zh'
+    return 'en'
   }
 
   function detectInitialTheme() {

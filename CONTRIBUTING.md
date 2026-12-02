@@ -1,49 +1,48 @@
-# 参与开源贡献 · Contributing to DSH Plugin Pack
+# Contributing to DSH Plugin Pack
 
-> **Language**: [中文](#中文贡献指南) · [English](#english-contributing-guide)
+<p align="center">
+  <strong>English</strong> · <a href="./CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="./README.md">README</a>
+</p>
 
-感谢你对 **DSH Plugin Pack** 的关注！无论是修复 Bug、完善文档与翻译、优化界面交互，还是提交全新的 DeepSeek Harness (DSH) 插件，我们都非常欢迎你的 Pull Request 和 Issue。
+Thank you for your interest in **DSH Plugin Pack**! Bug fixes, documentation & translation improvements, UX refinements, and new DeepSeek Harness (DSH) plugins are all warmly welcome via GitHub Issues and Pull Requests.
 
 ---
 
-## 中文贡献指南
+## 1. Prerequisites & Local Setup
 
-### 1. 环境准备
-
-- **Node.js**：`>= 22`（内置 `node:test`、`node:sqlite` 与原生 `fetch`）
-- **Git**：用于 Fork、分支管理与提交 PR
-
-### 2. 本地开发流程
+- **Node.js `>= 22`** (uses built-in `node:test`, `node:sqlite`, and native `fetch`)
+- **Git**
 
 ```bash
-# 1. Fork 本仓库并克隆到本地
-git clone https://github.com/<你的用户名>/dsh-plugin-pack.git
+# 1. Fork the repository and clone locally
+git clone https://github.com/<your-username>/dsh-plugin-pack.git
 cd dsh-plugin-pack
 
-# 2. 创建功能或修复分支
+# 2. Create a feature or fix branch
 git checkout -b feat/your-feature-name
 
-# 3. 运行根目录挂载闸门验证基线
+# 3. Verify the baseline mount gate
 npm test
 ```
 
-在本地 DSH 中调试单个插件时，可将 `cordis.patch.yml` 的 `path` 指向仓库中的 `packages/<插件目录>`：
+To test a local package directly in DSH, point `cordis.patch.yml` to `packages/<pkg>`:
 
 ```yaml
 plugins:
   - name: '@hongmaple0820/dsh-wxmp'
-    path: '<你的本地路径>/dsh-plugin-pack/packages/dsh-wxmp'
+    path: '<path-to-repo>/packages/dsh-wxmp'
 ```
 
-### 3. 开发与代码规范
+## 2. Engineering Guidelines
 
-1. **零额外运行时依赖**：所有 `packages/*` 插件禁止引入新的第三方 `dependencies`，优先使用 Node 22 内置模块与宿主 React。
-2. **中英双语国际化（`zh` / `en`）**：
-   - 新增或修改任何 UI 文案时，必须同步更新中文与英文翻译（`locale/zh.json`、`locale/en.json` 以及 `client.js` 内的双语字典）。
-   - 确保对应插件的 `test/i18n.test.*` 全部通过。
-3. **DSH 原生主题兼容**：样式仅使用 `--dsw-alias-*` 等宿主设计令牌，兼容深色/浅色主题与 `prefers-reduced-motion`。
-4. **安全与隐私**：严禁提交任何真实主机 IP、SSH 私钥、密码、Cookie、Webhook Token 或个人本机盘符路径。
-5. **整洁测试**：提交 PR 前确保以下校验全部通过：
+1. **Zero Extra Runtime Dependencies**: Do not add third-party `dependencies` inside `packages/*`. Prefer Node 22 built-ins and host-provided React.
+2. **Bilingual Parity (`en` / `zh`)**: Any UI text change must update both English and Chinese copy (`locale/en.json`, `locale/zh.json`, and in-plugin dictionaries) and pass `test/i18n.test.*`.
+3. **DSH Theme Compliance**: Use host CSS design tokens (`--dsw-alias-*`) and respect `prefers-reduced-motion`.
+4. **Security & Privacy**: Never commit real host IPs, SSH keys, passwords, cookies, webhook tokens, or personal drive paths.
+
+## 3. Verification Gate
+
+Run all affected checks before opening a PR:
 
 ```bash
 npm test
@@ -55,46 +54,7 @@ node packages/dsh-sidebar-layout/test/smoke.mjs && node --test packages/dsh-side
 npm --prefix packages/dsh-user-data-backup test
 ```
 
-### 4. 提交规范（Conventional Commits）
+## 4. Commit Convention & Adding a New Plugin
 
-推荐按包名作用域提交：
-
-- `feat(dsh-wxmp): ...`（新功能）
-- `fix(dsh-remote): ...`（缺陷修复）
-- `docs(site): ...`（文档或静态官网更新）
-- `test(dsh-cicd): ...`（测试补充）
-- `refactor(dsh-aihot): ...`（代码重构）
-
-### 5. 贡献新插件
-
-如果你想贡献一个新的 DSH 插件包，请参考 [docs/SPEC.md](./docs/SPEC.md)，在 `packages/dsh-<your-plugin>/` 下包含：
-- `package.json`（符合 DSH bundle 规范、声明 `files`、`exports`、`icon`）
-- `index.js` / `client.js` / `cordis.patch.yml` / `icon.svg`
-- `locale/zh.json` & `locale/en.json`
-- 双语 `README.md` 与 `test/smoke.mjs` + `test/i18n.test.mjs`
-- 并同步更新根目录 `README.md` 与静态官网 `docs/site.js`
-
----
-
-## English Contributing Guide
-
-Thank you for your interest in **DSH Plugin Pack**! Bug fixes, documentation and translation improvements, UX refinements, and new DeepSeek Harness (DSH) plugins are all warmly welcome via Issues and Pull Requests.
-
-### 1. Prerequisites & Setup
-
-- **Node.js `>= 22`** (uses built-in `node:test`, `node:sqlite`, and native `fetch`)
-- Fork the repository, clone locally, and create a branch (`feat/...` or `fix/...`).
-
-### 2. Core Engineering Rules
-
-1. **Zero Extra Runtime Dependencies**: Keep `dependencies` empty inside `packages/*`. Use Node 22 built-ins and host-provided React.
-2. **Bilingual Parity (`zh` / `en`)**: Every UI change must keep `locale/zh.json`, `locale/en.json`, and in-plugin bilingual dictionaries in sync and pass `test/i18n.test.*`.
-3. **Theme Tokens & Safety**: Style with DSH CSS tokens (`--dsw-alias-*`), respect `prefers-reduced-motion`, and never commit secrets, cookies, real host inventories, or personal drive paths.
-4. **Verification Gate**: Run `npm test` (`node test/mount.mjs`) plus the affected package's smoke & i18n test suites before opening your PR.
-
-### 3. Pull Request Checklist
-
-- [ ] Followed Conventional Commits (`feat(pkg): ...`, `fix(pkg): ...`, `docs: ...`)
-- [ ] Passed `npm test` and relevant package test suites
-- [ ] Updated both Chinese and English copy / documentation where applicable
-- [ ] Verified no secrets or personal paths are staged
+- Follow Conventional Commits (`feat(dsh-wxmp): ...`, `fix(dsh-remote): ...`, `docs(site): ...`, `test(dsh-cicd): ...`).
+- When contributing a new plugin under `packages/dsh-<name>/`, follow [docs/SPEC.md](./docs/SPEC.md) and include `package.json`, `index.js`, `client.js`, `cordis.patch.yml`, `icon.svg`, `locale/{en,zh}.json`, bilingual `README.md`, `test/smoke.mjs`, and `test/i18n.test.mjs`, and register it in `README.md`, `README.zh-CN.md`, and `docs/site.js`.
