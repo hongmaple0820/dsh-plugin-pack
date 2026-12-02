@@ -1,5 +1,5 @@
 /**
- * Host half of @local/dsh-cicd — a local-first CI/CD for DSH.
+ * Host half of @hongmaple0820/dsh-cicd — a local-first CI/CD for DSH.
  *
  * 26 tools, 33 exact GET/JSON HTTP routes, 1 prefix route (inbound webhook), 1 WebSocket
  * upgrade (realtime logs). Builds run locally (child_process) or on registered remote runners
@@ -82,7 +82,7 @@ import {
   MEDIA_TYPES, createTokenIssuer, createUploadSessions, parseScope, scopeAllows,
 } from './lib/oci.js'
 
-export const name = '@local/dsh-cicd'
+export const name = '@hongmaple0820/dsh-cicd'
 export const inject = ['tools']
 
 const ROUTE_PREFIX = '/api/plugins/cicd'

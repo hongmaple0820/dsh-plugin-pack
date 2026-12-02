@@ -1,5 +1,5 @@
 /**
- * Host half of @local/dsh-remote.
+ * Host half of @hongmaple0820/dsh-remote.
  *
  * Registers 13 `remote_*` tools (SSH exec, SFTP, local forwards, PTY shells, parallel cluster exec)
  * and, when the profile has a web server, the same capabilities for the browser page at
@@ -84,7 +84,7 @@ import {
 import { WebSocketPeer, encodeFrame, performHandshake, refuseUpgrade } from './lib/wsbridge.js'
 import { LIMITS, clipUtf8 } from './lib/truncate.js'
 
-export const name = '@local/dsh-remote'
+export const name = '@hongmaple0820/dsh-remote'
 
 export const inject = ['tools']
 

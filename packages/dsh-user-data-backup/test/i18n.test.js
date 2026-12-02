@@ -1,5 +1,5 @@
 /**
- * v1.0.0 国际化与发版完整性测试（@local/dsh-user-data-backup）：
+ * v1.0.0 国际化与发版完整性测试（@hongmaple0820/dsh-user-data-backup）：
  * 1. 验证 package.json 版本、files/构建产物存在性与零额外非 dev 运行时依赖；
  * 2. 验证 locale/zh.json 与 locale/en.json 键完全对等并符合 DSH meta 约定；
  * 3. 验证 src/client.js + remote-client.js + browser-preferences-client.js 的 en/zh 字典 100% 键对等且覆盖全部 t() 调用。
@@ -26,7 +26,7 @@ function flattenKeys(obj, prefix = '') {
 
 test('package.json v1.0.0：构建产物与清单文件齐全', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-user-data-backup')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-user-data-backup')
   assert.equal(pkg.version, '1.0.0')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(existsSync(join(PKG_DIR, 'lib', 'client.js')))

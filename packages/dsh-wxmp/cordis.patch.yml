@@ -1,6 +1,6 @@
 - insert:
     - id: dsh-wxmp
-      name: '@local/dsh-wxmp'
+      name: '@hongmaple0820/dsh-wxmp'
       config:
         timeoutMs: 15000
         rateLimitGlobalPerMin: 10

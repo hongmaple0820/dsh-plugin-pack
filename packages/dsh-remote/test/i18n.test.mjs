@@ -71,7 +71,7 @@ function loadClientModule() {
 
 test('dsh-remote package manifest v2.8.0 and files exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-remote')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-remote')
   assert.equal(pkg.version, '2.8.0')
   assert.equal(pkg.dependencies, undefined)
   for (const entry of ['index.js', 'client.js', 'locale/', 'lib/', 'vendor/', 'README.md']) {

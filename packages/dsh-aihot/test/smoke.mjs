@@ -1,5 +1,5 @@
 /**
- * @local/dsh-aihot 冒烟测试：只测 lib/aihot.js 的纯逻辑，用假 fetch，不联网。
+ * @hongmaple0820/dsh-aihot 冒烟测试：只测 lib/aihot.js 的纯逻辑，用假 fetch，不联网。
  *
  * 跑法：node packages/dsh-aihot/test/smoke.mjs
  */

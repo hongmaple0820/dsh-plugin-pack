@@ -1,8 +1,8 @@
-// Client half of @local/dsh-remote: one full-page view in the conversation view switcher.
+// Client half of @hongmaple0820/dsh-remote: one full-page view in the conversation view switcher.
 // Plain JavaScript only, React from the host module table, colors from --dsw-alias-* tokens.
 
 window.__ModuleLoader__.load({
-  id: '@local/dsh-remote',
+  id: '@hongmaple0820/dsh-remote',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -352,7 +352,7 @@ window.__ModuleLoader__.load({
         errNoPtyProto: (p) => '协议 ' + p + ' 不支持交互终端',
         noticeGuiStarted: (exe, tgt) => '已启动本机 ' + exe + ' 客户端：' + tgt,
         openPipelineTitle: '打开「流水线」面板（本地构建 → 远程部署 → 回滚）',
-        errNoPipelinePanel: '没有找到「流水线」面板：@local/dsh-cicd 还没加载，重启一次 DSH 后左侧栏会出现「流水线」。',
+        errNoPipelinePanel: '没有找到「流水线」面板：@hongmaple0820/dsh-cicd 还没加载，重启一次 DSH 后左侧栏会出现「流水线」。',
         pipelineBtn: '流水线',
         execModeAria: '执行方式',
         modeCommand: '命令',
@@ -638,7 +638,7 @@ window.__ModuleLoader__.load({
         errNoPtyProto: (p) => 'Protocol ' + p + ' does not support interactive terminals',
         noticeGuiStarted: (exe, tgt) => 'Launched local ' + exe + ' client: ' + tgt,
         openPipelineTitle: 'Open Pipelines panel (local build → deploy → rollback)',
-        errNoPipelinePanel: 'Pipelines panel not found: @local/dsh-cicd is not loaded yet; restart DSH to enable it.',
+        errNoPipelinePanel: 'Pipelines panel not found: @hongmaple0820/dsh-cicd is not loaded yet; restart DSH to enable it.',
         pipelineBtn: 'Pipelines',
         execModeAria: 'Execution mode',
         modeCommand: 'Command',
@@ -4068,7 +4068,7 @@ window.__ModuleLoader__.load({
         : null))
     }
 
-    /** 跳到「流水线」面板：点左侧栏那一行（面板由 @local/dsh-cicd 注册）。 */
+    /** 跳到「流水线」面板：点左侧栏那一行（面板由 @hongmaple0820/dsh-cicd 注册）。 */
   function openPipelinePanel() {
     const entry = document.querySelector('[data-dsh-panel-entry="cicd"]')
     const button = entry && entry.closest ? entry.closest('button') : null

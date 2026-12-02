@@ -1,6 +1,6 @@
 "use strict";
 /**
- * @local/dsh-wxmp · Client 半边（web UI v1.0.0，中英双语）。
+ * @hongmaple0820/dsh-wxmp · Client 半边（web UI v1.0.0，中英双语）。
  *
  * 在左侧栏注册全局面板行「公众号 / WeChat MP」，并在 layout 的 `main` 槽上注册五标签页工作台：
  * - 顶栏：五段式弹簧滑块导航（文章 / 热点 / 订阅 / 工具 / 系统）+ EN/中文 语言切换 + 登录状态/凭证池胶囊。
@@ -11,14 +11,14 @@
  * - 系统：运行状态与配额监控 + 黑名单管理 + 可选微信读书备用通道 + 多平台 Webhook 推送。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-wxmp',
+  id: '@hongmaple0820/dsh-wxmp',
   factory(require) {
     const React = require('react')
     const ReactDOM = require('react-dom')
     const h = React.createElement
     const { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React
 
-    const STYLE_ID = '@local/dsh-wxmp/page.css'
+    const STYLE_ID = '@hongmaple0820/dsh-wxmp/page.css'
     const PANEL_ID = 'wxmp'
     const STORAGE_READ_KEY = 'dsh.wxmp.readLinks'
     const STORAGE_STAR_KEY = 'dsh.wxmp.starLinks'
@@ -6702,7 +6702,7 @@ window.__ModuleLoader__.load({
       const existing = document.querySelector(`style[data-plugin-css="${STYLE_ID}"]`)
       if (existing) return () => {}
       const tag = document.createElement('style')
-      tag.dataset.plugin = '@local/dsh-wxmp'
+      tag.dataset.plugin = '@hongmaple0820/dsh-wxmp'
       tag.dataset.pluginCss = STYLE_ID
       tag.textContent = CSS
       document.head.appendChild(tag)

@@ -1,5 +1,5 @@
 /**
- * @local/dsh-aihot · Client 半边（v2.1.0，中英双语）。
+ * @hongmaple0820/dsh-aihot · Client 半边（v2.1.0，中英双语）。
  *
  * 在 layout 的 `main` 槽上注册整页视图「AI 资讯 / AI News」（入口是左侧栏全局面板行）：
  * 9 个 tab（精选 / 热点 / 日报 / 福利 / 收藏 / 排行榜 / 羊毛 / 重置日历 / 接入）+ 全局搜索 + 主题与中英切换。
@@ -8,14 +8,14 @@
  * 数据全部走 Host 端代理路由 `/api/plugins/aihot/*`（浏览器不直接跨域请求 aihot.news）。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-aihot',
+  id: '@hongmaple0820/dsh-aihot',
   factory(require) {
     const React = require('react')
     const ReactDOM = require('react-dom')
     const h = React.createElement
     const { useCallback, useEffect, useMemo, useRef, useState } = React
 
-    const STYLE_ID = '@local/dsh-aihot/page.css'
+    const STYLE_ID = '@hongmaple0820/dsh-aihot/page.css'
     const HOME_URL = 'https://aihot.news/'
     /** 左侧栏全局面板的 id / `main` 槽 key。 */
     const PANEL_ID = 'aihot'
@@ -2891,7 +2891,7 @@ window.__ModuleLoader__.load({
       const existing = document.querySelector(`style[data-plugin-css="${STYLE_ID}"]`)
       if (existing) return () => {}
       const tag = document.createElement('style')
-      tag.dataset.plugin = '@local/dsh-aihot'
+      tag.dataset.plugin = '@hongmaple0820/dsh-aihot'
       tag.dataset.pluginCss = STYLE_ID
       tag.textContent = CSS
       document.head.appendChild(tag)

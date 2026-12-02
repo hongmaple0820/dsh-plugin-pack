@@ -1,5 +1,5 @@
 /**
- * @local/dsh-sidebar-layout · Pure core logic (layout math, session radar, date grouping, alert state machine).
+ * @hongmaple0820/dsh-sidebar-layout · Pure core logic (layout math, session radar, date grouping, alert state machine).
  *
  * Kept dependency-free so Node tests (`test/smoke.mjs`) can verify every invariant directly,
  * and mirrored cleanly by the browser bundle (`client.js`).

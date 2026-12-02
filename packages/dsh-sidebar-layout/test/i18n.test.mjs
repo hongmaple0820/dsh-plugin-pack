@@ -1,5 +1,5 @@
 /**
- * v2.0.0 国际化与发版完整性测试（@local/dsh-sidebar-layout）：
+ * v2.0.0 国际化与发版完整性测试（@hongmaple0820/dsh-sidebar-layout）：
  * 1. 验证 package.json 版本、files 清单存在性与零运行时依赖；
  * 2. 验证 locale/zh.json 与 locale/en.json 键完全对等并符合 DSH meta 约定；
  * 3. 在沙盒加载 client.js I18N 字典与 getLang/tr，校验 100% 键/类型对等及全部 tr() 调用点。
@@ -41,7 +41,7 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
 
 test('package.json v2.0.0：版本、files 清单存在性与零运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-sidebar-layout')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-sidebar-layout')
   assert.equal(pkg.version, '2.0.0')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(Array.isArray(pkg.files) && pkg.files.length >= 6)

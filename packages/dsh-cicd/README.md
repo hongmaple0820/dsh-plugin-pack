@@ -1,4 +1,4 @@
-# @local/dsh-cicd (`v3.0.0`)
+# @hongmaple0820/dsh-cicd (`v3.0.0`)
 
 > **Language**: [English](#english) · [中文](#中文)
 
@@ -6,7 +6,7 @@
 
 ## English
 
-**@local/dsh-cicd** (`v3.0.0`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
+**@hongmaple0820/dsh-cicd** (`v3.0.0`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
 
 - Reads `pipe.yml` from your repo; build steps run on the **local** machine or a connected runner.
 - Deploy / rollback reuse the **dsh-remote** SSH channel (or container/K8s actuators).
@@ -17,7 +17,7 @@
 
 ```yaml
 plugins:
-  - name: '@local/dsh-cicd'
+  - name: '@hongmaple0820/dsh-cicd'
     path: '<path-to-repo>/packages/dsh-cicd'
 ```
 
@@ -118,7 +118,7 @@ plugins:
 ### Configuration
 
 ```yaml
-# config.yaml (plugins.'@local/dsh-cicd' in the DSH config file)
+# config.yaml (plugins.'@hongmaple0820/dsh-cicd' in the DSH config file)
 workDir: C:\Users\me\.dsh-cicd   # run records / logs dir, default ~/.dsh-cicd
 remoteBase: 5174                 # dsh-remote port; a number becomes http://127.0.0.1:<port>
 defaultTarget: prod
@@ -534,13 +534,13 @@ Also: a first-deploy health-check failure removes `current` (there is no `previo
 
 ## 中文
 
-**@local/dsh-cicd**（`v3.0.0`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
+**@hongmaple0820/dsh-cicd**（`v3.0.0`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
 
 ### 快速安装
 
 ```yaml
 plugins:
-  - name: '@local/dsh-cicd'
+  - name: '@hongmaple0820/dsh-cicd'
     path: '<path-to-repo>/packages/dsh-cicd'
 ```
 
@@ -625,7 +625,7 @@ node test/mount.mjs                     # 全包挂载闸门
 ## 配置
 
 ```yaml
-# config.yaml（dsh 配置文件里的 plugins.'@local/dsh-cicd'）
+# config.yaml（dsh 配置文件里的 plugins.'@hongmaple0820/dsh-cicd'）
 workDir: C:\Users\me\.dsh-cicd   # 运行记录/日志目录，默认 ~/.dsh-cicd
 remoteBase: 5174                 # dsh-remote 所在端口；数字会拼成 http://127.0.0.1:<port>
 defaultTarget: prod

@@ -56,7 +56,7 @@ function loadClientExports(docLang = 'zh-CN', navLang = 'zh-CN') {
 
 test('package.json v1.0.0：版本、files 清单文件存在性、exports 与零新增 npm 依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-wxmp')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-wxmp')
   assert.equal(pkg.version, '1.0.0')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(pkg.description.includes('21 个 Agent 工具'))

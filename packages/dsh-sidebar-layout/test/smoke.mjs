@@ -427,7 +427,7 @@ test('real client.js mounts, handles alerts + approval + quick reply + shortcuts
     CSS: { escape: (s) => s },
   }
   vm.runInNewContext(src, sandbox, { filename: 'client.js' })
-  assert.ok(loadedPlugin && loadedPlugin.id === '@local/dsh-sidebar-layout')
+  assert.ok(loadedPlugin && loadedPlugin.id === '@hongmaple0820/dsh-sidebar-layout')
 
   const plugin = loadedPlugin.factory(() => { throw new Error('no react in fallback mode') })
   assert.deepEqual([...plugin.inject], [])
@@ -498,7 +498,7 @@ test('real client.js mounts, handles alerts + approval + quick reply + shortcuts
   assert.equal(typeof effectDisposer, 'function')
 
   // Verify layout elements injected
-  assert.ok(env.document.head.children.some((n) => n.dataset.plugin === '@local/dsh-sidebar-layout'))
+  assert.ok(env.document.head.children.some((n) => n.dataset.plugin === '@hongmaple0820/dsh-sidebar-layout'))
   assert.ok(env.scrollport.querySelector('.dswl-nav-bar'))
   assert.ok(env.scrollport.querySelector('.dswl-splitter'))
   assert.ok(env.header.querySelector('.dswl-ws-toggle'))
@@ -635,7 +635,7 @@ test('client.js registers shell.overlay via ctx.slots when React is available an
 
 test('package manifest, locale, icon, patch, and Host index.js pass DSH mount contract', async () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-sidebar-layout')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-sidebar-layout')
   assert.equal(pkg.type, 'module')
   assert.ok(pkg.dsh?.bundle?.patch)
   assert.ok(pkg.dsh?.client?.platform === 'web')
@@ -651,7 +651,7 @@ test('package manifest, locale, icon, patch, and Host index.js pass DSH mount co
   assert.ok(/<svg[\s>]/i.test(icon))
 
   const patch = readFileSync(join(PKG_DIR, 'cordis.patch.yml'), 'utf8')
-  assert.ok(patch.includes('insert:') && patch.includes('@local/dsh-sidebar-layout'))
+  assert.ok(patch.includes('insert:') && patch.includes('@hongmaple0820/dsh-sidebar-layout'))
 
   const hostMod = await import('../index.js')
   assert.equal(typeof hostMod.apply, 'function')

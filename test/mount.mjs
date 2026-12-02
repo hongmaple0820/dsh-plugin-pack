@@ -170,7 +170,7 @@ const mounted = []
 try {
   for (const dirName of dirs) {
     const dir = join(PKG_DIR, dirName)
-    const pkg = checkManifest(dir, `@local/${dirName}`) || {}
+    const pkg = checkManifest(dir, `@hongmaple0820/${dirName}`) || {}
     const pkgName = pkg.name || dirName
     const entry = join(dir, 'index.js')
     if (!existsSync(entry)) {
@@ -205,7 +205,7 @@ try {
         else seenToolNames.set(name, pkgName)
       }
     }
-    if (registered.length > 0 && pkgName !== '@local/dsh-user-data-backup' && !(Array.isArray(mod.inject) && mod.inject.includes('tools'))) {
+    if (registered.length > 0 && pkgName !== '@hongmaple0820/dsh-user-data-backup' && !(Array.isArray(mod.inject) && mod.inject.includes('tools'))) {
       fail(`${pkgName}: 注册了工具但 inject 缺 'tools'`)
     }
 
@@ -214,10 +214,10 @@ try {
       if (!['exact', 'prefix'].includes(route.kind)) fail(`${pkgName}: 路由 kind 只能是 exact/prefix`)
       if (typeof route.path !== 'string' || !route.path.startsWith('/')) fail(`${pkgName}: 路由 path 必须以 / 开头`)
       if (routerPrefix && !route.path.startsWith(routerPrefix)) fail(`${pkgName}: 路由 ${route.path} 越界（应为 ${routerPrefix}* ）`)
-      // webserver 只服务 GET/HEAD（POST 在 carrier 层就被 405），仅允许 @local/dsh-cicd 的 Runner v2 前缀 handler 路由例外。
+      // webserver 只服务 GET/HEAD（POST 在 carrier 层就被 405），仅允许 @hongmaple0820/dsh-cicd 的 Runner v2 前缀 handler 路由例外。
       const hasResource = typeof route.resource === 'function'
       const hasHandler = typeof route.handler === 'function'
-      const isAllowedRunnerV2Handler = pkgName === '@local/dsh-cicd'
+      const isAllowedRunnerV2Handler = pkgName === '@hongmaple0820/dsh-cicd'
         && route.kind === 'prefix'
         && route.path === '/api/plugins/cicd/runner/v2'
         && hasHandler
@@ -230,20 +230,20 @@ try {
   }
 
   // 业务预期计数
-  const remote = mounted.find((item) => item.pkgName === '@local/dsh-remote')
-  const aihot = mounted.find((item) => item.pkgName === '@local/dsh-aihot')
-  if (remote && remote.registered.length < 12) fail(`@local/dsh-remote 工具数 ${remote.registered.length} < 12`)
-  if (aihot && aihot.registered.length < 8) fail(`@local/dsh-aihot 工具数 ${aihot.registered.length} < 8`)
+  const remote = mounted.find((item) => item.pkgName === '@hongmaple0820/dsh-remote')
+  const aihot = mounted.find((item) => item.pkgName === '@hongmaple0820/dsh-aihot')
+  if (remote && remote.registered.length < 12) fail(`@hongmaple0820/dsh-remote 工具数 ${remote.registered.length} < 12`)
+  if (aihot && aihot.registered.length < 8) fail(`@hongmaple0820/dsh-aihot 工具数 ${aihot.registered.length} < 8`)
   for (const item of mounted) {
     const names = item.registered.map(({ definition }) => definition.name)
-    if (item.pkgName === '@local/dsh-remote' && !names.some((name) => name.startsWith('remote_'))) fail('@local/dsh-remote 工具名需要 remote_* 前缀')
-    if (item.pkgName === '@local/dsh-aihot' && !names.some((name) => name.startsWith('aihot_'))) fail('@local/dsh-aihot 工具名需要 aihot_* 前缀')
+    if (item.pkgName === '@hongmaple0820/dsh-remote' && !names.some((name) => name.startsWith('remote_'))) fail('@hongmaple0820/dsh-remote 工具名需要 remote_* 前缀')
+    if (item.pkgName === '@hongmaple0820/dsh-aihot' && !names.some((name) => name.startsWith('aihot_'))) fail('@hongmaple0820/dsh-aihot 工具名需要 aihot_* 前缀')
   }
 
   // 真跑：只跑不依赖远程主机、不需要凭据的工具
   if (EXEC) {
     for (const item of mounted) {
-      if (item.pkgName !== '@local/dsh-aihot') continue
+      if (item.pkgName !== '@hongmaple0820/dsh-aihot') continue
       for (const { definition } of item.registered) {
         if (!['aihot_latest', 'aihot_hot'].includes(definition.name)) continue
         try {

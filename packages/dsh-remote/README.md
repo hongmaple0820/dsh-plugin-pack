@@ -1,4 +1,4 @@
-# @local/dsh-remote (`v2.8.0`)
+# @hongmaple0820/dsh-remote (`v2.8.0`)
 
 DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY / 浏览器免客户端 noVNC 桌面能力做成 **DSH 原生工具**，并附带一个支持**中英双语（`zh` / `en`）**的 `远程主机`（`Remote hosts`）整页视图（左侧栏全局面板 + keyed `main` 视图）。
 
@@ -8,7 +8,7 @@ DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY / 浏览器免�
 
 ```yaml
 plugins:
-  - name: '@local/dsh-remote'
+  - name: '@hongmaple0820/dsh-remote'
     path: '<path-to-repo>/packages/dsh-remote'
 ```
 
@@ -18,7 +18,7 @@ plugins:
 - **独立手动切换**：面板顶栏「流水线」旁提供 `EN` / `中文` 按钮，选择结果持久化到 `localStorage['dsh.remote.lang']`。
 - **完整双语覆盖**：覆盖主机分组/徽标、表单模态框、本地隧道、SFTP 文件管理器/右键菜单/编辑器、多标签交互终端、noVNC 远程桌面与剪贴板同步，以及左侧栏导航标题（`locale/zh.json` / `locale/en.json`）。
 
-- 包名：`@local/dsh-remote`（bundle 行 id：`dsh-remote`）
+- 包名：`@hongmaple0820/dsh-remote`（bundle 行 id：`dsh-remote`）
 - 工具：13 个 `remote_*`（11 个单机能力 + `remote_cluster_exec` 多机并发）
 - 页面：左侧栏全局面板行（`sidebar.panellist`）+ 中心列 `main`（`key: 'remote'`）。能力按主机协议（ssh/telnet/rdp/vnc）显示：
   - 主机：新建/编辑/删除（v1.4；v2.0 可选协议），来源为 `config.hosts` 时只读；v2.7 起可标 `env`/`group`/`tags`，行内显示徽标与分组。
@@ -34,7 +34,7 @@ plugins:
 profile 里可能同时装着 `@linxin666/dsh-ssh`（`ssh_list` / `ssh_exec` / `ssh_upload` / `ssh_download` /
 `ssh_tunnel` / `ssh_cluster` + web 终端）。本包不重复它的定位：
 
-| 维度 | `@linxin666/dsh-ssh` | `@local/dsh-remote`（本包） |
+| 维度 | `@linxin666/dsh-ssh` | `@hongmaple0820/dsh-remote`（本包） |
 |---|---|---|
 | 形态 | 偏「终端 + 单机命令」 | 原生 Host 工具 + 会话内页面，agent 与人都能用 |
 | 协议面 | exec + 上传下载 + 隧道 | exec + SFTP（ls/read/write/mkdir/本地文件上传）+ 隧道 + PTY 统一在一套连接池上 |
@@ -87,7 +87,7 @@ config**，改配置时把完整字段一起写上）：
 ```yaml
 - insert:
     - id: dsh-remote
-      name: '@local/dsh-remote'
+      name: '@hongmaple0820/dsh-remote'
       config:
         hosts:
           app01:
@@ -403,7 +403,7 @@ begin/chunk/finish/abort 参数边界、offset 409、单块 413、part→rename 
 
 ## 与「流水线」面板联动（v2.6）
 
-远程主机面板头部有一个 `流水线` 按钮（`.remote-open-pipeline`）：点了会切到左侧栏的「流水线」面板（由 `@local/dsh-cicd` 注册的 `data-dsh-panel-entry="cicd"` 入口）。没装/没启用 `@local/dsh-cicd` 时按钮会内联报错说明「重启一次 DSH」。它只做跳转，不复制流水线的 UI 与状态。
+远程主机面板头部有一个 `流水线` 按钮（`.remote-open-pipeline`）：点了会切到左侧栏的「流水线」面板（由 `@hongmaple0820/dsh-cicd` 注册的 `data-dsh-panel-entry="cicd"` 入口）。没装/没启用 `@hongmaple0820/dsh-cicd` 时按钮会内联报错说明「重启一次 DSH」。它只做跳转，不复制流水线的 UI 与状态。
 
 ## 跳板机多跳链（v2.5）
 
@@ -463,7 +463,7 @@ Host 冷启动时 `webServer` 服务晚于插件 `apply()`，v2.7.0 及之前在
 
 ## English Overview
 
-`@local/dsh-remote` (`v2.8.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
+`@hongmaple0820/dsh-remote` (`v2.8.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
 
 ### Highlights
 - **Multi-Protocol Host Management**: Supports `ssh`, `telnet`, `rdp`, and `vnc` hosts with `env` / `group` / `tags` organization, up to 3-hop SSH bastion `jump` chains, and inline-safe host CRUD (`config.hosts` / `DSH_REMOTE_HOSTS` / local `hosts.json`).
@@ -475,7 +475,7 @@ Host 冷启动时 `webServer` 服务晚于插件 `apply()`，v2.7.0 及之前在
 
 ```yaml
 plugins:
-  - name: '@local/dsh-remote'
+  - name: '@hongmaple0820/dsh-remote'
     path: '<path-to-repo>/packages/dsh-remote'
 ```
 

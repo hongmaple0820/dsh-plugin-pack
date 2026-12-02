@@ -1,5 +1,5 @@
 /**
- * @local/dsh-wxmp · Host 半边。
+ * @hongmaple0820/dsh-wxmp · Host 半边。
  *
  * 交付：
  * 1. 7 个 wxmp_* 工具：登录状态 / 搜公众号 / 文章列表 / 读正文 / 订阅管理 / 本地库增量读取 / 手动同步。

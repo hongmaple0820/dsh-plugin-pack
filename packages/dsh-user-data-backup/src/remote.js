@@ -239,7 +239,7 @@ export async function remoteTransport(config, credentials) {
           method: 'PUT',
           body: {
             message: 'chore(dsh-backup): initialize backup repository',
-            content: Buffer.from('Managed by @local/dsh-user-data-backup\n').toString('base64'),
+            content: Buffer.from('Managed by @hongmaple0820/dsh-user-data-backup\n').toString('base64'),
             branch: config.branch,
           },
         })
@@ -263,7 +263,7 @@ export async function remoteTransport(config, credentials) {
           tag_name: tag,
           target_commitish: config.branch,
           name: `DSH Backups (${tag})`,
-          body: 'Automated profile backups managed by @local/dsh-user-data-backup. Assets are verified by SHA-256.',
+          body: 'Automated profile backups managed by @hongmaple0820/dsh-user-data-backup. Assets are verified by SHA-256.',
           draft: false,
           prerelease: true,
         }

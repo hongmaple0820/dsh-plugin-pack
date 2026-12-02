@@ -1,5 +1,5 @@
 /**
- * @local/dsh-sidebar-layout · Host 半边（占位）。
+ * @hongmaple0820/dsh-sidebar-layout · Host 半边（占位）。
  *
  * 本包全部功能运行在浏览器客户端（client.js），通过渐进增强接入 DSH 官方 Client 服务
  * （`sessions`、`uiSession`、`uiWorkspace`、`layout`、`slots`、`remote`），提供：
@@ -13,7 +13,7 @@
 
 export const inject = []
 
-export const name = '@local/dsh-sidebar-layout'
+export const name = '@hongmaple0820/dsh-sidebar-layout'
 
 export function apply(ctx) {
   ctx?.logger?.debug?.('dsh-sidebar-layout v2.0: 侧栏调度台与会话雷达全在客户端运行，Host 侧无操作')

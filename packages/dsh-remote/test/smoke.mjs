@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke tests for @local/dsh-remote. No SSH connection is opened: every assertion below runs
+// Smoke tests for @hongmaple0820/dsh-remote. No SSH connection is opened: every assertion below runs
 // against pure modules, a fake PTY stream, or the package files themselves.
 //
 //   node packages/dsh-remote/test/smoke.mjs
@@ -469,10 +469,11 @@ check('面板提供「流水线」跳转入口（v2.6）', () => {
 })
 
 check('package.json 清单完整', () => {
-  assert.equal(manifest.name, '@local/dsh-remote')
+  assert.equal(manifest.name, '@hongmaple0820/dsh-remote')
   assert.equal(manifest.version, '2.8.0')
   assert.equal(manifest.type, 'module')
-  assert.equal(manifest.private, true)
+  assert.equal(manifest.private, undefined)
+  assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.exports['.'], './index.js')
   assert.equal(manifest.exports['./client'], './client.js')
   assert.equal(manifest.exports['./locale/*.json'], './locale/*.json')
@@ -487,7 +488,7 @@ check('package.json 清单完整', () => {
 check('cordis.patch.yml 插入 dsh-remote 行', () => {
   assert.match(patch, /^\s*-\s*insert:\s*$/m)
   assert.match(patch, /^\s*-\s*id:\s*dsh-remote\s*$/m)
-  assert.match(patch, /^\s*name:\s*'@local\/dsh-remote'\s*$/m)
+  assert.match(patch, /^\s*name:\s*'@hongmaple0820\/dsh-remote'\s*$/m)
 })
 
 check('locale 与 icon 齐全', () => {

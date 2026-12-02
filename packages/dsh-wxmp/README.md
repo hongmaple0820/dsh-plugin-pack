@@ -1,4 +1,4 @@
-# @local/dsh-wxmp
+# @hongmaple0820/dsh-wxmp
 
 > **v1.0.0** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
 > **WeChat Official Accounts, Cross-Platform Trend Radar & Offline Archive Workbench for DSH**
@@ -13,7 +13,7 @@
 
 ## 核心能力
 
-`@local/dsh-wxmp` 是面向 Digital Shell (DSH) 的零外部运行时依赖（`0` runtime dependencies）微信公众号与热点情报插件，解决微信官方后台 `200013` 频控与扫码过期痛点，完整覆盖**发现 → 订阅 → 阅读 → 分析 → 推送 → 归档**链路：
+`@hongmaple0820/dsh-wxmp` 是面向 Digital Shell (DSH) 的零外部运行时依赖（`0` runtime dependencies）微信公众号与热点情报插件，解决微信官方后台 `200013` 频控与扫码过期痛点，完整覆盖**发现 → 订阅 → 阅读 → 分析 → 推送 → 归档**链路：
 
 - **免登录 / 零 200013 合集直连通道（Album Direct Sync）**：支持直接订阅微信公开合集页 `mp.weixin.qq.com/mp/appmsgalbum`，无需扫码、永不触发 `ret=200013` 频控；粘贴任意微信文章链接即可自动识别所属公众号 `biz` 与公开合集列表，一键升级或订阅合集源。
 - **全网公开热文实时探测 + 热点风向标**：聚合 11 路公开信息源实时探测科技/AI/商业热文，支持话题簇（Topic Cluster）跨源共振分析、头条位识别、快照趋势对比（新上榜 / 飙升 / 持续霸榜 / 回落）。
@@ -171,7 +171,7 @@ node --test packages/dsh-wxmp/test/*.mjs
 
 ## English Overview
 
-`@local/dsh-wxmp` **v1.0.0** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
+`@hongmaple0820/dsh-wxmp` **v1.0.0** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
 
 ### Highlights
 

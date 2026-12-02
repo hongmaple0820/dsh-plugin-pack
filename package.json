@@ -3,11 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "DSH plugin pack: 6 bilingual (zh/en) DeepSeek Harness extensions (dsh-wxmp, dsh-remote, dsh-cicd, dsh-aihot, dsh-sidebar-layout, dsh-user-data-backup)",
+  "license": "MIT",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hongmaple0820/dsh-plugin-pack.git"
+  },
+  "description": "DSH plugin pack: 6 bilingual (zh/en) DeepSeek Harness extensions (@hongmaple0820/dsh-*)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/mount.mjs"
+    "test": "node test/mount.mjs",
+    "publish:npm": "node scripts/publish-npm.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

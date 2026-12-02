@@ -1,4 +1,4 @@
-# @local/dsh-aihot
+# @hongmaple0820/dsh-aihot
 
 > **v2.1.0** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
 > **AIHOT Curated AI News, Story Timelines, Quota Reset Tracker & Agent Integration for DSH**
@@ -101,7 +101,7 @@ pnpm dsh plugin install <path-to-repo>/packages/dsh-aihot
 ```yaml
 - insert:
     - id: dsh-aihot
-      name: '@local/dsh-aihot'
+      name: '@hongmaple0820/dsh-aihot'
       config:
         timeoutMs: 8000
         cacheTtlMs: 120000
@@ -252,7 +252,7 @@ curl.exe -sS "https://aihot.news/api/v1/agent/daily" | head -c 400
 
 ## English Overview
 
-`@local/dsh-aihot` **v2.1.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
+`@hongmaple0820/dsh-aihot` **v2.1.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
 
 - **Zero API Key & Zero Direct CORS**: All upstream requests go through 12 Host-side read-only proxy routes under `/api/plugins/aihot/*` with in-memory TTL caching (default 120s) and `Retry-After` / single-retry resilience.
 - **Full Bilingual UI (`zh` / `en`)**: Includes DSH `locale/zh.json` and `locale/en.json`, `<html lang>` auto-detection via `MutationObserver`, referentially stable `t()` translation callbacks, and a topbar `EN / 中文` switcher persisted in `localStorage` (`dsh.aihot.lang`).

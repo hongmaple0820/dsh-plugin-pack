@@ -1,5 +1,5 @@
 /**
- * @local/dsh-aihot · Host 半边。
+ * @hongmaple0820/dsh-aihot · Host 半边。
  *
  * 交付两件事：
  * 1. 8 个 `aihot_*` 工具，直接返回 AIHOT 给 Agent 准备好的中文 Markdown；

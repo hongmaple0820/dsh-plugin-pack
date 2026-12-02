@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-user-data-backup",
+  "name": "@hongmaple0820/dsh-user-data-backup",
   "version": "1.0.0",
-  "private": true,
   "description": "独立数据管理：备份预览、可靠恢复与远程备份",
   "type": "module",
   "main": "./index.js",
@@ -56,5 +55,8 @@
       "inject": [],
       "platform": "web"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,5 +1,5 @@
 /**
- * v2.1.0 国际化与发版完整性测试（@local/dsh-aihot）：
+ * v2.1.0 国际化与发版完整性测试（@hongmaple0820/dsh-aihot）：
  * 1. 验证 package.json v2.1.0、files 清单存在性与零运行时依赖；
  * 2. 验证 locale/zh.json 与 locale/en.json 嵌套键对等并符合 DSH meta 约定；
  * 3. 在沙盒加载 client.js I18N 字典，校验 100% 键/类型对等且覆盖全部 t() 调用；
@@ -52,7 +52,7 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
 
 test('package.json v2.1.0：版本、files 清单存在性与零运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-aihot')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-aihot')
   assert.equal(pkg.version, '2.1.0')
   assert.equal(pkg.dependencies, undefined)
   for (const rel of pkg.files) {

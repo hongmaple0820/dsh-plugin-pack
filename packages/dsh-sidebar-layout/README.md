@@ -1,4 +1,4 @@
-# @local/dsh-sidebar-layout
+# @hongmaple0820/dsh-sidebar-layout
 
 > **v2.0.0** · DSH 侧栏调度台：空间布局引擎 + 会话状态雷达 + 持久化行动提醒栈  
 > **Sidebar Mission Control for DSH: Split Layout Engine + Session Radar + Persistent Action Alerts**
@@ -100,7 +100,7 @@ node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 
 ## English Overview
 
-`@local/dsh-sidebar-layout` **v2.0.0** is a zero-dependency client-side DSH sidebar mission control plugin with a resizable split layout engine, session radar, and persistent bottom-left action alert stack.
+`@hongmaple0820/dsh-sidebar-layout` **v2.0.0** is a zero-dependency client-side DSH sidebar mission control plugin with a resizable split layout engine, session radar, and persistent bottom-left action alert stack.
 
 - **Layout Engine**: Independent nav/workspace scrollports with feathered fade masks, draggable splitter with snap-to-collapse & ratio persistence, List / 2-Col Compact / Icon Dock switcher (`Alt+D`), panel pinning/hiding, compact density, and keyboard shortcuts (`Alt+1..9`, `Alt+W`, `Alt+N`, `Alt+/`).
 - **Session Radar**: Local + full-text debounced session search, status filter chips (`All`, `Action`, `Running`, `Done`, `Error`), sorting (`Updated`, `Status`, `Native`), and date grouping (`Active & Action Needed`, `Today`, `Yesterday`, `Last 7 days`, `Earlier`).

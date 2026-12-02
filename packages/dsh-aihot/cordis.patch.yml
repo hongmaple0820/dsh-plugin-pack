@@ -1,6 +1,6 @@
 - insert:
     - id: dsh-aihot
-      name: '@local/dsh-aihot'
+      name: '@hongmaple0820/dsh-aihot'
       config:
         timeoutMs: 8000
         cacheTtlMs: 120000

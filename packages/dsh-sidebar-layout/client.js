@@ -1,5 +1,5 @@
 /**
- * @local/dsh-sidebar-layout · Client v2.0（侧栏调度台 · Sidebar Mission Control）
+ * @hongmaple0820/dsh-sidebar-layout · Client v2.0（侧栏调度台 · Sidebar Mission Control）
  *
  * 五大能力（全部原生融合 `--dsw-*` token，渐进增强，卸载 100% 无痕回滚）：
  * 1. 空间与布局引擎：导航区与工作区分开滚动 + 可拖拽水平分隔条（百分比记忆 / 双击重置 / 边缘吸附 / 键盘微调）
@@ -13,7 +13,7 @@
  * 5. 工程加固：双层收敛 `MutationObserver`（定位侧栏后停止深度观察 body）、零泄漏卸载、中英自动适配、跨标签同步。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-sidebar-layout',
+  id: '@hongmaple0820/dsh-sidebar-layout',
   factory(require) {
     let React = null
     try {
@@ -22,8 +22,8 @@ window.__ModuleLoader__.load({
       React = null
     }
 
-    const PLUGIN_ID = '@local/dsh-sidebar-layout'
-    const STYLE_ID = '@local/dsh-sidebar-layout/layout.css'
+    const PLUGIN_ID = '@hongmaple0820/dsh-sidebar-layout'
+    const STYLE_ID = '@hongmaple0820/dsh-sidebar-layout/layout.css'
     const STORAGE_PREFIX = 'dsh-sidebar-layout.'
     const KEYS = {
       wsCollapsed: STORAGE_PREFIX + 'workspace-collapsed',

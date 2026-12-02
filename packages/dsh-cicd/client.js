@@ -1,5 +1,5 @@
 /**
- * @local/dsh-cicd · Client 半边。
+ * @hongmaple0820/dsh-cicd · Client 半边。
  *
  * 在 layout 的 `main` 槽上注册整页视图「流水线」（入口是左侧栏全局面板行，兼容 dsh-better-sidebar）：
  * 左侧固定导航（运行 / 发布 / 审批 / pipe.yml / 新建 / 构建主机 / Secrets / RBAC / 审计）
@@ -16,7 +16,7 @@
  * 数据全部走 Host 端路由 `/api/plugins/cicd/*`（全部 GET + `x-dsh-cicd: 1` 头）。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-cicd',
+  id: '@hongmaple0820/dsh-cicd',
   factory(require) {
     const React = require('react')
     const { useCallback, useEffect, useMemo, useRef, useState } = React
@@ -560,9 +560,9 @@ window.__ModuleLoader__.load({
           "+ 添加部署主机": "+ Add Deploy Host",
           "打开「远程主机」面板使用 SSH 终端与 SFTP 文件管理": "Open Remote Hosts panel for SSH terminal & SFTP file browser",
           "远程终端 ↗": "Remote SSH ↗",
-          "@local/dsh-remote 未启用": "@local/dsh-remote is not enabled",
-          "部署目标主机通过同宿主的 @local/dsh-remote SSH 通道管理与下发，CI/CD 本身不持有 SSH 私钥。": "Deploy hosts are managed over @local/dsh-remote SSH channels; dsh-cicd stores no SSH private keys.",
-          "在 DeepSeek Harness 启用 @local/dsh-remote 后点「刷新」，即可直接在此新增/编辑多台目标主机。": "Enable @local/dsh-remote in DeepSeek Harness and click Refresh to manage target hosts here.",
+          "@hongmaple0820/dsh-remote 未启用": "@hongmaple0820/dsh-remote is not enabled",
+          "部署目标主机通过同宿主的 @hongmaple0820/dsh-remote SSH 通道管理与下发，CI/CD 本身不持有 SSH 私钥。": "Deploy hosts are managed over @hongmaple0820/dsh-remote SSH channels; dsh-cicd stores no SSH private keys.",
+          "在 DeepSeek Harness 启用 @hongmaple0820/dsh-remote 后点「刷新」，即可直接在此新增/编辑多台目标主机。": "Enable @hongmaple0820/dsh-remote in DeepSeek Harness and click Refresh to manage target hosts here.",
           "主机别名（在 pipe.yml 中引用）": "Host alias (referenced in pipe.yml)",
           "如 web-prod-1": "e.g. web-prod-1",
           "主机地址（IP / 域名）": "Host address (IP / domain)",
@@ -807,7 +807,7 @@ window.__ModuleLoader__.load({
           "已更新角色为 ": "Updated role to ",
           "已移除 ": "Removed ",
           " 的项目角色。": " project role.",
-          "未找到「远程主机」面板：请在宿主启用 @local/dsh-remote 插件后重试。": "Remote Hosts panel not found: enable @local/dsh-remote and retry.",
+          "未找到「远程主机」面板：请在宿主启用 @hongmaple0820/dsh-remote 插件后重试。": "Remote Hosts panel not found: enable @hongmaple0820/dsh-remote and retry.",
           "已生成构建主机接入令牌并即时生效，无需重启。": "Join token generated and active immediately.",
           "已将项目 ": "Removed project ",
           " 从流水线列表移出（本地源码文件未受影响）。": " from pipelines list (local files untouched).",
@@ -1119,7 +1119,7 @@ window.__ModuleLoader__.load({
     }
 
 
-    const STYLE_ID = '@local/dsh-cicd/page.css'
+    const STYLE_ID = '@hongmaple0820/dsh-cicd/page.css'
     /** 左侧栏全局面板的 id / `main` 槽 key。 */
     const PANEL_ID = 'cicd'
     /** Host 路由前缀与鉴权头（Host 端要求带上，避免被当作浏览器随手请求）。 */
@@ -1230,7 +1230,7 @@ window.__ModuleLoader__.load({
       return found
     }
 
-    /** 跳转到同宿主的 @local/dsh-remote「远程主机」侧栏面板；优先走宿主 layout 服务，缺失时回退 DOM 点击。 */
+    /** 跳转到同宿主的 @hongmaple0820/dsh-remote「远程主机」侧栏面板；优先走宿主 layout 服务，缺失时回退 DOM 点击。 */
     function openRemotePanel() {
       try {
         if (dshLayoutSvc && typeof dshLayoutSvc.selectPanel === 'function') {
@@ -4721,9 +4721,9 @@ window.__ModuleLoader__.load({
             !remoteAvailable
               ? h(EmptyState, {
                 tone: 'unavailable',
-                title: '@local/dsh-remote 未启用',
-                text: '部署目标主机通过同宿主的 @local/dsh-remote SSH 通道管理与下发，CI/CD 本身不持有 SSH 私钥。',
-                hint: '在 DeepSeek Harness 启用 @local/dsh-remote 后点「刷新」，即可直接在此新增/编辑多台目标主机。',
+                title: '@hongmaple0820/dsh-remote 未启用',
+                text: '部署目标主机通过同宿主的 @hongmaple0820/dsh-remote SSH 通道管理与下发，CI/CD 本身不持有 SSH 私钥。',
+                hint: '在 DeepSeek Harness 启用 @hongmaple0820/dsh-remote 后点「刷新」，即可直接在此新增/编辑多台目标主机。',
               })
               : null,
             hostFormOpen && remoteAvailable
@@ -6366,7 +6366,7 @@ window.__ModuleLoader__.load({
 
       const handleOpenRemote = useCallback(() => {
         if (!openRemotePanel()) {
-          setAction({ status: 'error', message: '未找到「远程主机」面板：请在宿主启用 @local/dsh-remote 插件后重试。', error: null })
+          setAction({ status: 'error', message: '未找到「远程主机」面板：请在宿主启用 @hongmaple0820/dsh-remote 插件后重试。', error: null })
         }
       }, [])
 
@@ -7708,7 +7708,7 @@ window.__ModuleLoader__.load({
       const existing = document.querySelector(`style[data-plugin-css="${STYLE_ID}"]`)
       if (existing) return () => {}
       const tag = document.createElement('style')
-      tag.dataset.plugin = '@local/dsh-cicd'
+      tag.dataset.plugin = '@hongmaple0820/dsh-cicd'
       tag.dataset.pluginCss = STYLE_ID
       tag.textContent = CSS
       document.head.appendChild(tag)

@@ -62,7 +62,7 @@ function loadClientModule(initialLang = 'zh-CN') {
 
 test('dsh-cicd package manifest v3.0.0 and files exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, '@local/dsh-cicd')
+  assert.equal(pkg.name, '@hongmaple0820/dsh-cicd')
   assert.equal(pkg.version, '3.0.0')
   assert.equal(pkg.dependencies, undefined)
   for (const entry of ['index.js', 'client.js', 'lib', 'bin/runner.mjs', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md']) {
