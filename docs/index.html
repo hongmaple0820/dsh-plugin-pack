@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DSH Plugin Pack · DeepSeek Harness 开源插件套件</title>
+  <meta name="description" content="6 production-ready, zero-dependency bilingual (zh/en) plugin bundles for DeepSeek Harness (DSH): WeChat Official Account Radar, Remote Ops, CI/CD, AIHot, Sidebar Radar & Encrypted Backup." />
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body>
+  <div class="page-backdrop" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span>DSH Plugin Pack</span>
+        <span class="version-pill">v1.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#top" data-i18n="navOverview">概览</a>
+        <a href="#plugins" data-i18n="navPlugins">全部插件</a>
+        <a href="#install" data-i18n="navInstall">安装配置</a>
+        <a href="#architecture" data-i18n="navArch">架构与双语</a>
+        <a href="#contributing" data-i18n="navContrib">参与开源</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">EN</button>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☀ 亮色</button>
+        <a class="icon-btn" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="eyebrow">开源免费 · 零第三方运行依赖 · 完整中英双语</span>
+          </div>
+          <h1>
+            <span data-i18n="heroTitlePre">DeepSeek Harness</span><br />
+            <span class="grad" data-i18n="heroTitleGrad">全栈原生插件生态</span>
+          </h1>
+          <p class="hero-lead" data-i18n="heroLead">
+            6 款开箱即用的生产级 DSH 插件包，已正式发布至 npm（@hongmaple0820/dsh-*）：覆盖公众号热点雷达、远程 SSH/noVNC 运维、轻量 CI/CD 流水线、AI 情报聚合、侧栏雷达重构与云端加密备份。
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">浏览 6 款插件</a>
+            <a class="btn btn-secondary" href="#install" data-i18n="ctaInstall">生成安装配置</a>
+            <a class="btn btn-secondary" href="#contributing" data-i18n="ctaContrib">参与开源 / 提交 PR</a>
+          </div>
+
+          <div class="metrics-row">
+            <div class="metric-chip">
+              <div class="metric-value">6</div>
+              <div class="metric-label" data-i18n="metricPlugins">生产级插件</div>
+            </div>
+            <div class="metric-chip">
+              <div class="metric-value">81</div>
+              <div class="metric-label" data-i18n="metricTools">AI Agent 工具</div>
+            </div>
+            <div class="metric-chip">
+              <div class="metric-value">130</div>
+              <div class="metric-label" data-i18n="metricRoutes">同源 HTTP 路由</div>
+            </div>
+            <div class="metric-chip">
+              <div class="metric-value">0</div>
+              <div class="metric-label" data-i18n="metricDeps">额外运行依赖</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-terminal" aria-label="Quick start preview">
+          <div class="terminal-bar">
+            <div class="terminal-dots"><span></span><span></span><span></span></div>
+            <span class="terminal-title">dsh-plugin-pack · quickstart</span>
+          </div>
+          <div class="terminal-body">
+            <div><span class="t-comment"># 1. Install published plugins from npm</span></div>
+            <div><span class="t-cmd">$</span> npm i <span class="t-pkg">@hongmaple0820/dsh-wxmp</span> <span class="t-pkg">@hongmaple0820/dsh-remote</span> <span class="t-pkg">@hongmaple0820/dsh-cicd</span></div>
+            <br />
+            <div><span class="t-comment"># 2. Verify all 6 bundles with the mount gate</span></div>
+            <div><span class="t-cmd">$</span> npm test</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-wxmp</span> (21 tools · 32 routes)</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-remote</span> (13 tools · 36 routes)</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-cicd</span> (37 tools · 50 routes)</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-aihot</span> (8 tools · 12 routes)</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-sidebar-layout</span> (overlay)</div>
+            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-user-data-backup</span> (2 tools)</div>
+            <div><span class="t-ok">PASS: 6 bundles · 81 tools · zh/en verified</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="plugins">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" data-i18n="pluginsTitle">产品矩阵与交互式文档</h2>
+            <p class="section-desc" data-i18n="pluginsDesc">
+              点击任意插件卡片上的「查看文档」，即可直接在当前页面查阅完整特性、配置片段、国际化方式与验证命令。
+            </p>
+          </div>
+        </div>
+
+        <div class="catalog-controls">
+          <div class="filter-pills" role="tablist" aria-label="Plugin Categories">
+            <button type="button" class="pill is-active" data-filter="all" data-i18n="filterAll">全部 (6)</button>
+            <button type="button" class="pill" data-filter="intel" data-i18n="filterIntel">情报与内容 (2)</button>
+            <button type="button" class="pill" data-filter="devops" data-i18n="filterDevops">运维与交付 (2)</button>
+            <button type="button" class="pill" data-filter="workspace" data-i18n="filterWorkspace">工作台与数据 (2)</button>
+          </div>
+          <input id="pluginSearch" class="search-input" type="search" placeholder="搜索插件名、功能或包名…" aria-label="Search plugins" />
+        </div>
+
+        <div id="pluginGrid" class="plugin-grid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" data-i18n="installTitle">交互式安装与配置生成器</h2>
+            <p class="section-desc" data-i18n="installDesc">
+              勾选你需要的插件，立即生成可直接粘贴到 DSH cordis.patch.yml 的配置，或复制 npm 安装与本地开发路径。
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="selectAllPkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectAll">全选 6 个</button>
+            <button id="selectCorePkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectMinimal">仅选常用</button>
+          </div>
+        </div>
+
+        <div class="install-box">
+          <div id="pkgSelector" class="selector-row" role="group" aria-label="Select plugins"></div>
+
+          <div class="tabs-bar">
+            <div class="tab-group" role="tablist">
+              <button type="button" class="tab-btn is-active" data-install-tab="patch-npm" role="tab" aria-selected="true" data-i18n="tabPatchNpm">cordis.patch.yml (npm)</button>
+              <button type="button" class="tab-btn" data-install-tab="npm-cli" role="tab" aria-selected="false" data-i18n="tabNpmCli">npm install 命令</button>
+              <button type="button" class="tab-btn" data-install-tab="local-dev" role="tab" aria-selected="false" data-i18n="tabLocalDev">本地开发路径 (源码)</button>
+            </div>
+            <button id="copyInstallBtn" type="button" class="btn btn-primary btn-sm" data-i18n="copyBtn">一键复制</button>
+          </div>
+
+          <pre id="installCode" class="code-block"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" data-i18n="archTitle">工程原则与统一国际化设计</h2>
+            <p class="section-desc" data-i18n="archDesc">所有插件遵循同一套可审计、零 bloat、原生主题融合的工程规范。</p>
+          </div>
+        </div>
+        <div id="pillarsGrid" class="pillars-grid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="contributing">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" data-i18n="contribTitle">欢迎参与开源共建</h2>
+            <p class="section-desc" data-i18n="contribDesc">
+              无论是修复 Bug、补充英文文案、优化交互体验，还是贡献全新的 DSH 插件，我们都非常欢迎你提交 Issue 与 Pull Request！
+            </p>
+          </div>
+        </div>
+
+        <div id="contribGrid" class="contrib-grid"></div>
+
+        <div class="contrib-links">
+          <a class="btn btn-primary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer noopener" data-i18n="contribGuideBtn">阅读 CONTRIBUTING.md</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/issues" target="_blank" rel="noreferrer noopener" data-i18n="contribIssueBtn">提交 Issue / 提需求</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/pulls" target="_blank" rel="noreferrer noopener" data-i18n="contribPrBtn">发起 Pull Request</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noreferrer noopener" data-i18n="contribLicenseBtn">MIT 开源协议</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>DSH Plugin Pack</strong> · <span data-i18n="footerText">基于 MIT 协议开源 · 支持 GitHub Pages 静态托管与本地直接预览</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub</a>
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/README.md" target="_blank" rel="noreferrer noopener">README</a>
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer noopener">CONTRIBUTING</a>
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/SPEC.md" target="_blank" rel="noreferrer noopener">SPEC.md</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Slide-over Plugin Docs Drawer -->
+  <div id="docsModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="docs-drawer">
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <div id="drawerIcon" class="plugin-icon-wrap" aria-hidden="true"></div>
+          <div>
+            <h3 id="drawerTitle" class="plugin-name"></h3>
+            <div id="drawerPkg" class="plugin-pkg"></div>
+          </div>
+        </div>
+        <button id="drawerClose" type="button" class="icon-btn" data-i18n="closeLabel">关闭</button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <script src="./site.js"></script>
+</body>
+</html>
