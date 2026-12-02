@@ -1,13 +1,13 @@
 {
   "name": "dsh-plugin-pack",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "DSH plugin pack: SSH/SFTP/tunnel MCP server (MobaXterm-class remote access for agents, text-first)",
+  "description": "DSH plugin pack: 6 bilingual (zh/en) DeepSeek Harness extensions (dsh-wxmp, dsh-remote, dsh-cicd, dsh-aihot, dsh-sidebar-layout, dsh-user-data-backup)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.mjs"
+    "test": "node test/mount.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

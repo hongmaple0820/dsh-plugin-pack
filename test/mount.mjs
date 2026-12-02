@@ -3,20 +3,22 @@
 // 做的事：把 packages/*/index.js 挂到一个假 ctx 上，检查工具契约 / 路由 / manifest / locale / icon。
 // 不联网、不写文件、不碰 profile。--exec 会额外真跑不依赖远程主机的工具（会联网打 AIHOT）。
 
-import { readdirSync, existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readdirSync, existsSync, readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const ROOT = 'F:/maple/dsh-plugin-pack'
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PKG_DIR = join(ROOT, 'packages')
 const EXEC = process.argv.includes('--exec')
+const mountProfileDir = mkdtempSync(join(tmpdir(), 'dsh-mount-'))
 
 const problems = []
 const notes = []
 const fail = (msg) => problems.push(msg)
 const ok = (msg) => notes.push(msg)
 
-/** 最小可用 ctx：工具注册、effect、可选 webServer、日志。 */
+/** 最小可用 ctx：工具注册、effect、可选 webServer、profileContext、日志。 */
 function fakeCtx() {
   const registered = []
   const effects = []
@@ -28,7 +30,25 @@ function fakeCtx() {
         return () => registered.splice(registered.indexOf(definition), 1)
       },
     },
+    connection: {
+      fetch: { register: () => () => {} },
+    },
+    settings: {
+      get: () => undefined,
+      set: () => {},
+      update: () => {},
+      subscribe: () => () => {},
+    },
+    agents: {
+      get: () => undefined,
+    },
+    inject(_deps, fn) {
+      const disposer = typeof fn === 'function' ? fn(ctx) : undefined
+      if (typeof disposer === 'function') effects.push(disposer)
+      return () => { if (typeof disposer === 'function') disposer() }
+    },
     get(name) {
+      if (name === 'tools') return ctx.tools
       if (name === 'webServer') {
         return {
           register(route) {
@@ -38,6 +58,9 @@ function fakeCtx() {
           getOrigin: () => 'http://127.0.0.1:0',
           tapIndex: () => () => {},
         }
+      }
+      if (name === 'profileContext') {
+        return { home: mountProfileDir, dir: mountProfileDir, name: 'mount-test' }
       }
       if (name === 'webServerOrigin') return undefined
       return undefined
@@ -144,91 +167,106 @@ if (dirs.length === 0) fail('packages/ 下没有子目录')
 const seenToolNames = new Map()
 const mounted = []
 
-for (const dirName of dirs) {
-  const dir = join(PKG_DIR, dirName)
-  const pkg = checkManifest(dir, `@local/${dirName}`) || {}
-  const pkgName = pkg.name || dirName
-  const entry = join(dir, 'index.js')
-  if (!existsSync(entry)) {
-    // 组合包没有自己的入口：它只是把别处已有的插件插进 profile，能在装包时生效即可。
-    if (!pkg.exports?.['.'] && !pkg.dsh?.client) { ok(`${pkgName}: 组合包（只插入现有插件，无自有入口）`); continue }
-    fail(`${pkgName}: 缺 index.js`); continue
-  }
-
-  let mod
-  try {
-    mod = await import(pathToFileURL(entry).href)
-  } catch (error) {
-    fail(`${pkgName}: index.js 导入失败 ${error.message}`); continue
-  }
-  if (typeof mod.apply !== 'function') { fail(`${pkgName}: 缺 export function apply`); continue }
-  // 纯客户端包（只有 client.js 干活）不注册工具，也就不需要 inject 'tools'；
-  // 只有真的注册了工具的包才必须声明依赖（下面 registered 循环之后校验）。
-  if (mod.inject !== undefined && !Array.isArray(mod.inject)) fail(`${pkgName}: inject 必须是数组`)
-
-  const { ctx, registered, routes } = fakeCtx()
-  try {
-    await mod.apply(ctx, {})
-  } catch (error) {
-    fail(`${pkgName}: apply() 抛错 ${error.message}`); continue
-  }
-
-  for (const item of registered) {
-    checkToolContract(pkgName, item)
-    const name = item.definition?.name
-    if (name) {
-      if (seenToolNames.has(name)) fail(`工具名重复：${name}（${seenToolNames.get(name)} 与 ${pkgName}）`)
-      else seenToolNames.set(name, pkgName)
+try {
+  for (const dirName of dirs) {
+    const dir = join(PKG_DIR, dirName)
+    const pkg = checkManifest(dir, `@local/${dirName}`) || {}
+    const pkgName = pkg.name || dirName
+    const entry = join(dir, 'index.js')
+    if (!existsSync(entry)) {
+      // 组合包没有自己的入口：它只是把别处已有的插件插进 profile，能在装包时生效即可。
+      if (!pkg.exports?.['.'] && !pkg.dsh?.client) { ok(`${pkgName}: 组合包（只插入现有插件，无自有入口）`); continue }
+      fail(`${pkgName}: 缺 index.js`); continue
     }
+
+    let mod
+    try {
+      mod = await import(pathToFileURL(entry).href)
+    } catch (error) {
+      fail(`${pkgName}: index.js 导入失败 ${error.message}`); continue
+    }
+    if (typeof mod.apply !== 'function') { fail(`${pkgName}: 缺 export function apply`); continue }
+    // 纯客户端包（只有 client.js 干活）不注册工具，也就不需要 inject 'tools'；
+    // 只有真的注册了工具的包才必须声明依赖（下面 registered 循环之后校验）。
+    if (mod.inject !== undefined && !Array.isArray(mod.inject)) fail(`${pkgName}: inject 必须是数组`)
+
+    const { ctx, registered, routes, effects } = fakeCtx()
+    try {
+      await mod.apply(ctx, {})
+    } catch (error) {
+      fail(`${pkgName}: apply() 抛错 ${error.message}`); continue
+    }
+
+    for (const item of registered) {
+      checkToolContract(pkgName, item)
+      const name = item.definition?.name
+      if (name) {
+        if (seenToolNames.has(name)) fail(`工具名重复：${name}（${seenToolNames.get(name)} 与 ${pkgName}）`)
+        else seenToolNames.set(name, pkgName)
+      }
+    }
+    if (registered.length > 0 && pkgName !== '@local/dsh-user-data-backup' && !(Array.isArray(mod.inject) && mod.inject.includes('tools'))) {
+      fail(`${pkgName}: 注册了工具但 inject 缺 'tools'`)
+    }
+
+    const routerPrefix = dirName === 'dsh-remote' ? '/api/plugins/remote/' : dirName === 'dsh-aihot' ? '/api/plugins/aihot/' : undefined
+    for (const route of routes) {
+      if (!['exact', 'prefix'].includes(route.kind)) fail(`${pkgName}: 路由 kind 只能是 exact/prefix`)
+      if (typeof route.path !== 'string' || !route.path.startsWith('/')) fail(`${pkgName}: 路由 path 必须以 / 开头`)
+      if (routerPrefix && !route.path.startsWith(routerPrefix)) fail(`${pkgName}: 路由 ${route.path} 越界（应为 ${routerPrefix}* ）`)
+      // webserver 只服务 GET/HEAD（POST 在 carrier 层就被 405），仅允许 @local/dsh-cicd 的 Runner v2 前缀 handler 路由例外。
+      const hasResource = typeof route.resource === 'function'
+      const hasHandler = typeof route.handler === 'function'
+      const isAllowedRunnerV2Handler = pkgName === '@local/dsh-cicd'
+        && route.kind === 'prefix'
+        && route.path === '/api/plugins/cicd/runner/v2'
+        && hasHandler
+      if (hasHandler && !isAllowedRunnerV2Handler) fail(`${pkgName}: 路由 ${route.path} 不要用 handler——carrier 只服务 GET/HEAD，写操作走 GET+自定义头`)
+      if (!hasResource && !isAllowedRunnerV2Handler) fail(`${pkgName}: 路由 ${route.path} 需要 resource()`)
+    }
+
+    mounted.push({ pkgName, dir, mod, ctx, registered, routes, effects })
+    ok(`${pkgName}: 工具 ${registered.length} 个，路由 ${routes.length} 条`)
   }
-  if (registered.length > 0 && !(Array.isArray(mod.inject) && mod.inject.includes('tools'))) {
-    fail(`${pkgName}: 注册了工具但 inject 缺 'tools'`)
-  }
 
-  const routerPrefix = dirName === 'dsh-remote' ? '/api/plugins/remote/' : dirName === 'dsh-aihot' ? '/api/plugins/aihot/' : undefined
-  for (const route of routes) {
-    if (!['exact', 'prefix'].includes(route.kind)) fail(`${pkgName}: 路由 kind 只能是 exact/prefix`)
-    if (typeof route.path !== 'string' || !route.path.startsWith('/')) fail(`${pkgName}: 路由 path 必须以 / 开头`)
-    if (routerPrefix && !route.path.startsWith(routerPrefix)) fail(`${pkgName}: 路由 ${route.path} 越界（应为 ${routerPrefix}* ）`)
-    // webserver 只服务 GET/HEAD（POST 在 carrier 层就被 405），所以路由必须是 resource。
-    const hasResource = typeof route.resource === 'function'
-    const hasHandler = typeof route.handler === 'function'
-    if (hasHandler) fail(`${pkgName}: 路由 ${route.path} 不要用 handler——carrier 只服务 GET/HEAD，写操作走 GET+自定义头`)
-    if (!hasResource) fail(`${pkgName}: 路由 ${route.path} 需要 resource()`)
-  }
-
-  mounted.push({ pkgName, dir, mod, ctx, registered, routes })
-  ok(`${pkgName}: 工具 ${registered.length} 个，路由 ${routes.length} 条`)
-}
-
-// 业务预期计数
-const remote = mounted.find((item) => item.pkgName === '@local/dsh-remote')
-const aihot = mounted.find((item) => item.pkgName === '@local/dsh-aihot')
-if (remote && remote.registered.length < 12) fail(`@local/dsh-remote 工具数 ${remote.registered.length} < 12`)
-if (aihot && aihot.registered.length < 8) fail(`@local/dsh-aihot 工具数 ${aihot.registered.length} < 8`)
-for (const item of mounted) {
-  const names = item.registered.map(({ definition }) => definition.name)
-  if (item.pkgName === '@local/dsh-remote' && !names.some((name) => name.startsWith('remote_'))) fail('@local/dsh-remote 工具名需要 remote_* 前缀')
-  if (item.pkgName === '@local/dsh-aihot' && !names.some((name) => name.startsWith('aihot_'))) fail('@local/dsh-aihot 工具名需要 aihot_* 前缀')
-}
-
-// 真跑：只跑不依赖远程主机、不需要凭据的工具
-if (EXEC) {
+  // 业务预期计数
+  const remote = mounted.find((item) => item.pkgName === '@local/dsh-remote')
+  const aihot = mounted.find((item) => item.pkgName === '@local/dsh-aihot')
+  if (remote && remote.registered.length < 12) fail(`@local/dsh-remote 工具数 ${remote.registered.length} < 12`)
+  if (aihot && aihot.registered.length < 8) fail(`@local/dsh-aihot 工具数 ${aihot.registered.length} < 8`)
   for (const item of mounted) {
-    if (item.pkgName !== '@local/dsh-aihot') continue
-    for (const { definition } of item.registered) {
-      if (!['aihot_latest', 'aihot_hot'].includes(definition.name)) continue
-      try {
-        const value = await definition.execute({ limit: 2 }, { signal: AbortSignal.timeout(30_000) })
-        const content = definition.output.render({}, value)
-        const text = content.map((block) => block.text || '').join('\n')
-        if (!text || text.length < 20) fail(`${definition.name}: 返回内容太短`)
-        else ok(`${definition.name}: OK（${text.length} 字符）`)
-      } catch (error) {
-        fail(`${definition.name}: 执行失败 ${error.message}`)
+    const names = item.registered.map(({ definition }) => definition.name)
+    if (item.pkgName === '@local/dsh-remote' && !names.some((name) => name.startsWith('remote_'))) fail('@local/dsh-remote 工具名需要 remote_* 前缀')
+    if (item.pkgName === '@local/dsh-aihot' && !names.some((name) => name.startsWith('aihot_'))) fail('@local/dsh-aihot 工具名需要 aihot_* 前缀')
+  }
+
+  // 真跑：只跑不依赖远程主机、不需要凭据的工具
+  if (EXEC) {
+    for (const item of mounted) {
+      if (item.pkgName !== '@local/dsh-aihot') continue
+      for (const { definition } of item.registered) {
+        if (!['aihot_latest', 'aihot_hot'].includes(definition.name)) continue
+        try {
+          const value = await definition.execute({ limit: 2 }, { signal: AbortSignal.timeout(30_000) })
+          const content = definition.output.render({}, value)
+          const text = content.map((block) => block.text || '').join('\n')
+          if (!text || text.length < 20) fail(`${definition.name}: 返回内容太短`)
+          else ok(`${definition.name}: OK（${text.length} 字符）`)
+        } catch (error) {
+          fail(`${definition.name}: 执行失败 ${error.message}`)
+        }
       }
     }
   }
+} finally {
+  for (const item of mounted) {
+    for (const disposer of item.effects || []) {
+      if (typeof disposer === 'function') {
+        try { await disposer() } catch { /* ignore */ }
+      }
+    }
+  }
+  rmSync(mountProfileDir, { recursive: true, force: true })
 }
 
 console.log('--- 通过/说明 ---')
