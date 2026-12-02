@@ -7,14 +7,15 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const REGISTRY = 'https://registry.npmjs.org'
+// Publish dsh-agent-pack FIRST because the 4 standalone-capable plugin packages depend on it.
 const PACKAGES = [
+  'dsh-agent-pack',
   'dsh-wxmp',
   'dsh-sidebar-layout',
   'dsh-user-data-backup',
   'dsh-aihot',
   'dsh-remote',
   'dsh-cicd',
-  'dsh-agent-pack',
 ]
 
 function run(cmd, args, { capture = false } = {}) {

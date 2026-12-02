@@ -1,8 +1,14 @@
 {
   "name": "@hongmaple0820/dsh-aihot",
-  "version": "2.1.0",
-  "description": "AIHOT AI 资讯工作台（中英双语）：8 个 Host 工具 + 9 标签页全网资讯/热点/期刊/榜单/羊毛/日历",
+  "version": "2.2.0",
+  "description": "AIHOT AI 资讯工作台（中英双语）：8 个 Host 工具 + 9 标签页全网资讯/热点/期刊/榜单/羊毛/日历；支持 DSH 与独立 npx 多 Agent MCP 开箱即用",
   "type": "module",
+  "bin": {
+    "dsh-aihot": "bin/mcp.mjs"
+  },
+  "dependencies": {
+    "@hongmaple0820/dsh-agent-pack": "^0.1.0"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -13,6 +19,7 @@
   "files": [
     "index.js",
     "client.js",
+    "bin/mcp.mjs",
     "lib/*.js",
     "cordis.patch.yml",
     "locale/*.json",

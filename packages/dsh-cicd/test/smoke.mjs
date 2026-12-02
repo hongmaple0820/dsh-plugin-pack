@@ -53,10 +53,10 @@ function throwsCode(fn, code) {
   assert.throws(fn, (error) => error && error.code === code, `expected code ${code}`)
 }
 
-check('manifest 是 @hongmaple0820/dsh-cicd 3.0.x 且导出 Host 形状', () => {
+check('manifest 是 @hongmaple0820/dsh-cicd 3.x 且导出 Host 形状', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.equal(manifest.name, '@hongmaple0820/dsh-cicd')
-  assert.match(manifest.version, /^3\.0\.\d+$/)
+  assert.match(manifest.version, /^3\.\d+\.\d+$/)
   assert.equal(manifest.type, 'module')
   assert.equal(packageName, '@hongmaple0820/dsh-cicd')
   assert.deepEqual(inject, ['tools'])

@@ -656,6 +656,47 @@ try {
     }
   })
 
+  await check('Standalone single-package CLI (packages/dsh-remote/bin/mcp.mjs) auto-mounts and serves MCP over stdio', async () => {
+    const remoteBin = join(ROOT, 'packages', 'dsh-remote', 'bin', 'mcp.mjs')
+    const result = await new Promise((resolveCli, rejectCli) => {
+      const child = spawn(process.execPath, [remoteBin, `--home=${tempHome}`, '--profile=core'], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+      let stdout = ''
+      let stderr = ''
+      let settled = false
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true
+          try { child.kill() } catch { /* ignore */ }
+          rejectCli(new Error(`dsh-remote bin timed out; stderr=${stderr}`))
+        }
+      }, 15_000)
+      child.stdout.on('data', (c) => { stdout += c.toString('utf8') })
+      child.stderr.on('data', (c) => { stderr += c.toString('utf8') })
+      child.on('error', (err) => { if (!settled) { settled = true; clearTimeout(timer); rejectCli(err) } })
+      child.on('close', (code) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        try {
+          const replies = stdout.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l))
+          resolveCli({ code, replies, stderr })
+        } catch (err) {
+          rejectCli(new Error(`Invalid JSON on dsh-remote CLI stdout: ${err.message}; raw=${stdout}; stderr=${stderr}`))
+        }
+      })
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }) + '\n')
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n')
+      child.stdin.end()
+    })
+    assert.equal(result.code, 0, `dsh-remote bin exited ${result.code}; stderr: ${result.stderr}`)
+    assert.equal(result.replies.length, 2)
+    const tools = result.replies[1].result.tools
+    assert.equal(tools.length, 9, `Expected 5 remote core + 4 meta = 9 tools, got ${tools.length}`)
+  })
+
   await check('Export 4 hosts x 5 bundles (4 single + 1 all-in-one = 20 bundles) with valid manifests', async () => {
     const res = exportHostBundles({
       outDir: tempExport,

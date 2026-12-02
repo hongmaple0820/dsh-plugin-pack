@@ -60,11 +60,12 @@ function loadClientModule(initialLang = 'zh-CN') {
   return { mod, sandboxDoc, storage }
 }
 
-test('dsh-cicd package manifest v3.0.0 and files exist', () => {
+test('dsh-cicd package manifest v3.1.0 and files exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-cicd')
-  assert.equal(pkg.version, '3.0.0')
-  assert.equal(pkg.dependencies, undefined)
+  assert.equal(pkg.version, '3.1.0')
+  assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@hongmaple0820/dsh-agent-pack'])
+  assert.equal(pkg.bin?.['dsh-cicd'], 'bin/mcp.mjs')
   for (const entry of ['index.js', 'client.js', 'lib', 'bin/runner.mjs', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md']) {
     assert.ok(pkg.files.includes(entry), `package.json files missing ${entry}`)
   }

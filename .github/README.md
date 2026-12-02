@@ -18,10 +18,10 @@ Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harne
 
 | Package (npm) | Version | Core Capabilities | Surface | i18n & Locales | Docs |
 |---|---|---|---|---|---|
-| [`@hongmaple0820/dsh-wxmp`](https://www.npmjs.com/package/@hongmaple0820/dsh-wxmp) | `v1.0.0` | WeChat Official Account Radar: login-free album subscriptions, WeRead fallback, hot rankings, full-article extraction, 7 export formats, RSS 2.0 & webhooks | 21 tools · 32 routes | `dsh.wxmp.lang` · [en](../packages/dsh-wxmp/locale/en.json) / [zh](../packages/dsh-wxmp/locale/zh.json) | [README](../packages/dsh-wxmp/README.md) |
-| [`@hongmaple0820/dsh-remote`](https://www.npmjs.com/package/@hongmaple0820/dsh-remote) | `v2.8.0` | Remote Ops Workbench: SSH exec, 10-host cluster exec, SFTP browser/editor, 8KB chunked transfer, local tunnels, multi-tab PTY, clientless browser noVNC desktop, RDP/VNC launcher | 13 tools · 36 routes | `dsh.remote.lang` · [en](../packages/dsh-remote/locale/en.json) / [zh](../packages/dsh-remote/locale/zh.json) | [README](../packages/dsh-remote/README.md) |
-| [`@hongmaple0820/dsh-cicd`](https://www.npmjs.com/package/@hongmaple0820/dsh-cicd) | `v3.0.1` | Local-First Lightweight CI/CD: `pipe.yml` DAG & 3-column live preview, local/cloud Runner v2, CAS artifact & read-only package registries, 5 deploy strategies, rollback, RBAC & hash-chained audit | 37 tools · 50 routes | `dsh.cicd.lang` · [en](../packages/dsh-cicd/locale/en.json) / [zh](../packages/dsh-cicd/locale/zh.json) | [README](../packages/dsh-cicd/README.md) |
-| [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.1.0` | AIHot News & Model Tracker: daily AI feed, hot topics, weekly/monthly digests, inline reader, free-token directory, model quota reset calendars & leaderboards | 8 tools · 12 routes | `dsh.aihot.lang` · [en](../packages/dsh-aihot/locale/en.json) / [zh](../packages/dsh-aihot/locale/zh.json) | [README](../packages/dsh-aihot/README.md) |
+| [`@hongmaple0820/dsh-wxmp`](https://www.npmjs.com/package/@hongmaple0820/dsh-wxmp) | `v1.1.0` | WeChat Official Account Radar: login-free album subscriptions, WeRead fallback, hot rankings, full-article extraction, 7 export formats, RSS 2.0 & webhooks (standalone `npx` multi-agent ready) | 21 tools · 32 routes | `dsh.wxmp.lang` · [en](../packages/dsh-wxmp/locale/en.json) / [zh](../packages/dsh-wxmp/locale/zh.json) | [README](../packages/dsh-wxmp/README.md) |
+| [`@hongmaple0820/dsh-remote`](https://www.npmjs.com/package/@hongmaple0820/dsh-remote) | `v2.9.0` | Remote Ops Workbench: SSH exec, 10-host cluster exec, SFTP browser/editor, 8KB chunked transfer, local tunnels, multi-tab PTY, clientless browser noVNC desktop, RDP/VNC launcher (standalone `npx` multi-agent ready) | 13 tools · 36 routes | `dsh.remote.lang` · [en](../packages/dsh-remote/locale/en.json) / [zh](../packages/dsh-remote/locale/zh.json) | [README](../packages/dsh-remote/README.md) |
+| [`@hongmaple0820/dsh-cicd`](https://www.npmjs.com/package/@hongmaple0820/dsh-cicd) | `v3.1.0` | Local-First Lightweight CI/CD: `pipe.yml` DAG & 3-column live preview, local/cloud Runner v2, CAS artifact & read-only package registries, 5 deploy strategies, rollback, RBAC & hash-chained audit (standalone `npx` multi-agent ready) | 37 tools · 50 routes | `dsh.cicd.lang` · [en](../packages/dsh-cicd/locale/en.json) / [zh](../packages/dsh-cicd/locale/zh.json) | [README](../packages/dsh-cicd/README.md) |
+| [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.2.0` | AIHot News & Model Tracker: daily AI feed, hot topics, weekly/monthly digests, inline reader, free-token directory, model quota reset calendars & leaderboards (standalone `npx` multi-agent ready) | 8 tools · 12 routes | `dsh.aihot.lang` · [en](../packages/dsh-aihot/locale/en.json) / [zh](../packages/dsh-aihot/locale/zh.json) | [README](../packages/dsh-aihot/README.md) |
 | [`@hongmaple0820/dsh-sidebar-layout`](https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout) | `v2.0.0` | Sidebar & Session Radar: 4-section collapsible navigation, priority alert stack, quick approval/reply, split-drag resizing & panel pinning | Client overlay | Auto `<html lang>` (`MutationObserver`) · [en](../packages/dsh-sidebar-layout/locale/en.json) / [zh](../packages/dsh-sidebar-layout/locale/zh.json) | [README](../packages/dsh-sidebar-layout/README.md) |
 | [`@hongmaple0820/dsh-user-data-backup`](https://www.npmjs.com/package/@hongmaple0820/dsh-user-data-backup) | `v1.0.0` | User Data Backup & Cloud Sync: verified profile snapshots, automatic credential redaction, SHA-256 verification, scheduled WebDAV / S3 / GitHub sync & safe one-use restore | 2 tools · Settings UI | `ctx.locale` / Settings toggle · [en](../packages/dsh-user-data-backup/locale/en.json) / [zh](../packages/dsh-user-data-backup/locale/zh.json) | [README](../packages/dsh-user-data-backup/README.md) |
 | [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.1.0` | **Multi-Agent Universal Runtime & Visual Workbench**: single local daemon, MCP Hub (Streamable HTTP + stdio bridge), MCP Apps (`ui://`), install/uninstall/update/auto-update & zero-build Web Workbench for **Antigravity, Claude Code, Codex, ZCode** & DSH | Runtime · 4 meta tools · Web UI | `EN / 中文` toggle + `<html lang>` sync | [README](../packages/dsh-agent-pack/README.md) |
@@ -36,10 +36,10 @@ Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harne
 
 ```bash
 npm install \
-  @hongmaple0820/dsh-wxmp@1.0.0 \
-  @hongmaple0820/dsh-remote@2.8.0 \
-  @hongmaple0820/dsh-cicd@3.0.1 \
-  @hongmaple0820/dsh-aihot@2.1.0 \
+  @hongmaple0820/dsh-wxmp@1.1.0 \
+  @hongmaple0820/dsh-remote@2.9.0 \
+  @hongmaple0820/dsh-cicd@3.1.0 \
+  @hongmaple0820/dsh-aihot@2.2.0 \
   @hongmaple0820/dsh-sidebar-layout@2.0.0 \
   @hongmaple0820/dsh-user-data-backup@1.0.0
 ```
@@ -86,16 +86,20 @@ plugins:
 
 ### Option C: Standalone Multi-Agent Runtime (Antigravity / Claude Code / Codex / ZCode)
 
-Run the plugins outside DSH with **`@hongmaple0820/dsh-agent-pack`** — a single shared local daemon offering MCP Streamable HTTP + transparent `stdio` bridge, MCP Apps (`ui://`), standard install/uninstall/update/auto-update, and the full visual Web Workbench:
+Run any of the 4 core plugins directly via **`npx`** (no DSH required), or install the unified hub **`@hongmaple0820/dsh-agent-pack`** — all invocations automatically share a single local daemon, SQLite store, and visual Web Workbench:
 
 ```bash
+# Single-plugin out-of-the-box MCP server
+claude mcp add dsh-remote -- npx -y @hongmaple0820/dsh-remote
+claude mcp add dsh-aihot  -- npx -y @hongmaple0820/dsh-aihot
+
+# Open the full interactive visual Workbench directly for any plugin
+npx -y @hongmaple0820/dsh-remote open
+npx -y @hongmaple0820/dsh-aihot open
+
+# Or install the unified runtime (Plugin Store, auto-update, 4-host setup)
 npm install -g @hongmaple0820/dsh-agent-pack@0.1.0
-
-# Start the shared local daemon and open the authenticated visual Workbench
 dsh-agent-pack start --open
-
-# Connect Claude Code (shares the same daemon with Antigravity, Codex, and ZCode)
-claude mcp add dsh-agent-pack -- dsh-agent-pack-mcp --profile=core
 ```
 
 See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) and [`docs/proposals/multi-agent-platform.md`](../docs/proposals/multi-agent-platform.md) for details.

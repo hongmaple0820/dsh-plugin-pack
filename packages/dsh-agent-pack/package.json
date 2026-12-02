@@ -32,15 +32,16 @@
   },
   "main": "./lib/daemon.js",
   "bin": {
-    "dsh-agent-pack": "./bin/daemon.mjs",
-    "dsh-agent-pack-mcp": "./bin/stdio-bridge.mjs"
+    "dsh-agent-pack": "bin/daemon.mjs",
+    "dsh-agent-pack-mcp": "bin/stdio-bridge.mjs"
   },
   "exports": {
     ".": "./lib/daemon.js",
     "./universal-ctx": "./lib/universal-ctx.js",
     "./mcp-hub": "./lib/mcp-hub.js",
     "./lifecycle": "./lib/lifecycle.js",
-    "./adapters": "./lib/adapters.js"
+    "./adapters": "./lib/adapters.js",
+    "./standalone": "./lib/standalone.js"
   },
   "files": [
     "bin/*.mjs",

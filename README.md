@@ -18,10 +18,10 @@
 
 | 插件包名（npm） | 版本 | 核心能力 | 工具 / 路由 | 语言包与切换 | 详细文档 |
 |---|---|---|---|---|---|
-| [`@hongmaple0820/dsh-wxmp`](https://www.npmjs.com/package/@hongmaple0820/dsh-wxmp) | `v1.0.0` | 微信公众号热点追踪与分析雷达：免登录合集订阅、微信读书降级防频控、热文发现、全文解析、7 种格式导出、RSS 2.0 与 Webhook 推送 | 21 工具 · 32 路由 | `dsh.wxmp.lang` · [zh](packages/dsh-wxmp/locale/zh.json) / [en](packages/dsh-wxmp/locale/en.json) | [README](packages/dsh-wxmp/README.md) |
-| [`@hongmaple0820/dsh-remote`](https://www.npmjs.com/package/@hongmaple0820/dsh-remote) | `v2.8.0` | 远程运维工作台：SSH 执行、10 台并发巡检、SFTP 文件浏览与在线编辑、8KB 分块上传下载、本地端口转发、多标签 PTY 终端、免客户端 noVNC 桌面、RDP/VNC 拉起 | 13 工具 · 36 路由 | `dsh.remote.lang` · [zh](packages/dsh-remote/locale/zh.json) / [en](packages/dsh-remote/locale/en.json) | [README](packages/dsh-remote/README.md) |
-| [`@hongmaple0820/dsh-cicd`](https://www.npmjs.com/package/@hongmaple0820/dsh-cicd) | `v3.0.1` | 本地优先轻量 CI/CD：`pipe.yml` 编排与三栏实时预览、本地/云端 Runner v2 构建、CAS 制品库与只读包仓库、5 种发布策略、一键回滚、RBAC 与防篡改哈希链审计 | 37 工具 · 50 路由 | `dsh.cicd.lang` · [zh](packages/dsh-cicd/locale/zh.json) / [en](packages/dsh-cicd/locale/en.json) | [README](packages/dsh-cicd/README.md) |
-| [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.1.0` | AI 热点与模型动态中心：AIHot 最新/热门/专题/深度/周报月报、正文免跳出阅读、免费额度卡册、大模型重置日历与排行榜 | 8 工具 · 12 路由 | `dsh.aihot.lang` · [zh](packages/dsh-aihot/locale/zh.json) / [en](packages/dsh-aihot/locale/en.json) | [README](packages/dsh-aihot/README.md) |
+| [`@hongmaple0820/dsh-wxmp`](https://www.npmjs.com/package/@hongmaple0820/dsh-wxmp) | `v1.1.0` | 微信公众号热点追踪与分析雷达：免登录合集订阅、微信读书降级防频控、热文发现、全文解析、7 种格式导出、RSS 2.0 与 Webhook 推送（支持 `npx` 独立多 Agent 启动） | 21 工具 · 32 路由 | `dsh.wxmp.lang` · [zh](packages/dsh-wxmp/locale/zh.json) / [en](packages/dsh-wxmp/locale/en.json) | [README](packages/dsh-wxmp/README.md) |
+| [`@hongmaple0820/dsh-remote`](https://www.npmjs.com/package/@hongmaple0820/dsh-remote) | `v2.9.0` | 远程运维工作台：SSH 执行、10 台并发巡检、SFTP 文件浏览与在线编辑、8KB 分块上传下载、本地端口转发、多标签 PTY 终端、免客户端 noVNC 桌面、RDP/VNC 拉起（支持 `npx` 独立多 Agent 启动） | 13 工具 · 36 路由 | `dsh.remote.lang` · [zh](packages/dsh-remote/locale/zh.json) / [en](packages/dsh-remote/locale/en.json) | [README](packages/dsh-remote/README.md) |
+| [`@hongmaple0820/dsh-cicd`](https://www.npmjs.com/package/@hongmaple0820/dsh-cicd) | `v3.1.0` | 本地优先轻量 CI/CD：`pipe.yml` 编排与三栏实时预览、本地/云端 Runner v2 构建、CAS 制品库与只读包仓库、5 种发布策略、一键回滚、RBAC 与防篡改哈希链审计（支持 `npx` 独立多 Agent 启动） | 37 工具 · 50 路由 | `dsh.cicd.lang` · [zh](packages/dsh-cicd/locale/zh.json) / [en](packages/dsh-cicd/locale/en.json) | [README](packages/dsh-cicd/README.md) |
+| [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.2.0` | AI 热点与模型动态中心：AIHot 最新/热门/专题/深度/周报月报、正文免跳出阅读、免费额度卡册、大模型重置日历与排行榜（支持 `npx` 独立多 Agent 启动） | 8 工具 · 12 路由 | `dsh.aihot.lang` · [zh](packages/dsh-aihot/locale/zh.json) / [en](packages/dsh-aihot/locale/en.json) | [README](packages/dsh-aihot/README.md) |
 | [`@hongmaple0820/dsh-sidebar-layout`](https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout) | `v2.0.0` | 左侧栏重构与会话雷达：四区折叠导航、多会话状态优先级置顶、审批/提问弹窗提醒、快捷回复、分割线拖拽与悬浮切换 | 纯前端扩展 | 自动同步 `<html lang>`（`MutationObserver`） · [zh](packages/dsh-sidebar-layout/locale/zh.json) / [en](packages/dsh-sidebar-layout/locale/en.json) | [README](packages/dsh-sidebar-layout/README.md) |
 | [`@hongmaple0820/dsh-user-data-backup`](https://www.npmjs.com/package/@hongmaple0820/dsh-user-data-backup) | `v1.0.0` | 用户数据备份与云同步管家：profile 快照导出、自动脱敏凭据、SHA-256 校验、WebDAV / S3 / GitHub 云同步与一次性安全恢复 | 2 工具 · 设置页 | `ctx.locale` / 设置页切换 · [zh](packages/dsh-user-data-backup/locale/zh.json) / [en](packages/dsh-user-data-backup/locale/en.json) | [README](packages/dsh-user-data-backup/README.md) |
 | [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.1.0` | **多 Agent 统一插件运行时与可视化工作台**：单一常驻 Daemon + MCP Hub（Streamable HTTP / stdio 桥）+ MCP Apps（`ui://`）+ 安装/卸载/更新/自动更新 + 零构建 Web 工作台，一次挂载服务 **Antigravity、Claude Code、Codex、ZCode** 与 DSH | 运行时 · 4 元工具 · Web 工作台 | 顶栏 `EN / 中文` 切换与 `<html lang>` 联动 | [README](packages/dsh-agent-pack/README.md) |
@@ -36,10 +36,10 @@
 
 ```bash
 npm install \
-  @hongmaple0820/dsh-wxmp@1.0.0 \
-  @hongmaple0820/dsh-remote@2.8.0 \
-  @hongmaple0820/dsh-cicd@3.0.1 \
-  @hongmaple0820/dsh-aihot@2.1.0 \
+  @hongmaple0820/dsh-wxmp@1.1.0 \
+  @hongmaple0820/dsh-remote@2.9.0 \
+  @hongmaple0820/dsh-cicd@3.1.0 \
+  @hongmaple0820/dsh-aihot@2.2.0 \
   @hongmaple0820/dsh-sidebar-layout@2.0.0 \
   @hongmaple0820/dsh-user-data-backup@1.0.0
 ```
@@ -86,17 +86,20 @@ plugins:
 
 ### 方式 C：多 Agent 独立运行（Antigravity / Claude Code / Codex / ZCode）
 
-无需安装 DSH，通过统一运行时 **`@hongmaple0820/dsh-agent-pack`** 同时提供 MCP 服务、插件安装/更新/自动更新与浏览器完整可视化工作台：
+无需安装 DSH，**4 个业务插件均已内置独立 `npx` CLI 入口**，也可安装统一底座 **`@hongmaple0820/dsh-agent-pack`**（底层自动共用同一个本地 Daemon、SQLite 与浏览器可视化工作台）：
 
 ```bash
-# 全局安装（或直接使用 npx）
+# 单插件开箱即用（作为 MCP Server 接入 Claude Code / Antigravity / Codex / ZCode）
+claude mcp add dsh-remote -- npx -y @hongmaple0820/dsh-remote
+claude mcp add dsh-aihot  -- npx -y @hongmaple0820/dsh-aihot
+
+# 直接打开任意单插件的浏览器完整可视化工作台
+npx -y @hongmaple0820/dsh-remote open
+npx -y @hongmaple0820/dsh-aihot open
+
+# 或全局安装统一底座（含插件商店、自动更新与 4 大宿主一键接入）
 npm install -g @hongmaple0820/dsh-agent-pack@0.1.0
-
-# 启动共享本地 Daemon 并打开认证工作台（内置插件商店与四大宿主一键接入配置）
 dsh-agent-pack start --open
-
-# Claude Code 一键接入（与 Antigravity / Codex / ZCode 共用同一单实例 Daemon）
-claude mcp add dsh-agent-pack -- dsh-agent-pack-mcp --profile=core
 ```
 
 详细架构与打包规范见 [`packages/dsh-agent-pack/README.md`](packages/dsh-agent-pack/README.md) 与 [`docs/proposals/multi-agent-platform.md`](docs/proposals/multi-agent-platform.md)。

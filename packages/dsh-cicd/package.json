@@ -1,8 +1,14 @@
 {
   "name": "@hongmaple0820/dsh-cicd",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "type": "module",
-  "description": "Lightweight local-first CI/CD for DSH: pipe.yml pipelines, local & remote runner builds, SSH/container/K8s releases with current/previous symlinks, rollback, RBAC, and run history.",
+  "description": "Lightweight local-first CI/CD for DSH & standalone multi-agent MCP: pipe.yml pipelines, local & remote runner builds, SSH/container/K8s releases with current/previous symlinks, rollback, RBAC, and run history.",
+  "bin": {
+    "dsh-cicd": "bin/mcp.mjs"
+  },
+  "dependencies": {
+    "@hongmaple0820/dsh-agent-pack": "^0.1.0"
+  },
   "icon": "./icon.svg",
   "keywords": [
     "dsh",
@@ -27,6 +33,7 @@
     "index.js",
     "client.js",
     "lib",
+    "bin/mcp.mjs",
     "bin/runner.mjs",
     "cordis.patch.yml",
     "locale/*.json",

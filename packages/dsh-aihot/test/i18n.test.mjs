@@ -50,11 +50,12 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
   return { ...sandbox.result, storage: store }
 }
 
-test('package.json v2.1.0：版本、files 清单存在性与零运行依赖', () => {
+test('package.json v2.2.0：版本、files 清单存在性与零第三方运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-aihot')
-  assert.equal(pkg.version, '2.1.0')
-  assert.equal(pkg.dependencies, undefined)
+  assert.equal(pkg.version, '2.2.0')
+  assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@hongmaple0820/dsh-agent-pack'])
+  assert.equal(pkg.bin?.['dsh-aihot'], 'bin/mcp.mjs')
   for (const rel of pkg.files) {
     if (rel.includes('*')) continue
     assert.ok(existsSync(join(PKG_DIR, rel)), `files 清单缺少: ${rel}`)

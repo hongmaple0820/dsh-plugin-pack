@@ -1,8 +1,14 @@
 {
   "name": "@hongmaple0820/dsh-wxmp",
-  "version": "1.0.0",
-  "description": "微信公众号插件（中英双语）：免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS 与 Webhook 推送、七格式导出与 21 个 Agent 工具",
+  "version": "1.1.0",
+  "description": "微信公众号插件（中英双语）：免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS 与 Webhook 推送、七格式导出与 21 个 Agent 工具；支持 DSH 与独立 npx 多 Agent 开箱即用",
   "type": "module",
+  "bin": {
+    "dsh-wxmp": "bin/mcp.mjs"
+  },
+  "dependencies": {
+    "@hongmaple0820/dsh-agent-pack": "^0.1.0"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -15,6 +21,7 @@
   "files": [
     "index.js",
     "client.js",
+    "bin/mcp.mjs",
     "lib/*.js",
     "cordis.patch.yml",
     "locale/*.json",
