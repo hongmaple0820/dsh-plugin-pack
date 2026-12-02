@@ -1,18 +1,20 @@
 {
   "name": "@local/dsh-sidebar-layout",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "侧栏布局增强：导航区与工作区分开滚动 + 工作区会话一键折叠",
+  "description": "侧栏调度台：拖拽分隔高度、列表/Dock 切换、面板置顶收纳、双向折叠、会话状态雷达（搜索/状态筛选/变更时间排序/日期分组）与左下角持久化提醒弹窗（快捷跳转/审批/直接回复）",
   "type": "module",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./lib/radar-core": "./lib/radar-core.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
     "client.js",
+    "lib/*.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

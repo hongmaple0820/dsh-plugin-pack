@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Sidebar layout",
-    "description": "Split the left sidebar's panel navigation and workspace sessions into two independently scrolling regions, plus a one-click collapse toggle for the workspace."
+    "title": "Sidebar mission control",
+    "description": "Resizable split sidebar with icon dock, panel pinning/hiding, bidirectional collapse, compact density, session search/status filter/updated-time sorting/date groups, and persistent bottom-left action alerts with direct approval and quick reply."
   }
 }
