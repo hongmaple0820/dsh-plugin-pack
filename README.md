@@ -84,16 +84,31 @@ plugins:
     path: '<path-to-repo>/packages/dsh-user-data-backup'
 ```
 
-### 方式 C：多 Agent 独立运行（Antigravity / Claude Code / Codex / ZCode）
+### 方式 C：以「原生插件」安装到 Antigravity / Claude Code / Codex / ZCode
 
-无需安装 DSH，**4 个业务插件均已内置独立 `npx` CLI 入口**，也可安装统一底座 **`@hongmaple0820/dsh-agent-pack`**（底层自动共用同一个本地 Daemon、SQLite 与浏览器可视化工作台）：
+无需安装 DSH！本仓库根目录已内建 **4 大 Agent 平台的原生插件市场清单**（`.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`、`.antigravity-plugin/marketplace.json`、`marketplace.json`）及 `plugins/` 下 5 套通用插件包（4 个单插件 + 1 个全家桶 `dsh-pack-all`），同时内嵌 **MCP Apps (`ui://`) 专属交互面板** 与 **共享本地 Web 工作台**：
 
 ```bash
-# 单插件开箱即用（作为 MCP Server 接入 Claude Code / Antigravity / Codex / ZCode）
-claude mcp add dsh-remote -- npx -y @hongmaple0820/dsh-remote
-claude mcp add dsh-aihot  -- npx -y @hongmaple0820/dsh-aihot
+# 1. Claude Code 原生插件市场一键安装
+claude plugin marketplace add hongmaple0820/dsh-plugin-pack
+claude plugin install dsh-pack-all@dsh-plugin-pack
+# 或按需只装单个插件：dsh-aihot / dsh-remote / dsh-wxmp / dsh-cicd
 
-# 直接打开任意单插件的浏览器完整可视化工作台
+# 2. Codex 原生插件市场一键安装（读取 .agents/plugins/marketplace.json）
+codex plugin marketplace add hongmaple0820/dsh-plugin-pack
+
+# 3. Antigravity (agy)：导入本仓库或 plugins/<name>（含 .antigravity-plugin/plugin.json + mcp_config.json + aux_pane UI）
+# 4. ZCode：Settings -> Plugins -> Add marketplace（读取根目录 marketplace.json + .zcode-plugin/plugin.json）
+```
+
+也可直接通过 `npx` 单插件独立运行或打开浏览器完整工作台（所有插件自动共用同一个本地常驻 Daemon 与 SQLite）：
+
+```bash
+# 单插件开箱即用（作为 MCP Server 接入任意宿主）
+npx -y @hongmaple0820/dsh-remote
+npx -y @hongmaple0820/dsh-aihot
+
+# 直接打开任意单插件的浏览器完整可视化工作台（支持 noVNC / PTY / SFTP / 微信扫码 / 实时 CI/CD 日志）
 npx -y @hongmaple0820/dsh-remote open
 npx -y @hongmaple0820/dsh-aihot open
 

@@ -1,0 +1,17 @@
+{
+  "name": "dsh-aihot",
+  "version": "2.2.0",
+  "displayName": "AIHot News Radar",
+  "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+  "author": {
+    "name": "hongmaple"
+  },
+  "category": "Productivity",
+  "skills": [
+    "./skills/dsh-aihot"
+  ],
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ]
+}

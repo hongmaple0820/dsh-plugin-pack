@@ -1,0 +1,62 @@
+{
+  "name": "dsh-wxmp",
+  "displayName": "WeChat MP Radar",
+  "version": "1.1.0",
+  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com",
+    "url": "https://scale-os.hongmaple.top/"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "category": "Productivity",
+  "keywords": [
+    "wechat",
+    "wxmp",
+    "rss",
+    "news-radar",
+    "briefing",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "WeChat MP Radar",
+        "shortDescription": "WeChat MP radar & briefings",
+        "longDescription": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+        "developerName": "hongmaple",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "Fetch trending WeChat MP articles and summarize my daily briefing."
+      }
+    },
+    "com.google.antigravity": {
+      "mcpConfig": "./mcp_config.json",
+      "skills": [
+        "./skills/dsh-wxmp"
+      ],
+      "rules": [
+        "./rules/dsh-agent-pack.md"
+      ],
+      "uiSurfaces": [
+        {
+          "id": "wxmp",
+          "resourceUri": "ui://dsh-agent-pack/wxmp",
+          "title": "微信公众号追踪与热点雷达",
+          "titleEn": "WeChat MP Tracker & Hot Radar",
+          "preferredSurface": "aux_pane"
+        }
+      ]
+    }
+  }
+}

@@ -22,6 +22,7 @@
     "test:all": "node test/mount.mjs && node test/multi-agent.mjs",
     "agent-pack:start": "node packages/dsh-agent-pack/bin/daemon.mjs start --open",
     "agent-pack:export": "node packages/dsh-agent-pack/bin/daemon.mjs export-adapters",
+    "sync:marketplace": "node packages/dsh-agent-pack/bin/daemon.mjs sync-marketplace",
     "publish:npm": "node scripts/publish-npm.mjs"
   },
   "dependencies": {

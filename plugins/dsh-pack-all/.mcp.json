@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "dsh-pack-all": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "@hongmaple0820/dsh-agent-pack",
+        "dsh-agent-pack-mcp",
+        "--profile=core"
+      ]
+    }
+  }
+}

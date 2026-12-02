@@ -804,34 +804,84 @@
 
     const activeHostSnippet = useMemo(() => {
       if (hostMode === 'single') {
-        const bridgeScript = snippets.bridgeScript || 'packages/dsh-agent-pack/bin/stdio-bridge.mjs'
-        const homeDir = status?.daemon?.homeDir
         const serverName = `dsh-${singlePluginId}`
-        const args = [bridgeScript, `--plugins=${singlePluginId}`, '--profile=core']
-        const entry = {
-          command: 'node',
-          args,
-          ...(homeDir ? { env: { DSH_AGENT_PACK_HOME: homeDir } } : {}),
+        const singleFromSnippets = snippets[hostTab]?.singlePluginConfigs?.[serverName]
+        const isBuiltinMarketPlugin = Boolean(singleFromSnippets)
+        const entry = singleFromSnippets || {
+          command: 'npx',
+          args: ['-y', '-p', '@hongmaple0820/dsh-agent-pack', 'dsh-agent-pack-mcp', `--plugins=${singlePluginId}`, '--profile=core'],
         }
+        const entryName = isBuiltinMarketPlugin ? serverName : `dsh-plugin-${singlePluginId}`
         if (hostTab === 'codex') {
-          const lines = [
-            `[mcp_servers.${serverName}]`,
-            'command = "node"',
-            `args = ${JSON.stringify(args)}`,
-          ]
-          if (homeDir) lines.push(`env = { DSH_AGENT_PACK_HOME = ${JSON.stringify(homeDir)} }`)
+          const lines = []
+          if (isBuiltinMarketPlugin) {
+            lines.push('# Native Marketplace:', 'codex plugin marketplace add hongmaple0820/dsh-plugin-pack', '')
+          }
+          lines.push(
+            '# ~/.codex/config.toml:',
+            `[mcp_servers.${entryName}]`,
+            `command = ${JSON.stringify(entry.command)}`,
+            `args = ${JSON.stringify(entry.args)}`,
+          )
           return lines.join('\n')
         }
         if (hostTab === 'claudeCode') {
-          return `# CLI one-liner:\nclaude mcp add ${serverName} -- node ${args.map((a) => JSON.stringify(a)).join(' ')}\n\n# Or .mcp.json:\n${JSON.stringify({ mcpServers: { [serverName]: entry } }, null, 2)}`
+          const lines = []
+          if (isBuiltinMarketPlugin) {
+            lines.push(
+              '# Native Plugin Marketplace (recommended):',
+              'claude plugin marketplace add hongmaple0820/dsh-plugin-pack',
+              `claude plugin install ${serverName}@dsh-plugin-pack`,
+              '',
+            )
+          }
+          lines.push(
+            '# Standalone MCP CLI:',
+            `claude mcp add ${entryName} -- ${entry.command} ${entry.args.join(' ')}`,
+            '',
+            '# Or .mcp.json:',
+            JSON.stringify({ mcpServers: { [entryName]: entry } }, null, 2),
+          )
+          return lines.join('\n')
         }
-        return JSON.stringify({ mcpServers: { [serverName]: entry } }, null, 2)
+        return JSON.stringify({ mcpServers: { [entryName]: entry } }, null, 2)
       }
-      if (hostTab === 'antigravity') return JSON.stringify(snippets.antigravity?.mcpConfig || {}, null, 2)
-      if (hostTab === 'claudeCode') return `# CLI one-liner:\n${snippets.claudeCode?.cliCommand || ''}\n\n# Or .mcp.json:\n${JSON.stringify(snippets.claudeCode?.mcpConfig || {}, null, 2)}`
-      if (hostTab === 'codex') return `# ~/.codex/config.toml:\n${snippets.codex?.configToml || ''}`
-      return JSON.stringify(snippets.zcode?.mcpConfig || {}, null, 2)
-    }, [hostTab, hostMode, singlePluginId, snippets, status?.daemon?.homeDir])
+      if (hostTab === 'antigravity') {
+        return [
+          `# Native Plugin / Marketplace: ${snippets.antigravity?.nativeInstall || 'agy plugin install https://github.com/hongmaple0820/dsh-plugin-pack'}`,
+          '',
+          '# Or mcp_config.json:',
+          JSON.stringify(snippets.antigravity?.mcpConfig || {}, null, 2),
+        ].join('\n')
+      }
+      if (hostTab === 'claudeCode') {
+        return [
+          '# Native Plugin Marketplace (recommended):',
+          snippets.claudeCode?.marketplaceCommands || 'claude plugin marketplace add hongmaple0820/dsh-plugin-pack',
+          '',
+          '# Or CLI MCP one-liner:',
+          snippets.claudeCode?.cliCommand || '',
+          '',
+          '# Or .mcp.json:',
+          JSON.stringify(snippets.claudeCode?.mcpConfig || {}, null, 2),
+        ].join('\n')
+      }
+      if (hostTab === 'codex') {
+        return [
+          '# Native Plugin Marketplace:',
+          snippets.codex?.marketplaceCommand || 'codex plugin marketplace add hongmaple0820/dsh-plugin-pack',
+          '',
+          '# Or ~/.codex/config.toml:',
+          snippets.codex?.configToml || '',
+        ].join('\n')
+      }
+      return [
+        `# Native Plugin Marketplace: ${snippets.zcode?.marketplaceHint || 'Settings -> Plugins -> Add marketplace'}`,
+        '',
+        '# Or MCP config:',
+        JSON.stringify(snippets.zcode?.mcpConfig || {}, null, 2),
+      ].join('\n')
+    }, [hostTab, hostMode, singlePluginId, snippets])
 
     const copyText = async (text) => {
       try {

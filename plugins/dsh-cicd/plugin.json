@@ -1,0 +1,62 @@
+{
+  "name": "dsh-cicd",
+  "displayName": "Local-First CI/CD",
+  "version": "3.1.0",
+  "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com",
+    "url": "https://scale-os.hongmaple.top/"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "category": "Software Delivery",
+  "keywords": [
+    "cicd",
+    "pipeline",
+    "deploy",
+    "devops",
+    "rollback",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Local-First CI/CD",
+        "shortDescription": "Local-first CI/CD pipelines",
+        "longDescription": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+        "developerName": "hongmaple",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "List my CI/CD projects and inspect the latest pipeline runs."
+      }
+    },
+    "com.google.antigravity": {
+      "mcpConfig": "./mcp_config.json",
+      "skills": [
+        "./skills/dsh-cicd"
+      ],
+      "rules": [
+        "./rules/dsh-agent-pack.md"
+      ],
+      "uiSurfaces": [
+        {
+          "id": "cicd",
+          "resourceUri": "ui://dsh-agent-pack/cicd",
+          "title": "本地优先轻量 CI/CD 流水线",
+          "titleEn": "Local-First CI/CD Pipelines",
+          "preferredSurface": "aux_pane"
+        }
+      ]
+    }
+  }
+}

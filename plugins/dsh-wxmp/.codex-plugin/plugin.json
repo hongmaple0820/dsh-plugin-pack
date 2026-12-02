@@ -1,0 +1,26 @@
+{
+  "name": "dsh-wxmp",
+  "version": "1.1.0",
+  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "WeChat MP Radar",
+        "shortDescription": "WeChat MP radar & briefings",
+        "longDescription": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+        "developerName": "hongmaple",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "Fetch trending WeChat MP articles and summarize my daily briefing."
+      }
+    }
+  }
+}

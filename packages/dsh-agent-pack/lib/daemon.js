@@ -351,10 +351,12 @@ export async function startDaemon(options = {}) {
         try {
           const body = await readJsonBody(req)
           const outDir = (body.outDir && isBearerAuthorized()) ? resolve(body.outDir) : dirs.adapters
+          const mode = body.mode === 'local' ? 'local' : 'portable'
           const result = exportHostBundles({
             outDir,
             origin: httpGateway.getOrigin(),
             homeDir,
+            mode,
           })
           sendJson(res, 200, { ok: true, ...result })
         } catch (error) {

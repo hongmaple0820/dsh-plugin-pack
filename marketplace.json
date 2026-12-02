@@ -1,0 +1,56 @@
+{
+  "name": "dsh-plugin-pack",
+  "description": "DSH Multi-Agent Plugin Pack for ZCode (MCP + Skills + UI Panels for AIHot, Remote SSH/noVNC, WeChat MP, and CI/CD).",
+  "plugins": [
+    {
+      "name": "dsh-aihot",
+      "version": "2.2.0",
+      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "category": "productivity",
+      "source": {
+        "source": "directory",
+        "path": "./plugins/dsh-aihot"
+      }
+    },
+    {
+      "name": "dsh-remote",
+      "version": "2.9.0",
+      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "category": "developer-tools",
+      "source": {
+        "source": "directory",
+        "path": "./plugins/dsh-remote"
+      }
+    },
+    {
+      "name": "dsh-wxmp",
+      "version": "1.1.0",
+      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "category": "productivity",
+      "source": {
+        "source": "directory",
+        "path": "./plugins/dsh-wxmp"
+      }
+    },
+    {
+      "name": "dsh-cicd",
+      "version": "3.1.0",
+      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+      "category": "developer-tools",
+      "source": {
+        "source": "directory",
+        "path": "./plugins/dsh-cicd"
+      }
+    },
+    {
+      "name": "dsh-pack-all",
+      "version": "0.1.0",
+      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "category": "developer-tools",
+      "source": {
+        "source": "directory",
+        "path": "./plugins/dsh-pack-all"
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "dsh-remote",
+  "version": "2.9.0",
+  "displayName": "Remote SSH, SFTP & noVNC",
+  "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+  "author": {
+    "name": "hongmaple"
+  },
+  "category": "Developer Tools",
+  "skills": [
+    "./skills/dsh-remote"
+  ],
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ]
+}

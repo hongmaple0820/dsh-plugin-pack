@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dsh-aihot": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@hongmaple0820/dsh-aihot",
+        "--profile=core"
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "dsh-cicd",
+  "version": "3.1.0",
+  "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+  "author": "hongmaple",
+  "components": {
+    "skills": "./skills"
+  },
+  "mcpServers": "./.mcp.json",
+  "ui": {
+    "surfaces": [
+      {
+        "id": "cicd",
+        "resourceUri": "ui://dsh-agent-pack/cicd",
+        "title": "本地优先轻量 CI/CD 流水线",
+        "titleEn": "Local-First CI/CD Pipelines",
+        "preferredSurface": "aux_pane"
+      }
+    ]
+  }
+}

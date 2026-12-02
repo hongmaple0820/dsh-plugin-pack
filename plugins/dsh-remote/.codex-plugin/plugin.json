@@ -1,0 +1,26 @@
+{
+  "name": "dsh-remote",
+  "version": "2.9.0",
+  "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Remote SSH, SFTP & noVNC",
+        "shortDescription": "SSH, SFTP, PTY & noVNC ops",
+        "longDescription": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+        "developerName": "hongmaple",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "List my configured SSH hosts and check server health."
+      }
+    }
+  }
+}

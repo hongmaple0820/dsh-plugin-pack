@@ -1,0 +1,62 @@
+{
+  "name": "dsh-remote",
+  "displayName": "Remote SSH, SFTP & noVNC",
+  "version": "2.9.0",
+  "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com",
+    "url": "https://scale-os.hongmaple.top/"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "category": "Developer Tools",
+  "keywords": [
+    "ssh",
+    "sftp",
+    "novnc",
+    "remote-ops",
+    "terminal",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Remote SSH, SFTP & noVNC",
+        "shortDescription": "SSH, SFTP, PTY & noVNC ops",
+        "longDescription": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+        "developerName": "hongmaple",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "List my configured SSH hosts and check server health."
+      }
+    },
+    "com.google.antigravity": {
+      "mcpConfig": "./mcp_config.json",
+      "skills": [
+        "./skills/dsh-remote"
+      ],
+      "rules": [
+        "./rules/dsh-agent-pack.md"
+      ],
+      "uiSurfaces": [
+        {
+          "id": "remote",
+          "resourceUri": "ui://dsh-agent-pack/remote",
+          "title": "远程运维与 SSH/SFTP/noVNC",
+          "titleEn": "Remote SSH, SFTP, Tunnels & Desktop",
+          "preferredSurface": "aux_pane"
+        }
+      ]
+    }
+  }
+}

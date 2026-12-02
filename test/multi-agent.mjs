@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import net from 'node:net'
 import { startDaemon } from '../packages/dsh-agent-pack/lib/daemon.js'
-import { exportHostBundles } from '../packages/dsh-agent-pack/lib/adapters.js'
+import { exportHostBundles, exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.js'
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
 import {
@@ -278,7 +278,7 @@ try {
     })
   })
 
-  await check('MCP Apps ui:// resources escape </script> XSS and verify ev.source === window.parent', async () => {
+  await check('MCP Apps ui:// resources escape </script> XSS, verify ev.source, and serve bespoke SEP-1865 views for all 4 plugins', async () => {
     const html = buildMcpAppHtml({
       plugin: { id: 'test', version: '1.0', title: { zh: 'T', en: 'T' }, packageName: 'test' },
       workbenchUrl: 'http://127.0.0.1:47320/#panel/test',
@@ -287,14 +287,43 @@ try {
     assert.ok(!html.includes('</script><script>alert(1)'), 'Unescaped </script> breakout detected')
     assert.ok(html.includes('\\u003c/script\\u003e'))
     assert.ok(html.includes('ev.source !== window.parent'))
+    assert.ok(html.includes('ui/initialize') && html.includes('ui/notifications/initialized') && html.includes('ui/open-link'))
 
-    const readRes = await mcpPost(daemon.origin, '/mcp', daemon.token, {
-      jsonrpc: '2.0',
-      id: 8,
-      method: 'resources/read',
-      params: { uri: 'ui://dsh-agent-pack/remote' },
-    })
-    assert.equal(readRes.body.result.contents[0].mimeType, 'text/html;profile=mcp-app')
+    const expectedSignatures = {
+      aihot: ['aihot_latest', 'aihot_search', 'aihot_resets', 'grok-bot'],
+      remote: ['remote_hosts', 'remote_exec', 'remote_ls'],
+      wxmp: ['wxmp_discover_hot', 'wxmp_list_subscriptions', 'wxmp_local_articles', 'wxmp_daily_briefing'],
+      cicd: ['cicd_projects', 'cicd_plan', 'cicd_run', 'cicd_logs', 'cicd_releases'],
+    }
+    for (const [id, tokens] of Object.entries(expectedSignatures)) {
+      const readRes = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+        jsonrpc: '2.0',
+        id: 80,
+        method: 'resources/read',
+        params: { uri: `ui://dsh-agent-pack/${id}` },
+      })
+      const content = readRes.body.result.contents[0]
+      assert.equal(content.mimeType, 'text/html;profile=mcp-app')
+      for (const tok of tokens) {
+        assert.ok(content.text.includes(tok), `MCP App ui://dsh-agent-pack/${id} missing expected tool binding "${tok}"`)
+      }
+      // Verify inline <script> compiles with zero syntax errors, has no baked ?code= secret,
+      // and has a working URL linkification regex.
+      assert.ok(!content.text.includes('?code='), `MCP App ui://dsh-agent-pack/${id} must not bake live ?code= bootstrap secret into resources/read HTML`)
+      const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(content.text)
+      assert.ok(scriptMatch, `MCP App ui://dsh-agent-pack/${id} missing inline <script>`)
+      // eslint-disable-next-line no-new-func
+      new Function(scriptMatch[1])
+      const reMatch = /const tokenRe = (\/.*\/g);/.exec(scriptMatch[1])
+      assert.ok(reMatch, `MCP App ui://dsh-agent-pack/${id} missing tokenRe`)
+      // eslint-disable-next-line no-new-func
+      const tokenRe = new Function(`return ${reMatch[1]}`)()
+      assert.deepEqual('See https://example.com/path?a=1 and `code`'.match(tokenRe), ['https://example.com/path?a=1', '`code`'])
+      assert.deepEqual('[link](https://example.com/foo)'.match(tokenRe), ['https://example.com/foo'])
+      if (id === 'remote') {
+        assert.ok(scriptMatch[1].includes('^[-*]\\s+([a-zA-Z0-9._-]+)\\s+\\S+@\\S+'), 'remote_hosts parser must match "- alias user@host:port" lines')
+      }
+    }
   })
 
   await check('One-time bootstrap auth flow + separate session cookie + authenticated plugin routes', async () => {
@@ -697,20 +726,62 @@ try {
     assert.equal(tools.length, 9, `Expected 5 remote core + 4 meta = 9 tools, got ${tools.length}`)
   })
 
-  await check('Export 4 hosts x 5 bundles (4 single + 1 all-in-one = 20 bundles) with valid manifests', async () => {
+  await check('Export 4 hosts x 5 bundles (portable npx + local dev) and validate committed repo-root native marketplaces', async () => {
     const res = exportHostBundles({
       outDir: tempExport,
       origin: daemon.origin,
       homeDir: tempHome,
+      mode: 'portable',
     })
     assert.equal(res.count, 20, `Expected 20 exported bundles, got ${res.count}`)
+    assert.equal(res.mode, 'portable')
 
     const claudeMarket = JSON.parse(readFileSync(join(tempExport, 'claude-code', '.claude-plugin', 'marketplace.json'), 'utf8'))
     assert.equal(claudeMarket.plugins.length, 5)
     assert.ok(existsSync(join(tempExport, 'antigravity', 'dsh-pack-all', 'plugin.json')))
     assert.ok(existsSync(join(tempExport, 'antigravity', 'dsh-remote', 'mcp_config.json')))
-    assert.ok(existsSync(join(tempExport, 'codex', 'marketplace.json')))
-    assert.ok(existsSync(join(tempExport, 'zcode', 'plugins', 'dsh-aihot', 'plugin.json')))
+    assert.ok(existsSync(join(tempExport, 'codex', '.agents', 'plugins', 'marketplace.json')))
+    assert.ok(existsSync(join(tempExport, 'zcode', 'plugins', 'dsh-aihot', '.zcode-plugin', 'plugin.json')))
+
+    // Portable mode must use npx (never hardcode local paths)
+    const remoteMcp = JSON.parse(readFileSync(join(tempExport, 'claude-code', 'plugins', 'dsh-remote', '.mcp.json'), 'utf8'))
+    assert.equal(remoteMcp.mcpServers['dsh-remote'].command, 'npx')
+    assert.deepEqual(remoteMcp.mcpServers['dsh-remote'].args, ['-y', '@hongmaple0820/dsh-remote', '--profile=core'])
+
+    // Verify repo-root unified native marketplace (Claude Code, Codex, Antigravity, ZCode)
+    const repoCheckDir = join(tempHome, 'repo-market-check')
+    const synced = exportRepoMarketplace({ repoDir: repoCheckDir, mode: 'portable' })
+    assert.equal(synced.count, 5)
+    assert.equal(synced.marketplaces.length, 4)
+
+    for (const rootDir of [repoCheckDir, ROOT]) {
+      const cc = JSON.parse(readFileSync(join(rootDir, '.claude-plugin', 'marketplace.json'), 'utf8'))
+      const cx = JSON.parse(readFileSync(join(rootDir, '.agents', 'plugins', 'marketplace.json'), 'utf8'))
+      const ag = JSON.parse(readFileSync(join(rootDir, '.antigravity-plugin', 'marketplace.json'), 'utf8'))
+      const zc = JSON.parse(readFileSync(join(rootDir, 'marketplace.json'), 'utf8'))
+      assert.equal(cc.plugins.length, 5)
+      assert.equal(cx.plugins.length, 5)
+      assert.equal(ag.plugins.length, 5)
+      assert.equal(zc.plugins.length, 5)
+      for (const p of cc.plugins) {
+        assert.ok(p.source.startsWith('./plugins/') && !p.source.includes('..'), `Invalid source path: ${p.source}`)
+        const pDir = join(rootDir, p.source)
+        assert.ok(existsSync(join(pDir, '.claude-plugin', 'plugin.json')))
+        assert.ok(existsSync(join(pDir, '.codex-plugin', 'plugin.json')))
+        assert.ok(existsSync(join(pDir, '.antigravity-plugin', 'plugin.json')))
+        assert.ok(existsSync(join(pDir, '.zcode-plugin', 'plugin.json')))
+        assert.ok(existsSync(join(pDir, 'plugin.json')))
+        assert.ok(existsSync(join(pDir, '.mcp.json')))
+        assert.ok(existsSync(join(pDir, 'mcp_config.json')))
+        const mcp = JSON.parse(readFileSync(join(pDir, '.mcp.json'), 'utf8'))
+        const srv = mcp.mcpServers[p.name]
+        assert.equal(srv.command, 'npx', `Repo plugin ${p.name} must use portable npx command`)
+        const claudeMeta = JSON.parse(readFileSync(join(pDir, '.claude-plugin', 'plugin.json'), 'utf8'))
+        assert.equal(claudeMeta.license, 'SEE LICENSE IN LICENSE', `Repo plugin ${p.name} must match repository LICENSE`)
+        const codexMeta = JSON.parse(readFileSync(join(pDir, '.codex-plugin', 'plugin.json'), 'utf8'))
+        assert.ok(codexMeta.extensions?.['com.openai']?.interface?.shortDescription, `Codex plugin ${p.name} missing shortDescription`)
+      }
+    }
   })
 } finally {
   if (daemon) await daemon.stop()

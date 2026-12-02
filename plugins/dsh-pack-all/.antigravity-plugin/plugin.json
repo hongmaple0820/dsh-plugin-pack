@@ -1,0 +1,20 @@
+{
+  "name": "dsh-pack-all",
+  "version": "0.1.0",
+  "displayName": "DSH Agent Pack (All-in-One)",
+  "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+  "author": {
+    "name": "hongmaple"
+  },
+  "category": "Developer Tools",
+  "skills": [
+    "./skills/dsh-aihot",
+    "./skills/dsh-remote",
+    "./skills/dsh-wxmp",
+    "./skills/dsh-cicd"
+  ],
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ]
+}

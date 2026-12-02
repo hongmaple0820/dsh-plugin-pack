@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readNodeBody } from './http-gateway.js'
 import { PACK_VERSION } from './paths.js'
+import { buildMcpAppHtml } from './mcp-apps.js'
+
+export { buildMcpAppHtml }
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05']
 const SERVER_INFO = {
@@ -10,131 +13,8 @@ const SERVER_INFO = {
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000 // 2 hours
 const MAX_SESSIONS = 256
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-function safeInlineJson(value) {
-  return JSON.stringify(value)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029')
-}
-
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
-}
-
-/**
- * Generates a self-contained SEP-1865 MCP App HTML view for a plugin.
- * Safely escapes inline JSON against `<script>` breakout and validates `ev.source === window.parent`.
- */
-export function buildMcpAppHtml({ plugin, workbenchUrl, tools }) {
-  const title = plugin.title?.zh || plugin.id
-  const subtitle = plugin.title?.en || plugin.packageName
-  const safeUrl = escapeHtml(workbenchUrl)
-  const toolListJson = safeInlineJson(
-    tools.map((t) => ({
-      name: t.definition.name,
-      description: t.definition.description,
-      parameters: t.definition.parameters || { type: 'object', properties: {} },
-    })),
-  )
-
-  return `<!doctype html>
-<html lang="zh">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${escapeHtml(title)} · DSH Agent Pack</title>
-<style>
-  :root{--bg:#0f1117;--surface:#181b24;--border:rgba(255,255,255,.12);--text:#eceff4;--muted:#9aa4b2;--accent:#4f8cff}
-  @media (prefers-color-scheme: light){:root{--bg:#f8f9fb;--surface:#ffffff;--border:rgba(15,23,42,.12);--text:#0f172a;--muted:#64748b;--accent:#2563eb}}
-  *{box-sizing:border-box}
-  body{margin:0;padding:14px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:12px}
-  .title{font-size:15px;font-weight:600;margin:0}
-  .sub{font-size:12px;color:var(--muted)}
-  .btn{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:5px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px;text-decoration:none}
-  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px}
-  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;max-height:360px;overflow:auto}
-</style>
-</head>
-<body>
-  <div class="head">
-    <div>
-      <h1 class="title">${escapeHtml(title)}</h1>
-      <div class="sub">${escapeHtml(subtitle)} · v${escapeHtml(plugin.version)}</div>
-    </div>
-    <a class="btn btn-primary" href="${safeUrl}" target="_blank" rel="noopener noreferrer">打开完整工作台 ↗</a>
-  </div>
-  <div class="tools" id="toolBar"></div>
-  <div class="card">
-    <pre id="output">点击上方工具按钮，通过 MCP Apps (SEP-1865) 代理执行并预览实时结果；完整终端/noVNC/编排请点击右上角打开本地工作台。</pre>
-  </div>
-<script>
-(() => {
-  const TOOLS = ${toolListJson};
-  let rpcSeq = 1;
-  const pending = new Map();
-  function rpcCall(method, params) {
-    return new Promise((resolve, reject) => {
-      const id = rpcSeq++;
-      pending.set(id, { resolve, reject });
-      window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
-      setTimeout(() => {
-        if (pending.has(id)) {
-          pending.delete(id);
-          reject(new Error('Host did not respond to MCP Apps RPC (standalone preview mode)'));
-        }
-      }, 15000);
-    });
-  }
-  window.addEventListener('message', (ev) => {
-    if (ev.source !== window.parent) return;
-    const msg = ev.data;
-    if (!msg || msg.jsonrpc !== '2.0') return;
-    if (msg.id && pending.has(msg.id)) {
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(msg.error.message || 'RPC error'));
-      else p.resolve(msg.result);
-    }
-    if (msg.method === 'ui/notifications/tool-result' && msg.params) {
-      document.getElementById('output').textContent = JSON.stringify(msg.params, null, 2);
-    }
-  });
-  const bar = document.getElementById('toolBar');
-  const out = document.getElementById('output');
-  for (const t of TOOLS.slice(0, 8)) {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.textContent = t.name;
-    b.title = t.description || t.name;
-    b.onclick = async () => {
-      out.textContent = 'Running ' + t.name + ' ...';
-      try {
-        const res = await rpcCall('tools/call', { name: t.name, arguments: {} });
-        const text = (res?.content || []).map((c) => c.text || '').join('\\n') || JSON.stringify(res, null, 2);
-        out.textContent = text;
-      } catch (e) {
-        out.textContent = e.message;
-      }
-    };
-    bar.appendChild(b);
-  }
-})();
-</script>
-</body>
-</html>`
 }
 
 function normalizeToolOutput(definition, args, value) {
@@ -355,17 +235,17 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
     return resources
   }
 
-  function readResource(uri, { pluginFilter = null } = {}) {
+  function readResource(uri, { pluginFilter = null, profileOverride = null } = {}) {
     const match = /^ui:\/\/dsh-agent-pack\/([a-z0-9_-]+)$/i.exec(String(uri || ''))
     if (!match) return null
     const pluginId = match[1]
     if (pluginFilter && pluginFilter.length > 0 && !pluginFilter.includes(pluginId)) return null
     const rec = pluginManager.getPlugin(pluginId)
     if (!rec || rec.status !== 'active') return null
-    const tools = pluginManager.getExposedToolsForPlugin(rec, 'core')
-    const url = typeof mintPanelUrl === 'function'
-      ? mintPanelUrl(pluginId)
-      : `${httpGateway.getOrigin()}/#panel/${encodeURIComponent(pluginId)}`
+    const tools = pluginManager.getExposedToolsForPlugin(rec, profileOverride)
+    // Pass the non-secret panel URL as static fallback; connected MCP Apps mint a fresh
+    // single-use bootstrap URL on demand via `tools/call` -> `agent_pack_open_panel`.
+    const url = `${httpGateway.getOrigin()}/#panel/${encodeURIComponent(pluginId)}`
     const html = buildMcpAppHtml({
       plugin: rec,
       workbenchUrl: url,

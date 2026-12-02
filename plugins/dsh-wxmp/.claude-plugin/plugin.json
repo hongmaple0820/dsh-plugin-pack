@@ -1,0 +1,22 @@
+{
+  "name": "dsh-wxmp",
+  "displayName": "WeChat MP Radar",
+  "version": "1.1.0",
+  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "wechat",
+    "wxmp",
+    "rss",
+    "news-radar",
+    "briefing",
+    "mcp"
+  ],
+  "mcpServers": "./.mcp.json"
+}

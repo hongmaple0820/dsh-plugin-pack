@@ -1,0 +1,22 @@
+{
+  "name": "dsh-remote",
+  "displayName": "Remote SSH, SFTP & noVNC",
+  "version": "2.9.0",
+  "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "ssh",
+    "sftp",
+    "novnc",
+    "remote-ops",
+    "terminal",
+    "mcp"
+  ],
+  "mcpServers": "./.mcp.json"
+}

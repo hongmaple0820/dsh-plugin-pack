@@ -1,0 +1,78 @@
+{
+  "name": "dsh-plugin-pack",
+  "interface": {
+    "displayName": "DSH Plugin Pack"
+  },
+  "plugins": [
+    {
+      "name": "dsh-aihot",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-aihot"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "version": "2.2.0"
+    },
+    {
+      "name": "dsh-remote",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-remote"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "version": "2.9.0"
+    },
+    {
+      "name": "dsh-wxmp",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-wxmp"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "version": "1.1.0"
+    },
+    {
+      "name": "dsh-cicd",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-cicd"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+      "version": "3.1.0"
+    },
+    {
+      "name": "dsh-pack-all",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dsh-pack-all"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "version": "0.1.0"
+    }
+  ]
+}

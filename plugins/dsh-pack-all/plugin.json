@@ -1,0 +1,87 @@
+{
+  "name": "dsh-pack-all",
+  "displayName": "DSH Agent Pack (All-in-One)",
+  "version": "0.1.0",
+  "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com",
+    "url": "https://scale-os.hongmaple.top/"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "SEE LICENSE IN LICENSE",
+  "category": "Developer Tools",
+  "keywords": [
+    "dsh-agent-pack",
+    "mcp",
+    "mcp-apps",
+    "aihot",
+    "remote",
+    "wxmp",
+    "cicd"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "mcpConfig": "./mcp_config.json",
+  "rules": [
+    "./rules/dsh-agent-pack.md"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DSH Agent Pack (All-in-One)",
+        "shortDescription": "AIHot, Remote, WeChat MP & CI/CD",
+        "longDescription": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+        "developerName": "hongmaple",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "Check DSH Agent Pack status and list available plugins."
+      }
+    },
+    "com.google.antigravity": {
+      "mcpConfig": "./mcp_config.json",
+      "skills": [
+        "./skills/dsh-aihot",
+        "./skills/dsh-remote",
+        "./skills/dsh-wxmp",
+        "./skills/dsh-cicd"
+      ],
+      "rules": [
+        "./rules/dsh-agent-pack.md"
+      ],
+      "uiSurfaces": [
+        {
+          "id": "aihot",
+          "resourceUri": "ui://dsh-agent-pack/aihot",
+          "title": "AI 热点资讯雷达",
+          "titleEn": "AIHot News & Reset Calendar",
+          "preferredSurface": "aux_pane"
+        },
+        {
+          "id": "remote",
+          "resourceUri": "ui://dsh-agent-pack/remote",
+          "title": "远程运维与 SSH/SFTP/noVNC",
+          "titleEn": "Remote SSH, SFTP, Tunnels & Desktop",
+          "preferredSurface": "aux_pane"
+        },
+        {
+          "id": "wxmp",
+          "resourceUri": "ui://dsh-agent-pack/wxmp",
+          "title": "微信公众号追踪与热点雷达",
+          "titleEn": "WeChat MP Tracker & Hot Radar",
+          "preferredSurface": "aux_pane"
+        },
+        {
+          "id": "cicd",
+          "resourceUri": "ui://dsh-agent-pack/cicd",
+          "title": "本地优先轻量 CI/CD 流水线",
+          "titleEn": "Local-First CI/CD Pipelines",
+          "preferredSurface": "aux_pane"
+        }
+      ]
+    }
+  }
+}

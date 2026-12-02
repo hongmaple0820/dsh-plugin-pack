@@ -39,6 +39,7 @@
     ".": "./lib/daemon.js",
     "./universal-ctx": "./lib/universal-ctx.js",
     "./mcp-hub": "./lib/mcp-hub.js",
+    "./mcp-apps": "./lib/mcp-apps.js",
     "./lifecycle": "./lib/lifecycle.js",
     "./adapters": "./lib/adapters.js",
     "./standalone": "./lib/standalone.js"

@@ -9,9 +9,9 @@ import {
   readLockFile,
   resolveHomeDir,
 } from '../lib/paths.js'
-import { exportHostBundles } from '../lib/adapters.js'
+import { exportHostBundles, exportRepoMarketplace } from '../lib/adapters.js'
 
-const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'id', 'profile', 'registry', 'version'])
+const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'id', 'profile', 'registry', 'version', 'mode'])
 
 function parseArgs(argv) {
   const args = { cmd: 'start', target: undefined, flags: {} }
@@ -251,12 +251,26 @@ async function main() {
   if (cmd === 'export-adapters') {
     const live = await probeLock(homeDir)
     const outDir = resolve(typeof flags.out === 'string' ? flags.out : resolve(process.cwd(), 'dist', 'adapters'))
+    const mode = flags.mode === 'local' ? 'local' : 'portable'
     const result = exportHostBundles({
       outDir,
       origin: live?.lock?.origin || `http://127.0.0.1:${DEFAULT_PORT}`,
       homeDir: typeof flags.home === 'string' ? homeDir : undefined,
+      mode,
     })
-    console.log(`[dsh-agent-pack] exported ${result.count} host plugin bundles to ${result.outDir}`)
+    console.log(`[dsh-agent-pack] exported ${result.count} host plugin bundles (${result.mode}) to ${result.outDir}`)
+    return
+  }
+
+  if (cmd === 'sync-marketplace') {
+    const repoDir = resolve(typeof flags.out === 'string' ? flags.out : process.cwd())
+    const mode = flags.mode === 'local' ? 'local' : 'portable'
+    const result = exportRepoMarketplace({
+      repoDir,
+      mode,
+      homeDir: typeof flags.home === 'string' ? homeDir : undefined,
+    })
+    console.log(`[dsh-agent-pack] synced ${result.count} universal plugin bundles + ${result.marketplaces.length} host marketplaces (${result.mode}) in ${result.repoDir}`)
     return
   }
 
@@ -319,7 +333,7 @@ async function main() {
     return
   }
 
-  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | install | uninstall | update | check-updates | export-adapters`)
+  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
   process.exitCode = 1
 }
 

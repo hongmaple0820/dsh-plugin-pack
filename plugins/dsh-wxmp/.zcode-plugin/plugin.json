@@ -1,0 +1,21 @@
+{
+  "name": "dsh-wxmp",
+  "version": "1.1.0",
+  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+  "author": "hongmaple",
+  "components": {
+    "skills": "./skills"
+  },
+  "mcpServers": "./.mcp.json",
+  "ui": {
+    "surfaces": [
+      {
+        "id": "wxmp",
+        "resourceUri": "ui://dsh-agent-pack/wxmp",
+        "title": "微信公众号追踪与热点雷达",
+        "titleEn": "WeChat MP Tracker & Hot Radar",
+        "preferredSurface": "aux_pane"
+      }
+    ]
+  }
+}

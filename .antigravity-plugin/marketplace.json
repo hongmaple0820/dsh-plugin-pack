@@ -1,0 +1,53 @@
+{
+  "name": "dsh-plugin-pack",
+  "displayName": "DSH Plugin Pack",
+  "description": "Multi-Agent plugins for Antigravity (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) with MCP Apps aux_pane UI and shared local daemon.",
+  "owner": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "plugins": [
+    {
+      "name": "dsh-aihot",
+      "displayName": "AIHot News Radar",
+      "version": "2.2.0",
+      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "category": "Productivity",
+      "source": "./plugins/dsh-aihot"
+    },
+    {
+      "name": "dsh-remote",
+      "displayName": "Remote SSH, SFTP & noVNC",
+      "version": "2.9.0",
+      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "category": "Developer Tools",
+      "source": "./plugins/dsh-remote"
+    },
+    {
+      "name": "dsh-wxmp",
+      "displayName": "WeChat MP Radar",
+      "version": "1.1.0",
+      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "category": "Productivity",
+      "source": "./plugins/dsh-wxmp"
+    },
+    {
+      "name": "dsh-cicd",
+      "displayName": "Local-First CI/CD",
+      "version": "3.1.0",
+      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+      "category": "Software Delivery",
+      "source": "./plugins/dsh-cicd"
+    },
+    {
+      "name": "dsh-pack-all",
+      "displayName": "DSH Agent Pack (All-in-One)",
+      "version": "0.1.0",
+      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "category": "Developer Tools",
+      "source": "./plugins/dsh-pack-all"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "dsh-pack-all",
+  "version": "0.1.0",
+  "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+  "author": {
+    "name": "hongmaple",
+    "email": "2496155694@qq.com"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DSH Agent Pack (All-in-One)",
+        "shortDescription": "AIHot, Remote, WeChat MP & CI/CD",
+        "longDescription": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+        "developerName": "hongmaple",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "Check DSH Agent Pack status and list available plugins."
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://antigravity.google/schemas/mcp_config.json",
+  "mcpServers": {
+    "dsh-wxmp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@hongmaple0820/dsh-wxmp",
+        "--profile=core"
+      ]
+    }
+  }
+}

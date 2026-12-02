@@ -1,0 +1,13 @@
+{
+  "$schema": "https://antigravity.google/schemas/mcp_config.json",
+  "mcpServers": {
+    "dsh-remote": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@hongmaple0820/dsh-remote",
+        "--profile=core"
+      ]
+    }
+  }
+}
