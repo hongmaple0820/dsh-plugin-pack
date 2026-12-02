@@ -1,6 +1,19 @@
 {
   "meta": {
     "title": "Remote hosts",
-    "description": "Run SSH commands, browse and transfer files over SFTP, forward local ports, drive interactive shells, and execute one command across several hosts."
+    "description": "Run SSH commands, browse and transfer files over SFTP, forward local ports, drive interactive shells and browser noVNC desktops, and execute commands across hosts."
+  },
+  "panel": {
+    "name": "Remote hosts",
+    "pipelines": "Pipelines"
+  },
+  "mode": {
+    "command": "Command",
+    "terminal": "Terminal",
+    "desktop": "Desktop"
+  },
+  "section": {
+    "tunnels": "Local Tunnels",
+    "files": "Files"
   }
 }

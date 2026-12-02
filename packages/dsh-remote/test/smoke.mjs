@@ -470,7 +470,7 @@ check('面板提供「流水线」跳转入口（v2.6）', () => {
 
 check('package.json 清单完整', () => {
   assert.equal(manifest.name, '@local/dsh-remote')
-  assert.equal(manifest.version, '2.7.1')
+  assert.equal(manifest.version, '2.8.0')
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.private, true)
   assert.equal(manifest.exports['.'], './index.js')
@@ -534,7 +534,9 @@ check('client.js 语法可解析，只注册左侧栏面板 + keyed main（不�
   // 宿主也没有隐藏 composer 的开关，所以只能走全局面板（同 dsh-aihot / docs/SPEC.md §4 的 v2 结论）。
   assert.equal(/name:\s*'conversation\.view'/.test(clientSource), false, '不应再注册 conversation.view')
   assert.match(clientSource, /id:\s*'remote'/)
-  assert.match(clientSource, /label:\s*\(\)\s*=>\s*'远程主机'/)
+  assert.match(clientSource, /label:\s*\(\)\s*=>\s*\(I18N\[getActiveLang\(\)\]\s*\|\|\s*I18N\.zh\)\.panelName/)
+  assert.match(clientSource, /panelName:\s*'远程主机'/)
+  assert.match(clientSource, /panelName:\s*'Remote hosts'/)
   assert.match(clientSource, /sidebar\.panellist/)
   assert.match(clientSource, /order:\s*60/)
   assert.match(clientSource, /name:\s*'main',\s*\n\s*key:\s*'remote'/)

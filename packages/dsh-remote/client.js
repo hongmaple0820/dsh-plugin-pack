@@ -64,13 +64,626 @@ window.__ModuleLoader__.load({
 
     // The carrier only serves GET/HEAD, so writes are GET query parameters gated by this header.
     const WRITE_HEADERS = { 'x-dsh-remote-exec': '1' }
+    const STORAGE_LANG_KEY = 'dsh.remote.lang' // 'auto' | 'zh' | 'en'
+
+    function detectHostLang() {
+      try {
+        const htmlLang = typeof document !== 'undefined' ? document.documentElement?.lang : ''
+        const raw = htmlLang || (typeof navigator !== 'undefined' ? navigator.language : '') || 'zh'
+        return String(raw).toLowerCase().startsWith('en') ? 'en' : 'zh'
+      } catch {
+        return 'zh'
+      }
+    }
+
+    function loadLangPref() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return 'auto'
+        const v = window.localStorage.getItem(STORAGE_LANG_KEY)
+        if (v === 'zh' || v === 'en' || v === 'auto') return v
+      } catch { /* ignore */ }
+      return 'auto'
+    }
+
+    function getActiveLang(pref = loadLangPref(), host = detectHostLang()) {
+      return pref === 'zh' || pref === 'en' ? pref : host
+    }
+
+    const I18N = {
+      zh: {
+        panelName: '远程主机',
+        langSwitchTitle: '切换语言（中文 / English）',
+        langButtonLabel: 'EN',
+        apiUnreachable: (msg) => '无法连接 DSH Host：' + msg,
+        edit: '编辑',
+        confirmDeleteQ: '确认删除？',
+        del: '删除',
+        viaJumpTitle: (j) => '经跳板：' + j,
+        viaJumpShort: (j) => '经 ' + j,
+        groupTitle: (p) => '分组：' + p,
+        ungrouped: '未分组',
+        hostsEmptyWrite: '还没有主机。点上方「＋ 新建」添加第一台；也可以在 cordis.patch.yml 的 dsh-remote 行写 config.hosts。',
+        hostsEmptyRead: '没有可用主机。请在 cordis.patch.yml 的 dsh-remote 行写 config.hosts，或把主机 JSON 路径放进 DSH_REMOTE_HOSTS。',
+        hostsCount: (n) => '主机（' + n + '）',
+        newBtn: '＋ 新建',
+        sourceLabel: (s) => '来源：' + s,
+        fieldAlias: '别名',
+        fieldHost: '主机',
+        fieldPort: '端口',
+        fieldUser: '用户',
+        fieldEnv: '环境',
+        phEnv: 'prod / test（可选）',
+        fieldGroup: '分组',
+        phGroup: '如 生产/web（可选）',
+        hintGroup: '用 / 分层，主机列表按层级折叠显示。',
+        fieldTags: '标签',
+        phTags: 'edge,cdn（逗号分隔，可选）',
+        hintTags: '小写字母、数字、连字符。流水线可按 env/group/tag 选主机。',
+        fieldProtocol: '协议',
+        protoTelnetHint: 'Telnet 只提供交互终端，不提供文件与隧道。',
+        protoGuiHint: '此协议只负责打开本机桌面客户端（RDP/VNC），不提供命令、文件与隧道。',
+        fieldAuth: '认证方式',
+        authPassword: '密码',
+        authPasswordEnv: '密码环境变量',
+        authKey: '私钥',
+        authNone: '无凭据',
+        fieldSecretEnv: '密码环境变量名',
+        keepEmptyCur: (c) => '留空则不改（当前 ' + c + '）',
+        keepEmpty: '留空则不改',
+        required: '必填',
+        fieldKeyPath: '私钥路径',
+        fieldJump: '跳板链（可选）',
+        phJump: 'jump-a,jump-b（最多 3 跳）',
+        hintJump: '目标机只能经跳板访问时填这里，顺序即连接顺序。',
+        fieldNote: '备注',
+        optional: '可选',
+        disableHost: '禁用该主机',
+        saving: '保存中…',
+        save: '保存',
+        cancel: '取消',
+        modalEditAria: (a) => '编辑主机 ' + a,
+        modalCreateTitle: '新建主机',
+        modalEditTitle: (a) => '编辑主机 · ' + a,
+        closeEsc: '关闭（Esc）',
+        close: '关闭',
+        selectHostLeft: '先在左侧选择一台主机',
+        errRemotePort: '远端端口必须是 1-65535 的整数',
+        errLocalPort: '本地端口留空（自动分配）或填 1-65535 的整数',
+        tunnelsCount: (n) => '本地隧道（' + n + '）',
+        tunnelsEmpty: '没有打开的隧道。可以在下面新建，或让 Agent 调用 remote_tunnel_open。',
+        viaHost: (h) => '经 ' + h,
+        newTunnelTitle: (h) => '新建隧道 · 经 ' + (h || '未选主机'),
+        unselectedHost: '未选主机',
+        remoteHostLabel: '远端主机',
+        remotePortLabel: '远端端口',
+        localPortLabel: '本地端口',
+        autoPlaceholder: '自动',
+        creating: '建立中…',
+        createTunnel: '新建隧道',
+        errEmptyPath: '路径不能为空',
+        errAbsPath: '路径必须是绝对路径（以 / 开头）',
+        binaryFileSize: (s) => '二进制文件 · ' + s,
+        truncatedPrefix: '已截断 · ',
+        firstBytesPrefix: '前 ',
+        ofTotalPrefix: ' / 共 ',
+        editOverDownloadLimit: '文件超过可下载上限，只能查看，不能就地编辑',
+        editBinaryDenied: '二进制文件不能就地编辑',
+        editOver256ReadOnly: '文件超过 256KB，只读',
+        readFileFail: (m) => '读取文件失败：' + m,
+        errSaveAsEmpty: '另存路径不能为空',
+        errOver256Limit: '内容超过 256KB 上限',
+        savedAsPrefix: '已另存 ',
+        savedPrefix: '已保存 ',
+        saveFail: (m) => '保存失败：' + m,
+        dlTruncatedWithSize: (b, s) => '已截断，只下载了前 ' + b + '（原文件 ' + s + '）',
+        dlTruncatedShort: (b) => '已截断，只下载了前 ' + b,
+        dlDone: (n, b) => '已下载 ' + n + '（' + b + '）',
+        dlFail: (m) => '下载失败：' + m,
+        uploadOverLimit: (max) => '文件超过 ' + max + ' 上限，请改用 Agent 的 remote_upload 工具',
+        uploadDone: (n, b) => '已上传 ' + n + '（' + b + '）',
+        uploadFail: (m) => '上传失败：' + m,
+        errNameEmpty: '名称不能为空',
+        noticeMkdir: (p) => '已新建目录 ' + p,
+        noticeNewFile: (p) => '已新建文件 ' + p,
+        errRenameInvalid: '新名称不能为空，且不能包含 /',
+        noticeRenamed: (p) => '已重命名为 ' + p,
+        errNoActiveEditor: '没有正在编辑的文件',
+        errSaveAsInvalid: '另存文件名不能为空，且不能包含 /',
+        noticeDeleted: (p) => '已删除 ' + p,
+        errChmodOctal: '权限必须是八进制数字，如 0644',
+        noticeChmod: (mode, p) => '已设置权限 ' + mode + ' · ' + p,
+        errChownInt: 'uid 与 gid 必须是非负整数',
+        noticeChown: (u, g, p) => '已设置所有者 ' + u + ':' + g + ' · ' + p,
+        noticeCopiedPath: (p) => '已复制路径 ' + p,
+        copyPathFail: '复制失败，请手动选择路径',
+        menuOpen: '打开',
+        menuUploadHere: '上传到此处',
+        menuNewFile: '新建文件',
+        menuNewDir: '新建目录',
+        menuPreview: '预览',
+        menuEdit: '编辑',
+        menuDownload: '下载',
+        menuRename: '重命名',
+        menuCopyPath: '复制路径',
+        menuChmod: '权限…',
+        menuChown: '所有者…',
+        menuDelete: '删除',
+        dlgMkdir: '新建目录',
+        dlgNewfile: '新建文件',
+        dlgRename: '重命名',
+        dlgDelete: '删除',
+        dlgChmod: '修改权限',
+        dlgChown: '修改所有者',
+        dlgSaveas: '另存为',
+        dlgName: '名称',
+        dlgDeleteWarn: '删除后无法恢复，确认继续？',
+        working: '处理中…',
+        confirmDeleteBtn: '确认删除',
+        okBtn: '确定',
+        editingHeader: (p) => '编辑 · ' + p,
+        saveAsBtn: '另存',
+        discardBtn: '放弃',
+        inlineEditorAria: '就地文件编辑器',
+        filesHeading: (h) => '文件' + (h ? '（' + h + '）' : ''),
+        remoteDirAria: '远端目录路径',
+        goBtn: '转到',
+        upBtn: '上一级',
+        refreshBtn: '刷新',
+        uploadToTitle: (d) => '上传到 ' + d,
+        uploadingPct: (p) => '上传中 ' + p + '%',
+        uploadFileBtn: '上传文件',
+        sortAria: '排序方式',
+        sortName: '名称',
+        sortSize: '大小',
+        sortMtime: '时间',
+        hiddenFiles: '隐藏文件',
+        uploadedProgress: (s, t) => '已上传 ' + s + ' / ' + t,
+        loading: '加载中…',
+        emptyDir: '空目录',
+        moreActionsFor: (n) => '更多操作：' + n,
+        moreActions: '更多操作',
+        filePreview: '文件预览',
+        downloadFileTitle: (f) => '下载 ' + f,
+        selectFileFirst: '先选择一个文件',
+        downloading: '下载中…',
+        reading: '读取中…',
+        binaryNoPreview: '二进制文件，不预览',
+        emptyFile: '（空文件）',
+        previewHint: '点上面的文件预览内容，双击文本文件可就地编辑',
+        screenCleared: '已清屏\n',
+        copyClipboardDenied: '复制失败：浏览器拒绝了剪贴板访问',
+        termNotConnectedLog: '终端未连接，无法下载日志',
+        downloadLogFail: (m) => '下载日志失败：' + m,
+        termRestored: (id) => '已恢复 · ' + id,
+        termConnected: '已连接',
+        termConnecting: '连接中…',
+        termExited: '进程已退出',
+        termDisconnected: '未连接',
+        clearScreenTitle: '清空本地回显，并发送 Ctrl-L 让远端重画',
+        clearScreenBtn: '清屏',
+        copyOutTitle: '复制已去除 ANSI 的终端回显',
+        copied: '已复制',
+        copyOutBtn: '复制输出',
+        dlLogTitle: '下载完整会话日志（服务端最多保留 4MB）',
+        dlLogBtn: '下载日志',
+        historyTitle: '本地命令历史（本次面板会话内，最多 20 条）',
+        historyBtn: '历史',
+        reconnect: '重新连接',
+        connect: '连接',
+        disconnect: '断开',
+        termLinesNotice: (shown, total) => '仅显示最近 ' + shown + ' 行（共 ' + total + ' 行），完整日志请下载',
+        termAria: '交互终端',
+        termConnectingMsg: '正在连接…',
+        termEmptyPrompt: '点「连接」打开交互终端',
+        noVncMissingRfb: 'noVNC 模块没有导出 RFB',
+        loadNoVncFail: (m) => '加载 noVNC 失败：' + m,
+        canvasNotReady: '画布还没准备好，请重新连接',
+        manualDisconnect: '手动断开',
+        cleanDisconnect: '已正常断开',
+        connInterrupted: '连接中断',
+        autoReconnectStopped: '自动重连已停止',
+        hostMissingSessionParams: 'Host 没有返回可用的连接参数',
+        noVncServiceTitle: '目标上没有 VNC 服务',
+        copyManualFail: '复制失败：浏览器不允许写剪贴板，请手动选中命令复制',
+        canvasNoFrameWait: '画布还没有画面，等画面出来再复制',
+        canvasNoFrame: '画布还没有画面',
+        clipboardImgUnsupported: '当前浏览器不支持把图片写进剪贴板',
+        copyScreenFail: (m) => '复制全屏失败：' + m,
+        copiedLocalClip: '已复制到本机剪贴板',
+        copyClipDenied: '复制失败：浏览器不允许写剪贴板',
+        remoteNotConnectedClip: '还没连上远端，暂时发不出去',
+        sentRemoteClip: '已发送到远端剪贴板',
+        sendClipDenied: '发送失败：远端拒绝写入剪贴板',
+        readLocalClipDeniedLog: '[dsh-remote] 读取本机剪贴板被浏览器拒绝',
+        fullscreenUnsupported: '这个浏览器不支持全屏',
+        fullscreenFail: (m) => '全屏失败：' + m,
+        autoReconnectFail: (m) => '自动重连失败：' + m,
+        statusUnknown: '状态未知',
+        checking: '检测中…',
+        notInstalled: '未安装',
+        running: '已运行',
+        notRunning: '未运行',
+        reconnectingAttempt: (n) => '正在重连（第 ' + n + ' 次）…',
+        connectedLabel: '已连接',
+        disconnectedLabel: '已断开',
+        vncInstallAria: 'VNC 服务安装引导',
+        noAvailVncTitle: '目标上没有可用的 VNC 服务',
+        autoInstallTitle: '由插件在目标机上安装并启动 VNC 服务',
+        installing: '正在安装…',
+        autoInstallBtn: '自动安装并启动',
+        autoInstallHint: '插件会在目标机上装好服务并直接启动，不用你复制命令。',
+        copyCmdTitle: (c) => '复制命令：' + c,
+        copy: '复制',
+        openDownloadPage: '打开下载页 ↗',
+        recheck: '重新检测',
+        fitScreen: '缩小适应',
+        sendCtrlAltDel: '发送 Ctrl-Alt-Del',
+        copyScreen: '复制全屏',
+        exitFullscreen: '退出全屏',
+        fullscreenAria: '全屏显示远端桌面',
+        fullscreen: '全屏',
+        remoteDesktopCanvasAria: '远端桌面画面',
+        remoteClipLabel: '远端剪贴板',
+        copyRemoteClipAria: '复制远端剪贴板内容到本机',
+        sendRemoteClipInputAria: '要发送到远端剪贴板的文本',
+        sendRemoteClipPlaceholder: '输入或粘贴文本，一键送进远端剪贴板',
+        sendRemoteClipBtnAria: '把文本发送到远端剪贴板',
+        sendToRemote: '发送到远端',
+        connClosed: '连接已断开',
+        vncServiceStatus: (st) => 'VNC 服务：' + st,
+        desktopHeroHint: '画面在浏览器里渲染，不需要安装任何客户端；VNC 服务只在目标上监听 127.0.0.1，经 SSH 隧道送达。',
+        starting: '启动中…',
+        startRemoteDesktop: '启动远程桌面',
+        checkingBtn: '检查中…',
+        checkStatus: '检查状态',
+        execEmptyHint: '选一台主机、输入命令并执行；输出会显示在这里。',
+        execTimedOut: '已超时终止',
+        execTruncated: '输出已截断',
+        stdoutEmpty: '（stdout 为空）',
+        selectHostFirst: '先选择一台主机',
+        errEmptyCommand: '命令不能为空',
+        editHintConfig: '主机来自 patch 内联，请先改配置',
+        errAliasFormat: '别名只能包含字母、数字、点、下划线和连字符，且 1–64 位',
+        errHostEmpty: '主机不能为空',
+        errPortInt: '端口必须是 1-65535 的整数',
+        errPasswordRequired: '新建密码主机时密码不能为空',
+        errPasswordEnvRequired: '认证方式为密码环境变量时，环境变量名不能为空',
+        errKeyPathRequired: '认证方式为私钥时，私钥路径不能为空',
+        errNoPtyProto: (p) => '协议 ' + p + ' 不支持交互终端',
+        noticeGuiStarted: (exe, tgt) => '已启动本机 ' + exe + ' 客户端：' + tgt,
+        openPipelineTitle: '打开「流水线」面板（本地构建 → 远程部署 → 回滚）',
+        errNoPipelinePanel: '没有找到「流水线」面板：@local/dsh-cicd 还没加载，重启一次 DSH 后左侧栏会出现「流水线」。',
+        pipelineBtn: '流水线',
+        execModeAria: '执行方式',
+        modeCommand: '命令',
+        modeTerminal: '终端',
+        modeDesktop: '桌面',
+        openDesktop: '打开桌面',
+        protoLocalClient: (p) => '协议 ' + p + ' · 使用本机客户端',
+        timeoutLabel: '超时',
+        secondsUnit: '秒',
+        executing: '执行中…',
+        executeBtn: '执行',
+        desktopSessionHeading: (p) => p + ' 桌面会话',
+        desktopGuiHint: (client) => '面板不会内嵌桌面画面。点「打开桌面」由 Host 启动本机的 ' + client + ' 客户端；未安装时会在上方给出安装/替代方案。',
+        installGuideAria: '安装引导',
+        clientRequiredTitle: '需要安装客户端',
+        termTabsAria: '终端标签',
+        closeTabTitle: '关闭标签',
+        addTerminalTab: '＋ 终端',
+        closeAllTabs: '全部关闭',
+        noTerminalTabsHint: '点「＋ 终端」为当前主机打开一个交互终端；切到「命令」仍可一次性执行。',
+        commandPlaceholder: '输入命令，Ctrl+Enter 执行',
+        noFilesOrTunnelHint: (p, hasPty) => '协议 ' + p + ' 没有文件与隧道能力。' + (hasPty ? '切到「终端」使用交互会话。' : ''),
+      },
+      en: {
+        panelName: 'Remote hosts',
+        langSwitchTitle: 'Switch Language (中文 / English)',
+        langButtonLabel: '中文',
+        apiUnreachable: (msg) => 'Unable to reach DSH Host: ' + msg,
+        edit: 'Edit',
+        confirmDeleteQ: 'Confirm?',
+        del: 'Delete',
+        viaJumpTitle: (j) => 'Jump path: ' + j,
+        viaJumpShort: (j) => 'via ' + j,
+        groupTitle: (p) => 'Group: ' + p,
+        ungrouped: 'Ungrouped',
+        hostsEmptyWrite: 'No hosts yet. Click "+ New" above to add one, or configure config.hosts on the dsh-remote row in cordis.patch.yml.',
+        hostsEmptyRead: 'No available hosts. Add config.hosts in cordis.patch.yml or point DSH_REMOTE_HOSTS to your hosts JSON.',
+        hostsCount: (n) => 'Hosts (' + n + ')',
+        newBtn: '+ New',
+        sourceLabel: (s) => 'Source: ' + s,
+        fieldAlias: 'Alias',
+        fieldHost: 'Host',
+        fieldPort: 'Port',
+        fieldUser: 'User',
+        fieldEnv: 'Env',
+        phEnv: 'prod / test (optional)',
+        fieldGroup: 'Group',
+        phGroup: 'e.g. prod/web (optional)',
+        hintGroup: 'Use / to nest groups cleanly in the host list.',
+        fieldTags: 'Tags',
+        phTags: 'edge,cdn (comma-separated, optional)',
+        hintTags: 'Lowercase letters, digits, hyphens. Pipelines can target hosts by env/group/tag.',
+        fieldProtocol: 'Protocol',
+        protoTelnetHint: 'Telnet supports interactive terminal only (no files or tunnels).',
+        protoGuiHint: 'This protocol launches the local desktop client (RDP/VNC); commands, files, and tunnels are disabled.',
+        fieldAuth: 'Auth',
+        authPassword: 'Password',
+        authPasswordEnv: 'Password Env Var',
+        authKey: 'Private Key',
+        authNone: 'None',
+        fieldSecretEnv: 'Password Env Var Name',
+        keepEmptyCur: (c) => 'Leave blank to keep (current: ' + c + ')',
+        keepEmpty: 'Leave blank to keep unchanged',
+        required: 'Required',
+        fieldKeyPath: 'Private Key Path',
+        fieldJump: 'Jump Chain (optional)',
+        phJump: 'jump-a,jump-b (max 3 hops)',
+        hintJump: 'Comma-separated bastion hosts in connection order.',
+        fieldNote: 'Note',
+        optional: 'Optional',
+        disableHost: 'Disable this host',
+        saving: 'Saving…',
+        save: 'Save',
+        cancel: 'Cancel',
+        modalEditAria: (a) => 'Edit host ' + a,
+        modalCreateTitle: 'New Host',
+        modalEditTitle: (a) => 'Edit Host · ' + a,
+        closeEsc: 'Close (Esc)',
+        close: 'Close',
+        selectHostLeft: 'Select a host on the left first',
+        errRemotePort: 'Remote port must be an integer between 1 and 65535',
+        errLocalPort: 'Leave local port empty (auto) or enter 1-65535',
+        tunnelsCount: (n) => 'Local Tunnels (' + n + ')',
+        tunnelsEmpty: 'No active tunnels. Create one below or ask the agent to call remote_tunnel_open.',
+        viaHost: (h) => 'via ' + h,
+        newTunnelTitle: (h) => 'New Tunnel · via ' + (h || 'No host selected'),
+        unselectedHost: 'No host selected',
+        remoteHostLabel: 'Remote Host',
+        remotePortLabel: 'Remote Port',
+        localPortLabel: 'Local Port',
+        autoPlaceholder: 'Auto',
+        creating: 'Opening…',
+        createTunnel: 'Open Tunnel',
+        errEmptyPath: 'Path cannot be empty',
+        errAbsPath: 'Path must be absolute (starting with /)',
+        binaryFileSize: (s) => 'Binary · ' + s,
+        truncatedPrefix: 'Truncated · ',
+        firstBytesPrefix: 'First ',
+        ofTotalPrefix: ' / Total ',
+        editOverDownloadLimit: 'File exceeds download limit — view only',
+        editBinaryDenied: 'Binary files cannot be edited inline',
+        editOver256ReadOnly: 'File exceeds 256KB — read-only',
+        readFileFail: (m) => 'Failed to read file: ' + m,
+        errSaveAsEmpty: 'Save-as path cannot be empty',
+        errOver256Limit: 'Content exceeds 256KB limit',
+        savedAsPrefix: 'Saved as ',
+        savedPrefix: 'Saved ',
+        saveFail: (m) => 'Save failed: ' + m,
+        dlTruncatedWithSize: (b, s) => 'Truncated to first ' + b + ' (original ' + s + ')',
+        dlTruncatedShort: (b) => 'Truncated to first ' + b,
+        dlDone: (n, b) => 'Downloaded ' + n + ' (' + b + ')',
+        dlFail: (m) => 'Download failed: ' + m,
+        uploadOverLimit: (max) => 'File exceeds ' + max + ' limit; use the remote_upload agent tool instead',
+        uploadDone: (n, b) => 'Uploaded ' + n + ' (' + b + ')',
+        uploadFail: (m) => 'Upload failed: ' + m,
+        errNameEmpty: 'Name cannot be empty',
+        noticeMkdir: (p) => 'Created directory ' + p,
+        noticeNewFile: (p) => 'Created file ' + p,
+        errRenameInvalid: 'New name cannot be empty or contain /',
+        noticeRenamed: (p) => 'Renamed to ' + p,
+        errNoActiveEditor: 'No active editor open',
+        errSaveAsInvalid: 'Target filename cannot be empty or contain /',
+        noticeDeleted: (p) => 'Deleted ' + p,
+        errChmodOctal: 'Permissions must be octal digits, e.g. 0644',
+        noticeChmod: (mode, p) => 'Set mode ' + mode + ' · ' + p,
+        errChownInt: 'uid and gid must be non-negative integers',
+        noticeChown: (u, g, p) => 'Set owner ' + u + ':' + g + ' · ' + p,
+        noticeCopiedPath: (p) => 'Copied path ' + p,
+        copyPathFail: 'Copy failed — please select and copy the path manually',
+        menuOpen: 'Open',
+        menuUploadHere: 'Upload here',
+        menuNewFile: 'New file',
+        menuNewDir: 'New folder',
+        menuPreview: 'Preview',
+        menuEdit: 'Edit',
+        menuDownload: 'Download',
+        menuRename: 'Rename',
+        menuCopyPath: 'Copy path',
+        menuChmod: 'Permissions…',
+        menuChown: 'Owner…',
+        menuDelete: 'Delete',
+        dlgMkdir: 'New Folder',
+        dlgNewfile: 'New File',
+        dlgRename: 'Rename',
+        dlgDelete: 'Delete',
+        dlgChmod: 'Permissions',
+        dlgChown: 'Owner',
+        dlgSaveas: 'Save As',
+        dlgName: 'Name',
+        dlgDeleteWarn: 'This cannot be undone. Continue?',
+        working: 'Working…',
+        confirmDeleteBtn: 'Confirm Delete',
+        okBtn: 'OK',
+        editingHeader: (p) => 'Edit · ' + p,
+        saveAsBtn: 'Save As',
+        discardBtn: 'Discard',
+        inlineEditorAria: 'Inline file editor',
+        filesHeading: (h) => 'Files' + (h ? ' (' + h + ')' : ''),
+        remoteDirAria: 'Remote directory path',
+        goBtn: 'Go',
+        upBtn: 'Up',
+        refreshBtn: 'Refresh',
+        uploadToTitle: (d) => 'Upload to ' + d,
+        uploadingPct: (p) => 'Uploading ' + p + '%',
+        uploadFileBtn: 'Upload',
+        sortAria: 'Sort by',
+        sortName: 'Name',
+        sortSize: 'Size',
+        sortMtime: 'Modified',
+        hiddenFiles: 'Hidden',
+        uploadedProgress: (s, t) => 'Uploaded ' + s + ' / ' + t,
+        loading: 'Loading…',
+        emptyDir: 'Empty directory',
+        moreActionsFor: (n) => 'More actions: ' + n,
+        moreActions: 'More actions',
+        filePreview: 'File preview',
+        downloadFileTitle: (f) => 'Download ' + f,
+        selectFileFirst: 'Select a file first',
+        downloading: 'Downloading…',
+        reading: 'Reading…',
+        binaryNoPreview: 'Binary file — preview unavailable',
+        emptyFile: '(Empty file)',
+        previewHint: 'Click a file above to preview, or double-click text files to edit',
+        screenCleared: 'Screen cleared\n',
+        copyClipboardDenied: 'Copy failed: clipboard access denied by browser',
+        termNotConnectedLog: 'Terminal not connected — cannot download log',
+        downloadLogFail: (m) => 'Failed to download log: ' + m,
+        termRestored: (id) => 'Restored · ' + id,
+        termConnected: 'Connected',
+        termConnecting: 'Connecting…',
+        termExited: 'Exited',
+        termDisconnected: 'Disconnected',
+        clearScreenTitle: 'Clear local scrollback and send Ctrl-L',
+        clearScreenBtn: 'Clear',
+        copyOutTitle: 'Copy terminal output (ANSI stripped)',
+        copied: 'Copied',
+        copyOutBtn: 'Copy',
+        dlLogTitle: 'Download full session log (up to 4MB retained on host)',
+        dlLogBtn: 'Log',
+        historyTitle: 'Local command history (session memory, up to 20)',
+        historyBtn: 'History',
+        reconnect: 'Reconnect',
+        connect: 'Connect',
+        disconnect: 'Disconnect',
+        termLinesNotice: (shown, total) => 'Showing latest ' + shown + ' of ' + total + ' lines; download log for full history',
+        termAria: 'Interactive terminal',
+        termConnectingMsg: 'Connecting…',
+        termEmptyPrompt: 'Click "Connect" to open an interactive PTY terminal',
+        noVncMissingRfb: 'noVNC module did not export RFB',
+        loadNoVncFail: (m) => 'Failed to load noVNC: ' + m,
+        canvasNotReady: 'Desktop canvas not ready — please reconnect',
+        manualDisconnect: 'Manual disconnect',
+        cleanDisconnect: 'Disconnected cleanly',
+        connInterrupted: 'Connection lost',
+        autoReconnectStopped: 'Auto-reconnect stopped',
+        hostMissingSessionParams: 'Host returned incomplete connection parameters',
+        noVncServiceTitle: 'No VNC service on target',
+        copyManualFail: 'Copy failed: clipboard blocked by browser; please select manually',
+        canvasNoFrameWait: 'No frame rendered yet — wait before copying',
+        canvasNoFrame: 'No desktop frame yet',
+        clipboardImgUnsupported: 'Browser does not support copying images to clipboard',
+        copyScreenFail: (m) => 'Failed to copy screenshot: ' + m,
+        copiedLocalClip: 'Copied to local clipboard',
+        copyClipDenied: 'Copy failed: clipboard denied by browser',
+        remoteNotConnectedClip: 'Not connected to remote desktop yet',
+        sentRemoteClip: 'Sent to remote clipboard',
+        sendClipDenied: 'Send failed: remote rejected clipboard write',
+        readLocalClipDeniedLog: '[dsh-remote] Clipboard read denied by browser',
+        fullscreenUnsupported: 'Fullscreen not supported by this browser',
+        fullscreenFail: (m) => 'Fullscreen failed: ' + m,
+        autoReconnectFail: (m) => 'Auto-reconnect failed: ' + m,
+        statusUnknown: 'Unknown',
+        checking: 'Checking…',
+        notInstalled: 'Not installed',
+        running: 'Running',
+        notRunning: 'Stopped',
+        reconnectingAttempt: (n) => 'Reconnecting (attempt ' + n + ')…',
+        connectedLabel: 'Connected',
+        disconnectedLabel: 'Disconnected',
+        vncInstallAria: 'VNC Server Install Guide',
+        noAvailVncTitle: 'No VNC server found on target host',
+        autoInstallTitle: 'Install and start VNC server on target automatically',
+        installing: 'Installing…',
+        autoInstallBtn: 'Auto Install & Start',
+        autoInstallHint: 'The plugin installs and starts the VNC server on the target host automatically.',
+        copyCmdTitle: (c) => 'Copy command: ' + c,
+        copy: 'Copy',
+        openDownloadPage: 'Download Page ↗',
+        recheck: 'Re-check',
+        fitScreen: 'Fit',
+        sendCtrlAltDel: 'Ctrl-Alt-Del',
+        copyScreen: 'Copy Screen',
+        exitFullscreen: 'Exit Fullscreen',
+        fullscreenAria: 'Toggle fullscreen remote desktop',
+        fullscreen: 'Fullscreen',
+        remoteDesktopCanvasAria: 'Remote desktop display',
+        remoteClipLabel: 'Remote Clipboard',
+        copyRemoteClipAria: 'Copy remote clipboard to local',
+        sendRemoteClipInputAria: 'Text to send to remote clipboard',
+        sendRemoteClipPlaceholder: 'Type or paste text to send to remote clipboard',
+        sendRemoteClipBtnAria: 'Send text to remote clipboard',
+        sendToRemote: 'Send',
+        connClosed: 'Disconnected',
+        vncServiceStatus: (st) => 'VNC Service: ' + st,
+        desktopHeroHint: 'Renders directly in your browser without a native VNC viewer; VNC binds only to 127.0.0.1 and tunnels over SSH.',
+        starting: 'Starting…',
+        startRemoteDesktop: 'Launch Remote Desktop',
+        checkingBtn: 'Checking…',
+        checkStatus: 'Check Status',
+        execEmptyHint: 'Pick a host and run a command; stdout/stderr will appear here.',
+        execTimedOut: 'Timed Out',
+        execTruncated: 'Truncated',
+        stdoutEmpty: '(empty stdout)',
+        selectHostFirst: 'Select a host first',
+        errEmptyCommand: 'Command cannot be empty',
+        editHintConfig: 'Hosts come from patch config.hosts (read-only)',
+        errAliasFormat: 'Alias must be 1–64 chars of letters, digits, dot, underscore, or hyphen',
+        errHostEmpty: 'Host cannot be empty',
+        errPortInt: 'Port must be an integer between 1 and 65535',
+        errPasswordRequired: 'Password is required for new password-auth hosts',
+        errPasswordEnvRequired: 'Environment variable name is required for password-env auth',
+        errKeyPathRequired: 'Private key path is required for key auth',
+        errNoPtyProto: (p) => 'Protocol ' + p + ' does not support interactive terminals',
+        noticeGuiStarted: (exe, tgt) => 'Launched local ' + exe + ' client: ' + tgt,
+        openPipelineTitle: 'Open Pipelines panel (local build → deploy → rollback)',
+        errNoPipelinePanel: 'Pipelines panel not found: @local/dsh-cicd is not loaded yet; restart DSH to enable it.',
+        pipelineBtn: 'Pipelines',
+        execModeAria: 'Execution mode',
+        modeCommand: 'Command',
+        modeTerminal: 'Terminal',
+        modeDesktop: 'Desktop',
+        openDesktop: 'Open Desktop',
+        protoLocalClient: (p) => 'Protocol ' + p + ' · Native Client',
+        timeoutLabel: 'Timeout',
+        secondsUnit: 's',
+        executing: 'Running…',
+        executeBtn: 'Run',
+        desktopSessionHeading: (p) => p + ' Desktop Session',
+        desktopGuiHint: (client) => 'Click "Open Desktop" to launch your local ' + client + ' client via Host; install options appear above if missing.',
+        installGuideAria: 'Install Guide',
+        clientRequiredTitle: 'Client Required',
+        termTabsAria: 'Terminal Tabs',
+        closeTabTitle: 'Close tab',
+        addTerminalTab: '+ Terminal',
+        closeAllTabs: 'Close All',
+        noTerminalTabsHint: 'Click "+ Terminal" to open an interactive PTY tab, or switch to Command for one-shot runs.',
+        commandPlaceholder: 'Enter command, Ctrl+Enter to run',
+        noFilesOrTunnelHint: (p, hasPty) => 'Protocol ' + p + ' does not support files or tunnels.' + (hasPty ? ' Switch to Terminal for interactive sessions.' : ''),
+      },
+    }
+
+    const LangContext = typeof React.createContext === 'function' ? React.createContext(null) : null
+    function defaultTranslate(key, ...args) {
+      const lang = getActiveLang()
+      const dict = I18N[lang] || I18N.zh
+      const val = dict[key] ?? I18N.zh[key]
+      return typeof val === 'function' ? val(...args) : (val !== undefined ? val : key)
+    }
+    function useI18n() {
+      const ctxVal = LangContext && typeof React.useContext === 'function' ? React.useContext(LangContext) : null
+      if (ctxVal) return ctxVal
+      return { lang: getActiveLang(), langPref: loadLangPref(), setLangPref: () => {}, t: defaultTranslate }
+    }
 
     async function callApi(url, init) {
       let response
       try {
         response = await fetch(url, init)
       } catch (error) {
-        throw new Error('无法连接 DSH Host：' + (error && error.message ? error.message : String(error)))
+        const d = I18N[getActiveLang()] || I18N.zh
+        throw new Error(d.apiUnreachable(error && error.message ? error.message : String(error)))
       }
       let data = null
       try { data = await response.json() } catch { data = null }
@@ -409,6 +1022,7 @@ window.__ModuleLoader__.load({
       canWrite, editHint, deleteConfirm, actionError,
       onNew, onEdit, onDelete,
     }) {
+      const { t } = useI18n()
       const writeTitle = canWrite ? undefined : editHint
       const [collapsed, setCollapsed] = useState([])
       const toggleGroup = (path) => {
@@ -467,14 +1081,14 @@ window.__ModuleLoader__.load({
             disabled: !canWrite,
             title: writeTitle,
             style: { ...smallButtonStyle(!canWrite), flex: '0 0 auto', whiteSpace: 'nowrap' },
-          }, '编辑'),
+          }, t('edit')),
           h('button', {
             type: 'button',
             onClick: () => onDelete(host.alias),
             disabled: !canWrite,
             title: writeTitle,
             style: { ...smallButtonStyle(!canWrite), flex: '0 0 auto', whiteSpace: 'nowrap', color: canWrite ? T.error : T.muted },
-          }, deleteConfirm === host.alias ? '确认删除？' : '删除')),
+          }, deleteConfirm === host.alias ? t('confirmDeleteQ') : t('del'))),
         h('div', {
           style: {
             marginLeft: '16px',
@@ -490,9 +1104,9 @@ window.__ModuleLoader__.load({
         jump.length > 0
           ? h('span', {
             className: 'remote-host-jump',
-            title: '经跳板：' + jump.join(' → '),
+            title: t('viaJumpTitle', jump.join(' → ')),
             style: { marginRight: '6px', color: host.jumpIssue ? T.warn : T.muted },
-          }, '经 ' + jump.join('→'))
+          }, t('viaJumpShort', jump.join('→')))
           : null,
         h('span', { style: { fontFamily: T.mono } }, detail)))
       }
@@ -511,7 +1125,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             'aria-expanded': open,
             onClick: () => toggleGroup(node.path),
-            title: '分组：' + node.path,
+            title: t('groupTitle', node.path),
             style: {
               appearance: 'none',
               font: 'inherit',
@@ -556,7 +1170,7 @@ window.__ModuleLoader__.load({
           body.push(groupNode(child, 0))
         }
         if (root.hosts.length > 0) {
-          body.push(groupNode({ name: '未分组', path: '', groups: new Map(), hosts: root.hosts }, 0))
+          body.push(groupNode({ name: t('ungrouped'), path: '', groups: new Map(), hosts: root.hosts }, 0))
         }
       } else {
         for (const host of [...root.hosts].sort((a, b) => a.alias.localeCompare(b.alias, 'zh-Hans-CN'))) {
@@ -565,9 +1179,7 @@ window.__ModuleLoader__.load({
       }
 
       const empty = h('p', { style: { fontSize: '12px', color: T.muted, margin: 0, lineHeight: '18px' } },
-        canWrite
-          ? '还没有主机。点上方「＋ 新建」添加第一台；也可以在 cordis.patch.yml 的 dsh-remote 行写 config.hosts。'
-          : '没有可用主机。请在 cordis.patch.yml 的 dsh-remote 行写 config.hosts，或把主机 JSON 路径放进 DSH_REMOTE_HOSTS。')
+        canWrite ? t('hostsEmptyWrite') : t('hostsEmptyRead'))
 
       return h('aside', {
         style: {
@@ -582,15 +1194,15 @@ window.__ModuleLoader__.load({
         },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
-        h('div', { style: { fontSize: '12px', color: T.muted, letterSpacing: '0.02em' } }, '主机（' + hosts.length + '）'),
+        h('div', { style: { fontSize: '12px', color: T.muted, letterSpacing: '0.02em' } }, t('hostsCount', hosts.length)),
         h('button', {
           type: 'button',
           onClick: onNew,
           disabled: !canWrite,
           title: writeTitle,
           style: { ...smallButtonStyle(!canWrite), marginLeft: 'auto', color: canWrite ? T.accent : T.muted },
-        }, '＋ 新建')),
-      h('p', { style: { fontSize: '11px', color: T.muted, margin: 0 } }, '来源：' + source),
+        }, t('newBtn'))),
+      h('p', { style: { fontSize: '11px', color: T.muted, margin: 0 } }, t('sourceLabel', source)),
       configError
         ? h('p', { style: { fontSize: '11px', color: T.warn, margin: 0, lineHeight: '16px', wordBreak: 'break-word' } }, configError)
         : null,
@@ -618,6 +1230,7 @@ window.__ModuleLoader__.load({
     })
 
     function HostForm({ form, error, busy, onChange, onSubmit, onCancel, protocols }) {
+      const { t } = useI18n()
       const editing = form.mode === 'edit'
       const auth = form.auth
       const protocol = form.protocol || 'ssh'
@@ -631,7 +1244,7 @@ window.__ModuleLoader__.load({
         style: { display: 'flex', flexDirection: 'column', gap: '8px', margin: 0 },
       },
       h('label', { style: modalFieldLabelStyle },
-        '别名',
+        t('fieldAlias'),
         h('input', {
           value: form.alias,
           onChange: set('alias'),
@@ -642,7 +1255,7 @@ window.__ModuleLoader__.load({
           style: { ...modalFieldStyle, opacity: editing ? 0.65 : 1 },
         })),
       h('label', { style: modalFieldLabelStyle },
-        '主机',
+        t('fieldHost'),
         h('input', {
           value: form.host,
           onChange: set('host'),
@@ -653,45 +1266,45 @@ window.__ModuleLoader__.load({
         })),
       h('div', { style: { display: 'flex', gap: '8px' } },
         h('label', { style: { ...modalFieldLabelStyle, flex: '1 1 0' } },
-          '端口',
+          t('fieldPort'),
           h('input', { value: form.port, onChange: set('port'), inputMode: 'numeric', placeholder: '22', style: modalFieldStyle })),
         h('label', { style: { ...modalFieldLabelStyle, flex: '1 1 0' } },
-          '用户',
+          t('fieldUser'),
           h('input', { value: form.user, onChange: set('user'), placeholder: 'root', spellCheck: false, style: modalFieldStyle }))),
       h('div', { style: { display: 'flex', gap: '8px' } },
         h('label', { style: { ...modalFieldLabelStyle, flex: '1 1 0' } },
-          '环境',
+          t('fieldEnv'),
           h('input', {
             value: form.env || '',
             onChange: set('env'),
-            placeholder: 'prod / test（可选）',
+            placeholder: t('phEnv'),
             spellCheck: false,
             style: modalFieldStyle,
           })),
         h('label', { style: { ...modalFieldLabelStyle, flex: '1 1 0' } },
-          '分组',
+          t('fieldGroup'),
           h('input', {
             value: form.group || '',
             onChange: set('group'),
-            placeholder: '如 生产/web（可选）',
+            placeholder: t('phGroup'),
             spellCheck: false,
             style: modalFieldStyle,
           }),
           h('span', { style: { fontSize: '10px', color: T.muted, lineHeight: '14px' } },
-            '用 / 分层，主机列表按层级折叠显示。'))),
+            t('hintGroup')))),
       h('label', { style: modalFieldLabelStyle },
-        '标签',
+        t('fieldTags'),
         h('input', {
           value: form.tags || '',
           onChange: set('tags'),
-          placeholder: 'edge,cdn（逗号分隔，可选）',
+          placeholder: t('phTags'),
           spellCheck: false,
           style: modalFieldStyle,
         }),
         h('span', { style: { fontSize: '10px', color: T.muted, lineHeight: '14px' } },
-          '小写字母、数字、连字符。流水线可按 env/group/tag 选主机。')),
+          t('hintTags'))),
       h('label', { style: modalFieldLabelStyle },
-        '协议',
+        t('fieldProtocol'),
         h('select', {
           value: protocol,
           onChange: (event) => {
@@ -702,19 +1315,19 @@ window.__ModuleLoader__.load({
             if (next !== 'ssh') onChange('auth', 'none')
           },
           style: modalFieldStyle,
-        }, options.map((item) => h('option', { key: item.id, value: item.id }, item.label + '（' + (item.defaultPort || '?') + '）')))),
+        }, options.map((item) => h('option', { key: item.id, value: item.id }, item.label + ' (' + (item.defaultPort || '?') + ')')))),
       sshOnly ? null : h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, lineHeight: '15px' } },
-        protocol === 'telnet' ? 'Telnet 只提供交互终端，不提供文件与隧道。' : '此协议只负责打开本机桌面客户端（RDP/VNC），不提供命令、文件与隧道。'),
+        protocol === 'telnet' ? t('protoTelnetHint') : t('protoGuiHint')),
       sshOnly ? h('label', { style: modalFieldLabelStyle },
-        '认证方式',
+        t('fieldAuth'),
         h('select', { value: auth, onChange: set('auth'), style: modalFieldStyle },
-          h('option', { value: 'password' }, '密码'),
-          h('option', { value: 'password-env' }, '密码环境变量'),
-          h('option', { value: 'key' }, '私钥'),
-          h('option', { value: 'none' }, '无凭据'))) : null,
+          h('option', { value: 'password' }, t('authPassword')),
+          h('option', { value: 'password-env' }, t('authPasswordEnv')),
+          h('option', { value: 'key' }, t('authKey')),
+          h('option', { value: 'none' }, t('authNone')))) : null,
       sshOnly && (auth === 'password' || auth === 'password-env')
         ? h('label', { style: modalFieldLabelStyle },
-          auth === 'password' ? '密码' : '密码环境变量名',
+          auth === 'password' ? t('authPassword') : t('fieldSecretEnv'),
           h('input', {
             value: form.secret,
             onChange: set('secret'),
@@ -722,14 +1335,14 @@ window.__ModuleLoader__.load({
             autoComplete: 'new-password',
             spellCheck: false,
             placeholder: editing
-              ? (auth === 'password-env' && form.currentPasswordEnv ? '留空则不改（当前 ' + form.currentPasswordEnv + '）' : '留空则不改')
-              : (auth === 'password' ? '必填' : 'ALPHA_PASSWORD'),
+              ? (auth === 'password-env' && form.currentPasswordEnv ? t('keepEmptyCur', form.currentPasswordEnv) : t('keepEmpty'))
+              : (auth === 'password' ? t('required') : 'ALPHA_PASSWORD'),
             style: modalFieldStyle,
           }))
         : null,
       sshOnly && auth === 'key'
         ? h('label', { style: modalFieldLabelStyle },
-          '私钥路径',
+          t('fieldKeyPath'),
           h('input', {
             value: form.privateKeyPath,
             onChange: set('privateKeyPath'),
@@ -739,26 +1352,26 @@ window.__ModuleLoader__.load({
           }))
         : null,
       sshOnly ? h('label', { style: modalFieldLabelStyle },
-        '跳板链（可选）',
+        t('fieldJump'),
         h('input', {
           value: form.jump || '',
           onChange: set('jump'),
-          placeholder: 'jump-a,jump-b（最多 3 跳）',
+          placeholder: t('phJump'),
           spellCheck: false,
           style: modalFieldStyle,
         }),
         h('span', { style: { fontSize: '10px', color: T.muted, lineHeight: '14px' } },
-          '目标机只能经跳板访问时填这里，顺序即连接顺序。')) : null,
+          t('hintJump'))) : null,
       h('label', { style: modalFieldLabelStyle },
-        '备注',
-        h('input', { value: form.note, onChange: set('note'), placeholder: '可选', style: modalFieldStyle })),
+        t('fieldNote'),
+        h('input', { value: form.note, onChange: set('note'), placeholder: t('optional'), style: modalFieldStyle })),
       h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.muted } },
         h('input', {
           type: 'checkbox',
           checked: Boolean(form.disabled),
           onChange: (event) => onChange('disabled', event.target.checked),
         }),
-        '禁用该主机'),
+        t('disableHost')),
       error
         ? h('p', { role: 'alert', style: { margin: 0, fontSize: '12px', color: T.error, wordBreak: 'break-word' } }, error)
         : null,
@@ -767,13 +1380,12 @@ window.__ModuleLoader__.load({
           type: 'submit',
           disabled: busy,
           style: { ...modalButtonStyle(busy), color: T.accent, borderColor: T.accent },
-        }, busy ? '保存中…' : '保存'),
-        h('button', { type: 'button', onClick: onCancel, disabled: busy, style: modalButtonStyle(busy) }, '取消')))
+        }, busy ? t('saving') : t('save')),
+        h('button', { type: 'button', onClick: onCancel, disabled: busy, style: modalButtonStyle(busy) }, t('cancel'))))
     }
 
-    // 新建/编辑主机改成居中弹窗：240px 侧栏里塞表单太挤，字段在弹窗里也能放宽。
-    // Esc 与点遮罩关闭（保存中不允许关，避免丢一次进行中的提交）。
     function HostFormModal({ form, error, busy, protocols, onChange, onSubmit, onCancel }) {
+      const { t } = useI18n()
       const editing = form.mode === 'edit'
       useEffect(() => {
         if (busy) return undefined
@@ -803,7 +1415,7 @@ window.__ModuleLoader__.load({
       h('div', {
         role: 'dialog',
         'aria-modal': 'true',
-        'aria-label': editing ? '编辑主机 ' + form.alias : '新建主机',
+        'aria-label': editing ? t('modalEditAria', form.alias) : t('modalCreateTitle'),
         style: {
           width: '440px',
           maxWidth: '100%',
@@ -829,13 +1441,13 @@ window.__ModuleLoader__.load({
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           },
-        }, editing ? '编辑主机 · ' + form.alias : '新建主机'),
+        }, editing ? t('modalEditTitle', form.alias) : t('modalCreateTitle')),
         h('button', {
           type: 'button',
           onClick: onCancel,
           disabled: busy,
-          title: '关闭（Esc）',
-          'aria-label': '关闭',
+          title: t('closeEsc'),
+          'aria-label': t('close'),
           style: {
             appearance: 'none',
             font: 'inherit',
@@ -855,6 +1467,7 @@ window.__ModuleLoader__.load({
     }
 
     function TunnelPanel({ tunnels, onClose, host, onCreated }) {
+      const { t } = useI18n()
       const [remoteHost, setRemoteHost] = useState('127.0.0.1')
       const [remotePort, setRemotePort] = useState('')
       const [localPort, setLocalPort] = useState('')
@@ -865,19 +1478,19 @@ window.__ModuleLoader__.load({
         event.preventDefault()
         if (creating) return
         if (!host) {
-          setFormError('先在左侧选择一台主机')
+          setFormError(t('selectHostLeft'))
           return
         }
         const port = Number(remotePort)
         if (!Number.isInteger(port) || port < 1 || port > 65535) {
-          setFormError('远端端口必须是 1-65535 的整数')
+          setFormError(t('errRemotePort'))
           return
         }
         let local = ''
         if (localPort.trim() !== '') {
           const value = Number(localPort)
           if (!Number.isInteger(value) || value < 1 || value > 65535) {
-            setFormError('本地端口留空（自动分配）或填 1-65535 的整数')
+            setFormError(t('errLocalPort'))
             return
           }
           local = String(value)
@@ -914,13 +1527,13 @@ window.__ModuleLoader__.load({
           borderBottom: '1px solid ' + T.border,
         },
       },
-      h('div', { style: { fontSize: '12px', color: T.muted } }, '本地隧道（' + tunnels.length + '）'),
+      h('div', { style: { fontSize: '12px', color: T.muted } }, t('tunnelsCount', tunnels.length)),
       h('div', {
         style: { flex: '1 1 auto', maxHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', minHeight: 0 },
       },
       tunnels.length === 0
         ? h('p', { style: { fontSize: '12px', color: T.muted, margin: 0, lineHeight: '18px' } },
-          '没有打开的隧道。可以在下面新建，或让 Agent 调用 remote_tunnel_open。')
+          t('tunnelsEmpty'))
         : tunnels.map((tunnel) => h('div', {
           key: tunnel.tunnelId,
           style: {
@@ -938,9 +1551,9 @@ window.__ModuleLoader__.load({
             type: 'button',
             onClick: () => onClose(tunnel.tunnelId),
             style: { ...buttonStyle(false), marginLeft: 'auto', padding: '1px 7px', fontSize: '11px' },
-          }, '关闭')),
+          }, t('close'))),
         h('div', { style: { fontFamily: T.mono, wordBreak: 'break-all' } }, tunnel.local + ' → ' + tunnel.remote),
-        h('div', { style: { color: T.muted } }, '经 ' + tunnel.host)),
+        h('div', { style: { color: T.muted } }, t('viaHost', tunnel.host))),
       )),
       h('form', {
         onSubmit: submit,
@@ -956,9 +1569,9 @@ window.__ModuleLoader__.load({
         },
       },
       h('div', { style: { fontSize: '11px', color: T.muted } },
-        '新建隧道 · 经 ' + (host || '未选主机')),
+        t('newTunnelTitle', host)),
       h('label', { style: fieldLabelStyle },
-        '远端主机',
+        t('remoteHostLabel'),
         h('input', {
           value: remoteHost,
           onChange: (event) => setRemoteHost(event.target.value),
@@ -968,7 +1581,7 @@ window.__ModuleLoader__.load({
         })),
       h('div', { style: { display: 'flex', gap: '5px' } },
         h('label', { style: { ...fieldLabelStyle, flex: '1 1 0' } },
-          '远端端口',
+          t('remotePortLabel'),
           h('input', {
             value: remotePort,
             onChange: (event) => setRemotePort(event.target.value),
@@ -977,12 +1590,12 @@ window.__ModuleLoader__.load({
             style: fieldStyle,
           })),
         h('label', { style: { ...fieldLabelStyle, flex: '1 1 0' } },
-          '本地端口',
+          t('localPortLabel'),
           h('input', {
             value: localPort,
             onChange: (event) => setLocalPort(event.target.value),
             inputMode: 'numeric',
-            placeholder: '自动',
+            placeholder: t('autoPlaceholder'),
             style: fieldStyle,
           }))),
       formError
@@ -992,7 +1605,7 @@ window.__ModuleLoader__.load({
         type: 'submit',
         disabled: creating || !host || !remotePort.trim(),
         style: { ...buttonStyle(true), opacity: creating || !host || !remotePort.trim() ? 0.55 : 1 },
-      }, creating ? '建立中…' : '新建隧道')))
+      }, creating ? t('creating') : t('createTunnel'))))
     }
 
     /** Parent of a POSIX path; '/' is its own parent. */
@@ -1022,6 +1635,7 @@ window.__ModuleLoader__.load({
 // File browser for SSH hosts: list, preview, download/upload, context actions and an inline editor.
     // Every write is a GET route gated by x-dsh-remote-exec, so no POST is ever attempted.
     function FilesPanel({ host }) {
+      const { t } = useI18n()
       const [cwd, setCwd] = useState('/')
       const [pathInput, setPathInput] = useState('/')
       const [entries, setEntries] = useState([])
@@ -1053,7 +1667,7 @@ window.__ModuleLoader__.load({
         const seq = loadSeq.current + 1
         loadSeq.current = seq
         if (!host) {
-          setListError('先在左侧选择一台主机')
+          setListError(t('selectHostLeft'))
           return
         }
         setLoading(true)
@@ -1157,11 +1771,11 @@ window.__ModuleLoader__.load({
         event.preventDefault()
         const next = pathInput.trim()
         if (!next) {
-          setListError('路径不能为空')
+          setListError(t('errEmptyPath'))
           return
         }
         if (!next.startsWith('/')) {
-          setListError('路径必须是绝对路径（以 / 开头）')
+          setListError(t('errAbsPath'))
           return
         }
         load(next)
@@ -1183,8 +1797,8 @@ window.__ModuleLoader__.load({
 
       const previewMeta = preview
         ? preview.binary
-          ? '二进制文件 · ' + formatBytes(preview.size)
-          : (preview.truncated ? '已截断 · ' : '') + (preview.truncated ? '前 ' : '') + formatBytes(preview.bytes) + (preview.truncated ? ' / 共 ' + formatBytes(preview.size) : '')
+          ? t('binaryFileSize', formatBytes(preview.size))
+          : (preview.truncated ? t('truncatedPrefix') : '') + (preview.truncated ? t('firstBytesPrefix') : '') + formatBytes(preview.bytes) + (preview.truncated ? t('ofTotalPrefix') + formatBytes(preview.size) : '')
         : ''
 
       const beginEdit = async (entry) => {
@@ -1198,31 +1812,31 @@ window.__ModuleLoader__.load({
           const data = await callApi(API.fileDownload + '?' + query.toString(), { headers: WRITE_HEADERS })
           const bytes = decodeBase64Bytes(data.content)
           if (data.truncated) {
-            setEditor({ path, content: '', size: Number(data.size) || bytes.length, readOnly: true, note: '文件超过可下载上限，只能查看，不能就地编辑' })
+            setEditor({ path, content: '', size: Number(data.size) || bytes.length, readOnly: true, note: t('editOverDownloadLimit') })
             return
           }
           if (bytes.includes(0)) {
-            setFileActionError('二进制文件不能就地编辑')
+            setFileActionError(t('editBinaryDenied'))
             return
           }
           const text = new TextDecoder().decode(bytes)
           const readOnly = bytes.length > FILE_EDIT_MAX_BYTES
-          setEditor({ path, content: text, size: bytes.length, readOnly, note: readOnly ? '文件超过 256KB，只读' : null })
+          setEditor({ path, content: text, size: bytes.length, readOnly, note: readOnly ? t('editOver256ReadOnly') : null })
         } catch (error) {
-          setFileActionError('读取文件失败：' + (error && error.message ? error.message : String(error)))
+          setFileActionError(t('readFileFail', (error && error.message ? error.message : String(error))))
         }
       }
 
       const saveEditor = async (asPath) => {
         if (!editor || !host || busyAction) return
         const target = asPath ? joinPath(parentPath(editor.path), asPath.trim()) : editor.path
-        if (asPath && !asPath.trim()) { setFileActionError('另存路径不能为空'); return }
+        if (asPath && !asPath.trim()) { setFileActionError(t('errSaveAsEmpty')); return }
         setBusyAction(true)
         setFileActionError(null)
         setFileNotice(null)
         try {
           const bytes = new TextEncoder().encode(editor.content)
-          if (bytes.length > FILE_EDIT_MAX_BYTES) throw new Error('内容超过 256KB 上限')
+          if (bytes.length > FILE_EDIT_MAX_BYTES) throw new Error(t('errOver256Limit'))
           const query = new URLSearchParams({
             host,
             path: target,
@@ -1231,10 +1845,10 @@ window.__ModuleLoader__.load({
           })
           await callApi(API.fileWrite + '?' + query.toString(), { headers: WRITE_HEADERS })
           setEditor(asPath ? { ...editor, path: target } : null)
-          setFileNotice((asPath ? '已另存 ' : '已保存 ') + target)
+          setFileNotice((asPath ? t('savedAsPrefix') : t('savedPrefix')) + target)
           await load(cwd)
         } catch (error) {
-          setFileActionError('保存失败：' + (error && error.message ? error.message : String(error)))
+          setFileActionError(t('saveFail', (error && error.message ? error.message : String(error))))
         } finally {
           setBusyAction(false)
         }
@@ -1252,10 +1866,10 @@ window.__ModuleLoader__.load({
           const name = data.name || selectedFile.split('/').filter(Boolean).pop() || 'download.bin'
           saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), name)
           setFileNotice(data.truncated
-            ? '已截断，只下载了前 ' + formatBytes(Number(data.bytes) || bytes.length) + '（原文件 ' + formatBytes(Number(data.size) || 0) + '）'
-            : '已下载 ' + name + '（' + formatBytes(Number(data.bytes) || bytes.length) + '）')
+            ? t('dlTruncatedWithSize', formatBytes(Number(data.bytes) || bytes.length), formatBytes(Number(data.size) || 0))
+            : t('dlDone', name, formatBytes(Number(data.bytes) || bytes.length)))
         } catch (error) {
-          setFileActionError('下载失败：' + (error && error.message ? error.message : String(error)))
+          setFileActionError(t('dlFail', (error && error.message ? error.message : String(error))))
         } finally {
           setDownloadBusy(false)
         }
@@ -1274,10 +1888,10 @@ window.__ModuleLoader__.load({
           const bytes = decodeBase64Bytes(data.content)
           saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), entry.name)
           setFileNotice(data.truncated
-            ? '已截断，只下载了前 ' + formatBytes(Number(data.bytes) || bytes.length)
-            : '已下载 ' + entry.name + '（' + formatBytes(Number(data.bytes) || bytes.length) + '）')
+            ? t('dlTruncatedShort', formatBytes(Number(data.bytes) || bytes.length))
+            : t('dlDone', entry.name, formatBytes(Number(data.bytes) || bytes.length)))
         } catch (error) {
-          setFileActionError('下载失败：' + (error && error.message ? error.message : String(error)))
+          setFileActionError(t('dlFail', (error && error.message ? error.message : String(error))))
         } finally {
           setDownloadBusy(false)
         }
@@ -1293,7 +1907,7 @@ window.__ModuleLoader__.load({
         setFileActionError(null)
         setFileNotice(null)
         if (file.size > UPLOAD_MAX_BYTES) {
-          setFileActionError('文件超过 ' + formatBytes(UPLOAD_MAX_BYTES) + ' 上限，请改用 Agent 的 remote_upload 工具')
+          setFileActionError(t('uploadOverLimit', formatBytes(UPLOAD_MAX_BYTES)))
           return
         }
         setUploading(true)
@@ -1321,7 +1935,7 @@ window.__ModuleLoader__.load({
             setUploadProgress({ sent: Number(result.received) || offset + piece.length, total: file.size })
           }
           const done = await callApi(API.uploadFinish + '?' + new URLSearchParams({ uploadId }).toString(), { headers: WRITE_HEADERS })
-          setFileNotice('已上传 ' + file.name + '（' + formatBytes(Number(done.bytes) || file.size) + '）')
+          setFileNotice(t('uploadDone', file.name, formatBytes(Number(done.bytes) || file.size)))
           await load(cwd)
         } catch (error) {
           if (uploadId) {
@@ -1329,7 +1943,7 @@ window.__ModuleLoader__.load({
               await callApi(API.uploadAbort + '?' + new URLSearchParams({ uploadId }).toString(), { headers: WRITE_HEADERS })
             } catch { /* the session may already be gone */ }
           }
-          setFileActionError('上传失败：' + (error && error.message ? error.message : String(error)))
+          setFileActionError(t('uploadFail', (error && error.message ? error.message : String(error))))
         } finally {
           setUploading(false)
           setUploadProgress(null)
@@ -1367,47 +1981,47 @@ window.__ModuleLoader__.load({
         setFileNotice(null)
         try {
           if (dialog.kind === 'mkdir' || dialog.kind === 'newfile') {
-            if (!value) throw new Error('名称不能为空')
+            if (!value) throw new Error(t('errNameEmpty'))
             const target = joinPath(dialog.path, value)
             if (dialog.kind === 'mkdir') {
               await callApi(API.fileMkdir + '?' + new URLSearchParams({ host, path: target }).toString(), { headers: WRITE_HEADERS })
-              setFileNotice('已新建目录 ' + target)
+              setFileNotice(t('noticeMkdir', target))
             } else {
               await callApi(API.fileWrite + '?' + new URLSearchParams({ host, path: target, data: '', mode: 'create' }).toString(), { headers: WRITE_HEADERS })
-              setFileNotice('已新建文件 ' + target)
+              setFileNotice(t('noticeNewFile', target))
             }
           } else if (dialog.kind === 'rename') {
-            if (!value || value.includes('/')) throw new Error('新名称不能为空，且不能包含 /')
+            if (!value || value.includes('/')) throw new Error(t('errRenameInvalid'))
             const target = joinPath(parentPath(dialog.path), value)
             await callApi(API.fileRename + '?' + new URLSearchParams({ host, from: dialog.path, to: target }).toString(), { headers: WRITE_HEADERS })
-            setFileNotice('已重命名为 ' + target)
+            setFileNotice(t('noticeRenamed', target))
             if (selectedFile === dialog.path) setSelectedFile(target)
           } else if (dialog.kind === 'saveas') {
-            if (!editor) throw new Error('没有正在编辑的文件')
-            if (!value || value.includes('/')) throw new Error('另存文件名不能为空，且不能包含 /')
+            if (!editor) throw new Error(t('errNoActiveEditor'))
+            if (!value || value.includes('/')) throw new Error(t('errSaveAsInvalid'))
             const target = joinPath(parentPath(editor.path), value)
             const bytes = new TextEncoder().encode(editor.content)
-            if (bytes.length > FILE_EDIT_MAX_BYTES) throw new Error('内容超过 256KB 上限')
+            if (bytes.length > FILE_EDIT_MAX_BYTES) throw new Error(t('errOver256Limit'))
             await callApi(API.fileWrite + '?' + new URLSearchParams({ host, path: target, data: encodeBytesBase64(bytes), mode: 'create' }).toString(), { headers: WRITE_HEADERS })
             setEditor({ ...editor, path: target })
-            setFileNotice('已另存 ' + target)
+            setFileNotice(t('savedAsPrefix') + target)
           } else if (dialog.kind === 'delete') {
             const query = new URLSearchParams({ host, path: dialog.path })
             if (dialog.recursive) query.set('recursive', '1')
             await callApi(API.fileDelete + '?' + query.toString(), { headers: WRITE_HEADERS })
-            setFileNotice('已删除 ' + dialog.path)
+            setFileNotice(t('noticeDeleted', dialog.path))
             if (selectedFile === dialog.path) { setSelectedFile(null); setPreview(null) }
             if (editor && editor.path === dialog.path) setEditor(null)
           } else if (dialog.kind === 'chmod') {
-            if (!/^[0-7]{3,4}$/.test(dialog.mode)) throw new Error('权限必须是八进制数字，如 0644')
+            if (!/^[0-7]{3,4}$/.test(dialog.mode)) throw new Error(t('errChmodOctal'))
             await callApi(API.fileChmod + '?' + new URLSearchParams({ host, path: dialog.path, mode: dialog.mode }).toString(), { headers: WRITE_HEADERS })
-            setFileNotice('已设置权限 ' + dialog.mode + ' · ' + dialog.path)
+            setFileNotice(t('noticeChmod', dialog.mode, dialog.path))
           } else if (dialog.kind === 'chown') {
             const uid = Number(dialog.uid)
             const gid = Number(dialog.gid)
-            if (!Number.isInteger(uid) || uid < 0 || !Number.isInteger(gid) || gid < 0) throw new Error('uid 与 gid 必须是非负整数')
+            if (!Number.isInteger(uid) || uid < 0 || !Number.isInteger(gid) || gid < 0) throw new Error(t('errChownInt'))
             await callApi(API.fileChown + '?' + new URLSearchParams({ host, path: dialog.path, uid: String(uid), gid: String(gid) }).toString(), { headers: WRITE_HEADERS })
-            setFileNotice('已设置所有者 ' + uid + ':' + gid + ' · ' + dialog.path)
+            setFileNotice(t('noticeChown', uid, gid, dialog.path))
           }
           setDialog(null)
           await load(cwd)
@@ -1424,13 +2038,13 @@ window.__ModuleLoader__.load({
         const fallback = () => {
           try {
             copyTextFallback(path)
-            setFileNotice('已复制路径 ' + path)
+            setFileNotice(t('noticeCopiedPath', path))
           } catch {
-            setFileActionError('复制失败，请手动选择路径')
+            setFileActionError(t('copyPathFail'))
           }
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(path).then(() => setFileNotice('已复制路径 ' + path)).catch(fallback)
+          navigator.clipboard.writeText(path).then(() => setFileNotice(t('noticeCopiedPath', path))).catch(fallback)
         } else {
           fallback()
         }
@@ -1455,26 +2069,26 @@ window.__ModuleLoader__.load({
       const menuItems = (entry) => {
         const items = []
         if (entry.type === 'dir') {
-          items.push({ label: '打开', run: () => openEntry(entry) })
-          items.push({ label: '上传到此处', run: () => startUploadHere(entry) })
-          items.push({ label: '新建文件', run: () => openDialog('newfile', entry) })
-          items.push({ label: '新建目录', run: () => openDialog('mkdir', entry) })
+          items.push({ label: t('menuOpen'), run: () => openEntry(entry) })
+          items.push({ label: t('menuUploadHere'), run: () => startUploadHere(entry) })
+          items.push({ label: t('menuNewFile'), run: () => openDialog('newfile', entry) })
+          items.push({ label: t('menuNewDir'), run: () => openDialog('mkdir', entry) })
         } else {
-          items.push({ label: '预览', run: () => openEntry(entry) })
-          items.push({ label: '编辑', run: () => beginEdit(entry) })
-          items.push({ label: '下载', run: () => downloadEntry(entry) })
+          items.push({ label: t('menuPreview'), run: () => openEntry(entry) })
+          items.push({ label: t('menuEdit'), run: () => beginEdit(entry) })
+          items.push({ label: t('menuDownload'), run: () => downloadEntry(entry) })
         }
-        items.push({ label: '重命名', run: () => openDialog('rename', entry) })
-        items.push({ label: '复制路径', run: () => copyPath(entry) })
-        items.push({ label: '权限…', run: () => openDialog('chmod', entry) })
-        items.push({ label: '所有者…', run: () => openDialog('chown', entry) })
-        items.push({ label: '删除', danger: true, run: () => openDialog('delete', entry) })
+        items.push({ label: t('menuRename'), run: () => openDialog('rename', entry) })
+        items.push({ label: t('menuCopyPath'), run: () => copyPath(entry) })
+        items.push({ label: t('menuChmod'), run: () => openDialog('chmod', entry) })
+        items.push({ label: t('menuChown'), run: () => openDialog('chown', entry) })
+        items.push({ label: t('menuDelete'), danger: true, run: () => openDialog('delete', entry) })
         return items
       }
 
       const dialogTitle = dialog
         ? ({
-          mkdir: '新建目录', newfile: '新建文件', rename: '重命名', delete: '删除', chmod: '修改权限', chown: '修改所有者', saveas: '另存为',
+          mkdir: t('dlgMkdir'), newfile: t('dlgNewfile'), rename: t('dlgRename'), delete: t('dlgDelete'), chmod: t('dlgChmod'), chown: t('dlgChown'), saveas: t('dlgSaveas'),
         })[dialog.kind]
         : ''
 
@@ -1506,7 +2120,7 @@ window.__ModuleLoader__.load({
         },
         h('div', { style: { fontSize: '12px', color: T.text } }, dialogTitle),
         dialog.kind === 'mkdir' || dialog.kind === 'newfile' || dialog.kind === 'rename' || dialog.kind === 'saveas'
-          ? h('label', { style: fieldLabelStyle }, '名称',
+          ? h('label', { style: fieldLabelStyle }, t('dlgName'),
             h('input', {
               value: dialog.value,
               onChange: (event) => updateDialog({ value: event.target.value }),
@@ -1518,7 +2132,7 @@ window.__ModuleLoader__.load({
         dialog.kind === 'delete'
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('p', { style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-all' } }, dialog.path),
-            h('p', { style: { margin: 0, fontSize: '10px', color: T.muted } }, '删除后无法恢复，确认继续？'))
+            h('p', { style: { margin: 0, fontSize: '10px', color: T.muted } }, t('dlgDeleteWarn')))
           : null,
         dialog.kind === 'chmod'
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
@@ -1574,7 +2188,7 @@ window.__ModuleLoader__.load({
             onClick: () => setDialog(null),
             disabled: busyAction,
             style: { ...buttonStyle(false), height: '28px', padding: '0 10px' },
-          }, '取消'),
+          }, t('cancel')),
           h('button', {
             type: 'button',
             onClick: runDialog,
@@ -1587,7 +2201,7 @@ window.__ModuleLoader__.load({
               color: dialog.kind === 'delete' ? T.error : T.accent,
               opacity: busyAction ? 0.55 : 1,
             },
-          }, busyAction ? '处理中…' : dialog.kind === 'delete' ? '确认删除' : '确定'))))
+          }, busyAction ? t('working') : dialog.kind === 'delete' ? t('confirmDeleteBtn') : t('okBtn')))))
         : null
 
       const editorNode = editor
@@ -1617,32 +2231,32 @@ window.__ModuleLoader__.load({
           },
         },
         h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: T.mono, color: T.text } },
-          '编辑 · ' + editor.path),
+          t('editingHeader', editor.path)),
         editor.note ? h('span', { style: { color: T.warn, fontSize: '10px' } }, editor.note) : null,
         h('button', {
           type: 'button',
           onClick: () => saveEditor(null),
           disabled: editor.readOnly || busyAction,
           style: { ...smallButtonStyle(editor.readOnly || busyAction), marginLeft: 'auto', height: '28px', padding: '0 10px' },
-        }, busyAction ? '保存中…' : '保存'),
+        }, busyAction ? t('saving') : t('save')),
         h('button', {
           type: 'button',
           onClick: () => setDialog({ kind: 'saveas', value: editor.path.split('/').pop() + '.copy' }),
           disabled: busyAction,
           style: { ...smallButtonStyle(busyAction), height: '28px', padding: '0 10px' },
-        }, '另存'),
+        }, t('saveAsBtn')),
         h('button', {
           type: 'button',
           onClick: () => setEditor(null),
           disabled: busyAction,
           style: { ...smallButtonStyle(busyAction), height: '28px', padding: '0 10px' },
-        }, '放弃')),
+        }, t('discardBtn'))),
         h('textarea', {
           value: editor.content,
           onChange: (event) => setEditor({ ...editor, content: event.target.value }),
           readOnly: editor.readOnly,
           spellCheck: false,
-          'aria-label': '就地文件编辑器',
+          'aria-label': t('inlineEditorAria'),
           style: {
             flex: '1 1 auto',
             minHeight: 0,
@@ -1671,7 +2285,7 @@ window.__ModuleLoader__.load({
         },
       },
       h('div', { style: { fontSize: '12px', color: T.muted } },
-        '文件' + (host ? '（' + host + '）' : '')),
+        t('filesHeading', host)),
       h('form', {
         onSubmit: submitPath,
         style: { display: 'flex', gap: '5px', alignItems: 'center', flex: '0 0 auto' },
@@ -1681,27 +2295,27 @@ window.__ModuleLoader__.load({
         onChange: (event) => setPathInput(event.target.value),
         placeholder: '/',
         spellCheck: false,
-        'aria-label': '远端目录路径',
+        'aria-label': t('remoteDirAria'),
         style: { ...fieldStyle, flex: '1 1 0', minWidth: 0, fontFamily: T.mono },
       }),
       h('button', {
         type: 'submit',
         disabled: !host || loading,
         style: { ...buttonStyle(false), height: '28px', padding: '0 10px', opacity: !host || loading ? 0.55 : 1 },
-      }, loading ? '…' : '转到')),
+      }, loading ? '…' : t('goBtn'))),
       h('div', { style: { display: 'flex', gap: '6px', flex: '0 0 auto', alignItems: 'center', flexWrap: 'wrap' } },
         h('button', {
           type: 'button',
           onClick: goUp,
           disabled: !host || cwd === '/',
           style: { ...buttonStyle(false), height: '28px', padding: '0 10px', opacity: !host || cwd === '/' ? 0.55 : 1 },
-        }, '上一级'),
+        }, t('upBtn')),
         h('button', {
           type: 'button',
           onClick: () => load(cwd),
           disabled: !host || loading,
           style: { ...buttonStyle(false), height: '28px', padding: '0 10px', opacity: !host || loading ? 0.55 : 1 },
-        }, '刷新'),
+        }, t('refreshBtn')),
         h('input', {
           ref: fileInputRef,
           type: 'file',
@@ -1713,7 +2327,7 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'remote-file-upload remote-upload-button',
-          title: '上传到 ' + cwd,
+          title: t('uploadToTitle', cwd),
           onClick: () => { uploadTargetRef.current = cwd; if (fileInputRef.current) fileInputRef.current.click() },
           disabled: !host || loading || uploading,
           style: {
@@ -1723,27 +2337,27 @@ window.__ModuleLoader__.load({
             opacity: !host || loading || uploading ? 0.55 : 1,
           },
         }, uploading && uploadProgress
-          ? '上传中 ' + Math.round(uploadProgress.total > 0 ? (uploadProgress.sent / uploadProgress.total) * 100 : 100) + '%'
-          : '上传文件'),
+          ? t('uploadingPct', Math.round(uploadProgress.total > 0 ? (uploadProgress.sent / uploadProgress.total) * 100 : 100))
+          : t('uploadFileBtn')),
         h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'center' } },
           h('select', {
             value: sortMode,
             onChange: (event) => setSortMode(event.target.value),
-            'aria-label': '排序方式',
+            'aria-label': t('sortAria'),
             style: { ...fieldStyle, height: '28px', padding: '0 4px', fontSize: '11px' },
           },
-          h('option', { value: 'name' }, '名称'),
-          h('option', { value: 'size' }, '大小'),
-          h('option', { value: 'mtime' }, '时间')),
+          h('option', { value: 'name' }, t('sortName')),
+          h('option', { value: 'size' }, t('sortSize')),
+          h('option', { value: 'mtime' }, t('sortMtime'))),
           h('label', { style: { display: 'flex', alignItems: 'center', gap: '3px', fontSize: '10px', color: T.muted } },
             h('input', { type: 'checkbox', checked: showHidden, onChange: (event) => setShowHidden(event.target.checked) }),
-            '隐藏文件'))),
+            t('hiddenFiles')))),
       listError
         ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, listError)
         : null,
       uploadProgress
         ? h('p', { style: { margin: 0, fontSize: '10px', color: T.muted } },
-          '已上传 ' + formatBytes(uploadProgress.sent) + ' / ' + formatBytes(uploadProgress.total))
+          t('uploadedProgress', formatBytes(uploadProgress.sent), formatBytes(uploadProgress.total)))
         : null,
       fileActionError
         ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, fileActionError)
@@ -1766,10 +2380,10 @@ window.__ModuleLoader__.load({
         },
       },
       loading && entries.length === 0
-        ? h('p', { style: { margin: 0, padding: '6px', fontSize: '11px', color: T.muted } }, '加载中…')
+        ? h('p', { style: { margin: 0, padding: '6px', fontSize: '11px', color: T.muted } }, t('loading'))
         : entries.length === 0
           ? h('p', { style: { margin: 0, padding: '6px', fontSize: '11px', color: T.muted } },
-            host ? '空目录' : '先在左侧选择一台主机')
+            host ? t('emptyDir') : t('selectHostLeft'))
           : entries.map((entry) => h('div', {
             key: entry.name,
             className: 'remote-files-row',
@@ -1824,8 +2438,8 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'remote-files-more',
-            'aria-label': '更多操作：' + entry.name,
-            title: '更多操作',
+            'aria-label': t('moreActionsFor', entry.name),
+            title: t('moreActions'),
             onClick: (event) => {
               event.preventDefault()
               event.stopPropagation()
@@ -1885,24 +2499,24 @@ window.__ModuleLoader__.load({
           fontFamily: T.mono,
           color: T.text,
         },
-      }, selectedFile || '文件预览'),
+      }, selectedFile || t('filePreview')),
       h('button', {
         type: 'button',
         className: 'remote-files-download remote-file-download',
-        title: selectedFile ? '下载 ' + selectedFile : '先选择一个文件',
+        title: selectedFile ? t('downloadFileTitle', selectedFile) : t('selectFileFirst'),
         onClick: downloadSelected,
         disabled: !selectedFile || downloadBusy,
         style: { ...smallButtonStyle(!selectedFile || downloadBusy), flex: '0 0 auto', marginLeft: 'auto', height: '28px', padding: '0 10px' },
-      }, downloadBusy ? '下载中…' : '下载'),
-      h('span', { style: { flex: '0 0 auto' } }, previewLoading ? '读取中…' : previewMeta)),
+      }, downloadBusy ? t('downloading') : t('menuDownload')),
+      h('span', { style: { flex: '0 0 auto' } }, previewLoading ? t('reading') : previewMeta)),
       h('div', { style: { flex: '1 1 auto', minHeight: 0, overflow: 'auto' } },
         previewLoading
-          ? h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, '读取中…')
+          ? h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, t('reading'))
           : previewError
             ? h('p', { role: 'alert', style: { margin: 0, padding: '8px', fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, previewError)
             : preview
               ? preview.binary
-                ? h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, '二进制文件，不预览')
+                ? h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, t('binaryNoPreview'))
                 : h('pre', {
                   style: {
                     margin: 0,
@@ -1914,8 +2528,8 @@ window.__ModuleLoader__.load({
                     wordBreak: 'break-word',
                     color: T.text,
                   },
-                }, preview.content || '（空文件）')
-              : h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, '点上面的文件预览内容，双击文本文件可就地编辑'))),
+                }, preview.content || t('emptyFile'))
+              : h('p', { style: { margin: 0, padding: '8px', fontSize: '11px', color: T.muted } }, t('previewHint')))),
       menu
         ? h('div', {
           style: { position: 'fixed', inset: 0, zIndex: 40 },
@@ -1962,6 +2576,7 @@ window.__ModuleLoader__.load({
     // Interactive PTY for the selected host: opens a panel-flagged shell, polls shell-read for
     // incremental output, and forwards keydown/paste bytes through shell-send.
     function TerminalPanel({ host }) {
+      const { t } = useI18n()
       const [sessionId, setSessionId] = useState(null)
       const [status, setStatus] = useState('idle')
       const [display, setDisplay] = useState('')
@@ -2118,7 +2733,7 @@ window.__ModuleLoader__.load({
       }, [])
 
       const openSession = useCallback(async () => {
-        if (!host) { setError('先在左侧选择一台主机'); setStatus('idle'); return }
+        if (!host) { setError((I18N[getActiveLang()] || I18N.zh).selectHostLeft); setStatus('idle'); return }
         closeSession(true)
         resetOutput('')
         setRestored(false)
@@ -2193,7 +2808,7 @@ window.__ModuleLoader__.load({
       }, [host, startPolling, readOnce])
 
       const restoreOrOpen = useCallback(async () => {
-        if (!host) { setError('先在左侧选择一台主机'); setStatus('idle'); return }
+        if (!host) { setError((I18N[getActiveLang()] || I18N.zh).selectHostLeft); setStatus('idle'); return }
         detachLocal()
         const stored = readStoredShellSession(host)
         if (stored) {
@@ -2323,7 +2938,7 @@ window.__ModuleLoader__.load({
       const clearScreen = () => {
         resetOutput('')
         if (statusRef.current === 'live') {
-          resetOutput('已清屏\n')
+          resetOutput(t('screenCleared'))
           send('\x0c')
         }
       }
@@ -2349,7 +2964,7 @@ window.__ModuleLoader__.load({
           }
         }
         if (!copiedNow) {
-          setError('复制失败：浏览器拒绝了剪贴板访问')
+          setError(t('copyClipboardDenied'))
           return
         }
         setError(null)
@@ -2365,7 +2980,7 @@ window.__ModuleLoader__.load({
       const downloadLog = async () => {
         const sid = sessionRef.current
         if (!sid) {
-          setError('终端未连接，无法下载日志')
+          setError(t('termNotConnectedLog'))
           return
         }
         try {
@@ -2382,7 +2997,7 @@ window.__ModuleLoader__.load({
           document.documentElement.removeChild(link)
           setTimeout(() => URL.revokeObjectURL(url), 0)
         } catch (failure) {
-          setError(`下载日志失败：${failure.message}`)
+          setError(t('downloadLogFail', failure.message))
         }
       }
 
@@ -2451,8 +3066,8 @@ window.__ModuleLoader__.load({
         send(sequence)
       }
 
-      const statusText = status === 'live' ? (restored ? '已恢复 · ' + sessionId : '已连接') : status === 'connecting' ? '连接中…'
-        : status === 'exited' ? '进程已退出' : '未连接'
+      const statusText = status === 'live' ? (restored ? t('termRestored', sessionId) : t('termConnected')) : status === 'connecting' ? t('termConnecting')
+        : status === 'exited' ? t('termExited') : t('termDisconnected')
 
       return h('div', {
         style: { flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '6px' },
@@ -2473,47 +3088,47 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'remote-term-clear',
-          title: '清空本地回显，并发送 Ctrl-L 让远端重画',
+          title: t('clearScreenTitle'),
           onClick: clearScreen,
           style: smallButtonStyle(false),
-        }, '清屏'),
+        }, t('clearScreenBtn')),
         h('button', {
           type: 'button',
           className: 'remote-term-copy',
-          title: '复制已去除 ANSI 的终端回显',
+          title: t('copyOutTitle'),
           onClick: copyOutput,
           disabled: !display,
           style: smallButtonStyle(!display),
-        }, copied ? '已复制' : '复制输出'),
+        }, copied ? t('copied') : t('copyOutBtn')),
         h('button', {
           type: 'button',
           className: 'remote-term-download',
-          title: '下载完整会话日志（服务端最多保留 4MB）',
+          title: t('dlLogTitle'),
           onClick: downloadLog,
           disabled: !sessionId,
           style: smallButtonStyle(!sessionId),
-        }, '下载日志'),
+        }, t('dlLogBtn')),
         h('button', {
           type: 'button',
           className: 'remote-term-history',
-          title: '本地命令历史（本次面板会话内，最多 20 条）',
+          title: t('historyTitle'),
           'aria-expanded': historyOpen ? 'true' : 'false',
           onClick: () => setHistoryOpen((previous) => !previous),
           disabled: history.length === 0,
           style: smallButtonStyle(history.length === 0),
-        }, '历史'),
+        }, t('historyBtn')),
         h('button', {
           type: 'button',
           onClick: openSession,
           disabled: status === 'connecting',
           style: { ...smallButtonStyle(status === 'connecting'), color: T.accent },
-        }, status === 'exited' ? '重新连接' : '连接'),
+        }, status === 'exited' ? t('reconnect') : t('connect')),
         h('button', {
           type: 'button',
           onClick: () => closeSession(false, { forget: true }),
           disabled: !sessionId,
           style: smallButtonStyle(!sessionId),
-        }, '断开')),
+        }, t('disconnect'))),
       historyOpen && history.length > 0
         ? h('div', {
           className: 'remote-term-history-list',
@@ -2554,7 +3169,7 @@ window.__ModuleLoader__.load({
       lineNotice
         ? h('p', {
           style: { margin: 0, fontSize: '10px', color: T.warn },
-        }, '仅显示最近 ' + lineNotice.shown + ' 行（共 ' + lineNotice.total + ' 行），完整日志请下载')
+        }, t('termLinesNotice', lineNotice.shown, lineNotice.total))
         : null,
       error
         ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, error)
@@ -2566,7 +3181,7 @@ window.__ModuleLoader__.load({
         onKeyDown,
         onPaste,
         spellCheck: false,
-        'aria-label': '交互终端',
+        'aria-label': t('termAria'),
         style: {
           flex: '1 1 auto',
           minHeight: 0,
@@ -2586,7 +3201,7 @@ window.__ModuleLoader__.load({
           cursor: 'text',
         },
       },
-      display || (status === 'connecting' ? '正在连接…' : status === 'exited' ? '进程已退出' : '点「连接」打开交互终端')))
+      display || (status === 'connecting' ? t('termConnectingMsg') : status === 'exited' ? t('termExited') : t('termEmptyPrompt'))))
     }
 
     /* ------------------------------------------- v2.2 内嵌桌面（noVNC 画布） */
@@ -2603,12 +3218,13 @@ window.__ModuleLoader__.load({
       noVncPromise = import(API.novnc)
         .then((mod) => {
           const RFB = (typeof globalThis !== 'undefined' && globalThis.DSHNoVNC && globalThis.DSHNoVNC.RFB) || (mod && mod.RFB)
-          if (typeof RFB !== 'function') throw new Error('noVNC 模块没有导出 RFB')
+          if (typeof RFB !== 'function') throw new Error((I18N[getActiveLang()] || I18N.zh).noVncMissingRfb)
           return RFB
         })
         .catch((failure) => {
           noVncPromise = null
-          throw new Error('加载 noVNC 失败：' + (failure && failure.message ? failure.message : String(failure)))
+          const d = I18N[getActiveLang()] || I18N.zh
+          throw new Error(d.loadNoVncFail(failure && failure.message ? failure.message : String(failure)))
         })
       return noVncPromise
     }
@@ -2618,6 +3234,7 @@ window.__ModuleLoader__.load({
      * 画面在浏览器里渲染，VNC 服务只在目标上监听 127.0.0.1，靠 Host 的 SSH 隧道 + WS 桥送达。
      */
     function DesktopPanel({ host }) {
+      const { t } = useI18n()
       const [statusInfo, setStatusInfo] = useState(null)
       const [statusError, setStatusError] = useState('')
       const [statusBusy, setStatusBusy] = useState(false)
@@ -2721,7 +3338,7 @@ window.__ModuleLoader__.load({
         const canvas = canvasRef.current
         if (!canvas) {
           setConnState('stopped')
-          setError('画布还没准备好，请重新连接')
+          setError((I18N[getActiveLang()] || I18N.zh).canvasNotReady)
           return
         }
         try {
@@ -2753,20 +3370,21 @@ window.__ModuleLoader__.load({
           rfb.addEventListener('disconnect', (event) => {
             if (!aliveRef.current) return
             stopSizeTimer()
+            const d = I18N[getActiveLang()] || I18N.zh
             const detail = event && event.detail ? event.detail : {}
             if (manualCloseRef.current) {
               setRetrying(0)
               setConnState('stopped')
-              setReason('手动断开')
+              setReason(d.manualDisconnect)
               return
             }
             setConnState('stopped')
-            setReason(detail.clean ? '已正常断开' : (detail.reason || '连接中断'))
+            setReason(detail.clean ? d.cleanDisconnect : (detail.reason || d.connInterrupted))
             // 意外断线（远端重启 / 隧道掉线）自动重连；主动「断开」在上一分支已 return。
             retryCount.current += 1
             if (retryCount.current > DESKTOP_RETRY_DELAYS.length) {
               setRetrying(0)
-              setReason('自动重连已停止')
+              setReason(d.autoReconnectStopped)
               return
             }
             if (retryScheduler.current) retryScheduler.current(retryCount.current)
@@ -2800,7 +3418,7 @@ window.__ModuleLoader__.load({
         try {
           const data = await callApi(API.desktopConnect + '?' + new URLSearchParams({ host }).toString(), { headers: WRITE_HEADERS })
           const session = data.session
-          if (!session || !session.wsPath || !session.token) throw new Error('Host 没有返回可用的连接参数')
+          if (!session || !session.wsPath || !session.token) throw new Error((I18N[getActiveLang()] || I18N.zh).hostMissingSessionParams)
           await attach(session)
         } catch (failure) {
           if (!aliveRef.current) return
@@ -2822,7 +3440,8 @@ window.__ModuleLoader__.load({
           } catch (failure) {
             const payload = failure && failure.payload ? failure.payload : null
             if (payload && (payload.code === 'VNC_SERVER_MISSING' || payload.install)) {
-              setInstall(payload.install || { title: payload.error || '目标上没有 VNC 服务' })
+              const d = I18N[getActiveLang()] || I18N.zh
+              setInstall(payload.install || { title: payload.error || d.noVncServiceTitle })
               setError(payload.error || failure.message)
               return
             }
@@ -2877,7 +3496,7 @@ window.__ModuleLoader__.load({
           try { rfb.disconnect() } catch { /* 已经断开 */ }
         }
         setConnState('stopped')
-        setReason('手动断开')
+        setReason((I18N[getActiveLang()] || I18N.zh).manualDisconnect)
       }, [stopSizeTimer])
 
       const reconnect = useCallback(async () => {
@@ -2904,7 +3523,7 @@ window.__ModuleLoader__.load({
           copyTimer.current = setTimeout(() => { if (aliveRef.current) setCopied('') }, 2000)
         } catch {
           setCopied('')
-          setError('复制失败：浏览器不允许写剪贴板，请手动选中命令复制')
+          setError((I18N[getActiveLang()] || I18N.zh).copyManualFail)
         }
       }, [])
 
@@ -2913,20 +3532,21 @@ window.__ModuleLoader__.load({
         // canvasRef 是 RFB 的容器 div，真正画画面的是 noVNC append 进去的 <canvas>。
         const target = canvasRef.current
         const canvas = target && typeof target.querySelector === 'function' ? target.querySelector('canvas') : null
+        const d = I18N[getActiveLang()] || I18N.zh
         if (!canvas || typeof canvas.toBlob !== 'function') {
-          setError('画布还没有画面，等画面出来再复制')
+          setError(d.canvasNoFrameWait)
           return
         }
         try {
           const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png') })
-          if (!blob) throw new Error('画布还没有画面')
-          if (!navigator.clipboard || typeof window.ClipboardItem !== 'function') throw new Error('当前浏览器不支持把图片写进剪贴板')
+          if (!blob) throw new Error(d.canvasNoFrame)
+          if (!navigator.clipboard || typeof window.ClipboardItem !== 'function') throw new Error(d.clipboardImgUnsupported)
           await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
           setCopied('screen')
           if (copyTimer.current) clearTimeout(copyTimer.current)
           copyTimer.current = setTimeout(() => { if (aliveRef.current) setCopied('') }, 2000)
         } catch (failure) {
-          setError('复制全屏失败：' + (failure && failure.message ? failure.message : String(failure)))
+          setError(d.copyScreenFail(failure && failure.message ? failure.message : String(failure)))
         }
       }, [])
 
@@ -2934,31 +3554,33 @@ window.__ModuleLoader__.load({
       /** 把远端剪贴板内容复制到本机：copyTextFallback 成功返回 undefined、失败抛异常，必须 try/catch。 */
       const copyRemoteClip = useCallback(async () => {
         if (!remoteClip) return
+        const d = I18N[getActiveLang()] || I18N.zh
         try {
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             await navigator.clipboard.writeText(remoteClip)
           } else {
             copyTextFallback(remoteClip)
           }
-          setClipMessage('已复制到本机剪贴板')
+          setClipMessage(d.copiedLocalClip)
         } catch {
-          setClipMessage('复制失败：浏览器不允许写剪贴板')
+          setClipMessage(d.copyClipDenied)
         }
       }, [remoteClip])
 
       /** 本机 → 远端：noVNC 的 clipboardPasteFrom 只在连接存活时有效，先判状态再调。 */
       const sendClipToRemote = useCallback(() => {
         const rfb = rfbRef.current
+        const d = I18N[getActiveLang()] || I18N.zh
         if (!rfb || connState !== 'connected' || typeof rfb.clipboardPasteFrom !== 'function') {
-          setClipMessage('还没连上远端，暂时发不出去')
+          setClipMessage(d.remoteNotConnectedClip)
           return
         }
         if (!clipInput) return
         try {
           rfb.clipboardPasteFrom(clipInput)
-          setClipMessage('已发送到远端剪贴板')
+          setClipMessage(d.sentRemoteClip)
         } catch {
-          setClipMessage('发送失败：远端拒绝写入剪贴板')
+          setClipMessage(d.sendClipDenied)
         }
       }, [clipInput, connState])
 
@@ -2970,23 +3592,24 @@ window.__ModuleLoader__.load({
           const text = await navigator.clipboard.readText()
           if (text) rfb.clipboardPasteFrom(text)
         } catch (failure) {
-          try { console.debug('[dsh-remote] 读取本机剪贴板被浏览器拒绝', failure) } catch { /* console 不可用 */ }
+          try { console.debug((I18N[getActiveLang()] || I18N.zh).readLocalClipDeniedLog, failure) } catch { /* console unavailable */ }
         }
       }, [connState])
 
       const toggleFullscreen = useCallback(async () => {
         const el = stageRef.current
         if (!el) return
+        const d = I18N[getActiveLang()] || I18N.zh
         try {
           if (document.fullscreenElement === el) {
             await document.exitFullscreen()
           } else if (typeof el.requestFullscreen === 'function') {
             await el.requestFullscreen()
           } else {
-            setError('这个浏览器不支持全屏')
+            setError(d.fullscreenUnsupported)
           }
         } catch (failure) {
-          setError('全屏失败：' + (failure && failure.message ? failure.message : String(failure)))
+          setError(d.fullscreenFail(failure && failure.message ? failure.message : String(failure)))
         }
       }, [])
 
@@ -2998,17 +3621,18 @@ window.__ModuleLoader__.load({
         retryTimer.current = setTimeout(async () => {
           retryTimer.current = null
           if (!aliveRef.current || manualCloseRef.current) return
+          const d = I18N[getActiveLang()] || I18N.zh
           try {
             const data = await callApi(API.desktopConnect + '?' + new URLSearchParams({ host }).toString(), { headers: WRITE_HEADERS })
             const session = data.session
-            if (!session || !session.wsPath || !session.token) throw new Error('Host 没有返回可用的连接参数')
+            if (!session || !session.wsPath || !session.token) throw new Error(d.hostMissingSessionParams)
             await attach(session)
           } catch (failure) {
             if (!aliveRef.current || manualCloseRef.current) return
             if (attempt >= DESKTOP_RETRY_DELAYS.length) {
               setRetrying(0)
-              setReason('自动重连已停止')
-              setError('自动重连失败：' + (failure && failure.message ? failure.message : String(failure)))
+              setReason(d.autoReconnectStopped)
+              setError(d.autoReconnectFail(failure && failure.message ? failure.message : String(failure)))
               return
             }
             scheduleRetry(attempt + 1)
@@ -3019,22 +3643,22 @@ window.__ModuleLoader__.load({
       useEffect(() => { retryScheduler.current = scheduleRetry })
 
       const statusLabel = !statusInfo
-        ? (statusError ? '状态未知' : '检测中…')
+        ? (statusError ? t('statusUnknown') : t('checking'))
         : statusInfo.installed === false
-          ? '未安装'
+          ? t('notInstalled')
           : statusInfo.running
-            ? '已运行' + (statusInfo.port ? ' · :' + statusInfo.port : '') + (statusInfo.server ? ' · ' + statusInfo.server : '')
-            : '未运行'
+            ? t('running') + (statusInfo.port ? ' · :' + statusInfo.port : '') + (statusInfo.server ? ' · ' + statusInfo.server : '')
+            : t('notRunning')
 
       const statusText = retrying > 0
-        ? '正在重连（第 ' + retrying + ' 次）…'
+        ? t('reconnectingAttempt', retrying)
         : connState === 'connecting'
-        ? '连接中…'
+        ? t('termConnecting')
         : connState === 'connected'
-          ? '已连接' + (resolution ? ' · ' + resolution : '') + (desktopName ? ' · ' + desktopName : '')
+          ? t('connectedLabel') + (resolution ? ' · ' + resolution : '') + (desktopName ? ' · ' + desktopName : '')
           : connState === 'stopped'
-            ? '已断开' + (reason ? ' · ' + reason : '')
-            : '未连接'
+            ? t('disconnectedLabel') + (reason ? ' · ' + reason : '')
+            : t('termDisconnected')
 
       const dotTone = retrying > 0 ? T.warn : connState === 'connected' ? T.success : connState === 'connecting' ? T.warn : T.muted
 
@@ -3045,7 +3669,7 @@ window.__ModuleLoader__.load({
         }, h('div', {
           className: 'remote-desktop-install',
           role: 'region',
-          'aria-label': 'VNC 服务安装引导',
+          'aria-label': t('vncInstallAria'),
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -3057,7 +3681,7 @@ window.__ModuleLoader__.load({
             boxSizing: 'border-box',
           },
         },
-        h('div', { style: { fontSize: '13px', color: T.text, fontWeight: 600 } }, install.title || '目标上没有可用的 VNC 服务'),
+        h('div', { style: { fontSize: '13px', color: T.text, fontWeight: 600 } }, install.title || t('noAvailVncTitle')),
         install.hint ? h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, lineHeight: '17px' } }, install.hint) : null,
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
           h('button', {
@@ -3065,11 +3689,11 @@ window.__ModuleLoader__.load({
             className: 'remote-desktop-auto-install',
             onClick: (event) => { event.preventDefault(); autoInstall() },
             disabled: installBusy,
-            title: '由插件在目标机上安装并启动 VNC 服务',
+            title: t('autoInstallTitle'),
             style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: installBusy ? 0.6 : 1 },
-          }, installBusy ? '正在安装…' : '自动安装并启动'),
+          }, installBusy ? t('installing') : t('autoInstallBtn')),
           h('span', { style: { fontSize: '11px', color: T.muted, lineHeight: '17px' } },
-            '插件会在目标机上装好服务并直接启动，不用你复制命令。')),
+            t('autoInstallHint'))),
         installLog.length > 0 ? h('pre', {
           className: 'remote-desktop-install-log',
           style: {
@@ -3110,24 +3734,24 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'remote-gui-copy',
-            title: '复制命令：' + item.command,
+            title: t('copyCmdTitle', item.command),
             onClick: (event) => { event.preventDefault(); copyCommand(item.command) },
             style: { ...buttonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px', flex: '0 0 auto' },
-          }, copied === item.command ? '已复制' : '复制')))),
+          }, copied === item.command ? t('copied') : t('copy'))))),
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } },
           install.url ? h('a', {
             href: install.url,
             target: '_blank',
             rel: 'noreferrer noopener',
             style: { fontSize: '11px', color: T.accent, textDecoration: 'none' },
-          }, '打开下载页 ↗') : null,
+          }, t('openDownloadPage')) : null,
           h('button', {
             type: 'button',
             className: 'remote-desktop-retry',
             onClick: () => { setInstall(null); setInstallLog([]); setError(''); checkStatus() },
             disabled: statusBusy,
             style: { ...buttonStyle(false), height: '28px', padding: '0 10px', opacity: statusBusy ? 0.55 : 1 },
-          }, statusBusy ? '检测中…' : '重新检测')),
+          }, statusBusy ? t('checking') : t('recheck'))),
         error ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, error) : null))
       }
 
@@ -3167,7 +3791,7 @@ window.__ModuleLoader__.load({
               if (rfbRef.current) rfbRef.current.scaleViewport = next
             },
             style: { ...smallButtonStyle(fit), height: '24px', padding: '0 8px', fontSize: '11px' },
-          }, '缩小适应'),
+          }, t('fitScreen')),
           h('button', {
             type: 'button',
             className: 'remote-desktop-actual',
@@ -3178,26 +3802,26 @@ window.__ModuleLoader__.load({
             type: 'button',
             onClick: () => { const rfb = rfbRef.current; if (rfb && typeof rfb.sendCtrlAltDel === 'function') rfb.sendCtrlAltDel() },
             style: { ...smallButtonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px' },
-          }, '发送 Ctrl-Alt-Del'),
+          }, t('sendCtrlAltDel')),
           h('button', {
             type: 'button',
             onClick: copyScreen,
             style: { ...smallButtonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px' },
-          }, copied === 'screen' ? '已复制' : '复制全屏'),
+          }, copied === 'screen' ? t('copied') : t('copyScreen')),
           h('button', {
             type: 'button',
             className: 'remote-desktop-fullscreen',
-            'aria-label': fullscreen ? '退出全屏' : '全屏显示远端桌面',
+            'aria-label': fullscreen ? t('exitFullscreen') : t('fullscreenAria'),
             'aria-pressed': fullscreen,
             onClick: toggleFullscreen,
             style: { ...smallButtonStyle(fullscreen), height: '24px', padding: '0 8px', fontSize: '11px' },
-          }, fullscreen ? '退出全屏' : '全屏'),
+          }, fullscreen ? t('exitFullscreen') : t('fullscreen')),
           h('button', {
             type: 'button',
             className: 'remote-desktop-close',
             onClick: disconnect,
             style: { ...smallButtonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px' },
-          }, '断开'))),
+          }, t('disconnect')))),
         h('div', {
           className: 'remote-desktop-stage',
           ref: stageRef,
@@ -3216,12 +3840,11 @@ window.__ModuleLoader__.load({
           className: 'remote-desktop-canvas',
           ref: canvasRef,
           tabIndex: 0,
-          'aria-label': '远端桌面画面',
+          'aria-label': t('remoteDesktopCanvasAria'),
           onMouseDown: (event) => { if (event.currentTarget && typeof event.currentTarget.focus === 'function') event.currentTarget.focus() },
           onKeyDown: (event) => {
             const key = typeof event.key === 'string' ? event.key.toLowerCase() : ''
             if ((event.ctrlKey || event.metaKey) && key === 'v') {
-              // 浏览器默认会把 Ctrl+V 当作本页粘贴，这里拦下来手动读剪贴板送远端。
               event.preventDefault()
               pasteFromLocal()
             }
@@ -3232,7 +3855,7 @@ window.__ModuleLoader__.load({
           ? h('div', {
             className: 'remote-desktop-clip',
             role: 'group',
-            'aria-label': '远端剪贴板',
+            'aria-label': t('remoteClipLabel'),
             style: {
               flex: '0 0 auto',
               display: 'flex',
@@ -3245,7 +3868,7 @@ window.__ModuleLoader__.load({
               background: T.surface,
             },
           },
-          h('span', { style: { flex: '0 0 auto', fontSize: '11px', color: T.muted } }, '远端剪贴板'),
+          h('span', { style: { flex: '0 0 auto', fontSize: '11px', color: T.muted } }, t('remoteClipLabel')),
           h('code', {
             title: remoteClip,
             style: { flex: '1 1 auto', minWidth: 0, fontFamily: T.mono, fontSize: '11px', color: T.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
@@ -3253,10 +3876,10 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'remote-desktop-clip-copy',
-            'aria-label': '复制远端剪贴板内容到本机',
+            'aria-label': t('copyRemoteClipAria'),
             onClick: copyRemoteClip,
             style: { ...smallButtonStyle(false), height: '22px', padding: '0 8px', fontSize: '11px', flex: '0 0 auto' },
-          }, '复制')) : null,
+          }, t('copy'))) : null,
         h('div', {
           className: 'remote-desktop-clip-tools',
           style: { flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 },
@@ -3264,8 +3887,8 @@ window.__ModuleLoader__.load({
         h('input', {
           type: 'text',
           className: 'remote-desktop-clip-input',
-          'aria-label': '要发送到远端剪贴板的文本',
-          placeholder: '输入或粘贴文本，一键送进远端剪贴板',
+          'aria-label': t('sendRemoteClipInputAria'),
+          placeholder: t('sendRemoteClipPlaceholder'),
           value: clipInput,
           onChange: (event) => { setClipInput(event.target.value); setClipMessage('') },
           onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); sendClipToRemote() } },
@@ -3274,11 +3897,11 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'remote-desktop-clip-send',
-          'aria-label': '把文本发送到远端剪贴板',
+          'aria-label': t('sendRemoteClipBtnAria'),
           onClick: sendClipToRemote,
           disabled: connState !== 'connected' || !clipInput,
           style: { ...smallButtonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px', flex: '0 0 auto', opacity: connState !== 'connected' || !clipInput ? 0.55 : 1 },
-        }, '发送到远端'),
+        }, t('sendToRemote')),
         clipMessage
           ? h('span', { role: 'status', style: { flex: '0 0 auto', fontSize: '11px', color: T.muted } }, clipMessage)
           : null),
@@ -3286,14 +3909,14 @@ window.__ModuleLoader__.load({
           ? h('div', {
             style: { flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
           },
-          h('span', { style: { fontSize: '11px', color: T.muted } }, reason || '连接已断开'),
+          h('span', { style: { fontSize: '11px', color: T.muted } }, reason || t('connClosed')),
           h('button', {
             type: 'button',
             className: 'remote-desktop-reconnect',
             onClick: reconnect,
             disabled: busy,
             style: { ...buttonStyle(true), height: '24px', padding: '0 10px', fontSize: '11px', opacity: busy ? 0.55 : 1 },
-          }, busy ? '连接中…' : '重新连接')) : null,
+          }, busy ? t('termConnecting') : t('reconnect'))) : null,
         error ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, error) : null)
       }
 
@@ -3316,9 +3939,9 @@ window.__ModuleLoader__.load({
           boxSizing: 'border-box',
         },
       },
-      h('div', { style: { fontSize: '13px', color: T.text } }, 'VNC 服务：' + statusLabel),
+      h('div', { style: { fontSize: '13px', color: T.text } }, t('vncServiceStatus', statusLabel)),
       h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, textAlign: 'center', maxWidth: '380px', lineHeight: '17px' } },
-        '画面在浏览器里渲染，不需要安装任何客户端；VNC 服务只在目标上监听 127.0.0.1，经 SSH 隧道送达。'),
+        t('desktopHeroHint')),
       h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' } },
         h('button', {
           type: 'button',
@@ -3326,13 +3949,13 @@ window.__ModuleLoader__.load({
           onClick: startDesktop,
           disabled: busy || !host,
           style: { ...buttonStyle(true), height: '32px', padding: '0 16px', opacity: busy || !host ? 0.55 : 1 },
-        }, busy ? '启动中…' : '启动远程桌面'),
+        }, busy ? t('starting') : t('startRemoteDesktop')),
         h('button', {
           type: 'button',
           onClick: checkStatus,
           disabled: statusBusy,
           style: { ...buttonStyle(false), height: '32px', padding: '0 12px', opacity: statusBusy ? 0.55 : 1 },
-        }, statusBusy ? '检查中…' : '检查状态')),
+        }, statusBusy ? t('checkingBtn') : t('checkStatus'))),
       statusError ? h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, textAlign: 'center' } }, statusError) : null,
       error ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word', textAlign: 'center' } }, error) : null))
 
@@ -3377,6 +4000,7 @@ window.__ModuleLoader__.load({
     }
 
     function ExecOutput({ result }) {
+      const { t } = useI18n()
       if (!result) {
         return h('div', {
           style: {
@@ -3390,7 +4014,7 @@ window.__ModuleLoader__.load({
             border: '1px dashed ' + T.border,
             borderRadius: '8px',
           },
-        }, '选一台主机、输入命令并执行；输出会显示在这里。')
+        }, t('execEmptyHint'))
       }
       const failed = result.exitCode === null || result.exitCode !== 0 || result.timedOut
       return h('div', {
@@ -3420,9 +4044,9 @@ window.__ModuleLoader__.load({
       h('span', { style: { color: failed ? T.error : T.success, fontFamily: T.mono } },
         'exit ' + (result.exitCode === null ? '—' : result.exitCode)),
       h('span', { style: { color: T.muted } }, (result.durationMs || 0) + ' ms'),
-      result.timedOut ? h('span', { style: { color: T.warn } }, '已超时终止') : null,
+      result.timedOut ? h('span', { style: { color: T.warn } }, t('execTimedOut')) : null,
       result.truncated && (result.truncated.stdout || result.truncated.stderr)
-        ? h('span', { style: { color: T.warn } }, '输出已截断')
+        ? h('span', { style: { color: T.warn } }, t('execTruncated'))
         : null),
       h('div', {
         style: {
@@ -3438,7 +4062,7 @@ window.__ModuleLoader__.load({
           color: T.text,
         },
       },
-      result.stdout || h('span', { style: { color: T.muted } }, '（stdout 为空）'),
+      result.stdout || h('span', { style: { color: T.muted } }, t('stdoutEmpty')),
       result.stderr
         ? h('div', { style: { marginTop: '8px', color: T.error } }, result.stderr)
         : null))
@@ -3478,6 +4102,35 @@ window.__ModuleLoader__.load({
       // gui-open 失败且 Host 说明「本机缺客户端」时，路由会带回 install 引导，这里渲染成卡片。
       const [guiInstall, setGuiInstall] = useState(null)
       const [copiedCommand, setCopiedCommand] = useState('')
+      const [langPref, setLangPrefState] = useState(() => loadLangPref())
+      const [hostLang, setHostLang] = useState(() => detectHostLang())
+      const lang = getActiveLang(langPref, hostLang)
+      const dictRef = useRef(I18N[lang] || I18N.zh)
+      dictRef.current = I18N[lang] || I18N.zh
+      const t = useCallback((key, ...args) => {
+        const cur = dictRef.current || I18N.zh
+        const val = cur[key] ?? I18N.zh[key]
+        return typeof val === 'function' ? val(...args) : (val !== undefined ? val : key)
+      }, [])
+      const setLangPref = useCallback((nextPref) => {
+        const normalized = nextPref === 'zh' || nextPref === 'en' ? nextPref : 'auto'
+        setLangPrefState(normalized)
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            if (normalized === 'auto') window.localStorage.removeItem(STORAGE_LANG_KEY)
+            else window.localStorage.setItem(STORAGE_LANG_KEY, normalized)
+          }
+        } catch { /* ignore */ }
+      }, [])
+
+      useEffect(() => {
+        if (typeof MutationObserver !== 'function' || typeof document === 'undefined' || !document.documentElement) return undefined
+        const sync = () => setHostLang(detectHostLang())
+        sync()
+        const observer = new MutationObserver(sync)
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+        return () => observer.disconnect()
+      }, [])
 
       useEffect(() => {
         let alive = true
@@ -3516,8 +4169,8 @@ window.__ModuleLoader__.load({
 
       const run = useCallback(async () => {
         if (running) return
-        if (!selected) { setError('先选择一台主机'); return }
-        if (!command.trim()) { setError('命令不能为空'); return }
+        if (!selected) { setError(t('selectHostFirst')); return }
+        if (!command.trim()) { setError(t('errEmptyCommand')); return }
         setRunning(true)
         setError(null)
         try {
@@ -3534,7 +4187,7 @@ window.__ModuleLoader__.load({
         } finally {
           setRunning(false)
         }
-      }, [command, running, selected, timeoutSec])
+      }, [command, running, selected, timeoutSec, t])
 
       const closeTunnel = useCallback(async (tunnelId) => {
         try {
@@ -3554,7 +4207,7 @@ window.__ModuleLoader__.load({
       const protocolLabel = selectedHost ? (selectedHost.protocol || 'ssh') : 'ssh'
 
       const canWrite = source !== 'config'
-      const editHint = '主机来自 patch 内联，请先改配置'
+      const editHint = t('editHintConfig')
 
       const applyHostData = useCallback((data) => {
         const list = Array.isArray(data.hosts) ? data.hosts : []
@@ -3618,29 +4271,29 @@ window.__ModuleLoader__.load({
         if (!hostForm || hostBusy) return
         const alias = hostForm.alias.trim()
         if (!/^[A-Za-z0-9._-]{1,64}$/.test(alias)) {
-          setHostFormError('别名只能包含字母、数字、点、下划线和连字符，且 1–64 位')
+          setHostFormError(t('errAliasFormat'))
           return
         }
         const host = hostForm.host.trim()
-        if (!host) { setHostFormError('主机不能为空'); return }
+        if (!host) { setHostFormError(t('errHostEmpty')); return }
         const port = Number(hostForm.port || '22')
         if (!Number.isInteger(port) || port < 1 || port > 65535) {
-          setHostFormError('端口必须是 1-65535 的整数')
+          setHostFormError(t('errPortInt'))
           return
         }
         const protocol = hostForm.protocol || 'ssh'
         const auth = protocol === 'ssh' ? hostForm.auth : 'none'
         const secret = hostForm.secret
         if (auth === 'password' && hostForm.mode === 'create' && !secret) {
-          setHostFormError('新建密码主机时密码不能为空')
+          setHostFormError(t('errPasswordRequired'))
           return
         }
         if (auth === 'password-env' && !secret && !(hostForm.mode === 'edit' && hostForm.currentPasswordEnv)) {
-          setHostFormError('认证方式为密码环境变量时，环境变量名不能为空')
+          setHostFormError(t('errPasswordEnvRequired'))
           return
         }
         const keyPath = hostForm.privateKeyPath.trim()
-        if (auth === 'key' && !keyPath) { setHostFormError('认证方式为私钥时，私钥路径不能为空'); return }
+        if (auth === 'key' && !keyPath) { setHostFormError(t('errKeyPathRequired')); return }
 
         setHostBusy(true)
         setHostFormError(null)
@@ -3693,8 +4346,8 @@ window.__ModuleLoader__.load({
       }
 
       const openTerminalTab = () => {
-        if (!selected) { setError('先选择一台主机'); return }
-        if (!capabilities.pty) { setError('协议 ' + protocolLabel + ' 不支持交互终端'); return }
+        if (!selected) { setError(t('selectHostFirst')); return }
+        if (!capabilities.pty) { setError(t('errNoPtyProto', protocolLabel)); return }
         const id = 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
         setTerminalTabs((previous) => [...previous, { id, host: selected, protocol: protocolLabel }])
         setActiveTerminal(id)
@@ -3721,7 +4374,7 @@ window.__ModuleLoader__.load({
         try {
           const protocol = selectedHost.protocol === 'rdp' || selectedHost.protocol === 'vnc' ? selectedHost.protocol : 'rdp'
           const data = await callApi(API.guiOpen + '?' + new URLSearchParams({ host: selected, protocol }).toString(), { headers: WRITE_HEADERS })
-          setNotice('已启动本机 ' + (data.executable || protocol).toUpperCase() + ' 客户端：' + data.target)
+          setNotice(t('noticeGuiStarted', (data.executable || protocol).toUpperCase(), data.target))
         } catch (failure) {
           setError(failure.message)
           setGuiInstall(failure.payload?.install ?? null)
@@ -3746,7 +4399,7 @@ window.__ModuleLoader__.load({
           setCopiedCommand(command)
           return
         } catch {
-          setError('复制失败：浏览器不允许写剪贴板，请手动选中命令复制')
+          setError(t('copyManualFail'))
         }
       }
 
@@ -3757,7 +4410,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h('div', {
+      const pageTree = h('div', {
         style: {
           display: 'flex',
           flexDirection: 'row',
@@ -3786,21 +4439,28 @@ window.__ModuleLoader__.load({
         style: { flex: '1 1 auto', minWidth: '360px', display: 'flex', flexDirection: 'column', gap: '8px', padding: '0 6px' },
       },
       h('header', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-        h('h2', { style: { margin: 0, fontSize: '14px', fontWeight: 600 } }, '远程主机'),
-        h('span', { style: { fontSize: '11px', color: T.muted } }, selected ? selected : '未选择主机'),
+        h('h2', { style: { margin: 0, fontSize: '14px', fontWeight: 600 } }, t('panelName')),
+        h('span', { style: { fontSize: '11px', color: T.muted } }, selected ? selected : t('noHostSelected')),
         h('button', {
           type: 'button',
           className: 'remote-open-pipeline',
-          title: '打开「流水线」面板（本地构建 → 远程部署 → 回滚）',
+          title: t('openPipelineTitle'),
           onClick: () => {
-            if (!openPipelinePanel()) setError('没有找到「流水线」面板：@local/dsh-cicd 还没加载，重启一次 DSH 后左侧栏会出现「流水线」。')
+            if (!openPipelinePanel()) setError(t('errNoPipelinePanel'))
           },
           style: { ...buttonStyle(false), height: '24px', fontSize: '11px', padding: '0 10px' },
-        }, '流水线'),
+        }, t('pipelineBtn')),
+        h('button', {
+          type: 'button',
+          className: 'remote-lang-btn',
+          title: t('langSwitchTitle'),
+          onClick: () => setLangPref(lang === 'en' ? 'zh' : 'en'),
+          style: { ...buttonStyle(false), height: '24px', fontSize: '11px', padding: '0 8px' },
+        }, t('langButtonLabel')),
         capabilities.exec || capabilities.pty
           ? h('div', {
             role: 'group',
-            'aria-label': '执行方式',
+            'aria-label': t('execModeAria'),
             style: { marginLeft: 'auto', display: 'flex', gap: '2px' },
           },
           capabilities.exec ? h('button', {
@@ -3814,7 +4474,7 @@ window.__ModuleLoader__.load({
               padding: '0 10px',
               background: execMode === 'command' ? T.surface2 : 'transparent',
             },
-          }, '命令') : null,
+          }, t('modeCommand')) : null,
           capabilities.pty ? h('button', {
             type: 'button',
             'aria-pressed': execMode === 'terminal',
@@ -3826,7 +4486,7 @@ window.__ModuleLoader__.load({
               padding: '0 10px',
               background: execMode === 'terminal' ? T.surface2 : 'transparent',
             },
-          }, '终端') : null,
+          }, t('modeTerminal')) : null,
           h('button', {
             type: 'button',
             className: 'remote-mode-desktop',
@@ -3839,7 +4499,7 @@ window.__ModuleLoader__.load({
               padding: '0 10px',
               background: execMode === 'desktop' ? T.surface2 : 'transparent',
             },
-          }, '桌面'))
+          }, t('modeDesktop')))
           : h('div', { style: { marginLeft: 'auto', display: 'flex', gap: '6px' } },
             capabilities.gui ? h('button', {
               type: 'button',
@@ -3847,11 +4507,11 @@ window.__ModuleLoader__.load({
               onClick: launchGui,
               disabled: !selected || guiBusy,
               style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: !selected || guiBusy ? 0.55 : 1 },
-            }, guiBusy ? '启动中…' : '打开桌面') : null),
-        capabilities.gui ? h('span', { style: { fontSize: '10px', color: T.muted } }, '协议 ' + protocolLabel + ' · 使用本机客户端') : null),
+            }, guiBusy ? t('starting') : t('openDesktop')) : null),
+        capabilities.gui ? h('span', { style: { fontSize: '10px', color: T.muted } }, t('protoLocalClient', protocolLabel)) : null),
         capabilities.exec ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
           h('label', { style: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: T.muted } },
-            '超时',
+            t('timeoutLabel'),
             h('input', {
               type: 'number',
               min: 1,
@@ -3869,13 +4529,13 @@ window.__ModuleLoader__.load({
                 padding: '2px 6px',
               },
             }),
-            '秒'),
+            t('secondsUnit')),
           h('button', {
             type: 'button',
             onClick: run,
             disabled: running || !selected,
             style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: running || !selected ? 0.55 : 1 },
-          }, running ? '执行中…' : '执行')) : null,
+          }, running ? t('executing') : t('executeBtn'))) : null,
       // 桌面模式在这条链里让位给下面常挂的 DesktopPanel（见其注释）。
       execMode === 'desktop' && (capabilities.exec || capabilities.pty)
         ? null
@@ -3887,22 +4547,22 @@ window.__ModuleLoader__.load({
             border: '1px dashed ' + T.border, borderRadius: '8px', padding: '16px',
           },
         },
-        h('div', { style: { fontSize: '13px', color: T.text } }, protocolLabel.toUpperCase() + ' 桌面会话'),
+        h('div', { style: { fontSize: '13px', color: T.text } }, t('desktopSessionHeading', protocolLabel.toUpperCase())),
         h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, textAlign: 'center', maxWidth: '360px', lineHeight: '17px' } },
-          '面板不会内嵌桌面画面。点「打开桌面」由 Host 启动本机的 ' + (protocolLabel === 'vnc' ? 'VNC' : 'RDP') + ' 客户端；未安装时会在上方给出安装/替代方案。'),
+          t('desktopGuiHint', protocolLabel === 'vnc' ? 'VNC' : 'RDP')),
         h('button', {
           type: 'button',
           onClick: launchGui,
           disabled: guiBusy,
           className: 'remote-gui-open',
           style: { ...buttonStyle(true), height: '32px', padding: '0 16px', opacity: guiBusy ? 0.55 : 1 },
-        }, guiBusy ? '启动中…' : '打开桌面'),
+        }, guiBusy ? t('starting') : t('openDesktop')),
         error ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, error) : null,
         notice ? h('p', { role: 'status', style: { margin: 0, fontSize: '11px', color: T.success, wordBreak: 'break-word' } }, notice) : null,
         guiInstall ? h('div', {
           className: 'remote-gui-install',
           role: 'region',
-          'aria-label': '安装引导',
+          'aria-label': t('installGuideAria'),
           style: {
             width: '100%',
             maxWidth: '380px',
@@ -3917,7 +4577,7 @@ window.__ModuleLoader__.load({
             boxSizing: 'border-box',
           },
         },
-        h('div', { style: { fontSize: '12px', color: T.text, fontWeight: 600 } }, guiInstall.title || '需要安装客户端'),
+        h('div', { style: { fontSize: '12px', color: T.text, fontWeight: 600 } }, guiInstall.title || t('clientRequiredTitle')),
         guiInstall.hint ? h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, lineHeight: '17px', textAlign: 'center' } }, guiInstall.hint) : null,
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' } },
           (guiInstall.commands || []).map((item) => h('div', {
@@ -3942,29 +4602,29 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'remote-gui-copy',
-            title: '复制命令：' + item.command,
+            title: t('copyCmdTitle', item.command),
             onClick: (event) => { event.preventDefault(); copyInstallCommand(item.command) },
             style: { ...buttonStyle(false), height: '24px', padding: '0 8px', fontSize: '11px', flex: '0 0 auto' },
-          }, copiedCommand === item.command ? '已复制' : '复制')))),
+          }, copiedCommand === item.command ? t('copied') : t('copy'))))),
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' } },
           guiInstall.url ? h('a', {
             href: guiInstall.url,
             target: '_blank',
             rel: 'noreferrer noopener',
             style: { fontSize: '11px', color: T.accent, textDecoration: 'none' },
-          }, '打开下载页 ↗') : null,
+          }, t('openDownloadPage')) : null,
           h('button', {
             type: 'button',
             className: 'remote-gui-retry',
             onClick: launchGui,
             disabled: guiBusy,
             style: { ...buttonStyle(false), height: '28px', padding: '0 10px', opacity: guiBusy ? 0.55 : 1 },
-          }, guiBusy ? '检测中…' : '重新检测'))) : null)
+          }, guiBusy ? t('checking') : t('recheck')))) : null)
         : capabilities.pty && execMode === 'terminal'
           ? h('div', { style: { flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '6px' } },
             h('div', {
               role: 'tablist',
-              'aria-label': '终端标签',
+              'aria-label': t('termTabsAria'),
               style: { flex: '0 0 auto', display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' },
             },
             terminalTabs.map((tab) => h('div', {
@@ -3985,7 +4645,7 @@ window.__ModuleLoader__.load({
             }, tab.host + ' · ' + tab.protocol),
             h('button', {
               type: 'button',
-              title: '关闭标签',
+              title: t('closeTabTitle'),
               onClick: () => closeTerminalTab(tab.id),
               style: { appearance: 'none', font: 'inherit', fontSize: '11px', height: '28px', padding: '0 6px', border: 'none', borderLeft: '1px solid ' + T.border, cursor: 'pointer', color: T.muted, background: 'transparent' },
             }, '×'))),
@@ -3994,15 +4654,15 @@ window.__ModuleLoader__.load({
               onClick: openTerminalTab,
               disabled: !selected,
               style: { ...smallButtonStyle(!selected), height: '28px', padding: '0 10px' },
-            }, '＋ 终端'),
+            }, t('addTerminalTab')),
             terminalTabs.length > 0 ? h('button', {
               type: 'button',
               onClick: closeAllTerminals,
               style: { ...smallButtonStyle(false), height: '28px', padding: '0 10px' },
-            }, '全部关闭') : null),
+            }, t('closeAllTabs')) : null),
             terminalTabs.length === 0
               ? h('p', { style: { margin: 0, padding: '10px', fontSize: '11px', color: T.muted, border: '1px dashed ' + T.border, borderRadius: '8px' } },
-                '点「＋ 终端」为当前主机打开一个交互终端；切到「命令」仍可一次性执行。')
+                t('noTerminalTabsHint'))
               : h('div', { style: { flex: '1 1 auto', minHeight: 0, position: 'relative' } },
                 terminalTabs.map((tab) => h('div', {
                   key: tab.id,
@@ -4020,7 +4680,7 @@ window.__ModuleLoader__.load({
             value: command,
             onChange: (event) => setCommand(event.target.value),
             onKeyDown: onCommandKeyDown,
-            placeholder: '输入命令，Ctrl+Enter 执行',
+            placeholder: t('commandPlaceholder'),
             spellCheck: false,
             rows: 3,
             style: {
@@ -4070,8 +4730,10 @@ window.__ModuleLoader__.load({
       capabilities.sftp ? h(FilesPanel, { host: selected }) : null,
       !capabilities.tunnel && !capabilities.sftp
         ? h('p', { style: { margin: 0, fontSize: '11px', color: T.muted, lineHeight: '17px' } },
-          '协议 ' + protocolLabel + ' 没有文件与隧道能力。' + (capabilities.pty ? '切到「终端」使用交互会话。' : ''))
+          t('noFilesOrTunnelHint', protocolLabel, capabilities.pty))
         : null))
+
+      return LangContext ? h(LangContext.Provider, { value: { lang, langPref, setLangPref, t } }, pageTree) : pageTree
     }
 
     return {
@@ -4088,7 +4750,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: 'remote',
           order: 60,
-          label: () => '远程主机',
+          label: () => (I18N[getActiveLang()] || I18N.zh).panelName,
         }, RemotePanelIcon)))
 
         // Center-column page keyed by the same id the sidebar row activates.

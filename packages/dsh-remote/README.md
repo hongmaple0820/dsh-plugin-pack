@@ -1,7 +1,22 @@
-# @local/dsh-remote
+# @local/dsh-remote (`v2.8.0`)
 
-DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY 能力做成 **DSH 原生工具**，并附带一个
-`远程主机` 页面（左侧栏全局面板里的整页视图）。文本优先；v2.0 不内嵌 RDP/VNC 画面，只负责在本机拉起对应客户端。
+DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY / 浏览器免客户端 noVNC 桌面能力做成 **DSH 原生工具**，并附带一个支持**中英双语（`zh` / `en`）**的 `远程主机`（`Remote hosts`）整页视图（左侧栏全局面板 + keyed `main` 视图）。
+
+## 快速安装
+
+在 DSH 的 `cordis.patch.yml` 的 `plugins` 中添加本地路径，或使用环境变量安装：
+
+```yaml
+plugins:
+  - name: '@local/dsh-remote'
+    path: '<path-to-repo>/packages/dsh-remote'
+```
+
+## 国际化（中英双语）
+
+- **自动跟随宿主语言**：读取 `<html lang>` 与 `navigator.language`，并通过 `MutationObserver` 实时响应宿主语言切换。
+- **独立手动切换**：面板顶栏「流水线」旁提供 `EN` / `中文` 按钮，选择结果持久化到 `localStorage['dsh.remote.lang']`。
+- **完整双语覆盖**：覆盖主机分组/徽标、表单模态框、本地隧道、SFTP 文件管理器/右键菜单/编辑器、多标签交互终端、noVNC 远程桌面与剪贴板同步，以及左侧栏导航标题（`locale/zh.json` / `locale/en.json`）。
 
 - 包名：`@local/dsh-remote`（bundle 行 id：`dsh-remote`）
 - 工具：13 个 `remote_*`（11 个单机能力 + `remote_cluster_exec` 多机并发）
@@ -333,9 +348,9 @@ packages/dsh-remote/
 ## 验证
 
 ```bash
-cd F:\maple\dsh-plugin-pack
-node --input-type=module -e "await import('file:///F:/maple/dsh-plugin-pack/packages/dsh-remote/index.js')"
+cd <path-to-repo>
 node packages/dsh-remote/test/smoke.mjs
+node --test packages/dsh-remote/test/i18n.test.mjs
 ```
 
 `smoke.mjs` 覆盖：主机配置解析与优先级、别名/`user@host:port`/缺凭据/禁用/未知主机报错、
@@ -443,3 +458,28 @@ Host 冷启动时 `webServer` 服务晚于插件 `apply()`，v2.7.0 及之前在
 - 无自动口令提示：私钥有口令时需在主机配置里写 `passphrase`。
 - 未做完整 E2E：面板终端在真实主机上验证过 open/attach/read/log/close（55378），但 SFTP 下载/分块上传、
   隧道真实转发、浏览器 UI（剪贴板、下载、上传进度）未在目标环境跑过；真实连接受网络/远端策略影响。
+
+---
+
+## English Overview
+
+`@local/dsh-remote` (`v2.8.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
+
+### Highlights
+- **Multi-Protocol Host Management**: Supports `ssh`, `telnet`, `rdp`, and `vnc` hosts with `env` / `group` / `tags` organization, up to 3-hop SSH bastion `jump` chains, and inline-safe host CRUD (`config.hosts` / `DSH_REMOTE_HOSTS` / local `hosts.json`).
+- **Execution Modes**: One-shot `Command` execution with configurable timeout, multi-tab interactive `Terminal` (session-resumable PTY with bracketed paste, command history, clean copy, and 4MB log download), and browser-native `Desktop` via bundled noVNC over authenticated WebSocket + SSH tunnel (or local RDP/VNC launch with install guidance).
+- **SFTP & Port Forwarding**: Right-hand panel with local `127.0.0.1` port-forward management, directory browser, inline text editor (<=256KB), search/sort/hidden toggle, context menu (`chmod`, `chown`, rename, mkdir, delete), 8KB chunked uploads (<=64MB), and binary downloads (<=8MB).
+- **Bilingual i18n (`zh` / `en`)**: Automatically follows `<html lang>` / `navigator.language` with a live `MutationObserver` and provides a topbar `EN / 中文` switcher persisted in `localStorage` (`dsh.remote.lang`), backed by `locale/zh.json` and `locale/en.json`.
+
+### Installation & Verification
+
+```yaml
+plugins:
+  - name: '@local/dsh-remote'
+    path: '<path-to-repo>/packages/dsh-remote'
+```
+
+```bash
+node packages/dsh-remote/test/smoke.mjs
+node --test packages/dsh-remote/test/i18n.test.mjs
+```
