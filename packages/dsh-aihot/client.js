@@ -1,9 +1,8 @@
 /**
- * @local/dsh-aihot · Client 半边。
+ * @local/dsh-aihot · Client 半边（v2.1.0，中英双语）。
  *
- * 在 layout 的 `main` 槽上注册整页视图「AI 资讯」（入口是左侧栏全局面板行）：
- * 四个 tab（精选 / 热点 / 日报 / 福利）+ 分类过滤 + 刷新，卡片链回 aihot.news 阅读页；
- * 「日报」tab 里还有期刊分段（日报 / 周报 / 月报，周报月报可选期号），卡片可展开事件时间线抽屉（可复制链接）。
+ * 在 layout 的 `main` 槽上注册整页视图「AI 资讯 / AI News」（入口是左侧栏全局面板行）：
+ * 9 个 tab（精选 / 热点 / 日报 / 福利 / 收藏 / 排行榜 / 羊毛 / 重置日历 / 接入）+ 全局搜索 + 主题与中英切换。
  *
  * 约束：只用 `require('react')`；颜色只用 `--dsw-alias-*` 主题 token；不 iframe、不碰别人的 DOM；
  * 数据全部走 Host 端代理路由 `/api/plugins/aihot/*`（浏览器不直接跨域请求 aihot.news）。
@@ -14,12 +13,13 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const ReactDOM = require('react-dom')
     const h = React.createElement
-    const { useCallback, useEffect, useRef, useState } = React
+    const { useCallback, useEffect, useMemo, useRef, useState } = React
 
     const STYLE_ID = '@local/dsh-aihot/page.css'
     const HOME_URL = 'https://aihot.news/'
     /** 左侧栏全局面板的 id / `main` 槽 key。 */
     const PANEL_ID = 'aihot'
+    const STORAGE_LANG_KEY = 'dsh.aihot.lang' // 'auto' | 'zh' | 'en'
 
     const CSS = `
 .aihot-page{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}
@@ -183,41 +183,394 @@ window.__ModuleLoader__.load({
 .aihot-agent-title{font-size:14px;line-height:22px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .aihot-agent-copy{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm, 6px);padding:6px 8px;margin:0;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto}
 .aihot-note-plain{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.aihot-lang-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;height:28px;box-sizing:border-box;padding:0 9px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;font-weight:600;line-height:18px;cursor:pointer;white-space:nowrap}
+.aihot-lang-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 /* v2.0：主题。只在本面板（含其抽屉）内部覆盖 DSH 的语义变量，不动全局 shell。 */
 [data-aihot-theme="dark"]{color-scheme:dark;--dsw-alias-bg-base:#0f1115;--dsw-alias-bg-layer-1:#16191f;--dsw-alias-bg-layer-2:#1d2128;--dsw-alias-bg-layer-3:#252a33;--dsw-alias-bg-mask-1:rgba(0,0,0,.62);--dsw-alias-bg-skeleton:#1d2128;--dsw-alias-border-l1:#222831;--dsw-alias-border-l2:#2a3039;--dsw-alias-border-l3:#39414d;--dsw-alias-border-l4:#4a545f;--dsw-alias-label-primary:#e8ecf2;--dsw-alias-label-secondary:#b3bcc8;--dsw-alias-label-tertiary:#8a93a0;--dsw-alias-label-dimmed:#6b7481;--dsw-alias-interactive-bg-hover:#1b2027;--dsw-alias-interactive-bg-active:#232a33;--dsw-alias-settings-card-fill:#16191f}
 `
 
-    const TABS = [
-      { id: 'selected', label: '精选' },
-      { id: 'hot', label: '热点' },
-      { id: 'daily', label: '日报' },
-      { id: 'resets', label: '福利' },
-      { id: 'saved', label: '收藏' },
-      { id: 'leaderboard', label: '排行榜' },
-      { id: 'freeTokens', label: '羊毛' },
-      { id: 'resetCalendar', label: '重置日历' },
-      { id: 'agent', label: '接入' },
-    ]
-
-    /** 「收藏」tab 的文案带上条数；0 条时保持「收藏」不加括号。 */
-    function tabLabel(entry, savedCount) {
-      if (entry.id !== 'saved' || savedCount <= 0) return entry.label
-      return `${entry.label}（${savedCount}）`
+    function detectHostLang() {
+      try {
+        const htmlLang = typeof document !== 'undefined' ? document.documentElement?.lang : ''
+        const raw = htmlLang || (typeof navigator !== 'undefined' ? navigator.language : '') || 'zh'
+        return String(raw).toLowerCase().startsWith('en') ? 'en' : 'zh'
+      } catch {
+        return 'zh'
+      }
     }
 
-    /** 「日报」tab 里的期刊分段：日报走 /daily，周报月报走 /period。 */
-    const PERIOD_SEGMENTS = [
-      { id: 'daily', label: '日报' },
-      { id: 'weekly', label: '周报' },
-      { id: 'monthly', label: '月报' },
+    function loadLangPref() {
+      try {
+        const v = window.localStorage.getItem(STORAGE_LANG_KEY)
+        if (v === 'zh' || v === 'en' || v === 'auto') return v
+      } catch { /* ignore */ }
+      return 'auto'
+    }
+
+    function getActiveLang(pref = loadLangPref(), host = detectHostLang()) {
+      return pref === 'zh' || pref === 'en' ? pref : host
+    }
+
+    const I18N = {
+      zh: {
+        panelName: 'AI 资讯',
+        langSwitchTitle: '切换语言（中文 / English）',
+        langButtonLabel: 'EN',
+        tabSelected: '精选',
+        tabHot: '热点',
+        tabDaily: '日报',
+        tabResets: '福利',
+        tabSaved: '收藏',
+        tabSavedWithCount: (n) => `收藏（${n}）`,
+        tabLeaderboard: '排行榜',
+        tabFreeTokens: '羊毛',
+        tabResetCalendar: '重置日历',
+        tabAgent: '接入',
+        periodDaily: '日报',
+        periodWeekly: '周报',
+        periodMonthly: '月报',
+        periodFallback: '期刊',
+        catAll: '全部',
+        catModels: '模型',
+        catProducts: '产品',
+        catIndustry: '行业',
+        catPaper: '论文',
+        catTip: '教程',
+        catOpinion: '观点',
+        rsAnnounced: '已公告',
+        rsInProgress: '进行中',
+        rsConfirmed: '已确认',
+        rsExpiredUnconfirmed: '预计已过（未确认）',
+        rsLikelyCompleted: '大概率已完成',
+        monHealthy: '正常',
+        monDelayed: '延迟',
+        monAttention: '需注意',
+        monUnknown: '未知',
+        themeLight: '浅色',
+        themeDark: '深色',
+        themeSystem: '跟随系统',
+        requestFailed: (st) => `请求失败（HTTP ${st}）`,
+        serviceReqFailed: (label, st) => `${label} 请求失败（HTTP ${st}）`,
+        loadFailed: '加载失败',
+        searchFailed: '搜索失败',
+        noRecord: '暂无记录',
+        waitConfirm: '等待确认',
+        resetNoRecent: '近期没有额度重置记录。',
+        resetNotice: '公告',
+        resetLast: '最近一次',
+        resetOccurredOn: (d) => `发生日 ${d}`,
+        resetNoConfirmed: '暂无已确认的重置',
+        resetNext: '下一条',
+        resetNoNewNotice: '暂无新公告',
+        resetCountLabel: '条数',
+        resetEventCount: (n) => `事件 ${n} 条`,
+        resetMonitorStatus: (st, at) => `监控${st}${at ? ` · 核对于 ${at}` : ''}`,
+        resetMonitorUnknown: '监控状态未知',
+        resetDetails: '详情 ↗',
+        unsaveTitle: '从收藏里移除（只影响本机浏览器）',
+        unsaveBtn: '取消收藏',
+        saveTitle: '收藏这条（只存在本机浏览器）',
+        saveAriaSave: '收藏这条',
+        readArticleTitle: '在面板里读这条的正文',
+        readArticleBtn: '读正文',
+        storyTitle: '看这个事件的来龙去脉',
+        storyBtn: '来龙去脉',
+        recommendReason: (r) => `推荐理由：${r}`,
+        emptyWindow: '这个窗口里还没有内容。',
+        loadFailedMsg: (m) => `加载失败：${m}`,
+        retry: '重试',
+        storyActive: '进行中',
+        storySettled: '已结案',
+        copyUnsupported: '当前环境不支持复制',
+        copyRejected: '浏览器拒绝了复制',
+        copied: '已复制',
+        copyFailed: '复制失败',
+        copyLink: '复制链接',
+        copy: '复制',
+        close: '关闭',
+        closeEsc: '关闭（Esc）',
+        storyEmptyTimeline: '这个事件还没有公开的时间线条目，稍后再来看。',
+        untitled: '（无标题）',
+        firstParty: '一手',
+        relatedStories: '相关事件',
+        storyDrawerLabel: '事件来龙去脉',
+        loading: '加载中…',
+        sourceCount: (n) => `${n} 个来源`,
+        reportCount: (n) => `${n} 条报道`,
+        startedAt: (t) => `起于 ${t}`,
+        updatedAtShort: (t) => `更新 ${t}`,
+        storyFromItemNote: '关联事件由条目页解析得出。',
+        openOnAihot: '在 AIHOT 打开 ↗',
+        articleFallbackTitle: '正文',
+        articleEmptyBody: '这条没有正文，去原文看',
+        viewOriginal: '看原文 ↗',
+        articleTruncated: '正文过长，已截断 · ',
+        readFullText: '读全文 ↗',
+        articleDrawerLabel: '条目正文',
+        charsCount: (n) => `${n} 字`,
+        articleFallbackNote: '正文由条目页解析得出，可能与原文排版不同。',
+        originalLink: '原文 ↗',
+        rankBadge: (r) => `第 ${r} 名`,
+        hotSignals: (src, sig) => `${src} 个来源 · ${sig} 条信号`,
+        dailyLeadLink: (d) => `阅读 ${d || ''} 日报原文 ↗`,
+        flashesHeading: '快讯',
+        generatedAt: (t) => `生成于 ${t}`,
+        readSource: '阅读原文 ↗',
+        boardEmpty: '这一期还没有排行榜数据，稍后再来看。',
+        boardColRank: '名次',
+        boardColModel: '模型',
+        boardColLaunch: '上线',
+        boardColIn: '输入价',
+        boardColOut: '输出价',
+        boardColScore: '评分',
+        boardRowTitle: (ev, cov) => `${ev} 项评测 · 覆盖 ${cov}%`,
+        boardPending: (n) => `暂不排名（${n}）`,
+        freeEmpty: '暂时没有可领的额度，稍后再来看。',
+        myAlbum: (total, summary) => `我的卡册 ${total} 张${summary ? ` · ${summary}` : ''}`,
+        sectionWithCount: (title, n) => `${title}（${n}）`,
+        validityLabel: (v) => `有效期：${v}`,
+        calEmpty: '还没有重置日历数据，稍后再来看。',
+        calLastCard: (v) => `上一次重置卡发放：${v}`,
+        calTitle: '重置日历',
+        calMonthCount: (m, n) => `${m} · 本月 ${n} 次`,
+        today: '今天',
+        openResetMonitor: '在 AIHOT 打开重置监控 ↗',
+        agentEmpty: '接入方式暂时抓不到，稍后再来看。',
+        agentNote: (ver) => `匿名只读 · 无需 Key · 版本 ${ver}`,
+        agentClients: (c) => `适用：${c}`,
+        searchEmpty: (q) => `没有找到和「${q}」相关的条目。`,
+        savedEmpty: '还没有收藏。在精选/热点里点 ☆ 收藏条目。',
+        resetsEmpty: '还没有额度重置记录。',
+        resetsPartialErr: (list) => `部分服务加载失败：${list}`,
+        journalEmpty: (label) => `还没有可用的${label}，稍后再来看。`,
+        dailyEmpty: '还没有可用的日报，稍后再来看。',
+        selectedSavedEmpty: '还没有收藏的条目：点卡片右上角的 ☆ 就能收进来。',
+        searchSummaryReady: (n, q) => `${n} 条结果 · 搜索「${q}」`,
+        searchSummaryLoading: (q) => `正在搜索「${q}」…`,
+        clearSearch: '清除搜索',
+        savedSummary: (n) => `${n} 条收藏 · 只存在本机`,
+        exportSavedTitle: '把收藏导出成 JSON 文件下载',
+        exportBtn: '导出',
+        clearSavedArmedTitle: '3 秒内再点一次就清空',
+        clearSavedTitle: '清空全部收藏（不影响已读）',
+        clearSavedConfirm: (n) => `确认清空（${n}）`,
+        clearSavedBtn: '清空收藏',
+        categoryLabel: '分类',
+        savedFilterEmptyTitle: '还没有收藏的条目（点卡片右上角的 ☆）',
+        savedFilterTitle: '只看已收藏的条目',
+        savedFilterCount: (n) => `已收藏（${n}）`,
+        journalLabel: '期刊',
+        issuesLabel: '期号',
+        updatedAtBar: (t) => `更新于 ${t}`,
+        searchPlaceholder: '搜索资讯',
+        themeGroupAria: '主题',
+        themeTitle: (l) => `主题：${l}`,
+        refreshTitle: '重新拉取当前页数据',
+        refreshBtn: '刷新',
+        dataSourcePrefix: '数据来源：',
+        dataSourceDisclaimer: '· 内容为第三方信源，只作资料；请回原文核对。',
+      },
+      en: {
+        panelName: 'AI News',
+        langSwitchTitle: 'Switch Language (中文 / English)',
+        langButtonLabel: '中文',
+        tabSelected: 'Selected',
+        tabHot: 'Hot',
+        tabDaily: 'Daily',
+        tabResets: 'Resets',
+        tabSaved: 'Saved',
+        tabSavedWithCount: (n) => `Saved (${n})`,
+        tabLeaderboard: 'Leaderboard',
+        tabFreeTokens: 'Free Tokens',
+        tabResetCalendar: 'Calendar',
+        tabAgent: 'Connect',
+        periodDaily: 'Daily',
+        periodWeekly: 'Weekly',
+        periodMonthly: 'Monthly',
+        periodFallback: 'Journal',
+        catAll: 'All',
+        catModels: 'Models',
+        catProducts: 'Products',
+        catIndustry: 'Industry',
+        catPaper: 'Papers',
+        catTip: 'Guides',
+        catOpinion: 'Opinions',
+        rsAnnounced: 'Announced',
+        rsInProgress: 'In Progress',
+        rsConfirmed: 'Confirmed',
+        rsExpiredUnconfirmed: 'Expected Passed (Unconfirmed)',
+        rsLikelyCompleted: 'Likely Completed',
+        monHealthy: 'Healthy',
+        monDelayed: 'Delayed',
+        monAttention: 'Attention',
+        monUnknown: 'Unknown',
+        themeLight: 'Light',
+        themeDark: 'Dark',
+        themeSystem: 'System',
+        requestFailed: (st) => `Request failed (HTTP ${st})`,
+        serviceReqFailed: (label, st) => `${label} request failed (HTTP ${st})`,
+        loadFailed: 'Failed to load',
+        searchFailed: 'Search failed',
+        noRecord: 'No records',
+        waitConfirm: 'Pending confirmation',
+        resetNoRecent: 'No recent quota reset records.',
+        resetNotice: 'Notice',
+        resetLast: 'Latest',
+        resetOccurredOn: (d) => `Occurred on ${d}`,
+        resetNoConfirmed: 'No confirmed resets yet',
+        resetNext: 'Next',
+        resetNoNewNotice: 'No upcoming notice',
+        resetCountLabel: 'Events',
+        resetEventCount: (n) => `${n} event(s)`,
+        resetMonitorStatus: (st, at) => `Monitor: ${st}${at ? ` · checked ${at}` : ''}`,
+        resetMonitorUnknown: 'Monitor status unknown',
+        resetDetails: 'Details ↗',
+        unsaveTitle: 'Remove from Saved (local browser only)',
+        unsaveBtn: 'Unsave',
+        saveTitle: 'Bookmark item (saved locally in browser)',
+        saveAriaSave: 'Bookmark',
+        readArticleTitle: 'Read article body in drawer',
+        readArticleBtn: 'Read',
+        storyTitle: 'Open story timeline drawer',
+        storyBtn: 'Timeline',
+        recommendReason: (r) => `Why: ${r}`,
+        emptyWindow: 'Nothing here in this window yet.',
+        loadFailedMsg: (m) => `Failed to load: ${m}`,
+        retry: 'Retry',
+        storyActive: 'Active',
+        storySettled: 'Settled',
+        copyUnsupported: 'Clipboard unavailable in this environment',
+        copyRejected: 'Browser denied clipboard write',
+        copied: 'Copied',
+        copyFailed: 'Copy failed',
+        copyLink: 'Copy link',
+        copy: 'Copy',
+        close: 'Close',
+        closeEsc: 'Close (Esc)',
+        storyEmptyTimeline: 'No public timeline reports for this story yet.',
+        untitled: '(Untitled)',
+        firstParty: '1st-party',
+        relatedStories: 'Related Stories',
+        storyDrawerLabel: 'Story Timeline',
+        loading: 'Loading…',
+        sourceCount: (n) => `${n} source(s)`,
+        reportCount: (n) => `${n} report(s)`,
+        startedAt: (t) => `Started ${t}`,
+        updatedAtShort: (t) => `Updated ${t}`,
+        storyFromItemNote: 'Story resolved from item page.',
+        openOnAihot: 'Open on AIHOT ↗',
+        articleFallbackTitle: 'Article',
+        articleEmptyBody: 'No extracted body text — view original.',
+        viewOriginal: 'Original ↗',
+        articleTruncated: 'Body truncated · ',
+        readFullText: 'Read full ↗',
+        articleDrawerLabel: 'Article Reader',
+        charsCount: (n) => `${n} chars`,
+        articleFallbackNote: 'Parsed from item page HTML; formatting may differ from source.',
+        originalLink: 'Original ↗',
+        rankBadge: (r) => `#${r}`,
+        hotSignals: (src, sig) => `${src} sources · ${sig} signals`,
+        dailyLeadLink: (d) => `Read ${d || ''} Daily on AIHOT ↗`,
+        flashesHeading: 'News Flashes',
+        generatedAt: (t) => `Generated ${t}`,
+        readSource: 'Read full ↗',
+        boardEmpty: 'No leaderboard data available yet.',
+        boardColRank: 'Rank',
+        boardColModel: 'Model',
+        boardColLaunch: 'Launched',
+        boardColIn: 'Input',
+        boardColOut: 'Output',
+        boardColScore: 'Score',
+        boardRowTitle: (ev, cov) => `${ev} evals · ${cov}% coverage`,
+        boardPending: (n) => `Unranked (${n})`,
+        freeEmpty: 'No free credit offers available right now.',
+        myAlbum: (total, summary) => `My Cards: ${total}${summary ? ` · ${summary}` : ''}`,
+        sectionWithCount: (title, n) => `${title} (${n})`,
+        validityLabel: (v) => `Validity: ${v}`,
+        calEmpty: 'No reset calendar data available yet.',
+        calLastCard: (v) => `Latest reset card issued: ${v}`,
+        calTitle: 'Reset Calendar',
+        calMonthCount: (m, n) => `${m} · ${n} this month`,
+        today: 'Today',
+        openResetMonitor: 'Open Reset Monitor on AIHOT ↗',
+        agentEmpty: 'Agent integration guide unavailable right now.',
+        agentNote: (ver) => `Anonymous read-only · No API key · v${ver}`,
+        agentClients: (c) => `Clients: ${c}`,
+        searchEmpty: (q) => `No items matched "${q}".`,
+        savedEmpty: 'No saved items yet. Click ☆ on any card in Selected or Hot.',
+        resetsEmpty: 'No quota reset records yet.',
+        resetsPartialErr: (list) => `Partial load failure: ${list}`,
+        journalEmpty: (label) => `No ${label} issue available yet.`,
+        dailyEmpty: 'No daily report available yet.',
+        selectedSavedEmpty: 'No saved items yet: click ☆ on a card to save it here.',
+        searchSummaryReady: (n, q) => `${n} result(s) · "${q}"`,
+        searchSummaryLoading: (q) => `Searching "${q}"…`,
+        clearSearch: 'Clear',
+        savedSummary: (n) => `${n} saved · local browser only`,
+        exportSavedTitle: 'Export saved items as a JSON file',
+        exportBtn: 'Export',
+        clearSavedArmedTitle: 'Click again within 3s to clear all saved items',
+        clearSavedTitle: 'Clear all saved bookmarks (keeps read history)',
+        clearSavedConfirm: (n) => `Confirm clear (${n})`,
+        clearSavedBtn: 'Clear',
+        categoryLabel: 'Category',
+        savedFilterEmptyTitle: 'No saved items yet (click ☆ on a card)',
+        savedFilterTitle: 'Show bookmarked items only',
+        savedFilterCount: (n) => `Saved (${n})`,
+        journalLabel: 'Issue Type',
+        issuesLabel: 'Issue',
+        updatedAtBar: (t) => `Updated ${t}`,
+        searchPlaceholder: 'Search AI news',
+        themeGroupAria: 'Theme',
+        themeTitle: (l) => `Theme: ${l}`,
+        refreshTitle: 'Reload current view',
+        refreshBtn: 'Refresh',
+        dataSourcePrefix: 'Source: ',
+        dataSourceDisclaimer: '· Third-party news digest for reference; verify details at the original source.',
+      },
+    }
+
+    const LangContext = React.createContext({
+      lang: 'zh',
+      langPref: 'auto',
+      setLangPref: () => {},
+      t: (key, ...args) => {
+        const v = I18N.zh[key]
+        return typeof v === 'function' ? v(...args) : (v ?? key)
+      },
+    })
+
+    function useI18n() {
+      return React.useContext(LangContext)
+    }
+
+    const TABS = [
+      { id: 'selected', labelKey: 'tabSelected' },
+      { id: 'hot', labelKey: 'tabHot' },
+      { id: 'daily', labelKey: 'tabDaily' },
+      { id: 'resets', labelKey: 'tabResets' },
+      { id: 'saved', labelKey: 'tabSaved' },
+      { id: 'leaderboard', labelKey: 'tabLeaderboard' },
+      { id: 'freeTokens', labelKey: 'tabFreeTokens' },
+      { id: 'resetCalendar', labelKey: 'tabResetCalendar' },
+      { id: 'agent', labelKey: 'tabAgent' },
     ]
 
-    const PERIOD_LABELS = { weekly: '周报', monthly: '月报' }
+    function tabLabel(entry, savedCount, t) {
+      if (entry.id === 'saved' && savedCount > 0) return t('tabSavedWithCount', savedCount)
+      return t(entry.labelKey)
+    }
 
-    /** 期刊索引条目 / 正文里的期号字段名。 */
+    const PERIOD_SEGMENTS = [
+      { id: 'daily', labelKey: 'periodDaily' },
+      { id: 'weekly', labelKey: 'periodWeekly' },
+      { id: 'monthly', labelKey: 'periodMonthly' },
+    ]
+
+    const PERIOD_LABEL_KEYS = { weekly: 'periodWeekly', monthly: 'periodMonthly' }
+
     const periodIssue = (kind, entry) => (kind === 'weekly' ? entry?.week : entry?.month) ?? ''
 
-    /** 期刊区间文案：periodStart ~ periodEnd（都是北京时间日期）。 */
     function periodRange(entry) {
       const from = entry?.periodStart ?? ''
       const to = entry?.periodEnd ?? ''
@@ -226,25 +579,24 @@ window.__ModuleLoader__.load({
     }
 
     const CATEGORY_FILTERS = [
-      { id: '', label: '全部' },
-      { id: 'ai-models', label: '模型' },
-      { id: 'ai-products', label: '产品' },
-      { id: 'industry', label: '行业' },
-      { id: 'paper', label: '论文' },
-      { id: 'tip', label: '教程' },
-      { id: 'opinion', label: '观点' },
+      { id: '', labelKey: 'catAll' },
+      { id: 'ai-models', labelKey: 'catModels' },
+      { id: 'ai-products', labelKey: 'catProducts' },
+      { id: 'industry', labelKey: 'catIndustry' },
+      { id: 'paper', labelKey: 'catPaper' },
+      { id: 'tip', labelKey: 'catTip' },
+      { id: 'opinion', labelKey: 'catOpinion' },
     ]
 
-    const CATEGORY_LABELS = {
-      'ai-models': '模型',
-      'ai-products': '产品',
-      industry: '行业',
-      paper: '论文',
-      tip: '教程',
-      opinion: '观点',
+    const CATEGORY_LABEL_KEYS = {
+      'ai-models': 'catModels',
+      'ai-products': 'catProducts',
+      industry: 'catIndustry',
+      paper: 'catPaper',
+      tip: 'catTip',
+      opinion: 'catOpinion',
     }
 
-    /** 「福利」tab 的四个服务，顺序固定。 */
     const RESET_SERVICES = [
       { id: 'codex', label: 'Codex' },
       { id: 'antigravity', label: 'Antigravity' },
@@ -252,16 +604,14 @@ window.__ModuleLoader__.load({
       { id: 'grok-bot', label: 'Grok Bot' },
     ]
 
-    /** 上游 `presentation.status`（事件 presentation 优先）→ 中文；未知值原样显示。 */
-    const RESET_STATUS_LABELS = {
-      announced: '已公告',
-      in_progress: '进行中',
-      confirmed: '已确认',
-      expired_unconfirmed: '预计已过（未确认）',
-      likely_completed: '大概率已完成',
+    const RESET_STATUS_LABEL_KEYS = {
+      announced: 'rsAnnounced',
+      in_progress: 'rsInProgress',
+      confirmed: 'rsConfirmed',
+      expired_unconfirmed: 'rsExpiredUnconfirmed',
+      likely_completed: 'rsLikelyCompleted',
     }
 
-    /** 状态 → 徽标配色档（只用状态色别名）。 */
     const RESET_STATUS_TONES = {
       confirmed: 'confirmed',
       announced: 'pending',
@@ -270,8 +620,12 @@ window.__ModuleLoader__.load({
       expired_unconfirmed: 'expired',
     }
 
-    /** 上游 `monitor.status` → 中文。 */
-    const MONITOR_LABELS = { healthy: '正常', delayed: '延迟', attention: '需注意', unknown: '未知' }
+    const MONITOR_LABEL_KEYS = {
+      healthy: 'monHealthy',
+      delayed: 'monDelayed',
+      attention: 'monAttention',
+      unknown: 'monUnknown',
+    }
 
     /** 北京时间（AIHOT 的「时间」都按 Asia/Shanghai 展示）。 */
     function beijingTime(iso) {
@@ -337,7 +691,8 @@ window.__ModuleLoader__.load({
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok || payload === null || payload.ok !== true) {
-        throw new Error(payload?.error || `请求失败（HTTP ${response.status}）`)
+        const d = I18N[getActiveLang()] || I18N.zh
+        throw new Error(payload?.error || d.requestFailed(response.status))
       }
       if (key) {
         if (storyCache.size >= STORY_CACHE_MAX) storyCache.clear()
@@ -364,7 +719,8 @@ window.__ModuleLoader__.load({
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok || payload === null || payload.ok !== true) {
-        throw new Error(payload?.error || `请求失败（HTTP ${response.status}）`)
+        const d = I18N[getActiveLang()] || I18N.zh
+        throw new Error(payload?.error || d.requestFailed(response.status))
       }
       if (articleCache.size >= ARTICLE_CACHE_MAX) articleCache.clear()
       articleCache.set(id, { at: Date.now(), payload })
@@ -554,14 +910,16 @@ window.__ModuleLoader__.load({
             })
             const payload = await response.json().catch(() => null)
             if (!response.ok || payload === null || payload.ok !== true) {
-              const reason = payload?.error || `请求失败（HTTP ${response.status}）`
+              const d = I18N[getActiveLang()] || I18N.zh
+              const reason = payload?.error || d.requestFailed(response.status)
               throw new Error(reason)
             }
             if (!alive) return
             setState({ status: 'ready', data: payload, error: '', at: Date.now() })
           } catch (error) {
             if (!alive || error?.name === 'AbortError') return
-            setState({ status: 'error', data: null, error: error?.message || '加载失败', at: 0 })
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState({ status: 'error', data: null, error: error?.message || d.loadFailed, at: 0 })
           }
         }
 
@@ -612,7 +970,8 @@ window.__ModuleLoader__.load({
           })
           const payload = await response.json().catch(() => null)
           if (!response.ok || payload === null || payload.ok !== true) {
-            throw new Error(payload?.error || `请求失败（HTTP ${response.status}）`)
+            const d = I18N[getActiveLang()] || I18N.zh
+            throw new Error(payload?.error || d.requestFailed(response.status))
           }
           return payload
         }
@@ -640,7 +999,8 @@ window.__ModuleLoader__.load({
             })
           } catch (error) {
             if (!alive || error?.name === 'AbortError') return
-            setState((prev) => ({ ...prev, status: 'error', issue, report: null, error: error?.message || '加载失败', at: 0 }))
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState((prev) => ({ ...prev, status: 'error', issue, report: null, error: error?.message || d.loadFailed, at: 0 }))
           }
         }
 
@@ -673,14 +1033,15 @@ window.__ModuleLoader__.load({
       return {
         key: service.id,
         label: service.label,
-        statusLabel: status ? RESET_STATUS_LABELS[status] ?? status : '暂无记录',
+        status: status || '',
         tone: status ? RESET_STATUS_TONES[status] ?? '' : '',
         empty: events.length === 0,
         title: latest?.title ?? '',
         displayLabel: latest?.displayLabel ?? latest?.label ?? '',
         lastConfirmed,
         lastOccurredOn: latest?.occurredOn ?? '',
-        nextLabel: pending ? pending.estimate?.label ?? pending.schedule?.label ?? '等待确认' : '',
+        hasPending: Boolean(pending),
+        nextLabel: pending ? pending.estimate?.label ?? pending.schedule?.label ?? '' : '',
         pendingLabel: pending?.displayLabel ?? pending?.label ?? '',
         count: Number.isFinite(payload?.count) ? payload.count : events.length,
         monitor: payload?.monitor?.status ?? '',
@@ -709,27 +1070,30 @@ window.__ModuleLoader__.load({
           })
           const payload = await response.json().catch(() => null)
           if (!response.ok || payload === null || payload.ok !== true) {
-            throw new Error(payload?.error || `${service.label} 请求失败（HTTP ${response.status}）`)
+            const d = I18N[getActiveLang()] || I18N.zh
+            throw new Error(payload?.error || d.serviceReqFailed(service.label, response.status))
           }
           return resetCard(service, payload)
         }
 
         Promise.allSettled(RESET_SERVICES.map(loadOne)).then((settled) => {
           if (!alive) return
+          const d = I18N[getActiveLang()] || I18N.zh
           const cards = []
           const failed = []
           settled.forEach((result, index) => {
             if (result.status === 'fulfilled') cards.push(result.value)
-            else failed.push(`${RESET_SERVICES[index].label}：${result.reason?.message || '加载失败'}`)
+            else failed.push(`${RESET_SERVICES[index].label}: ${result.reason?.message || d.loadFailed}`)
           })
           if (cards.length === 0) {
-            setState({ status: 'error', cards: [], failed, error: failed.join('；') || '加载失败', at: 0 })
+            setState({ status: 'error', cards: [], failed, error: failed.join(' · ') || d.loadFailed, at: 0 })
             return
           }
           setState({ status: 'ready', cards, failed, error: '', at: Date.now() })
         }).catch((error) => {
           if (!alive || error?.name === 'AbortError') return
-          setState({ status: 'error', cards: [], failed: [], error: error?.message || '加载失败', at: 0 })
+          const d = I18N[getActiveLang()] || I18N.zh
+          setState({ status: 'error', cards: [], failed: [], error: error?.message || d.loadFailed, at: 0 })
         })
 
         return () => {
@@ -751,7 +1115,13 @@ window.__ModuleLoader__.load({
     }
 
     function ResetCard({ card }) {
+      const { t } = useI18n()
       const badgeClass = card.tone ? ` aihot-reset-status-${card.tone}` : ''
+      const statusKey = card.status ? RESET_STATUS_LABEL_KEYS[card.status] : ''
+      const statusText = statusKey ? t(statusKey) : (card.status || t('noRecord'))
+      const nextText = card.hasPending ? (card.nextLabel || t('waitConfirm')) : ''
+      const monitorKey = card.monitor ? MONITOR_LABEL_KEYS[card.monitor] : ''
+      const monitorLabel = monitorKey ? t(monitorKey) : card.monitor
       return h(
         'article',
         { className: 'aihot-reset' },
@@ -759,33 +1129,33 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'aihot-reset-head' },
           h('span', { className: 'aihot-reset-name' }, card.label),
-          h('span', { className: `aihot-badge aihot-reset-status${badgeClass}` }, card.statusLabel),
+          h('span', { className: `aihot-badge aihot-reset-status${badgeClass}` }, statusText),
         ),
         card.empty
-          ? h('p', { className: 'aihot-summary' }, '近期没有额度重置记录。')
+          ? h('p', { className: 'aihot-summary' }, t('resetNoRecent'))
           : h(
               'div',
               { className: 'aihot-reset-rows' },
               card.title
-                ? h(ResetRow, { label: '公告', value: card.displayLabel ? `${card.title} · ${card.displayLabel}` : card.title })
+                ? h(ResetRow, { label: t('resetNotice'), value: card.displayLabel ? `${card.title} · ${card.displayLabel}` : card.title })
                 : null,
               h(ResetRow, {
-                label: '最近一次',
+                label: t('resetLast'),
                 value: card.lastConfirmed
                   ? beijingTime(card.lastConfirmed)
                   : card.lastOccurredOn
-                    ? `发生日 ${card.lastOccurredOn}`
-                    : '暂无已确认的重置',
+                    ? t('resetOccurredOn', card.lastOccurredOn)
+                    : t('resetNoConfirmed'),
               }),
               h(ResetRow, {
-                label: '下一条',
-                value: card.nextLabel
+                label: t('resetNext'),
+                value: nextText
                   ? card.pendingLabel
-                    ? `${card.nextLabel}（${card.pendingLabel}）`
-                    : card.nextLabel
-                  : '暂无新公告',
+                    ? `${nextText} (${card.pendingLabel})`
+                    : nextText
+                  : t('resetNoNewNotice'),
               }),
-              h(ResetRow, { label: '条数', value: `事件 ${card.count} 条` }),
+              h(ResetRow, { label: t('resetCountLabel'), value: t('resetEventCount', card.count) }),
             ),
         h(
           'div',
@@ -794,10 +1164,10 @@ window.__ModuleLoader__.load({
             'span',
             null,
             card.monitor
-              ? `监控${MONITOR_LABELS[card.monitor] ?? card.monitor}${card.checkedAt ? ` · 核对于 ${beijingTime(card.checkedAt)}` : ''}`
-              : '监控状态未知',
+              ? t('resetMonitorStatus', monitorLabel, card.checkedAt ? beijingTime(card.checkedAt) : '')
+              : t('resetMonitorUnknown'),
           ),
-          h('a', { className: 'aihot-link', href: card.href, target: '_blank', rel: 'noreferrer' }, '详情 ↗'),
+          h('a', { className: 'aihot-link', href: card.href, target: '_blank', rel: 'noreferrer' }, t('resetDetails')),
         ),
       )
     }
@@ -808,10 +1178,10 @@ window.__ModuleLoader__.load({
     }
 
     function Card({ title, href, source, time, badge, summary, reason, story, articleId, originalHref, saved, isRead, unsave, onToggleSave, onOpenStory, onOpenArticle }) {
+      const { t } = useI18n()
       const canOpenStory = Boolean(story && onOpenStory)
       const canReadArticle = Boolean(articleId && onOpenArticle)
       const canSave = Boolean(articleId && onToggleSave && !unsave)
-      // 「收藏」tab 里同一份 toggleSave 换个外观：明说「取消收藏」，而不是一个 ★。
       const canUnsave = Boolean(articleId && onToggleSave && unsave)
       const saveEntry = { id: articleId, title, source: source ?? '', publishedAt: time ?? '', url: href ?? '' }
       return h(
@@ -833,10 +1203,10 @@ window.__ModuleLoader__.load({
                       {
                         className: 'aihot-unsave-link',
                         type: 'button',
-                        title: '从收藏里移除（只影响本机浏览器）',
+                        title: t('unsaveTitle'),
                         onClick: () => onToggleSave(saveEntry),
                       },
-                      '取消收藏',
+                      t('unsaveBtn'),
                     )
                   : null,
                 canSave
@@ -846,8 +1216,8 @@ window.__ModuleLoader__.load({
                         className: 'aihot-save-link',
                         type: 'button',
                         'aria-pressed': Boolean(saved),
-                        'aria-label': saved ? '取消收藏' : '收藏这条',
-                        title: saved ? '取消收藏' : '收藏这条（只存在本机浏览器）',
+                        'aria-label': saved ? t('unsaveBtn') : t('saveAriaSave'),
+                        title: saved ? t('unsaveBtn') : t('saveTitle'),
                         onClick: () => onToggleSave(saveEntry),
                       },
                       saved ? '★' : '☆',
@@ -860,9 +1230,9 @@ window.__ModuleLoader__.load({
                         className: 'aihot-article-link',
                         type: 'button',
                         onClick: (event) => onOpenArticle({ id: articleId, title, href, originalHref }, event.currentTarget),
-                        title: '在面板里读这条的正文',
+                        title: t('readArticleTitle'),
                       },
-                      '读正文',
+                      t('readArticleBtn'),
                     )
                   : null,
                 canOpenStory
@@ -872,9 +1242,9 @@ window.__ModuleLoader__.load({
                         className: 'aihot-story-link',
                         type: 'button',
                         onClick: () => onOpenStory(story, articleId),
-                        title: '看这个事件的来龙去脉',
+                        title: t('storyTitle'),
                       },
-                      '来龙去脉',
+                      t('storyBtn'),
                     )
                   : null,
               )
@@ -888,7 +1258,7 @@ window.__ModuleLoader__.load({
           time ? h('span', null, beijingTime(time)) : null,
         ),
         summary ? h('p', { className: 'aihot-summary' }, summary) : null,
-        reason ? h('p', { className: 'aihot-reason' }, `推荐理由：${reason}`) : null,
+        reason ? h('p', { className: 'aihot-reason' }, t('recommendReason', reason)) : null,
       )
     }
 
@@ -903,20 +1273,21 @@ window.__ModuleLoader__.load({
     }
 
     function EmptyState({ text }) {
-      return h('div', { className: 'aihot-state' }, h('div', null, text || '这个窗口里还没有内容。'))
+      const { t } = useI18n()
+      return h('div', { className: 'aihot-state' }, h('div', null, text || t('emptyWindow')))
     }
 
     function ErrorState({ message, onRetry }) {
+      const { t } = useI18n()
       return h(
         'div',
         { className: 'aihot-state aihot-state-error' },
-        h('div', null, `加载失败：${message}`),
-        h('button', { className: 'aihot-button', type: 'button', onClick: onRetry }, '重试'),
+        h('div', null, t('loadFailedMsg', message)),
+        h('button', { className: 'aihot-button', type: 'button', onClick: onRetry }, t('retry')),
       )
     }
 
-    /** 上游 `story.status` → 中文。 */
-    const STORY_STATUS_LABELS = { active: '进行中', settled: '已结案' }
+    const STORY_STATUS_LABEL_KEYS = { active: 'storyActive', settled: 'storySettled' }
 
     /**
      * 事件「来龙去脉」抽屉。
@@ -929,7 +1300,8 @@ window.__ModuleLoader__.load({
      * （宿主是 webview，两种路径都可能被权限或焦点限制卡住，所以两条都备着）。
      */
     function fallbackCopy(text) {
-      if (typeof document === 'undefined') return Promise.reject(new Error('当前环境不支持复制'))
+      const d = I18N[getActiveLang()] || I18N.zh
+      if (typeof document === 'undefined') return Promise.reject(new Error(d.copyUnsupported))
       const area = document.createElement('textarea')
       area.value = text
       area.setAttribute('readonly', '')
@@ -940,7 +1312,7 @@ window.__ModuleLoader__.load({
       try {
         area.select()
         const okay = typeof document.execCommand === 'function' && document.execCommand('copy')
-        if (!okay) throw new Error('浏览器拒绝了复制')
+        if (!okay) throw new Error(d.copyRejected)
         return Promise.resolve()
       } finally {
         area.remove()
@@ -955,6 +1327,7 @@ window.__ModuleLoader__.load({
     }
 
     function StoryDrawer({ target, onClose }) {
+      const { t } = useI18n()
       const open = Boolean(target)
       const [state, setState] = useState({ status: 'idle', story: null, from: '', error: '' })
       const [attempt, setAttempt] = useState(0)
@@ -977,7 +1350,8 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive || error?.name === 'AbortError') return
-            setState({ status: 'error', story: null, from: '', error: error?.message || '加载失败' })
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState({ status: 'error', story: null, from: '', error: error?.message || d.loadFailed })
           })
         return () => {
           alive = false
@@ -1015,14 +1389,15 @@ window.__ModuleLoader__.load({
         .slice()
         .sort((a, b) => String(a?.publishedAt ?? '').localeCompare(String(b?.publishedAt ?? '')))
       const related = Array.isArray(story?.related) ? story.related : []
-      const statusLabel = story?.status ? STORY_STATUS_LABELS[story.status] ?? story.status : ''
+      const statusKey = story?.status ? STORY_STATUS_LABEL_KEYS[story.status] : ''
+      const statusLabel = statusKey ? t(statusKey) : (story?.status || '')
 
       let body
       if (state.status === 'loading' || state.status === 'idle') body = h(Skeleton)
       else if (state.status === 'error') {
         body = h(ErrorState, { message: state.error, onRetry: () => setAttempt((value) => value + 1) })
       } else if (ordered.length === 0) {
-        body = h(EmptyState, { text: '这个事件还没有公开的时间线条目，稍后再来看。' })
+        body = h(EmptyState, { text: t('storyEmptyTimeline') })
       } else {
         body = h(
           'div',
@@ -1043,15 +1418,15 @@ window.__ModuleLoader__.load({
                     ? h(
                         'a',
                         { className: 'aihot-title', href: report.links.aihot, target: '_blank', rel: 'noreferrer' },
-                        report?.title ?? '（无标题）',
+                        report?.title ?? t('untitled'),
                       )
-                    : h('span', { className: 'aihot-title' }, report?.title ?? '（无标题）'),
+                    : h('span', { className: 'aihot-title' }, report?.title ?? t('untitled')),
                   report?.summary ? h('p', { className: 'aihot-summary' }, report.summary) : null,
                   h(
                     'div',
                     { className: 'aihot-meta' },
                     report?.source?.name ? h('span', null, report.source.name) : null,
-                    report?.source?.firstParty ? h('span', null, '一手') : null,
+                    report?.source?.firstParty ? h('span', null, t('firstParty')) : null,
                   ),
                 ),
               ),
@@ -1061,7 +1436,7 @@ window.__ModuleLoader__.load({
             ? h(
                 'section',
                 { className: 'aihot-section' },
-                h('h3', { className: 'aihot-section-label' }, '相关事件'),
+                h('h3', { className: 'aihot-section-label' }, t('relatedStories')),
                 h(
                   'ul',
                   { className: 'aihot-related' },
@@ -1077,7 +1452,7 @@ window.__ModuleLoader__.load({
                           target: '_blank',
                           rel: 'noreferrer',
                         },
-                        neighbor?.title ?? neighbor?.publicId ?? '相关事件',
+                        neighbor?.title ?? neighbor?.publicId ?? t('relatedStories'),
                       ),
                       neighbor?.relation ? h('span', { className: 'aihot-updated' }, ` · ${neighbor.relation}`) : null,
                     ),
@@ -1099,11 +1474,11 @@ window.__ModuleLoader__.load({
         h('div', { className: 'aihot-drawer-backdrop', 'aria-hidden': 'true', onClick: onClose }),
         h(
           'aside',
-          { className: 'aihot-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': '事件来龙去脉' },
+          { className: 'aihot-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('storyDrawerLabel') },
           h(
             'div',
             { className: 'aihot-drawer-head' },
-            h('h2', { className: 'aihot-drawer-title' }, story?.title ?? (state.status === 'error' ? '事件来龙去脉' : '加载中…')),
+            h('h2', { className: 'aihot-drawer-title' }, story?.title ?? (state.status === 'error' ? t('storyDrawerLabel') : t('loading'))),
             h(
               'div',
               { className: 'aihot-drawer-actions' },
@@ -1120,15 +1495,15 @@ window.__ModuleLoader__.load({
                           .catch(() => setCopyState('fail'))
                       },
                     },
-                    copyState === 'done' ? '已复制' : copyState === 'fail' ? '复制失败' : '复制链接',
+                    copyState === 'done' ? t('copied') : copyState === 'fail' ? t('copyFailed') : t('copyLink'),
                   )
                 : null,
               h('button', {
                 className: 'aihot-button',
                 type: 'button',
                 onClick: onClose,
-                'aria-label': '关闭',
-                title: '关闭（Esc）',
+                'aria-label': t('close'),
+                title: t('closeEsc'),
               }, '×'),
             ),
           ),
@@ -1140,21 +1515,21 @@ window.__ModuleLoader__.load({
                   'div',
                   { className: 'aihot-drawer-meta' },
                   statusLabel ? h(Badge, null, statusLabel) : null,
-                  Number.isFinite(story.sourceCount) ? h('span', null, `${story.sourceCount} 个来源`) : null,
-                  Number.isFinite(story.reportCount) ? h('span', null, `${story.reportCount} 条报道`) : null,
-                  story.firstReportAt ? h('span', null, `起于 ${beijingTime(story.firstReportAt)}`) : null,
-                  story.latestAt ? h('span', null, `更新 ${beijingTime(story.latestAt)}`) : null,
+                  Number.isFinite(story.sourceCount) ? h('span', null, t('sourceCount', story.sourceCount)) : null,
+                  Number.isFinite(story.reportCount) ? h('span', null, t('reportCount', story.reportCount)) : null,
+                  story.firstReportAt ? h('span', null, t('startedAt', beijingTime(story.firstReportAt))) : null,
+                  story.latestAt ? h('span', null, t('updatedAtShort', beijingTime(story.latestAt))) : null,
                 )
               : null,
             state.from === 'item'
-              ? h('p', { className: 'aihot-note' }, '关联事件由条目页解析得出。')
+              ? h('p', { className: 'aihot-note' }, t('storyFromItemNote'))
               : null,
             body,
             story?.links?.aihot
               ? h(
                   'a',
                   { className: 'aihot-link', href: story.links.aihot, target: '_blank', rel: 'noreferrer' },
-                  '在 AIHOT 打开 ↗',
+                  t('openOnAihot'),
                 )
               : null,
           ),
@@ -1168,6 +1543,7 @@ window.__ModuleLoader__.load({
      * 只有点了「读正文」才请求；同一条目 5 分钟内走缓存；焦点进抽屉、关闭后回到卡片按钮。
      */
     function ArticleDrawer({ target, onClose }) {
+      const { t } = useI18n()
       const open = Boolean(target)
       const articleId = target?.id ?? ''
       const [state, setState] = useState({ status: 'idle', item: null, error: '' })
@@ -1190,7 +1566,8 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive || error?.name === 'AbortError') return
-            setState({ status: 'error', item: null, error: error?.message || '加载失败' })
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState({ status: 'error', item: null, error: error?.message || d.loadFailed })
           })
         return () => {
           alive = false
@@ -1225,7 +1602,7 @@ window.__ModuleLoader__.load({
       const readUrl = item?.url || (articleId ? `https://aihot.news/items/${encodeURIComponent(articleId)}` : '')
       const originalUrl = typeof target?.originalHref === 'string' ? target.originalHref : ''
       const shareUrl = articleId ? `https://aihot.news/items/${encodeURIComponent(articleId)}` : readUrl
-      const title = item?.title || target?.title || '正文'
+      const title = item?.title || target?.title || t('articleFallbackTitle')
 
       let body
       if (state.status === 'loading' || state.status === 'idle') body = h(Skeleton)
@@ -1233,16 +1610,16 @@ window.__ModuleLoader__.load({
         body = h(
           'div',
           { className: 'aihot-state' },
-          h('p', { className: 'aihot-alert', role: 'alert' }, `加载失败：${state.error}`),
-          h('button', { className: 'aihot-button', type: 'button', onClick: () => setAttempt((value) => value + 1) }, '重试'),
+          h('p', { className: 'aihot-alert', role: 'alert' }, t('loadFailedMsg', state.error)),
+          h('button', { className: 'aihot-button', type: 'button', onClick: () => setAttempt((value) => value + 1) }, t('retry')),
         )
       } else if (paragraphs.length === 0) {
         body = h(
           'div',
           { className: 'aihot-state' },
-          h('div', null, '这条没有正文，去原文看'),
+          h('div', null, t('articleEmptyBody')),
           originalUrl || readUrl
-            ? h('a', { className: 'aihot-link', href: originalUrl || readUrl, target: '_blank', rel: 'noreferrer' }, '看原文 ↗')
+            ? h('a', { className: 'aihot-link', href: originalUrl || readUrl, target: '_blank', rel: 'noreferrer' }, t('viewOriginal'))
             : null,
         )
       } else {
@@ -1254,9 +1631,9 @@ window.__ModuleLoader__.load({
             ? h(
                 'p',
                 { className: 'aihot-note' },
-                '正文过长，已截断 · ',
+                t('articleTruncated'),
                 originalUrl || readUrl
-                  ? h('a', { className: 'aihot-link', href: originalUrl || readUrl, target: '_blank', rel: 'noreferrer' }, '读全文 ↗')
+                  ? h('a', { className: 'aihot-link', href: originalUrl || readUrl, target: '_blank', rel: 'noreferrer' }, t('readFullText'))
                   : null,
               )
             : null,
@@ -1273,7 +1650,7 @@ window.__ModuleLoader__.load({
             className: 'aihot-drawer aihot-drawer-wide',
             role: 'dialog',
             'aria-modal': 'true',
-            'aria-label': '条目正文',
+            'aria-label': t('articleDrawerLabel'),
             tabIndex: -1,
             ref: drawerRef,
           },
@@ -1297,12 +1674,12 @@ window.__ModuleLoader__.load({
                           .catch(() => setCopyState('fail'))
                       },
                     },
-                    copyState === 'done' ? '已复制' : copyState === 'fail' ? '复制失败' : '复制链接',
+                    copyState === 'done' ? t('copied') : copyState === 'fail' ? t('copyFailed') : t('copyLink'),
                   )
                 : null,
               h(
                 'button',
-                { className: 'aihot-button', type: 'button', onClick: onClose, 'aria-label': '关闭', title: '关闭（Esc）' },
+                { className: 'aihot-button', type: 'button', onClick: onClose, 'aria-label': t('close'), title: t('closeEsc') },
                 '×',
               ),
             ),
@@ -1316,21 +1693,21 @@ window.__ModuleLoader__.load({
                   { className: 'aihot-drawer-meta' },
                   item.source ? h('span', null, item.source) : null,
                   item.publishedAt ? h('span', null, beijingTime(item.publishedAt)) : null,
-                  Number.isFinite(item.chars) ? h('span', null, `${item.chars} 字`) : null,
+                  Number.isFinite(item.chars) ? h('span', null, t('charsCount', item.chars)) : null,
                 )
               : null,
             body,
-            item?.fallback ? h('p', { className: 'aihot-note' }, '正文由条目页解析得出，可能与原文排版不同。') : null,
+            item?.fallback ? h('p', { className: 'aihot-note' }, t('articleFallbackNote')) : null,
             originalUrl || readUrl
               ? h(
                   'div',
                   null,
                   originalUrl
-                    ? h('a', { className: 'aihot-link', href: originalUrl, target: '_blank', rel: 'noreferrer' }, '原文 ↗')
+                    ? h('a', { className: 'aihot-link', href: originalUrl, target: '_blank', rel: 'noreferrer' }, t('originalLink'))
                     : null,
                   originalUrl && readUrl ? h('span', { className: 'aihot-updated' }, ' · ') : null,
                   readUrl
-                    ? h('a', { className: 'aihot-link', href: readUrl, target: '_blank', rel: 'noreferrer' }, '在 AIHOT 打开 ↗')
+                    ? h('a', { className: 'aihot-link', href: readUrl, target: '_blank', rel: 'noreferrer' }, t('openOnAihot'))
                     : null,
                 )
               : null,
@@ -1340,25 +1717,23 @@ window.__ModuleLoader__.load({
       return ReactDOM.createPortal(drawer, document.body)
     }
 
-    function itemsFromPayload(payload, tab) {
+    function itemsFromPayload(payload, tab, t) {
       const list = Array.isArray(payload?.items) ? payload.items : []
       return list.map((item) => {
-        // 热点卡片自带 links.story；精选条目只有条目 id，交给 Host 端条目页兜底解析。
         const linkedStory = storyIdFromLink(item.links?.story)
         const story = linkedStory ? { id: linkedStory } : item.id ? { item: item.id } : null
+        const catKey = item.category ? CATEGORY_LABEL_KEYS[item.category] : ''
         return {
           key: item.id,
-          // 收藏 / 已读的主键（与「读正文」「来龙去脉」用同一个 id）。
           id: item.id,
           title: item.title,
           href: item.links?.aihot,
           source: item.source?.name,
           time: item.publishedAt ?? item.latestAt,
-          badge: item.rank !== undefined ? `第 ${item.rank} 名` : CATEGORY_LABELS[item.category] || item.category,
-          summary: item.summary ?? (item.sourceCount !== undefined ? `${item.sourceCount} 个来源 · ${item.signalCount} 条信号` : ''),
+          badge: item.rank !== undefined ? t('rankBadge', item.rank) : (catKey ? t(catKey) : item.category),
+          summary: item.summary ?? (item.sourceCount !== undefined ? t('hotSignals', item.sourceCount, item.signalCount) : ''),
           reason: item.reason ?? '',
           story,
-          // 「读正文」用条目 id（Host 抓条目页 HTML）；原文链接给抽屉底部的「原文 ↗」。
           articleId: item.id,
           originalHref: item.links?.original ?? '',
         }
@@ -1366,6 +1741,7 @@ window.__ModuleLoader__.load({
     }
 
     function DailyView({ report, onOpenArticle }) {
+      const { t } = useI18n()
       const sections = Array.isArray(report?.sections) ? report.sections : []
       const flashes = Array.isArray(report?.flashes) ? report.flashes : []
       const lead = report?.lead
@@ -1381,7 +1757,7 @@ window.__ModuleLoader__.load({
               h('h2', { className: 'aihot-lead-title' }, lead.title),
               h('p', { className: 'aihot-summary' }, lead.leadParagraph),
               homepage
-                ? h('a', { className: 'aihot-link', href: homepage, target: '_blank', rel: 'noreferrer' }, `阅读 ${report.date ?? ''} 日报原文 ↗`)
+                ? h('a', { className: 'aihot-link', href: homepage, target: '_blank', rel: 'noreferrer' }, t('dailyLeadLink', report.date))
                 : null,
             )
           : null,
@@ -1408,7 +1784,7 @@ window.__ModuleLoader__.load({
           ? h(
               'section',
               { className: 'aihot-section' },
-              h('h3', { className: 'aihot-section-label' }, '快讯'),
+              h('h3', { className: 'aihot-section-label' }, t('flashesHeading')),
               ...flashes.map((flash, index) =>
                 h(Card, {
                   key: `flash-${index}`,
@@ -1428,11 +1804,13 @@ window.__ModuleLoader__.load({
 
     /** 周报 / 月报：headline + overview + 分栏卡片；字段都没有就交给空状态。 */
     function PeriodView({ report, kind, onOpenArticle }) {
+      const { t } = useI18n()
       const sections = Array.isArray(report?.sections) ? report.sections : []
       const issue = periodIssue(kind, report)
       const range = periodRange(report)
       const link = report?.links?.aihot
-      const title = report?.headline || `${PERIOD_LABELS[kind] ?? '期刊'}${issue ? ` ${issue}` : ''}`
+      const kindLabel = t(PERIOD_LABEL_KEYS[kind] ?? 'periodFallback')
+      const title = report?.headline || `${kindLabel}${issue ? ` ${issue}` : ''}`
 
       return h(
         'div',
@@ -1446,11 +1824,11 @@ window.__ModuleLoader__.load({
             { className: 'aihot-journal-meta' },
             issue ? h(Badge, null, issue) : null,
             range ? h('span', null, range) : null,
-            report?.generatedAt ? h('span', null, `生成于 ${beijingTime(report.generatedAt)}`) : null,
+            report?.generatedAt ? h('span', null, t('generatedAt', beijingTime(report.generatedAt))) : null,
           ),
           report?.overview ? h('p', { className: 'aihot-journal-overview' }, report.overview) : null,
           link
-            ? h('a', { className: 'aihot-link', href: link, target: '_blank', rel: 'noreferrer' }, '阅读原文 ↗')
+            ? h('a', { className: 'aihot-link', href: link, target: '_blank', rel: 'noreferrer' }, t('readSource'))
             : null,
         ),
         ...sections.map((section, index) =>
@@ -1482,9 +1860,9 @@ window.__ModuleLoader__.load({
     /** 主题选择存在本机；`system` 跟随系统外观，只覆盖本面板的语义变量。 */
     const THEME_KEY = 'aihot-theme'
     const THEMES = [
-      { id: 'light', label: '浅色' },
-      { id: 'dark', label: '深色' },
-      { id: 'system', label: '跟随系统' },
+      { id: 'light', labelKey: 'themeLight' },
+      { id: 'dark', labelKey: 'themeDark' },
+      { id: 'system', labelKey: 'themeSystem' },
     ]
 
     /**
@@ -1561,14 +1939,16 @@ window.__ModuleLoader__.load({
             const response = await fetch(path, { signal: controller.signal, headers: { accept: 'application/json' } })
             const payload = await response.json().catch(() => null)
             if (!response.ok || payload === null || payload.ok !== true) {
-              const reason = payload?.error || `请求失败（HTTP ${response.status}）`
+              const d = I18N[getActiveLang()] || I18N.zh
+              const reason = payload?.error || d.requestFailed(response.status)
               throw new Error(reason)
             }
             if (!alive) return
             setState({ status: 'ready', data: payload, error: '', at: Date.now() })
           } catch (error) {
             if (!alive || error?.name === 'AbortError') return
-            setState({ status: 'error', data: null, error: error?.message || '加载失败', at: 0 })
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState({ status: 'error', data: null, error: error?.message || d.loadFailed, at: 0 })
           }
         }
 
@@ -1604,14 +1984,16 @@ window.__ModuleLoader__.load({
             })
             const payload = await response.json().catch(() => null)
             if (!response.ok || payload === null || payload.ok !== true) {
-              const reason = payload?.error || `请求失败（HTTP ${response.status}）`
+              const d = I18N[getActiveLang()] || I18N.zh
+              const reason = payload?.error || d.requestFailed(response.status)
               throw new Error(reason)
             }
             if (!alive) return
             setState({ status: 'ready', data: payload, error: '', at: Date.now() })
           } catch (error) {
             if (!alive || error?.name === 'AbortError') return
-            setState({ status: 'error', data: null, error: error?.message || '搜索失败', at: 0 })
+            const d = I18N[getActiveLang()] || I18N.zh
+            setState({ status: 'error', data: null, error: error?.message || d.searchFailed, at: 0 })
           }
         }
 
@@ -1629,9 +2011,10 @@ window.__ModuleLoader__.load({
 
     /** 排行榜：综合榜一张表（模型/上线/价格/评分），下面是「暂不排名」。 */
     function LeaderboardView({ data }) {
+      const { t } = useI18n()
       const rows = Array.isArray(data?.rows) ? data.rows : []
       const other = Array.isArray(data?.other) ? data.other : []
-      if (rows.length === 0 && other.length === 0) return h(EmptyState, { text: '这一期还没有排行榜数据，稍后再来看。' })
+      if (rows.length === 0 && other.length === 0) return h(EmptyState, { text: t('boardEmpty') })
 
       return h(
         'div',
@@ -1639,12 +2022,12 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'aihot-board-row aihot-board-head' },
-          h('span', null, '名次'),
-          h('span', null, '模型'),
-          h('span', null, '上线'),
-          h('span', null, '输入价'),
-          h('span', null, '输出价'),
-          h('span', null, '评分'),
+          h('span', null, t('boardColRank')),
+          h('span', null, t('boardColModel')),
+          h('span', null, t('boardColLaunch')),
+          h('span', null, t('boardColIn')),
+          h('span', null, t('boardColOut')),
+          h('span', null, t('boardColScore')),
         ),
         ...rows.map((row) =>
           h(
@@ -1658,7 +2041,7 @@ window.__ModuleLoader__.load({
                 href: `https://aihot.news/leaderboard/${encodeURIComponent(row.slug || '')}`,
                 target: '_blank',
                 rel: 'noreferrer',
-                title: `${row.evaluations ?? 0} 项评测 · 覆盖 ${row.coverage ?? 0}%`,
+                title: t('boardRowTitle', row.evaluations ?? 0, row.coverage ?? 0),
               },
               row.name,
               row.org ? h('span', { className: 'aihot-board-org' }, row.org) : null,
@@ -1673,7 +2056,7 @@ window.__ModuleLoader__.load({
           ? h(
               'div',
               { className: 'aihot-board-pending' },
-              h('p', { className: 'aihot-section-label' }, `暂不排名（${other.length}）`),
+              h('p', { className: 'aihot-section-label' }, t('boardPending', other.length)),
               ...other.map((row) =>
                 h(
                   'div',
@@ -1699,21 +2082,22 @@ window.__ModuleLoader__.load({
 
     /** 免费额度：三个分区（每天/每月/其他）；「我的卡册」只报总数。 */
     function FreeTokensView({ data }) {
+      const { t } = useI18n()
       const sections = Array.isArray(data?.sections) ? data.sections : []
-      if (sections.length === 0) return h(EmptyState, { text: '暂时没有可领的额度，稍后再来看。' })
+      if (sections.length === 0) return h(EmptyState, { text: t('freeEmpty') })
       const album = data?.album
 
       return h(
         'div',
         { className: 'aihot-free' },
         album && album.total > 0
-          ? h('p', { className: 'aihot-note-plain' }, `我的卡册 ${album.total} 张${album.summary ? ` · ${album.summary}` : ''}`)
+          ? h('p', { className: 'aihot-note-plain' }, t('myAlbum', album.total, album.summary))
           : null,
         ...sections.map((section) =>
           h(
             'div',
             { className: 'aihot-section', key: section.title },
-            h('p', { className: 'aihot-section-label' }, `${section.title}（${section.items.length}）`),
+            h('p', { className: 'aihot-section-label' }, t('sectionWithCount', section.title, section.items.length)),
             ...section.items.map((item, index) =>
               h(
                 'div',
@@ -1723,7 +2107,7 @@ window.__ModuleLoader__.load({
                   { className: 'aihot-free-main' },
                   h('a', { className: 'aihot-title', href: item.link || HOME_URL, target: '_blank', rel: 'noreferrer' }, item.title),
                   item.desc ? h('p', { className: 'aihot-summary' }, item.desc) : null,
-                  item.validity ? h('p', { className: 'aihot-reason' }, `有效期：${item.validity}`) : null,
+                  item.validity ? h('p', { className: 'aihot-reason' }, t('validityLabel', item.validity)) : null,
                 ),
                 item.badge ? h('span', { className: 'aihot-badge' }, item.badge) : null,
               ),
@@ -1735,9 +2119,10 @@ window.__ModuleLoader__.load({
 
     /** 重置日历：最近一张重置卡 + 统计 + 当月有事件的日子。 */
     function ResetCalendarView({ data }) {
+      const { t } = useI18n()
       const days = Array.isArray(data?.days) ? data.days : []
       const stats = Array.isArray(data?.stats) ? data.stats : []
-      if (!data?.lastCard && days.length === 0) return h(EmptyState, { text: '还没有重置日历数据，稍后再来看。' })
+      if (!data?.lastCard && days.length === 0) return h(EmptyState, { text: t('calEmpty') })
 
       return h(
         'div',
@@ -1745,7 +2130,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'aihot-journal-head' },
-          h('p', { className: 'aihot-journal-title' }, data.lastCard ? `上一次重置卡发放：${data.lastCard}` : '重置日历'),
+          h('p', { className: 'aihot-journal-title' }, data.lastCard ? t('calLastCard', data.lastCard) : t('calTitle')),
           stats.length > 0
             ? h(
                 'div',
@@ -1754,7 +2139,7 @@ window.__ModuleLoader__.load({
               )
             : null,
         ),
-        h('p', { className: 'aihot-section-label' }, `${data.monthLabel || data.month || ''} · 本月 ${days.length} 次`),
+        h('p', { className: 'aihot-section-label' }, t('calMonthCount', data.monthLabel || data.month || '', days.length)),
         h(
           'div',
           { className: 'aihot-calendar-days' },
@@ -1764,16 +2149,17 @@ window.__ModuleLoader__.load({
               { className: 'aihot-calendar-day', key: day.date },
               h('span', { className: 'aihot-calendar-date' }, String(day.date || '').slice(5)),
               ...(day.services || []).map((service) => h('span', { className: 'aihot-badge', key: service }, service)),
-              day.today ? h('span', { className: 'aihot-calendar-today' }, '今天') : null,
+              day.today ? h('span', { className: 'aihot-calendar-today' }, t('today')) : null,
             ),
           ),
         ),
-        h('a', { className: 'aihot-link', href: 'https://aihot.news/resets', target: '_blank', rel: 'noreferrer' }, '在 AIHOT 打开重置监控 ↗'),
+        h('a', { className: 'aihot-link', href: 'https://aihot.news/resets', target: '_blank', rel: 'noreferrer' }, t('openResetMonitor')),
       )
     }
 
     /** Agent 接入：四种方式的说明 + 一键复制（复用 copyText/fallbackCopy）。 */
     function AgentAccessView({ data }) {
+      const { t } = useI18n()
       const [copied, setCopied] = useState('')
       const modes = Array.isArray(data?.modes) ? data.modes : []
 
@@ -1783,12 +2169,12 @@ window.__ModuleLoader__.load({
         return () => clearTimeout(timer)
       }, [copied])
 
-      if (modes.length === 0) return h(EmptyState, { text: '接入方式暂时抓不到，稍后再来看。' })
+      if (modes.length === 0) return h(EmptyState, { text: t('agentEmpty') })
 
       return h(
         'div',
         { className: 'aihot-agent' },
-        h('p', { className: 'aihot-note-plain' }, `匿名只读 · 无需 Key · 版本 ${data.version || '2.0.0'}`),
+        h('p', { className: 'aihot-note-plain' }, t('agentNote', data.version || '2.0.0')),
         ...modes.map((mode) => {
           const text = mode.copyText || mode.feeds?.[0]?.url || ''
           return h(
@@ -1810,7 +2196,7 @@ window.__ModuleLoader__.load({
                           .catch(() => setCopied(`fail:${mode.id}`))
                       },
                     },
-                    copied === mode.id ? '已复制' : copied === `fail:${mode.id}` ? '复制失败' : '复制',
+                    copied === mode.id ? t('copied') : copied === `fail:${mode.id}` ? t('copyFailed') : t('copy'),
                   )
                 : null,
             ),
@@ -1819,7 +2205,7 @@ window.__ModuleLoader__.load({
               : mode.desc
                 ? h('p', { className: 'aihot-summary' }, mode.desc)
                 : null,
-            mode.clients ? h('p', { className: 'aihot-reason' }, `适用：${mode.clients}`) : null,
+            mode.clients ? h('p', { className: 'aihot-reason' }, t('agentClients', mode.clients)) : null,
             text ? h('pre', { className: 'aihot-agent-copy' }, text) : null,
             mode.feeds?.length > 0
               ? h(
@@ -1840,6 +2226,32 @@ window.__ModuleLoader__.load({
     }
 
     function Page() {
+      const [langPref, setLangPrefState] = useState(() => loadLangPref())
+      const [hostLang, setHostLang] = useState(() => detectHostLang())
+      const lang = getActiveLang(langPref, hostLang)
+      const dict = I18N[lang] || I18N.zh
+      const dictRef = useRef(dict)
+      dictRef.current = dict
+      const t = useCallback((key, ...args) => {
+        const val = dictRef.current[key] ?? I18N.zh[key]
+        if (typeof val === 'function') return val(...args)
+        return val !== undefined ? val : key
+      }, [])
+      const setLangPref = useCallback((next) => {
+        const clean = (next === 'zh' || next === 'en' || next === 'auto') ? next : 'auto'
+        setLangPrefState(clean)
+        try { window.localStorage.setItem(STORAGE_LANG_KEY, clean) } catch {}
+      }, [])
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+        const target = document.documentElement
+        if (!target) return
+        const obs = new MutationObserver(() => setHostLang(detectHostLang()))
+        obs.observe(target, { attributes: true, attributeFilter: ['lang'] })
+        return () => obs.disconnect()
+      }, [])
+      const i18nValue = useMemo(() => ({ lang, langPref, setLangPref, t }), [lang, langPref, setLangPref, t])
+
       const [tab, setTab] = useState('selected')
       const [category, setCategory] = useState('')
       const [journal, setJournal] = useState('daily')
@@ -1893,7 +2305,7 @@ window.__ModuleLoader__.load({
       // 上游要求 2–200 个字符：少于 2 个字符就不发请求，直接回到当前 tab。
       const searching = searchTerm.length >= 2
       const search = useSearch(searching ? searchTerm : '', reloadKey)
-      const searchItems = searching ? itemsFromPayload(search.data, 'selected') : []
+      const searchItems = searching ? itemsFromPayload(search.data, 'selected', t) : []
       const theme = useThemeState()
       const ssrPath = SSR_TABS[tab] ?? ''
       // 搜索态下四条抓页路由让位给搜索结果（否则会出现两份「加载中」互相覆盖）。
@@ -2023,7 +2435,7 @@ window.__ModuleLoader__.load({
             : status === 'error'
               ? h(ErrorState, { message: error, onRetry: refresh })
               : searchItems.length === 0
-                ? h(EmptyState, { text: `没有找到和「${searchTerm}」相关的条目。` })
+                ? h(EmptyState, { text: t('searchEmpty', searchTerm) })
                 : h(
                     'div',
                     { className: 'aihot-list' },
@@ -2068,7 +2480,7 @@ window.__ModuleLoader__.load({
         // 收藏页完全由 localStorage 驱动：不发请求、不依赖 Host 状态。
         body =
           saved.length === 0
-            ? h(EmptyState, { text: '还没有收藏。在精选/热点里点 ☆ 收藏条目。' })
+            ? h(EmptyState, { text: t('savedEmpty') })
             : h(
                 'div',
                 { className: 'aihot-list' },
@@ -2097,7 +2509,7 @@ window.__ModuleLoader__.load({
       else if (isResets) {
         body =
           resets.cards.length === 0
-            ? h(EmptyState, { text: '还没有额度重置记录。' })
+            ? h(EmptyState, { text: t('resetsEmpty') })
             : h(
                 'div',
                 { className: 'aihot-list' },
@@ -2107,7 +2519,7 @@ window.__ModuleLoader__.load({
                   ...resets.cards.map((card) => h(ResetCard, { key: card.key, card })),
                 ),
                 resets.failed.length > 0
-                  ? h('p', { className: 'aihot-note' }, `部分服务加载失败：${resets.failed.join('；')}`)
+                  ? h('p', { className: 'aihot-note' }, t('resetsPartialErr', resets.failed.join(lang === 'en' ? '; ' : '；')))
                   : null,
               )
       } else if (isJournal) {
@@ -2115,8 +2527,9 @@ window.__ModuleLoader__.load({
         const empty =
           !report ||
           ((report.sections?.length ?? 0) === 0 && !report.headline && !report.overview)
+        const periodLabel = t(PERIOD_LABEL_KEYS[journal] ?? 'periodFallback')
         body = empty
-          ? h(EmptyState, { text: `还没有可用的${PERIOD_LABELS[journal] ?? '期刊'}，稍后再来看。` })
+          ? h(EmptyState, { text: t('journalEmpty', periodLabel) })
           : h(PeriodView, { report, kind: journal, onOpenArticle: openArticle })
       } else if (tab === 'daily') {
         const report = feed.data?.report
@@ -2125,14 +2538,14 @@ window.__ModuleLoader__.load({
           (!report.lead &&
             (report.sections?.length ?? 0) === 0 &&
             (report.flashes?.length ?? 0) === 0)
-        body = empty ? h(EmptyState, { text: '还没有可用的日报，稍后再来看。' }) : h(DailyView, { report, onOpenArticle: openArticle })
+        body = empty ? h(EmptyState, { text: t('dailyEmpty') }) : h(DailyView, { report, onOpenArticle: openArticle })
       } else {
-        const loaded = itemsFromPayload(feed.data, tab)
+        const loaded = itemsFromPayload(feed.data, tab, t)
         const items = savedView && tab === 'selected' ? loaded.filter((item) => savedIds.has(item.id)) : loaded
         body =
           items.length === 0
             ? h(EmptyState, {
-                text: savedView && tab === 'selected' ? '还没有收藏的条目：点卡片右上角的 ☆ 就能收进来。' : '',
+                text: savedView && tab === 'selected' ? t('selectedSavedEmpty') : '',
               })
             : h(
                 'div',
@@ -2171,9 +2584,9 @@ window.__ModuleLoader__.load({
             h(
               'span',
               { className: 'aihot-group-label' },
-              status === 'ready' ? `${searchItems.length} 条结果 · 搜索「${searchTerm}」` : `正在搜索「${searchTerm}」…`,
+              status === 'ready' ? t('searchSummaryReady', searchItems.length, searchTerm) : t('searchSummaryLoading', searchTerm),
             ),
-            h('button', { type: 'button', className: 'aihot-chip', onClick: clearSearch }, '清除搜索'),
+            h('button', { type: 'button', className: 'aihot-chip', onClick: clearSearch }, t('clearSearch')),
           ),
         )
       }
@@ -2182,7 +2595,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'aihot-group', key: 'saved' },
-            h('span', { className: 'aihot-group-label' }, `${saved.length} 条收藏 · 只存在本机`),
+            h('span', { className: 'aihot-group-label' }, t('savedSummary', saved.length)),
             h(
               'button',
               {
@@ -2190,9 +2603,9 @@ window.__ModuleLoader__.load({
                 className: 'aihot-export-link',
                 onClick: exportSaved,
                 disabled: saved.length === 0,
-                title: '把收藏导出成 JSON 文件下载',
+                title: t('exportSavedTitle'),
               },
-              '导出',
+              t('exportBtn'),
             ),
             h(
               'button',
@@ -2202,9 +2615,9 @@ window.__ModuleLoader__.load({
                 onClick: clearSaved,
                 disabled: saved.length === 0,
                 'aria-pressed': clearArmed,
-                title: clearArmed ? '3 秒内再点一次就清空' : '清空全部收藏（不影响已读）',
+                title: clearArmed ? t('clearSavedArmedTitle') : t('clearSavedTitle'),
               },
-              clearArmed ? `确认清空（${saved.length}）` : '清空收藏',
+              clearArmed ? t('clearSavedConfirm', saved.length) : t('clearSavedBtn'),
             ),
           ),
         )
@@ -2214,7 +2627,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'aihot-group', key: 'category' },
-            h('span', { className: 'aihot-group-label' }, '分类'),
+            h('span', { className: 'aihot-group-label' }, t('categoryLabel')),
             ...CATEGORY_FILTERS.map((entry) =>
               h(
                 'button',
@@ -2225,7 +2638,7 @@ window.__ModuleLoader__.load({
                   'aria-pressed': entry.id === category,
                   onClick: () => setCategory(entry.id),
                 },
-                entry.label,
+                t(entry.labelKey),
               ),
             ),
             h('span', { className: 'aihot-vr', key: 'vr-saved' }),
@@ -2236,10 +2649,10 @@ window.__ModuleLoader__.load({
                 className: 'aihot-chip',
                 'aria-pressed': savedView,
                 disabled: saved.length === 0,
-                title: saved.length === 0 ? '还没有收藏的条目（点卡片右上角的 ☆）' : '只看已收藏的条目',
+                title: saved.length === 0 ? t('savedFilterEmptyTitle') : t('savedFilterTitle'),
                 onClick: () => setSavedOnly((value) => !value),
               },
-              `已收藏（${saved.length}）`,
+              t('savedFilterCount', saved.length),
             ),
           ),
         )
@@ -2249,7 +2662,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'aihot-group', key: 'journal' },
-            h('span', { className: 'aihot-group-label' }, '期刊'),
+            h('span', { className: 'aihot-group-label' }, t('journalLabel')),
             ...PERIOD_SEGMENTS.map((entry) =>
               h(
                 'button',
@@ -2260,7 +2673,7 @@ window.__ModuleLoader__.load({
                   'aria-pressed': entry.id === journal,
                   onClick: () => setJournal(entry.id),
                 },
-                entry.label,
+                t(entry.labelKey),
               ),
             ),
           ),
@@ -2270,7 +2683,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'aihot-group', key: 'issues' },
-              h('span', { className: 'aihot-group-label' }, '期号'),
+              h('span', { className: 'aihot-group-label' }, t('issuesLabel')),
               ...period.state.items.slice(0, 12).map((entry) => {
                 const issue = periodIssue(journal, entry)
                 return h(
@@ -2299,127 +2712,140 @@ window.__ModuleLoader__.load({
               ...subGroups.flatMap((node, index) =>
                 index === 0 ? [node] : [h('span', { className: 'aihot-vr', key: `vr-${index}` }), node],
               ),
-              updatedAt ? h('span', { className: 'aihot-topbar-meta' }, `更新于 ${updatedAt}`) : null,
+              updatedAt ? h('span', { className: 'aihot-topbar-meta' }, t('updatedAtBar', updatedAt)) : null,
             )
 
       return h(
-        'div',
-        { className: 'aihot-page', 'data-aihot-theme': theme.resolved },
-// 顶栏：主行放 tab 段控件与工具（搜索 / 主题 / 刷新），上下文行按需出现。
+        LangContext.Provider,
+        { value: i18nValue },
         h(
           'div',
-          { className: 'aihot-topbar' },
+          { className: 'aihot-page', 'data-aihot-theme': theme.resolved },
           h(
             'div',
-            { className: 'aihot-topbar-main' },
+            { className: 'aihot-topbar' },
             h(
               'div',
-              { className: 'aihot-tabs-wrap' },
+              { className: 'aihot-topbar-main' },
               h(
                 'div',
-                { className: 'aihot-tabs', role: 'tablist' },
-                ...TABS.map((entry) =>
-                  h(
-                    'button',
-                    {
-                      key: entry.id,
-                      type: 'button',
-                      role: 'tab',
-                      className: 'aihot-tab',
-                      'aria-selected': entry.id === tab,
-                      onClick: () => setTab(entry.id),
-                    },
-                    tabLabel(entry, saved.length),
-                  ),
-                ),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'aihot-topbar-tools' },
-              h(
-                'div',
-                { className: 'aihot-search' },
+                { className: 'aihot-tabs-wrap' },
                 h(
-                  'svg',
-                  { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': 'true' },
-                  h('circle', { cx: 7, cy: 7, r: 4.25 }),
-                  h('path', { d: 'M10.25 10.25 13.5 13.5' }),
-                ),
-                h('input', {
-                  type: 'search',
-                  value: searchInput,
-                  placeholder: '搜索资讯',
-                  'aria-label': '搜索资讯',
-                  spellCheck: false,
-                  onChange: (event) => onSearchChange(event.target.value),
-                  onKeyDown: (event) => {
-                    if (event.key !== 'Escape') return
-                    event.stopPropagation()
-                    clearSearch()
-                  },
-                }),
-                searchInput
-                  ? h(
+                  'div',
+                  { className: 'aihot-tabs', role: 'tablist' },
+                  ...TABS.map((entry) =>
+                    h(
                       'button',
-                      { type: 'button', className: 'aihot-search-clear', onClick: clearSearch, title: '清除搜索', 'aria-label': '清除搜索' },
-                      '×',
-                    )
-                  : null,
-              ),
-              h(
-                'div',
-                { className: 'aihot-theme', role: 'group', 'aria-label': '主题' },
-                ...THEMES.map((entry) =>
-                  h(
-                    'button',
-                    {
-                      key: entry.id,
-                      type: 'button',
-                      'aria-pressed': theme.choice === entry.id,
-                      onClick: () => theme.choose(entry.id),
-                      title: `主题：${entry.label}`,
-                    },
-                    entry.label,
+                      {
+                        key: entry.id,
+                        type: 'button',
+                        role: 'tab',
+                        className: 'aihot-tab',
+                        'aria-selected': entry.id === tab,
+                        onClick: () => setTab(entry.id),
+                      },
+                      tabLabel(entry, saved.length, t),
+                    ),
                   ),
                 ),
               ),
               h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'aihot-button aihot-refresh',
-                  onClick: refresh,
-                  disabled: status === 'loading',
-                  'data-busy': status === 'loading',
-                  title: '重新拉取当前页数据',
-                },
+                'div',
+                { className: 'aihot-topbar-tools' },
                 h(
-                  'svg',
-                  { viewBox: '0 0 16 16', width: 13, height: 13, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': 'true' },
-                  h('path', { d: 'M13.55 8.6A5.6 5.6 0 1 1 12 4.4' }),
-                  h('path', { d: 'M13.7 2.3v4.1h-4.1' }),
+                  'div',
+                  { className: 'aihot-search' },
+                  h(
+                    'svg',
+                    { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': 'true' },
+                    h('circle', { cx: 7, cy: 7, r: 4.25 }),
+                    h('path', { d: 'M10.25 10.25 13.5 13.5' }),
+                  ),
+                  h('input', {
+                    type: 'search',
+                    value: searchInput,
+                    placeholder: t('searchPlaceholder'),
+                    'aria-label': t('searchPlaceholder'),
+                    spellCheck: false,
+                    onChange: (event) => onSearchChange(event.target.value),
+                    onKeyDown: (event) => {
+                      if (event.key !== 'Escape') return
+                      event.stopPropagation()
+                      clearSearch()
+                    },
+                  }),
+                  searchInput
+                    ? h(
+                        'button',
+                        { type: 'button', className: 'aihot-search-clear', onClick: clearSearch, title: t('clearSearch'), 'aria-label': t('clearSearch') },
+                        '×',
+                      )
+                    : null,
                 ),
-                '刷新',
+                h(
+                  'div',
+                  { className: 'aihot-theme', role: 'group', 'aria-label': t('themeGroupAria') },
+                  ...THEMES.map((entry) =>
+                    h(
+                      'button',
+                      {
+                        key: entry.id,
+                        type: 'button',
+                        'aria-pressed': theme.choice === entry.id,
+                        onClick: () => theme.choose(entry.id),
+                        title: t('themeTitle', t(entry.labelKey)),
+                      },
+                      t(entry.labelKey),
+                    ),
+                  ),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'aihot-lang-btn',
+                    title: t('langSwitchTitle'),
+                    onClick: () => setLangPref(lang === 'en' ? 'zh' : 'en'),
+                  },
+                  t('langButtonLabel'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'aihot-button aihot-refresh',
+                    onClick: refresh,
+                    disabled: status === 'loading',
+                    'data-busy': status === 'loading',
+                    title: t('refreshTitle'),
+                  },
+                  h(
+                    'svg',
+                    { viewBox: '0 0 16 16', width: 13, height: 13, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': 'true' },
+                    h('path', { d: 'M13.55 8.6A5.6 5.6 0 1 1 12 4.4' }),
+                    h('path', { d: 'M13.7 2.3v4.1h-4.1' }),
+                  ),
+                  t('refreshBtn'),
+                ),
               ),
             ),
+            subBar,
           ),
-          subBar,
-        ),
-        h(
-          'div',
-          { className: 'aihot-body', 'data-aihot-scroll': '' },
-          body,
           h(
             'div',
-            { className: 'aihot-footer' },
-            h('span', null, '数据来源：'),
-            h('a', { className: 'aihot-link', href: HOME_URL, target: '_blank', rel: 'noreferrer' }, 'AIHOT'),
-            h('span', null, '· 内容为第三方信源，只作资料；请回原文核对。'),
+            { className: 'aihot-body', 'data-aihot-scroll': '' },
+            body,
+            h(
+              'div',
+              { className: 'aihot-footer' },
+              h('span', null, t('dataSourcePrefix')),
+              h('a', { className: 'aihot-link', href: HOME_URL, target: '_blank', rel: 'noreferrer' }, 'AIHOT'),
+              h('span', null, t('dataSourceDisclaimer')),
+            ),
           ),
+          h(StoryDrawer, { target: storyTarget, onClose: closeStory }),
+          h(ArticleDrawer, { target: articleTarget, onClose: closeArticle }),
         ),
-        h(StoryDrawer, { target: storyTarget, onClose: closeStory }),
-        h(ArticleDrawer, { target: articleTarget, onClose: closeArticle }),
       )
     }
 
@@ -2493,7 +2919,7 @@ window.__ModuleLoader__.load({
                   name: 'sidebar.panellist',
                   id: PANEL_ID,
                   order: 50,
-                  label: () => 'AI 资讯',
+                  label: () => (I18N[getActiveLang()] || I18N.zh).panelName,
                 },
                 AihotPanelIcon,
               ),

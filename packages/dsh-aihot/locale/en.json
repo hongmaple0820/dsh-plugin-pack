@@ -1,6 +1,20 @@
 {
   "meta": {
-    "title": "AI news",
-    "description": "Browse AIHOT's selected AI items, hot topics and daily report inside DSH, and let the agent query AIHOT's Chinese AI news directly."
+    "title": "AI News",
+    "description": "Browse AIHOT curated AI news, hot topics, daily/weekly/monthly briefings, leaderboards, and reset calendars inside DSH, with 8 agent tools and full zh/en UI."
+  },
+  "panel": {
+    "name": "AI News"
+  },
+  "tab": {
+    "selected": "Selected",
+    "hot": "Hot",
+    "daily": "Daily",
+    "resets": "Resets",
+    "saved": "Saved",
+    "leaderboard": "Leaderboard",
+    "freeTokens": "Free Tokens",
+    "resetCalendar": "Calendar",
+    "agent": "Connect"
   }
 }

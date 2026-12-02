@@ -1,10 +1,30 @@
 # @local/dsh-aihot
 
-把 [AIHOT](https://aihot.news) 的中文 AI 资讯接进 DeepSeek Harness：给模型 8 个 `aihot_*` 工具（直接返回 AIHOT 整理好的中文 Markdown），
-给用户一个「AI 资讯」整页视图（精选 / 热点 / 日报 / 福利 / 收藏），日报 tab 里可切「日报 / 周报 / 月报」期刊，卡片可展开事件的「来龙去脉」时间线抽屉（可复制链接），也能在页内「读正文」预览条目正文（v1.5），卡片可收藏、读过的条目会变暗（v1.6，状态只存本机浏览器；v1.7 起收藏有独立 tab），
-数据经 Host 端代理路由转发，浏览器不跨域。
+> **v2.1.0** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
+> **AIHOT Curated AI News, Story Timelines, Quota Reset Tracker & Agent Integration for DSH**
 
-匿名只读，无需 API Key。
+[![version](https://img.shields.io/badge/version-2.1.0-blue.svg)](#)
+[![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
+[![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
+
+[English Overview](#english-overview) · [快速安装](#快速安装) · [国际化支持](#国际化支持--internationalization) · [工具列表](#工具host-半边8-个) · [HTTP 路由](#http-路由给页面用) · [测试验证](#本地自检)
+
+---
+
+把 [AIHOT](https://aihot.news) 的 AI 资讯接进 DeepSeek Harness：给模型 8 个 `aihot_*` 工具（直接返回 AIHOT 整理好的 Markdown），给用户一个完整 **9 标签页工作台**（精选 / 热点 / 日报 / 福利 / 收藏 / 排行榜 / 羊毛 / 重置日历 / 接入），支持期刊分段、来龙去脉时间线抽屉、正文阅读、本地收藏导出、亮/暗主题与完整中英双语切换，数据经 Host 端代理路由转发，浏览器不跨域，匿名只读无需 API Key。
+
+## 快速安装
+
+在 DSH 目录执行（将 `<path-to-repo>` 替换为本地仓库实际路径）：
+
+```bash
+pnpm dsh plugin install <path-to-repo>/packages/dsh-aihot
+```
+
+## 国际化支持 / Internationalization
+
+- **插件元数据与标签页**：[locale/zh.json](./locale/zh.json) 与 [locale/en.json](./locale/en.json) 完整提供 DSH 标准 `meta.title` / `meta.description` 及全部 9 个主标签页名称。
+- **前端双语界面（`zh` / `en`）**：内置完整 `I18N.zh` / `I18N.en` 词典、稳定 `t()` 回调（切换语言不触发重复 API 请求）、`<html lang>` 自动探测与 `MutationObserver` 实时监听，顶栏提供一键 `EN / 中文` 切换按钮并持久化到 `localStorage`（`dsh.aihot.lang`）。
 
 ---
 
@@ -189,7 +209,7 @@ keyed `main` 槽（`key: 'aihot'`），只有该面板被选中时 layout 才挂
   - 主题：`localStorage['aihot-theme']`（`light` / `dark` / `system`）+ `[data-aihot-theme]` 属性，
     只覆盖本面板的 `--dsw-alias-*` 变量；`system` 跟随 `prefers-color-scheme` 并监听其变化。
 - 只用 `require('react')` 与 `require('react-dom')`（`createPortal` 用；两者都是 DSH Client 的基线模块，官方插件也这么 require），不 require 任何 `@deepseek-ai/dsh-client-ui-*` 包，不 iframe、不写别的插件 DOM。
-- 页面文案直接内联中文（v1 例外；`locale/*.json` 只提供插件面板的 `meta.title` / `meta.description`）。
+- 页面同时支持原生中英双语（v2.1.0）：所有标签、抽屉、表格表头、空/错态与操作按钮均纳入 `I18N.zh`/`I18N.en` 与 `locale/*.json`，顶栏可实时切换 `EN` / `中文`。
 
 ## 数据来源与授权提示
 
@@ -201,12 +221,17 @@ keyed `main` 槽（`key: 'aihot'`），只有该面板被选中时 layout 才挂
 
 ## 本地自检
 
-```bash
-# 语法/依赖：只加载 Host 半边，不需要 Host
-node --input-type=module -e "await import('file:///F:/maple/dsh-plugin-pack/packages/dsh-aihot/index.js')"
+```powershell
+# 1. 语法检查：检查全部 JS 源文件
+node --check packages/dsh-aihot/index.js
+node --check packages/dsh-aihot/client.js
+node --check packages/dsh-aihot/lib/aihot.js
 
-# 纯逻辑冒烟（假 fetch，不联网）：URL 构造 / Markdown 透传 / JSON 解析 / 429 / 5xx / 超时 / 缓存 / 48KB 截断
+# 2. 纯逻辑冒烟（假 fetch，不联网）：URL 构造 / Markdown 透传 / JSON 解析 / 429 / 5xx / 超时 / 缓存 / 48KB 截断
 node packages/dsh-aihot/test/smoke.mjs
+
+# 3. 国际化与发版清单测试
+node --test packages/dsh-aihot/test/i18n.test.mjs
 ```
 
 线上抽查（本机 libcurl 不支持 `--compressed`，别加）：
@@ -217,8 +242,17 @@ curl.exe -sS "https://aihot.news/api/v1/agent/daily" | head -c 400
 
 ## 已知限制
 
-- 已在 DSH 里安装并实机验证（左侧栏「AI 资讯」页、四 tab、抽屉、期刊分段、复制链接）；`client.js` 无构建步骤，改完刷新页面即可。
+- 已在 DSH 里安装并实机验证（左侧栏「AI 资讯 / AI News」页、抽屉、期刊分段、复制链接）；`client.js` 无构建步骤，改完刷新页面即可。
 - 页面不翻页：`/api/v1/items` 的 `cursor` 未透出，只取第一页（最多 30 条精选）。
 - 热点榜固定取 `/api/v1/hot-topics`（当前 Top 10），不做历史。
 - 「精选」的默认窗口是 `7d`（页面上更耐看）；工具默认 `24h`，跟 AIHOT Skill 一致。
 - 内存缓存按 URL 计，最多 64 条，LRU 近似（超出即淘汰最早插入项）；多进程不共享。
+
+---
+
+## English Overview
+
+`@local/dsh-aihot` **v2.1.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
+
+- **Zero API Key & Zero Direct CORS**: All upstream requests go through 12 Host-side read-only proxy routes under `/api/plugins/aihot/*` with in-memory TTL caching (default 120s) and `Retry-After` / single-retry resilience.
+- **Full Bilingual UI (`zh` / `en`)**: Includes DSH `locale/zh.json` and `locale/en.json`, `<html lang>` auto-detection via `MutationObserver`, referentially stable `t()` translation callbacks, and a topbar `EN / 中文` switcher persisted in `localStorage` (`dsh.aihot.lang`).

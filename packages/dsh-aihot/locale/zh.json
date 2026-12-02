@@ -1,6 +1,20 @@
 {
   "meta": {
     "title": "AI 资讯",
-    "description": "在 DSH 里浏览 AIHOT 精选 AI 资讯、热点榜与日报，并让模型直接查询 AIHOT 的中文 AI 资讯。"
+    "description": "在 DSH 里浏览 AIHOT 精选 AI 资讯、热点榜、周/月报、模型排行与额度日历，并让模型直接查询 AIHOT 中文 AI 资讯（支持中英双语界面）。"
+  },
+  "panel": {
+    "name": "AI 资讯"
+  },
+  "tab": {
+    "selected": "精选",
+    "hot": "热点",
+    "daily": "日报",
+    "resets": "福利",
+    "saved": "收藏",
+    "leaderboard": "排行榜",
+    "freeTokens": "羊毛",
+    "resetCalendar": "重置日历",
+    "agent": "接入"
   }
 }
