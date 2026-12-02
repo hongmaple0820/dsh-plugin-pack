@@ -296,7 +296,7 @@
       drawerI18n: '国际化与验证命令',
       drawerI18nDesc: '存储键 / 同步方式：',
       closeLabel: '关闭',
-      footerText: '遵循 Community License v1.0（非商用免费） · 作者：黄枫（huangmaple / hongmaple）',
+      footerText: '遵循 Community License v1.0（非商用免费） · 作者：鸿枫（hongmaple）',
       noMatch: '没有匹配的插件，试试清空搜索词。',
     },
     en: {
@@ -386,7 +386,7 @@
       drawerI18n: 'i18n & Verification',
       drawerI18nDesc: 'Language key / sync: ',
       closeLabel: 'Close',
-      footerText: 'Community License v1.0 (Noncommercial Free) · By 黄枫 (huangmaple / hongmaple)',
+      footerText: 'Community License v1.0 (Noncommercial Free) · By 鸿枫 (hongmaple)',
       noMatch: 'No matching plugins. Try clearing the search filter.',
     },
   }

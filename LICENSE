@@ -5,7 +5,7 @@
 **Upstream / 上游仓库:** https://github.com/hongmaple0820/dsh-plugin-pack
 **Mirror / 镜像仓库:** https://gitee.com/hongmaple/dsh-plugin-pack
 **Docs Website / 项目官网:** https://hongmaple0820.github.io/dsh-plugin-pack/
-**Author / 作者:** 黄枫 / huangmaple (hongmaple)
+**Author / 作者:** 鸿枫 / hongmaple
 **Author Website / 作者官网:** https://scale-os.hongmaple.top/
 **Email / 邮箱:** 2496155694@qq.com
 **Version / 版本:** 1.0
@@ -29,7 +29,7 @@ Where Part I and Part II conflict, Part II governs the conflicting matter. Matte
 
 ## Part I — PolyForm Noncommercial License 1.0.0
 
-Copyright (c) 2026 黄枫 (huangmaple / hongmaple)
+Copyright (c) 2026 鸿枫 (hongmaple)
 
 ### Noncommercial License
 
@@ -49,7 +49,7 @@ The licensor grants you an additional copyright license to distribute copies of 
 
 You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software. For example:
 
-> Required Notice: Copyright 2026 黄枫 (huangmaple / hongmaple) — DSH Plugin Pack, https://github.com/hongmaple0820/dsh-plugin-pack
+> Required Notice: Copyright 2026 鸿枫 (hongmaple) — DSH Plugin Pack, https://github.com/hongmaple0820/dsh-plugin-pack
 
 #### Changes and New Works License
 
@@ -131,7 +131,7 @@ Anyone who copies, modifies, creates derivative works of, or distributes this pr
 
    ```
    This project is a derivative of DSH Plugin Pack (@hongmaple0820/dsh-*)
-   Original author: 黄枫 (huangmaple / hongmaple)
+   Original author: 鸿枫 (hongmaple)
    Upstream repository: https://github.com/hongmaple0820/dsh-plugin-pack
    Licensed under the DSH Plugin Pack Community License v1.0 — see the LICENSE file
    ```
@@ -193,7 +193,7 @@ Bundled third-party components (including `noVNC` in `packages/dsh-remote/vendor
 
 ### 8. Trademarks
 
-This license grants you no right to use "DSH Plugin Pack", "黄枫", "huangmaple", "hongmaple", or the author's marks or domains as a trademark, trade name, or product name. You may state factually that your work "is a derivative of DSH Plugin Pack", but you may not cause others to mistake your derivative for an official release.
+This license grants you no right to use "DSH Plugin Pack", "鸿枫", "hongmaple", or the author's marks or domains as a trademark, trade name, or product name. You may state factually that your work "is a derivative of DSH Plugin Pack", but you may not cause others to mistake your derivative for an official release.
 
 ### 9. Termination
 
@@ -215,7 +215,7 @@ This license grants you no right to use "DSH Plugin Pack", "黄枫", "huangmaple
 
 ---
 
-*DSH Plugin Pack Community License v1.0 — Part I is the PolyForm Noncommercial License 1.0.0 © PolyForm Project. Part II © 2026 黄枫 (huangmaple / hongmaple).*
+*DSH Plugin Pack Community License v1.0 — Part I is the PolyForm Noncommercial License 1.0.0 © PolyForm Project. Part II © 2026 鸿枫 (hongmaple).*
 
 ---
 ---
@@ -246,7 +246,7 @@ This license grants you no right to use "DSH Plugin Pack", "黄枫", "huangmaple
    署名格式（必须包含作者名与完整上游仓库 URL）：
    ```
    本项目基于 DSH Plugin Pack (@hongmaple0820/dsh-*) 二次开发
-   原作者：黄枫（huangmaple / hongmaple）
+   原作者：鸿枫（hongmaple）
    上游仓库：https://github.com/hongmaple0820/dsh-plugin-pack
    本项目遵循《DSH Plugin Pack 社区许可协议 v1.0》：见 LICENSE 文件
    ```
@@ -297,4 +297,4 @@ This license grants you no right to use "DSH Plugin Pack", "黄枫", "huangmaple
 
 ---
 
-*DSH Plugin Pack Community License v1.0 — 第一部分 PolyForm Noncommercial License 1.0.0 © PolyForm Project；第二部分 © 2026 黄枫 (huangmaple / hongmaple)。*
+*DSH Plugin Pack Community License v1.0 — 第一部分 PolyForm Noncommercial License 1.0.0 © PolyForm Project；第二部分 © 2026 鸿枫 (hongmaple)。*

@@ -132,7 +132,7 @@ This project is licensed under the **[DSH Plugin Pack Community License v1.0](..
 | ✅ Download, run, and modify the source for free | 📌 Keep the `LICENSE` file and all copyright notices | ❌ Generate any direct or indirect commercial benefit (selling, subscriptions, ad monetization, production deployment by a company…) |
 | ✅ Build derivative works, including closed-source forks | 📌 Prominently credit the original author and upstream repository in your README **and** in your UI / release notes | ❌ Bundle this project or a derivative into a paid product |
 | ✅ Use it for personal study, research, teaching, and nonprofit purposes | 📌 Ship the full license text (or its permanent URL) with every derivative | ❌ Use it for any illegal, infringing, or public-order-violating purpose |
-| ✅ Share it publicly in non-profit demos and community events | 📌 Never imply the original author endorses your derivative | ❌ Use "DSH Plugin Pack" / "huangmaple" / "hongmaple" as your own trademark or product name |
+| ✅ Share it publicly in non-profit demos and community events | 📌 Never imply the original author endorses your derivative | ❌ Use "DSH Plugin Pack" / "hongmaple" / "hongmaple" as your own trademark or product name |
 
 ### Required attribution notice
 
@@ -140,7 +140,7 @@ Every redistributed copy and derivative must display the following notice both a
 
 ```text
 This project is a derivative of DSH Plugin Pack (@hongmaple0820/dsh-*)
-Original author: 黄枫 (huangmaple / hongmaple)
+Original author: 鸿枫 (hongmaple)
 Upstream repository: https://github.com/hongmaple0820/dsh-plugin-pack
 Licensed under the DSH Plugin Pack Community License v1.0 — see the LICENSE file
 ```
@@ -165,7 +165,7 @@ This software is provided **"AS IS"**, without warranty or condition of any kind
 
 ## 8. Author & Sponsorship
 
-**Author:** 黄枫 (huangmaple / hongmaple) · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+**Author:** 鸿枫 (hongmaple) · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
 
 DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions** with full bilingual UI and 480+ automated checks. If these plugins saved you time or boosted your workflow, a voluntary sponsorship is warmly appreciated to fund ongoing maintenance and new plugins.
 

@@ -132,7 +132,7 @@ npm --prefix packages/dsh-user-data-backup test
 | ✅ 免费下载、运行、修改源码 | 📌 保留 `LICENSE` 文件与版权声明 | ❌ 任何直接或间接商业收益（售卖、订阅、广告变现、公司生产部署等） |
 | ✅ 基于源码二次开发（含闭源修改） | 📌 在 README 与界面/发行说明中显著标注原作者与上游仓库 | ❌ 将本项目或其衍生品打包进付费产品 |
 | ✅ 用于个人学习、研究、教学、非营利场景 | 📌 衍生产品附带本协议全文或永久链接 | ❌ 用于任何违法、侵权或违背公序良俗的用途 |
-| ✅ 非盈利性的公开演示与社区分享 | 📌 不得暗示原作者为你的衍生品背书 | ❌ 使用「DSH Plugin Pack」「huangmaple」「hongmaple」作为你的商标或产品名 |
+| ✅ 非盈利性的公开演示与社区分享 | 📌 不得暗示原作者为你的衍生品背书 | ❌ 使用「DSH Plugin Pack」「hongmaple」作为你的商标或产品名 |
 
 ### 署名与上游声明（强制）
 
@@ -140,7 +140,7 @@ npm --prefix packages/dsh-user-data-backup test
 
 ```text
 本项目基于 DSH Plugin Pack (@hongmaple0820/dsh-*) 二次开发
-原作者：黄枫（huangmaple / hongmaple）
+原作者：鸿枫（hongmaple）
 上游仓库：https://github.com/hongmaple0820/dsh-plugin-pack
 本项目遵循《DSH Plugin Pack 社区许可协议 v1.0》：见 LICENSE 文件
 ```
@@ -165,7 +165,7 @@ npm --prefix packages/dsh-user-data-backup test
 
 ## 8. 作者与打赏支持
 
-**作者：** 黄枫（huangmaple / hongmaple） · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+**作者：** 鸿枫（hongmaple） · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
 
 DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 插件**，内置完整中英双语与 480+ 项自动化校验。如果这套工具为你节省了时间或提升了效率，欢迎自愿赞赏支持持续迭代与社区维护。
 
