@@ -1,4 +1,4 @@
-# @local/dsh-cicd
+# @local/dsh-cicd (`v3.0.0`)
 
 > **Language**: [English](#english) · [中文](#中文)
 
@@ -6,12 +6,26 @@
 
 ## English
 
-**@local/dsh-cicd** is a local-first, lightweight CI/CD plugin for DSH.
+**@local/dsh-cicd** (`v3.0.0`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
 
-- Reads `pipe.yml` from your repo; build steps run on the **local** machine (no container, no agent on the host).
-- Deploy / rollback reuse the **dsh-remote** SSH channel (this package owns no SSH code and no credentials).
+- Reads `pipe.yml` from your repo; build steps run on the **local** machine or a connected runner.
+- Deploy / rollback reuse the **dsh-remote** SSH channel (or container/K8s actuators).
 - Run history lives in a local **SQLite** file (`node:sqlite`, Node 22 built-in, no native compilation); logs remain plain text files.
 - **No third-party runtime dependencies.**
+
+### Quick Install
+
+```yaml
+plugins:
+  - name: '@local/dsh-cicd'
+    path: '<path-to-repo>/packages/dsh-cicd'
+```
+
+## Internationalization (zh / en)
+
+- **Host Language Auto-Detection**: Follows `<html lang>` and `navigator.language`, updating live via `MutationObserver` whenever the host toggles UI language.
+- **Manual Override Toggle**: Compact topbar `EN` / `中文` button persists your preference in `localStorage['dsh.cicd.lang']`.
+- **Localized Chrome & Views**: Translates navigation sections, onboarding banners, pipeline editor/preview controls, DORA metrics, approvals, secrets, RBAC, build runners, audit log, command palette (`⌘K`), and sidebar labels (`locale/zh.json` & `locale/en.json`).
 
 ### Feature line
 
@@ -113,8 +127,8 @@ maxLogBytes: 262144
 projects:
   - id: demo
     name: Demo
-    path: F:\code\demo           # repo root
-    pipe: F:\code\demo\pipe.yml  # defaults to <path>/pipe.yml when omitted
+    path: /srv/demo              # repo root
+    pipe: /srv/demo/pipe.yml     # defaults to <path>/pipe.yml when omitted
     env: {}
 notify:                          # v0.6: optional; failures never block a deploy
   webhooks:
@@ -520,7 +534,21 @@ Also: a first-deploy health-check failure removes `current` (there is no `previo
 
 ## 中文
 
-**@local/dsh-cicd** 是本地优先的轻量 CI/CD：读仓库里的 `pipe.yml`，构建步骤在本机跑，发布/回滚复用 **dsh-remote** 的 SSH 通道，运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），日志仍是文本文件。不新增第三方依赖、不自己持有任何 SSH 凭据。
+**@local/dsh-cicd**（`v3.0.0`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
+
+### 快速安装
+
+```yaml
+plugins:
+  - name: '@local/dsh-cicd'
+    path: '<path-to-repo>/packages/dsh-cicd'
+```
+
+## 国际化（中英双语）
+
+- **自动跟随宿主语言**：读取 `<html lang>` 与 `navigator.language`，并通过 `MutationObserver` 实时响应宿主切换语言。
+- **独立切换按钮**：顶栏提供紧凑 `EN` / `中文` 按钮，偏好保存在 `localStorage['dsh.cicd.lang']`。
+- **完整双语覆盖**：涵盖左侧导航、起步引导、流水线编排与展开预览、发布回滚与审批、环境与制品晋级、Secrets、RBAC、构建主机、DORA 效能指标、操作审计、命令面板（`⌘K`）以及左侧栏标题（`locale/zh.json` / `locale/en.json`）。
 
 > 中文版的各章节（灰度分批、多主机 fan-out、环境选择器、项目向导、触发/实时日志/取消/DORA、远端 runner、发布策略、环境与审批、RBAC、安全边界、自检、冷启动、实战坑、真机实测）与英文版一一对应，内容相同，此处不再重复全文——以英文版为权威，中文版仅作对照速查。若需要完整中文逐字版，见 `docs/proposals/cicd-v2.md`（设计提案）与各版本提交说明。
 
@@ -606,8 +634,8 @@ maxLogBytes: 262144
 projects:
   - id: demo
     name: Demo
-    path: F:\code\demo           # 仓库根
-    pipe: F:\code\demo\pipe.yml  # 省略时用 <path>/pipe.yml
+    path: /srv/demo              # 仓库根
+    pipe: /srv/demo/pipe.yml     # 省略时用 <path>/pipe.yml
     env: {}
 notify:                          # v0.6：可选，失败不影响发布
   webhooks:
@@ -998,8 +1026,9 @@ stages:
 ## 自检
 
 ```bash
-node packages/dsh-cicd/test/smoke.mjs   # 158 项：解析/计划/存储/执行/发布/灰度/通知/审计/路由/选择器/护栏/锁/迁移/向导/编辑器/脚手架/cron/triggers/schedule/环境页r/webhook/log-ws/cancel/DORA/executor/broker/joinToken/strategy(5 策略+策略锁)/environments/approvalGate/secrets/RBAC + v3.0-P0 的 auth/policy/locks/audit/runners + docs/proposals/cicd-v3/08-security-rbac.md §10 的八条验收 + v3.0-P1 的 expr/model/jobs（v1 归一化回归、matrix 上限、成环、并发池、跳过传播、取消、v2 端到端、配置快照、日志分片） + v3.0-P2 的工具链（宿主只有 JDK21 却声明 17、并发 job 各自不同 JDK、离线+frozen、被篡改的包、双平台锁、缓存命中、失败记录、Maven/Gradle 双锁）与动作（未知动作/未知参数硬失败、verify 重试、checkout 拒绝切分支、缓存往返+前缀命中+绝对路径拒绝、v1 的 uses: 端到端）
-node test/mount.mjs                     # 全包挂载闸门（本包 26 工具 / 33 条 exact 路由）
+node packages/dsh-cicd/test/smoke.mjs
+node --test packages/dsh-cicd/test/i18n.test.mjs
+node test/mount.mjs
 ```
 
 不连真实 SSH：remote 用假 fetch，deploy 用记录命令的假 remote。

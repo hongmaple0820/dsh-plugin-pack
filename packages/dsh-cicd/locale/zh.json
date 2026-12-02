@@ -1,6 +1,26 @@
 {
   "meta": {
     "title": "流水线",
-    "description": "本地优先的轻量 CI/CD：读 pipe.yml、本地构建、经 dsh-remote 发布到服务器、可回滚、有运行记录"
+    "description": "本地优先的轻量 CI/CD：读 pipe.yml、本地或云端构建、制品库与晋级、环境变量与审批护栏、经 dsh-remote 多策略发布与回滚、审计与运行记录"
+  },
+  "panel": {
+    "name": "流水线",
+    "description": "构建、多机发布、审批、构建主机与 RBAC 权限管理"
+  },
+  "nav": {
+    "runs": "运行",
+    "releases": "发布",
+    "environments": "环境",
+    "approvals": "审批",
+    "pipeline": "pipe.yml",
+    "templates": "模板库",
+    "onboarding": "上手引导",
+    "artifacts": "制品库",
+    "ops": "系统状态",
+    "new": "新建项目",
+    "runners": "构建主机",
+    "secrets": "Secrets",
+    "rbac": "RBAC",
+    "audit": "审计"
   }
 }

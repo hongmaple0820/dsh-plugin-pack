@@ -1,6 +1,26 @@
 {
   "meta": {
     "title": "Pipelines",
-    "description": "Local-first lightweight CI/CD: read pipe.yml, build locally, ship to servers through dsh-remote, with rollback and run history"
+    "description": "Local-first lightweight CI/CD: pipe.yml pipelines, local/remote runner builds, CAS artifact registry & promotions, env/approval guards, multi-strategy deploys & rollbacks via dsh-remote, RBAC and audit log"
+  },
+  "panel": {
+    "name": "Pipelines",
+    "description": "Builds, multi-host deployments, approvals, build runners, and RBAC access control"
+  },
+  "nav": {
+    "runs": "Runs",
+    "releases": "Releases",
+    "environments": "Environments",
+    "approvals": "Approvals",
+    "pipeline": "pipe.yml",
+    "templates": "Templates",
+    "onboarding": "Onboarding",
+    "artifacts": "Artifacts",
+    "ops": "System Ops",
+    "new": "New Project",
+    "runners": "Build Runners",
+    "secrets": "Secrets",
+    "rbac": "RBAC",
+    "audit": "Audit Log"
   }
 }

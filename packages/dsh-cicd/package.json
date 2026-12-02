@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-cicd",
-  "version": "3.0.0-p2",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "Lightweight local-first CI/CD for DSH: pipe.yml pipelines, local & remote runner builds, SSH/container/K8s releases with current/previous symlinks, rollback, RBAC, and run history.",
