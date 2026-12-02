@@ -35,3 +35,19 @@ test('session export rejects nested directory links and reads only inactive regu
   await symlink(profile.dir, join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir')
   await assert.rejects(collectFiles(options), /link/)
 })
+
+test('session export gracefully skips active sessions instead of aborting the whole backup', async t => {
+  const profile = await fixture(t)
+  const root = join(profile.home, 'sessions')
+  await mkdir(join(root, 'idle'), { recursive: true })
+  await mkdir(join(root, 'busy'), { recursive: true })
+  await writeFile(join(root, 'idle', 'log.jsonl'), 'finished\n')
+  await writeFile(join(root, 'busy', 'log.jsonl'), 'streaming\n')
+  const files = await collectFiles({
+    profile,
+    components: ['sessions'],
+    isSessionActive: rel => rel.startsWith('busy/'),
+  })
+  assert.deepEqual(files.map(file => file.name), ['sessions/idle/log.jsonl'])
+  assert.deepEqual(files.skippedActiveSessions, ['busy/log.jsonl'])
+})

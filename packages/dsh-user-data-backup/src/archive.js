@@ -15,7 +15,10 @@ export function createArchive(files, metadata, limits = DEFAULT_LIMITS) {
   const contents = Object.create(null)
   let total = 0
   const manifest = { format: 'dsh-user-data', version: 1, createdAt: new Date().toISOString(),
-    profile: metadata.profile, ...(metadata.sessionFormatVersion === undefined ? {} : { sessionFormatVersion: metadata.sessionFormatVersion }), files: files.map(file => {
+    profile: metadata.profile,
+    ...(metadata.sessionFormatVersion === undefined ? {} : { sessionFormatVersion: metadata.sessionFormatVersion }),
+    ...(Number.isSafeInteger(metadata.skippedActiveSessions) && metadata.skippedActiveSessions > 0 ? { skippedActiveSessions: metadata.skippedActiveSessions } : {}),
+    files: files.map(file => {
       const bytes = Buffer.from(file.bytes)
       total += bytes.length
       if (bytes.length > limits.fileBytes || total > limits.expandedBytes) throw new Error('Backup exceeds expanded size limit')

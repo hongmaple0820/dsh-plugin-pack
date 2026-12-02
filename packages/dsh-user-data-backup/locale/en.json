@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Data backup",
-    "description": "Back up this profile's configuration, settings, sessions and credentials, preview every restore, and keep a copy on WebDAV or S3-compatible storage."
+    "description": "Back up this profile's configuration, settings, sessions and credentials, preview every restore, and sync copies to GitHub, WebDAV, or S3-compatible storage."
   }
 }

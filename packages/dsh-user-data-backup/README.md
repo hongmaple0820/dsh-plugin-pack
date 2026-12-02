@@ -1,47 +1,85 @@
 # @local/dsh-user-data-backup
 
+> **v1.0.0** · 独立数据管理插件：本地备份恢复、快照回滚与多云校验同步  
+> **Independent Data Management for DSH: Verified Backups, Safe Rollback & Cloud Sync**
+
+[![version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#)
+[![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
+
+[English Overview](#english-overview) · [快速安装](#快速安装) · [国际化支持](#国际化支持--internationalization) · [使用流程](#使用流程) · [远程备份与云端同步](#远程备份与云端同步) · [构建与测试](#构建与测试) · [接口与限制](#接口与限制)
+
+---
+
 独立的 DSH 数据管理插件，包含 Host 接口和「设置 → 数据管理」页面。实现由本包拥有，运行时使用宿主提供的 Session、Connection、Settings、Credentials 和 React 服务；不需要 DSH 源码检出，也不依赖 Claude Style 主题。当前开发验证不等于已安装到用户日常使用的 profile。
+
+## 快速安装
+
+在 DSH 目录执行（将 `<path-to-repo>` 替换为本地仓库实际路径）：
+
+```bash
+pnpm dsh plugin install <path-to-repo>/packages/dsh-user-data-backup
+```
+
+## 国际化支持 / Internationalization
+
+- **插件元数据**：[locale/zh.json](./locale/zh.json) 与 [locale/en.json](./locale/en.json) 完整提供标准 DSH `meta.title` 与 `meta.description`。
+- **界面双语机制**：客户端通过 `inject = ['slots', 'locale']` 对接官方 `ctx.locale.register('local.userData', copy)` 与 `ctx.locale.bind('local.userData')`；完整覆盖主工作台（[src/client.js](./src/client.js)）、云端同步面板（[src/remote-client.js](./src/remote-client.js)）与侧栏偏好面板（[src/browser-preferences-client.js](./src/browser-preferences-client.js)），共计 180 条中英双语词条 100% 对等，随宿主语言自动切换。
 
 ## 使用流程
 
-页面依次展示备份与恢复内容、创建备份、从备份恢复、浏览器侧栏偏好和远程备份。每块内容是一张卡片，内容选择与目标表单按可用宽度自动排成两列，空间不足时收为单列；预览目录表和远端备份列表在卡片内滚动，不撑宽页面。远程连接字段位于“目标设置”展开区，备份状态和常用操作保留在外；恢复仍需预览后应用。间距、圆角与边框取自宿主 --dsw-* 设计令牌，焦点环用宿主 --dsw-focus-ring-color，不依赖 Claude Style。
+页面采用「顶部资产态势栏 + 三段式工作台（本地备份与恢复 / 云端同步 / 侧栏偏好）」结构。顶部展示当前配置、本地配置文件/设置分区/会话/可回滚快照计数，以及云端同步实时状态灯；恢复预览与操作结果面板高优先级置顶展示，无论从本地拖拽区、恢复快照还是云端备份列表触发预览都立即可见。间距、圆角、边框与线性图标均取自宿主 `--dsw-*` 设计令牌与 `currentColor`，原生自适应亮暗主题，不依赖 Claude Style。
 
-默认选择配置文件与设置。会话记录和凭据需要单独选择；凭据还需要明确确认，导出的 ZIP 及恢复副本不加密。配置导出只包含 package.json、cordis.patch.yml 和 pnpm-lock.yaml，设置通过宿主描述信息脱敏。YAML 按语法树处理而不执行标签，无法解析时拒绝导出；字段名称与常见授权值的检查不能识别任意文本中的所有秘密。
+默认选择配置文件与设置。会话记录和凭据需要单独选择；导出会话时自动跳过正在运行的活跃会话并记录跳过数量，不再阻塞整个备份或定时云同步。凭据需要明确确认，导出的 ZIP 及恢复副本不加密。配置导出只包含 `package.json`、`cordis.patch.yml` 和 `pnpm-lock.yaml`，设置通过宿主描述信息脱敏。YAML 按语法树处理而不执行标签，无法解析时拒绝导出；字段名称与常见授权值的检查不能识别任意文本中的所有秘密。
 
-导入先读取归档、选择组件并生成恢复预览。页面显示每个文件、设置命名空间、预览到期时间和风险说明。配置文件里的脱敏值会保留目标文件的当前值；含脱敏值的数组整体保留，避免把秘密移到其他条目。目标没有相应值时拒绝生成预览，需要先在目标上配置该值。合并使用预览时捕获并核对摘要的原文件，保留的秘密值不会返回浏览器。应用使用服务端保管的一次性计划；修改目标文件或设置后必须重新预览。计划默认五分钟有效，最多保存八份。服务拒绝重叠的数据准备或恢复操作。
+导入支持点击或拖拽投递 ZIP，先透视归档元信息（来源配置、打包时间、归档包含组件与 SHA-256），再生成一次性恢复预览并展示每个文件的体积变化（原体积 → 新体积）、设置命名空间和风险说明。配置文件里的脱敏值会保留目标文件的当前值；含脱敏值的数组整体保留，避免把秘密移到其他条目。目标没有相应值时拒绝生成预览，需要先在目标上配置该值。合并使用预览时捕获并核对摘要的原文件，保留的秘密值不会返回浏览器。计划默认五分钟有效，过期自动禁用应用按钮，最多保存八份。服务拒绝重叠的数据准备或恢复操作。
 
-恢复前保存原始值，再逐文件替换；文件哈希、目标目录身份、恢复目录身份、链接检查和设置 revision 在写入前重新核对。恢复目录被替换为普通文件或链接时，停止恢复，不向替换路径写入副本。它不是跨文件事务，也不提供跨进程的文件系统锁。部分失败会列出已写入的文件、保留对应恢复副本，并在已有文件写入时提示重启；后续设置不会继续应用，也不会自动回滚。会话文件要求相同的 Session 格式版本，并拒绝覆盖宿主仍保留的会话。配置和凭据文件的更改需要重启后重新加载；正在使用的 profile 应先备份，检查预览后再应用。
+每次恢复前将原始文件与原始设置统一留存至私有恢复快照目录（`user-data-recovery/<operationId>/`），再逐文件替换；文件哈希、目标目录身份、恢复目录身份、链接检查和设置 revision 在写入前重新核对。页面内置「本地恢复快照（回滚保险箱）」，支持直接对历史恢复快照发起一次性回滚预览（还原被替换文件与设置，并在内容未被修改前提下安全移除恢复时新建的文件）或二次确认清理快照。它不是跨文件事务，也不提供跨进程的文件系统锁。部分失败会列出已写入的文件、保留对应恢复快照，并在已有文件写入时提示重启；后续设置不会继续应用，也不会自动回滚。
 
 ## 浏览器侧栏偏好
 
-数据管理页可以单独下载和恢复侧栏偏好 JSON。白名单仅包含 Claude Style 的侧栏视图和所选项目标识；不读取其他存储，也不纳入 ZIP、定时备份或远端传输。导入先显示视图和项目数量；若当前值在预览后变动，须重新预览。应用后刷新页面；目标上不存在的项目由主题在加载项目列表后移除。
+数据管理页的「侧栏偏好」标签页可以单独下载和拖拽/选择恢复侧栏偏好 JSON。白名单仅包含 Claude Style 的侧栏视图和所选项目标识；不读取其他存储，也不纳入 ZIP、定时备份或远端传输。导入先显示视图和项目数量；若当前值在预览后变动，须重新预览。应用后刷新页面；目标上不存在的项目由主题在加载项目列表后移除。
 
-## 远程备份
+## 远程备份与云端同步
 
-支持 WebDAV 和 S3 兼容服务，使用维护中的 webdav 与 AWS SDK 客户端。目的地址要求 HTTPS；仅本机测试地址允许 HTTP。连接密码和密钥通过宿主 Credentials 服务保存，远端配置文件只记录引用；缺少该服务时不能保存新的凭据。
+支持 **GitHub 仓库（双模式）**、**WebDAV** 和 **S3 兼容服务**：
+- **GitHub Releases 附件模式（推荐）**：基于 Node 原生 `fetch` 将备份 ZIP 以纯二进制流上传到专用私有 Release（默认标签 `dsh-backups`），无 Base64 33% 体积膨胀，支持 64 MiB 上限；删除过期备份时真正释放存储，**零 Git 提交历史膨胀**。上传前严格校验 `upload_url` 来源白名单（仅允许配置端点同源或 `https://uploads.github.com`），防止令牌外泄；空仓库或缺失分支自动初始化。
+- **GitHub 仓库目录分支模式**：通过 Contents REST API 提交到指定分支目录（缺失分支自动从默认分支派生或初始化空仓库），适合轻量配置备份与直接在仓库树浏览。
+- **WebDAV / S3**：使用维护中的 `webdav` 与 AWS SDK 客户端。目的地址要求 HTTPS；仅本机测试地址允许 HTTP。
 
-保存目的地后可测试连接、上传、列出、下载、删除或生成远端归档的恢复预览。每次上传使用唯一文件名，下载回读并核对 SHA-256 后才清理超过保留数量的本插件备份，不删除其他文件。若新备份已通过校验但旧备份清理失败，页面将备份记为成功并单独显示清理警告；新备份仍可下载恢复。远端归档恢复与本地导入共用同一套校验和一次性计划。
+所有连接密码、密钥和个人访问令牌均通过宿主 Credentials 服务保存，远端配置文件只记录引用；更换密钥或移除目标时自动清理本插件生成的旧凭据引用；缺少该服务时不能保存新的凭据。
 
-定时备份默认关闭，启用后仅在宿主运行期间执行；最短间隔一分钟，同一远端操作不会重叠。定时组件不包含凭据。失败状态在页面显示，不用失败的上传触发保留清理。当前只支持单个目的地，不提供跨机器 Session 合并。
+保存目的地后可测试连接、立即备份、一键拉取最新备份预览（跨设备同步恢复）、刷新与搜索列表、下载、删除或移除目标。首次测试连接时即使备份目录或 Release 尚未创建也会校验目标可达性；每次上传使用唯一文件名，下载回读并核对 SHA-256 后才清理超过保留数量的本插件备份，不删除其他文件。若新备份已通过校验但旧备份清理失败，页面将备份记为成功并单独显示清理警告；新备份仍可下载恢复。
 
-## 构建与安装
+定时备份默认关闭，内置快捷间隔预设（关闭 / 15 分钟 / 1 小时 / 6 小时 / 24 小时），启用后仅在宿主运行期间执行；最短间隔一分钟，同一远端操作不会重叠。定时组件不包含凭据。当宿主提供 `tools` 服务时，插件还会可选注册只读诊断工具 `backup_status` 与受控云同步工具 `backup_sync_now`，绝不暴露任何密钥。
 
-```sh
+## 构建与测试
+
+```powershell
+# 在 packages/dsh-user-data-backup 目录执行
 npm install --ignore-scripts
 npm test
 npm run build
+
+# 或在仓库根目录运行全量测试
+node --test packages/dsh-user-data-backup/test/*.test.js
 ```
 
-包的 Host 入口由构建生成 lib/host.js，浏览器入口为 lib/client.js。协议与归档库打入 Host 产物，React 和宿主包保持外部依赖；lib/THIRD_PARTY_NOTICES.txt 收录实际打包库的许可文本。包内 cordis.patch.yml 仅声明本插件；安装使用 DSH 的插件管理入口或 `dsh plugin --profile <profile> add <package-spec>`，然后重启对应宿主。开发脚本和测试不修改用户的 profile。不要同时启用旧版官方数据管理实现，以免出现重复页面和不同的恢复格式。
+包的 Host 入口由构建生成 `lib/host.js`，浏览器入口为 `lib/client.js`。协议与归档库打入 Host 产物，React 和宿主包保持外部依赖；`lib/THIRD_PARTY_NOTICES.txt` 收录实际打包库的许可文本。包内 `cordis.patch.yml` 仅声明本插件；不要同时启用旧版官方数据管理实现，以免出现重复页面和不同的恢复格式。
 
-本包提供可重复的独立安装验收。先运行上述构建命令，再执行 `npm pack` 生成归档，并运行 `node scripts/verify-install.mjs --archive <tgz> --cli <已安装的dsh入口> --chrome <Chrome或Edge可执行文件>`。脚本只在新建的 `.debug` 测试目录安装归档，打开原生设置页并向本机认证 WebDAV 上传和回读，验证服务拒绝删除时页面显示清理警告且保留新旧备份，不使用日常配置。此脚本不启动 S3 服务。
+本包提供可重复的独立安装验收。先运行上述构建命令，再执行 `npm pack` 生成归档，并运行 `node scripts/verify-install.mjs --archive <tgz> --cli <已安装的dsh入口> --chrome <Chrome或Edge可执行文件>`。
 
 ## 接口与限制
 
-Connection Fetch 提供经过宿主身份验证的精确路由 `/api/local-user-data.context`、`export`、`preview`、`apply`、`remote.status`、`remote.save` 和 `remote.run`。写入请求使用有界流式读取，GET 使用 buffered 模式以兼容现有宿主桥接。请求不能指定文件系统根目录。
+Connection Fetch 提供经过宿主身份验证的精确路由 `/api/local-user-data.context`、`export`、`preview`、`apply`、`recovery.list`、`recovery.preview`、`recovery.delete`、`remote.status`、`remote.save`、`remote.clear` 和 `remote.run`。写入请求使用有界流式读取，GET 使用 buffered 模式以兼容现有宿主桥接。请求不能指定文件系统根目录。
 
-ZIP 格式为 dsh-user-data version 1，包含清单、字节长度和 SHA-256。默认上限为归档 64 MiB、单文件 32 MiB、展开总量 256 MiB、10,000 个文件。导入拒绝绝对路径、越界、大小写或 Unicode 重名、文件与目录冲突、Windows 保留名称、符号链接、加密条目和清单不一致。
+ZIP 格式为 `dsh-user-data` version 1，包含清单、字节长度和 SHA-256。默认上限为归档 64 MiB、单文件 32 MiB、展开总量 256 MiB、10,000 个文件。导入拒绝绝对路径、越界、大小写或 Unicode 重名、文件与目录冲突、Windows 保留名称、符号链接、加密条目和清单不一致。
 
-备份并不覆盖任意插件浏览器存储、整个 DSH_HOME 或工作项目内容。文件与目录身份检查用于发现导出期间变化，不提供操作系统级目录锁或跨文件事务。测试使用隔离目录、真实本地 WebDAV 服务和 SeaweedFS 4.54 的 S3 服务；实际宿主验证使用独立 DSH_HOME，未更改日常安装和用户配置。
+---
 
-构建依赖中的 WebDAV minimatch 子依赖限定到已修复版本后打入 Host，使用者不需要继承 npm overrides。调整版本后须重跑传输测试、构建和依赖审计。独立 tarball 已在全新隔离 DSH_HOME 安装验证：无主题依赖，原生设置页可用，通过页面保存真实认证 WebDAV 目的地并完成上传与回读；公开配置和状态只含凭据引用。相同页面连接真实 SeaweedFS S3 服务，完成访问密钥保存、签名上传、回读校验、列表和二次确认删除，未捕获页面异常。远端错误对客户端使用不包含连接凭据的说明。
+## English Overview
+
+`@local/dsh-user-data-backup` **v1.0.0** is an independent DSH Settings plugin (**Settings → Data management**) providing local profile backup & restore, private recovery snapshots for safe rollback, and encrypted-credential cloud sync.
+
+- **Local Backup & Verified Restore**: Packages `package.json`, `cordis.patch.yml`, `pnpm-lock.yaml`, redacted settings sections, inactive sessions (skipping active sessions gracefully), and explicitly confirmed credentials into SHA-256 verified ZIP archives (64 MiB archive limit). Generates one-time diff previews and retains private recovery snapshots (`user-data-recovery/<operationId>/`) for one-click rollback.
+- **Cloud Sync (GitHub / WebDAV / S3)**: Supports GitHub Releases binary streaming, GitHub repository branch sync, WebDAV, and S3-compatible object storage with scheduled intervals, SHA-256 readback verification, and retention pruning.
+- **Native Bilingual i18n (`zh` / `en`)**: Registers 180 bilingual copy keys via `ctx.locale.register('local.userData', copy)` alongside `locale/zh.json` and `locale/en.json`.

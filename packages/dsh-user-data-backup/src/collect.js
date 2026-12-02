@@ -77,25 +77,42 @@ export async function collectFiles({ profile, settings, components, isSessionAct
     if (settings === undefined) throw new Error('Settings service is unavailable')
     append('settings/sections.json', Buffer.from(JSON.stringify(exportSettings(settings))))
   }
+  const skippedActiveSessions = []
   if (requested.includes('sessions')) {
     if (typeof isSessionActive !== 'function') throw new Error('Session admission is unavailable')
     const rootPath = join(home, 'sessions')
-    await observe(rootPath, true)
+    const rootStat = await lstat(rootPath, { bigint: true })
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) throw new Error('Backup source directory is linked or unavailable')
     const root = await realpath(rootPath)
     const visited = []
     async function walk(directory) {
-      await observe(directory, true)
+      const dirStat = await lstat(directory, { bigint: true })
+      if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) throw new Error('Backup source directory is linked or unavailable')
+      let includedInDir = false
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name)
         if (entry.isSymbolicLink()) throw new Error('Session snapshot contains a link')
-        if (entry.isDirectory()) { await walk(path); continue }
+        if (entry.isDirectory()) {
+          if (await walk(path)) includedInDir = true
+          continue
+        }
         const name = relative(root, path).split(sep).join('/')
-        if (await isSessionActive(name)) throw new Error('A retained session cannot be exported during use')
+        if (await isSessionActive(name)) {
+          skippedActiveSessions.push(name)
+          continue
+        }
         const bytes = await capture(path)
-        if (await isSessionActive(name)) throw new Error('Session started during export')
+        if (await isSessionActive(name)) {
+          observed.delete(path)
+          skippedActiveSessions.push(name)
+          continue
+        }
         append('sessions/' + name, bytes)
         visited.push(name)
+        includedInDir = true
       }
+      if (includedInDir && directory !== root) await observe(directory, true)
+      return includedInDir
     }
     await walk(root)
     for (const name of visited) if (await isSessionActive(name)) throw new Error('Session started during export')
@@ -105,5 +122,53 @@ export async function collectFiles({ profile, settings, components, isSessionAct
     catch (error) { if (error.code !== 'ENOENT') throw error }
   }
   for (const [path, stat] of observed) await observe(path, stat.isDirectory())
+  Object.defineProperty(files, 'skippedActiveSessions', { value: skippedActiveSessions, enumerable: false })
   return files
+}
+
+/** Read-only local profile inventory for dashboard visibility; never reads secret contents. */
+export async function inspectProfileStats({ profile, settings, isSessionActive }) {
+  let profileFiles = 0
+  for (const name of PROFILE_FILES) {
+    try {
+      const stat = await lstat(join(profile.dir, name))
+      if (stat.isFile() && !stat.isSymbolicLink()) profileFiles += 1
+    } catch { /* Missing or inaccessible file simply does not count. */ }
+  }
+  let settingsSections = 0
+  if (settings !== undefined) {
+    try { settingsSections = settings.describe({ redactSecrets: true }).filter(section => section.user !== undefined).length }
+    catch { settingsSections = 0 }
+  }
+  let inactiveSessions = 0
+  let activeSessions = 0
+  const seenSessions = new Set()
+  try {
+    const sessionRoot = join(profile.home, 'sessions')
+    const rootStat = await lstat(sessionRoot)
+    if (rootStat.isDirectory() && !rootStat.isSymbolicLink()) {
+      const root = await realpath(sessionRoot)
+      const walkCount = async (directory, depth = 0) => {
+        if (depth > 8) return
+        for (const entry of await readdir(directory, { withFileTypes: true })) {
+          if (entry.isSymbolicLink()) continue
+          const full = join(directory, entry.name)
+          if (entry.isDirectory()) { await walkCount(full, depth + 1); continue }
+          const rel = relative(root, full).split(sep).join('/')
+          const id = rel.split('/')[0].replace(/\.(?:jsonl|json)$/, '')
+          if (seenSessions.has(id)) continue
+          seenSessions.add(id)
+          if (typeof isSessionActive === 'function' && await isSessionActive(rel)) activeSessions += 1
+          else inactiveSessions += 1
+        }
+      }
+      await walkCount(root)
+    }
+  } catch { /* Sessions directory may be empty or absent. */ }
+  let hasCredentials = false
+  try {
+    const stat = await lstat(join(profile.home, '.credentials.yaml'))
+    hasCredentials = stat.isFile() && !stat.isSymbolicLink()
+  } catch { hasCredentials = false }
+  return { profileFiles, settingsSections, inactiveSessions, activeSessions, hasCredentials }
 }

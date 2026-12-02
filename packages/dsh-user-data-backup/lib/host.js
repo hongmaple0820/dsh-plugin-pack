@@ -2726,9 +2726,9 @@ ${indent}${start}${value}${end}`;
       const str = value.replace(/\n+/g, `$&
 ${indent}`);
       if (actualString) {
-        const test23 = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
+        const test24 = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
         const { compat, tags } = ctx.doc.schema;
-        if (tags.some(test23) || compat?.some(test23))
+        if (tags.some(test24) || compat?.some(test24))
           return quotedString(value, ctx);
       }
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
@@ -7655,10 +7655,10 @@ var require_lexer = __commonJS({
         }
         return n3;
       }
-      *pushUntil(test23) {
+      *pushUntil(test24) {
         let i7 = this.pos;
         let ch = this.buffer[i7];
-        while (!test23(ch))
+        while (!test24(ch))
           ch = this.buffer[++i7];
         return yield* this.pushToIndex(i7, false);
       }
@@ -27340,21 +27340,26 @@ var init_hostHeaderMiddleware = __esm({
 var loggerMiddleware, loggerMiddlewareOptions, getLoggerPlugin;
 var init_loggerMiddleware = __esm({
   "node_modules/@aws-sdk/core/dist-es/submodules/client/middleware-logger/loggerMiddleware.js"() {
+    init_client2();
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger2, dynamoDbDocumentClientOptions = {} } = context;
-        const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
-        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
-        const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger2?.info?.({
-          clientName,
-          commandName,
-          input: inputFilterSensitiveLog(args.input),
-          output: outputFilterSensitiveLog(outputWithoutMetadata),
-          metadata: $metadata
-        });
+        const { logger: logger2 } = context;
+        const isNoOpLogger = logger2 instanceof NoOpLogger;
+        if (logger2 && !isNoOpLogger) {
+          const { clientName, commandName, dynamoDbDocumentClientOptions = {} } = context;
+          const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
+          const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
+          const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
+          const { $metadata, ...outputWithoutMetadata } = response.output;
+          logger2.info?.({
+            clientName,
+            commandName,
+            input: inputFilterSensitiveLog(args.input),
+            output: outputFilterSensitiveLog(outputWithoutMetadata),
+            metadata: $metadata
+          });
+        }
         return response;
       } catch (error2) {
         const { clientName, commandName, logger: logger2, dynamoDbDocumentClientOptions = {} } = context;
@@ -28547,7 +28552,7 @@ var init_race = __esm({
       let cleanup = () => {
       };
       const aborted = new Promise((_, reject) => {
-        const handler = () => reject(createAbortError());
+        const handler = () => reject(createAbortError(signal));
         if (signal.aborted) {
           handler();
         } else if (typeof signal.addEventListener === "function") {
@@ -28559,7 +28564,13 @@ var init_race = __esm({
       });
       return Promise.race([promise, aborted]).finally(cleanup);
     };
-    createAbortError = () => Object.assign(new Error("Request aborted"), { name: "AbortError" });
+    createAbortError = (signal) => {
+      const reason = signal.reason;
+      if (reason instanceof Error) {
+        return Object.assign(new Error("Request aborted"), { name: "AbortError", cause: reason });
+      }
+      return Object.assign(new Error(reason ? String(reason) : "Request aborted"), { name: "AbortError" });
+    };
     isAbortError = (error2) => typeof error2 === "object" && error2 !== null && "name" in error2 && error2.name === "AbortError";
   }
 });
@@ -28689,9 +28700,12 @@ function bindRetryMiddleware(isStreamingPayload2) {
             throw lastError;
           }
           try {
+            if (abortSignal?.aborted) {
+              throw lastError;
+            }
             retryToken = await race(retryStrategy.refreshRetryTokenForRetry(retryToken, retryErrorInfo), abortSignal);
           } catch (refreshError) {
-            if (abortSignal?.aborted && isAbortError(refreshError)) {
+            if (refreshError !== lastError && abortSignal?.aborted && isAbortError(refreshError)) {
               throw refreshError;
             }
             if (!lastError.$metadata) {
@@ -29822,6 +29836,7 @@ var init_bowser = __esm({
       "Android Browser": "android",
       BaiduSpider: "baiduspider",
       Bada: "bada",
+      "Bertina Browser": "bertina",
       BingCrawler: "bingcrawler",
       Brave: "brave",
       BlackBerry: "blackberry",
@@ -29836,6 +29851,7 @@ var init_bowser = __esm({
       Epiphany: "epiphany",
       FacebookExternalHit: "facebookexternalhit",
       Firefox: "firefox",
+      Freebox: "freebox",
       Focus: "focus",
       Generic: "generic",
       "Google Search": "google_search",
@@ -29895,6 +29911,7 @@ var init_bowser = __esm({
       android: "Android Browser",
       baiduspider: "BaiduSpider",
       bada: "Bada",
+      bertina: "Bertina Browser",
       bingcrawler: "BingCrawler",
       blackberry: "BlackBerry",
       brave: "Brave",
@@ -29910,6 +29927,7 @@ var init_bowser = __esm({
       epiphany: "Epiphany",
       facebookexternalhit: "FacebookExternalHit",
       firefox: "Firefox",
+      freebox: "Freebox",
       focus: "Focus",
       generic: "Generic",
       google_search: "Google Search",
@@ -30429,7 +30447,7 @@ var init_bowser = __esm({
         var browser = {
           name: "Opera"
         };
-        var version = Utils.getFirstMatch(/(?:opr|opios)[\s/](\S+)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua);
+        var version = Utils.getFirstMatch(/(?:opr|opios)[\s/](\d+(?:\.\d+)*)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua);
         if (version) browser.version = version;
         return browser;
       }
@@ -30534,8 +30552,18 @@ var init_bowser = __esm({
         return browser;
       }
     }, {
-      test: [/yabrowser/i],
+      test: [/\sbertina\//i],
       describe: function describe38(ua) {
+        var browser = {
+          name: "Bertina Browser"
+        };
+        var version = Utils.getFirstMatch(/(?:bertina)\/(\d+(\.?_?\d+)+)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua);
+        if (version) browser.version = version;
+        return browser;
+      }
+    }, {
+      test: [/yabrowser/i],
+      describe: function describe39(ua) {
         var browser = {
           name: "Yandex Browser"
         };
@@ -30544,18 +30572,18 @@ var init_bowser = __esm({
         return browser;
       }
     }, {
-      test: [/ucbrowser/i],
-      describe: function describe39(ua) {
+      test: [/ucbrowser|ucmobile\//i, /\bucpc\//i, /\bubrowser\//i],
+      describe: function describe40(ua) {
         var browser = {
           name: "UC Browser"
         };
-        var version = Utils.getFirstMatch(commonVersionIdentifier, ua) || Utils.getFirstMatch(/(?:ucbrowser)[\s/](\d+(\.?_?\d+)+)/i, ua);
+        var version = Utils.getFirstMatch(/(?:ucbrowser[\s/]?|ucmobile\/|\bucpc\/|\bubrowser\/)(\d+(\.?_?\d+)+)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua);
         if (version) browser.version = version;
         return browser;
       }
     }, {
       test: [/Maxthon|mxios/i],
-      describe: function describe40(ua) {
+      describe: function describe41(ua) {
         var browser = {
           name: "Maxthon"
         };
@@ -30565,7 +30593,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/epiphany/i],
-      describe: function describe41(ua) {
+      describe: function describe42(ua) {
         var browser = {
           name: "Epiphany"
         };
@@ -30575,7 +30603,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/puffin/i],
-      describe: function describe42(ua) {
+      describe: function describe43(ua) {
         var browser = {
           name: "Puffin"
         };
@@ -30585,7 +30613,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/sleipnir/i],
-      describe: function describe43(ua) {
+      describe: function describe44(ua) {
         var browser = {
           name: "Sleipnir"
         };
@@ -30595,7 +30623,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/k-meleon/i],
-      describe: function describe44(ua) {
+      describe: function describe45(ua) {
         var browser = {
           name: "K-Meleon"
         };
@@ -30605,7 +30633,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/micromessenger/i],
-      describe: function describe45(ua) {
+      describe: function describe46(ua) {
         var browser = {
           name: "WeChat"
         };
@@ -30615,7 +30643,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/qqbrowser/i],
-      describe: function describe46(ua) {
+      describe: function describe47(ua) {
         var browser = {
           name: /qqbrowserlite/i.test(ua) ? "QQ Browser Lite" : "QQ Browser"
         };
@@ -30625,7 +30653,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/msie|trident/i],
-      describe: function describe47(ua) {
+      describe: function describe48(ua) {
         var browser = {
           name: "Internet Explorer"
         };
@@ -30635,7 +30663,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/\sedg\//i],
-      describe: function describe48(ua) {
+      describe: function describe49(ua) {
         var browser = {
           name: "Microsoft Edge"
         };
@@ -30645,7 +30673,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/edg([ea]|ios)\//i],
-      describe: function describe49(ua) {
+      describe: function describe50(ua) {
         var browser = {
           name: "Microsoft Edge"
         };
@@ -30658,7 +30686,7 @@ var init_bowser = __esm({
         if (parser.hasBrand("Vivaldi")) return true;
         return parser.test(/vivaldi/i);
       },
-      describe: function describe50(ua, parser) {
+      describe: function describe51(ua, parser) {
         var browser = {
           name: "Vivaldi"
         };
@@ -30675,7 +30703,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/seamonkey/i],
-      describe: function describe51(ua) {
+      describe: function describe52(ua) {
         var browser = {
           name: "SeaMonkey"
         };
@@ -30685,7 +30713,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/sailfish/i],
-      describe: function describe52(ua) {
+      describe: function describe53(ua) {
         var browser = {
           name: "Sailfish"
         };
@@ -30695,7 +30723,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/silk/i],
-      describe: function describe53(ua) {
+      describe: function describe54(ua) {
         var browser = {
           name: "Amazon Silk"
         };
@@ -30705,7 +30733,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/phantom/i],
-      describe: function describe54(ua) {
+      describe: function describe55(ua) {
         var browser = {
           name: "PhantomJS"
         };
@@ -30715,7 +30743,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/slimerjs/i],
-      describe: function describe55(ua) {
+      describe: function describe56(ua) {
         var browser = {
           name: "SlimerJS"
         };
@@ -30725,7 +30753,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/blackberry|\bbb\d+/i, /rim\stablet/i],
-      describe: function describe56(ua) {
+      describe: function describe57(ua) {
         var browser = {
           name: "BlackBerry"
         };
@@ -30735,7 +30763,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/(web|hpw)[o0]s/i],
-      describe: function describe57(ua) {
+      describe: function describe58(ua) {
         var browser = {
           name: "WebOS Browser"
         };
@@ -30745,7 +30773,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/bada/i],
-      describe: function describe58(ua) {
+      describe: function describe59(ua) {
         var browser = {
           name: "Bada"
         };
@@ -30755,7 +30783,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/tizen/i],
-      describe: function describe59(ua) {
+      describe: function describe60(ua) {
         var browser = {
           name: "Tizen"
         };
@@ -30765,7 +30793,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/qupzilla/i],
-      describe: function describe60(ua) {
+      describe: function describe61(ua) {
         var browser = {
           name: "QupZilla"
         };
@@ -30775,7 +30803,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/librewolf/i],
-      describe: function describe61(ua) {
+      describe: function describe62(ua) {
         var browser = {
           name: "LibreWolf"
         };
@@ -30785,7 +30813,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/firefox|iceweasel|fxios/i],
-      describe: function describe62(ua) {
+      describe: function describe63(ua) {
         var browser = {
           name: "Firefox"
         };
@@ -30795,7 +30823,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/electron/i],
-      describe: function describe63(ua) {
+      describe: function describe64(ua) {
         var browser = {
           name: "Electron"
         };
@@ -30805,7 +30833,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/sogoumobilebrowser/i, /metasr/i, /se 2\.[x]/i],
-      describe: function describe64(ua) {
+      describe: function describe65(ua) {
         var browser = {
           name: "Sogou Browser"
         };
@@ -30818,7 +30846,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/MiuiBrowser/i],
-      describe: function describe65(ua) {
+      describe: function describe66(ua) {
         var browser = {
           name: "Miui"
         };
@@ -30831,7 +30859,7 @@ var init_bowser = __esm({
         if (parser.hasBrand("DuckDuckGo")) return true;
         return parser.test(/\sDdg\/[\d.]+$/i);
       },
-      describe: function describe66(ua, parser) {
+      describe: function describe67(ua, parser) {
         var browser = {
           name: "DuckDuckGo"
         };
@@ -30850,7 +30878,7 @@ var init_bowser = __esm({
       test: function test3(parser) {
         return parser.hasBrand("Brave");
       },
-      describe: function describe67(ua, parser) {
+      describe: function describe68(ua, parser) {
         var browser = {
           name: "Brave"
         };
@@ -30865,17 +30893,17 @@ var init_bowser = __esm({
       }
     }, {
       test: [/chromium/i],
-      describe: function describe68(ua) {
+      describe: function describe69(ua) {
         var browser = {
           name: "Chromium"
         };
-        var version = Utils.getFirstMatch(/(?:chromium)[\s/](\d+(\.?_?\d+)+)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua);
+        var version = Utils.getFirstMatch(/(?:chromium)[\s/](\d+(\.?_?\d+)+)/i, ua) || Utils.getFirstMatch(commonVersionIdentifier, ua) || Utils.getFirstMatch(/(?:chrome)\/(\d+(\.?_?\d+)+)/i, ua);
         if (version) browser.version = version;
         return browser;
       }
     }, {
       test: [/ladybird/i],
-      describe: function describe69(ua) {
+      describe: function describe70(ua) {
         var browser = {
           name: "Ladybird"
         };
@@ -30885,7 +30913,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/chrome|crios|crmo/i],
-      describe: function describe70(ua) {
+      describe: function describe71(ua) {
         var browser = {
           name: "Chrome"
         };
@@ -30894,8 +30922,8 @@ var init_bowser = __esm({
         return browser;
       }
     }, {
-      test: [/GSA/i],
-      describe: function describe71(ua) {
+      test: [/\bGSA\//i],
+      describe: function describe72(ua) {
         var browser = {
           name: "Google Search"
         };
@@ -30909,7 +30937,7 @@ var init_bowser = __esm({
         var butAndroid = parser.test(/android/i);
         return notLikeAndroid && butAndroid;
       },
-      describe: function describe72(ua) {
+      describe: function describe73(ua) {
         var browser = {
           name: "Android Browser"
         };
@@ -30919,7 +30947,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/playstation 4/i],
-      describe: function describe73(ua) {
+      describe: function describe74(ua) {
         var browser = {
           name: "PlayStation 4"
         };
@@ -30928,8 +30956,18 @@ var init_bowser = __esm({
         return browser;
       }
     }, {
+      test: [/freebox/i],
+      describe: function describe75(ua) {
+        var browser = {
+          name: "Freebox"
+        };
+        var version = Utils.getFirstMatch(/navigateur web\/(\d+(\.\d+)+)/i, ua);
+        if (version) browser.version = version;
+        return browser;
+      }
+    }, {
       test: [/safari|applewebkit/i],
-      describe: function describe74(ua) {
+      describe: function describe76(ua) {
         var browser = {
           name: "Safari"
         };
@@ -30939,7 +30977,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/.*/i],
-      describe: function describe75(ua) {
+      describe: function describe77(ua) {
         var regexp = ua.search("\\(") !== -1 ? /^(.*)\/([^/]*)[ \t]\((.*)/ : /^(.*)\/([^/]*) /;
         return {
           name: Utils.getFirstMatch(regexp, ua),
@@ -30949,7 +30987,7 @@ var init_bowser = __esm({
     }];
     parser_os_default = [{
       test: [/Roku\/DVP/],
-      describe: function describe76(ua) {
+      describe: function describe78(ua) {
         var version = Utils.getFirstMatch(/Roku\/DVP-(\d+\.\d+)/i, ua);
         return {
           name: OS_MAP.Roku,
@@ -30958,7 +30996,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/windows phone/i],
-      describe: function describe77(ua) {
+      describe: function describe79(ua) {
         var version = Utils.getFirstMatch(/windows phone (?:os)?\s?(\d+(\.\d+)*)/i, ua);
         return {
           name: OS_MAP.WindowsPhone,
@@ -30967,7 +31005,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/windows /i],
-      describe: function describe78(ua) {
+      describe: function describe80(ua) {
         var version = Utils.getFirstMatch(/Windows ((NT|XP)( \d\d?.\d)?)/i, ua);
         var versionName = Utils.getWindowsVersionName(version);
         return {
@@ -30980,7 +31018,7 @@ var init_bowser = __esm({
       test: function test5(parser) {
         return Utils.isFirefoxOnIpad(parser.getUA());
       },
-      describe: function describe79(ua) {
+      describe: function describe81(ua) {
         var result = {
           name: OS_MAP.iOS
         };
@@ -30990,7 +31028,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/macintosh/i],
-      describe: function describe80(ua) {
+      describe: function describe82(ua) {
         var version = Utils.getFirstMatch(/mac os x (\d+(\.?_?\d+)+)/i, ua).replace(/[_\s]/g, ".");
         var versionName = Utils.getMacOSVersionName(version);
         var os = {
@@ -31002,8 +31040,10 @@ var init_bowser = __esm({
       }
     }, {
       test: [/(ipod|iphone|ipad)/i],
-      describe: function describe81(ua) {
+      describe: function describe83(ua) {
         var version = Utils.getFirstMatch(/os (\d+([_\s]\d+)*) like mac os x/i, ua).replace(/[_\s]/g, ".");
+        var safariVersion = Utils.getFirstMatch(/version\/(\d+(\.\d+)*) mobile\/\w+ safari\//i, ua);
+        if (/^18(\.|$)/.test(version) && parseInt(safariVersion, 10) >= 26) version = safariVersion;
         return {
           name: OS_MAP.iOS,
           version
@@ -31011,7 +31051,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/OpenHarmony/i],
-      describe: function describe82(ua) {
+      describe: function describe84(ua) {
         var version = Utils.getFirstMatch(/OpenHarmony\s+(\d+(\.\d+)*)/i, ua);
         return {
           name: OS_MAP.HarmonyOS,
@@ -31024,7 +31064,7 @@ var init_bowser = __esm({
         var butAndroid = parser.test(/android/i);
         return notLikeAndroid && butAndroid;
       },
-      describe: function describe83(ua) {
+      describe: function describe85(ua) {
         var version = Utils.getFirstMatch(/android[\s/-](\d+(\.\d+)*)/i, ua);
         var versionName = Utils.getAndroidVersionName(version);
         var os = {
@@ -31036,7 +31076,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/(web|hpw)[o0]s/i],
-      describe: function describe84(ua) {
+      describe: function describe86(ua) {
         var version = Utils.getFirstMatch(/(?:web|hpw)[o0]s\/(\d+(\.\d+)*)/i, ua);
         var os = {
           name: OS_MAP.WebOS
@@ -31046,7 +31086,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/blackberry|\bbb\d+/i, /rim\stablet/i],
-      describe: function describe85(ua) {
+      describe: function describe87(ua) {
         var version = Utils.getFirstMatch(/rim\stablet\sos\s(\d+(\.\d+)*)/i, ua) || Utils.getFirstMatch(/blackberry\d+\/(\d+([_\s]\d+)*)/i, ua) || Utils.getFirstMatch(/\bbb(\d+)/i, ua);
         return {
           name: OS_MAP.BlackBerry,
@@ -31055,7 +31095,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/bada/i],
-      describe: function describe86(ua) {
+      describe: function describe88(ua) {
         var version = Utils.getFirstMatch(/bada\/(\d+(\.\d+)*)/i, ua);
         return {
           name: OS_MAP.Bada,
@@ -31064,7 +31104,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/tizen/i],
-      describe: function describe87(ua) {
+      describe: function describe89(ua) {
         var version = Utils.getFirstMatch(/tizen[/\s](\d+(\.\d+)*)/i, ua);
         return {
           name: OS_MAP.Tizen,
@@ -31073,21 +31113,21 @@ var init_bowser = __esm({
       }
     }, {
       test: [/linux/i],
-      describe: function describe88() {
+      describe: function describe90() {
         return {
           name: OS_MAP.Linux
         };
       }
     }, {
       test: [/CrOS/],
-      describe: function describe89() {
+      describe: function describe91() {
         return {
           name: OS_MAP.ChromeOS
         };
       }
     }, {
       test: [/PlayStation 4/],
-      describe: function describe90(ua) {
+      describe: function describe92(ua) {
         var version = Utils.getFirstMatch(/PlayStation 4[/\s](\d+(\.\d+)*)/i, ua);
         return {
           name: OS_MAP.PlayStation4,
@@ -31097,7 +31137,7 @@ var init_bowser = __esm({
     }];
     parser_platforms_default = [{
       test: [/googlebot/i],
-      describe: function describe91() {
+      describe: function describe93() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Google"
@@ -31105,7 +31145,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/linespider/i],
-      describe: function describe92() {
+      describe: function describe94() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Line"
@@ -31113,7 +31153,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/amazonbot/i],
-      describe: function describe93() {
+      describe: function describe95() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Amazon"
@@ -31121,22 +31161,6 @@ var init_bowser = __esm({
       }
     }, {
       test: [/gptbot/i],
-      describe: function describe94() {
-        return {
-          type: PLATFORMS_MAP.bot,
-          vendor: "OpenAI"
-        };
-      }
-    }, {
-      test: [/chatgpt-user/i],
-      describe: function describe95() {
-        return {
-          type: PLATFORMS_MAP.bot,
-          vendor: "OpenAI"
-        };
-      }
-    }, {
-      test: [/oai-searchbot/i],
       describe: function describe96() {
         return {
           type: PLATFORMS_MAP.bot,
@@ -31144,8 +31168,24 @@ var init_bowser = __esm({
         };
       }
     }, {
-      test: [/baiduspider/i],
+      test: [/chatgpt-user/i],
       describe: function describe97() {
+        return {
+          type: PLATFORMS_MAP.bot,
+          vendor: "OpenAI"
+        };
+      }
+    }, {
+      test: [/oai-searchbot/i],
+      describe: function describe98() {
+        return {
+          type: PLATFORMS_MAP.bot,
+          vendor: "OpenAI"
+        };
+      }
+    }, {
+      test: [/baiduspider/i],
+      describe: function describe99() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Baidu"
@@ -31153,7 +31193,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/bingbot/i],
-      describe: function describe98() {
+      describe: function describe100() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Bing"
@@ -31161,7 +31201,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/duckduckbot/i],
-      describe: function describe99() {
+      describe: function describe101() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "DuckDuckGo"
@@ -31169,7 +31209,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/claudebot/i, /claude-web/i, /claude-user/i, /claude-searchbot/i],
-      describe: function describe100() {
+      describe: function describe102() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Anthropic"
@@ -31177,7 +31217,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/omgilibot/i, /webzio-extended/i],
-      describe: function describe101() {
+      describe: function describe103() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Webz.io"
@@ -31185,7 +31225,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/diffbot/i],
-      describe: function describe102() {
+      describe: function describe104() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Diffbot"
@@ -31193,7 +31233,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/perplexitybot/i],
-      describe: function describe103() {
+      describe: function describe105() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Perplexity AI"
@@ -31201,7 +31241,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/perplexity-user/i],
-      describe: function describe104() {
+      describe: function describe106() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Perplexity AI"
@@ -31209,7 +31249,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/youbot/i],
-      describe: function describe105() {
+      describe: function describe107() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "You.com"
@@ -31217,7 +31257,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/ia_archiver/i],
-      describe: function describe106() {
+      describe: function describe108() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Internet Archive"
@@ -31225,22 +31265,6 @@ var init_bowser = __esm({
       }
     }, {
       test: [/meta-webindexer/i],
-      describe: function describe107() {
-        return {
-          type: PLATFORMS_MAP.bot,
-          vendor: "Meta"
-        };
-      }
-    }, {
-      test: [/meta-externalads/i],
-      describe: function describe108() {
-        return {
-          type: PLATFORMS_MAP.bot,
-          vendor: "Meta"
-        };
-      }
-    }, {
-      test: [/meta-externalagent/i],
       describe: function describe109() {
         return {
           type: PLATFORMS_MAP.bot,
@@ -31248,7 +31272,7 @@ var init_bowser = __esm({
         };
       }
     }, {
-      test: [/meta-externalfetcher/i],
+      test: [/meta-externalads/i],
       describe: function describe110() {
         return {
           type: PLATFORMS_MAP.bot,
@@ -31256,7 +31280,7 @@ var init_bowser = __esm({
         };
       }
     }, {
-      test: [/facebookexternalhit/i, /facebookcatalog/i],
+      test: [/meta-externalagent/i],
       describe: function describe111() {
         return {
           type: PLATFORMS_MAP.bot,
@@ -31264,8 +31288,24 @@ var init_bowser = __esm({
         };
       }
     }, {
-      test: [/slackbot/i, /slack-imgProxy/i],
+      test: [/meta-externalfetcher/i],
       describe: function describe112() {
+        return {
+          type: PLATFORMS_MAP.bot,
+          vendor: "Meta"
+        };
+      }
+    }, {
+      test: [/facebookexternalhit/i, /facebookcatalog/i],
+      describe: function describe113() {
+        return {
+          type: PLATFORMS_MAP.bot,
+          vendor: "Meta"
+        };
+      }
+    }, {
+      test: [/slackbot/i, /slack-imgProxy/i],
+      describe: function describe114() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Slack"
@@ -31273,7 +31313,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/yahoo/i],
-      describe: function describe113() {
+      describe: function describe115() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Yahoo"
@@ -31281,7 +31321,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/yandexbot/i, /yandexmobilebot/i],
-      describe: function describe114() {
+      describe: function describe116() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Yandex"
@@ -31289,7 +31329,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/pingdom/i],
-      describe: function describe115() {
+      describe: function describe117() {
         return {
           type: PLATFORMS_MAP.bot,
           vendor: "Pingdom"
@@ -31297,7 +31337,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/huawei/i],
-      describe: function describe116(ua) {
+      describe: function describe118(ua) {
         var model = Utils.getFirstMatch(/(can-l01)/i, ua) && "Nova";
         var platform2 = {
           type: PLATFORMS_MAP.mobile,
@@ -31308,7 +31348,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/nexus\s*(?:7|8|9|10).*/i],
-      describe: function describe117() {
+      describe: function describe119() {
         return {
           type: PLATFORMS_MAP.tablet,
           vendor: "Nexus"
@@ -31316,7 +31356,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/ipad/i],
-      describe: function describe118() {
+      describe: function describe120() {
         return {
           type: PLATFORMS_MAP.tablet,
           vendor: "Apple",
@@ -31327,7 +31367,7 @@ var init_bowser = __esm({
       test: function test7(parser) {
         return Utils.isFirefoxOnIpad(parser.getUA());
       },
-      describe: function describe119() {
+      describe: function describe121() {
         return {
           type: PLATFORMS_MAP.tablet,
           vendor: "Apple",
@@ -31336,7 +31376,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/kftt build/i],
-      describe: function describe120() {
+      describe: function describe122() {
         return {
           type: PLATFORMS_MAP.tablet,
           vendor: "Amazon",
@@ -31345,7 +31385,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/silk/i],
-      describe: function describe121() {
+      describe: function describe123() {
         return {
           type: PLATFORMS_MAP.tablet,
           vendor: "Amazon"
@@ -31353,7 +31393,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/tablet(?! pc)/i],
-      describe: function describe122() {
+      describe: function describe124() {
         return {
           type: PLATFORMS_MAP.tablet
         };
@@ -31364,7 +31404,7 @@ var init_bowser = __esm({
         var likeIDevice = parser.test(/like (ipod|iphone)/i);
         return iDevice && !likeIDevice;
       },
-      describe: function describe123(ua) {
+      describe: function describe125(ua) {
         var model = Utils.getFirstMatch(/(ipod|iphone)/i, ua);
         return {
           type: PLATFORMS_MAP.mobile,
@@ -31374,7 +31414,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/nexus\s*[0-6].*/i, /galaxy nexus/i],
-      describe: function describe124() {
+      describe: function describe126() {
         return {
           type: PLATFORMS_MAP.mobile,
           vendor: "Nexus"
@@ -31382,7 +31422,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/Nokia/i],
-      describe: function describe125(ua) {
+      describe: function describe127(ua) {
         var model = Utils.getFirstMatch(/Nokia\s+([0-9]+(\.[0-9]+)?)/i, ua);
         var platform2 = {
           type: PLATFORMS_MAP.mobile,
@@ -31393,7 +31433,7 @@ var init_bowser = __esm({
       }
     }, {
       test: [/[^-]mobi/i],
-      describe: function describe126() {
+      describe: function describe128() {
         return {
           type: PLATFORMS_MAP.mobile
         };
@@ -31402,7 +31442,7 @@ var init_bowser = __esm({
       test: function test9(parser) {
         return parser.getBrowserName(true) === "blackberry";
       },
-      describe: function describe127() {
+      describe: function describe129() {
         return {
           type: PLATFORMS_MAP.mobile,
           vendor: "BlackBerry"
@@ -31412,7 +31452,7 @@ var init_bowser = __esm({
       test: function test10(parser) {
         return parser.getBrowserName(true) === "bada";
       },
-      describe: function describe128() {
+      describe: function describe130() {
         return {
           type: PLATFORMS_MAP.mobile
         };
@@ -31421,7 +31461,7 @@ var init_bowser = __esm({
       test: function test11(parser) {
         return parser.getBrowserName() === "windows phone";
       },
-      describe: function describe129() {
+      describe: function describe131() {
         return {
           type: PLATFORMS_MAP.mobile,
           vendor: "Microsoft"
@@ -31432,7 +31472,7 @@ var init_bowser = __esm({
         var osMajorVersion = Number(String(parser.getOSVersion()).split(".")[0]);
         return parser.getOSName(true) === "android" && osMajorVersion >= 3;
       },
-      describe: function describe130() {
+      describe: function describe132() {
         return {
           type: PLATFORMS_MAP.tablet
         };
@@ -31441,21 +31481,21 @@ var init_bowser = __esm({
       test: function test13(parser) {
         return parser.getOSName(true) === "android";
       },
-      describe: function describe131() {
+      describe: function describe133() {
         return {
           type: PLATFORMS_MAP.mobile
         };
       }
     }, {
       test: [/smart-?tv|smarttv/i],
-      describe: function describe132() {
+      describe: function describe134() {
         return {
           type: PLATFORMS_MAP.tv
         };
       }
     }, {
       test: [/netcast/i],
-      describe: function describe133() {
+      describe: function describe135() {
         return {
           type: PLATFORMS_MAP.tv
         };
@@ -31464,7 +31504,7 @@ var init_bowser = __esm({
       test: function test14(parser) {
         return parser.getOSName(true) === "macos";
       },
-      describe: function describe134() {
+      describe: function describe136() {
         return {
           type: PLATFORMS_MAP.desktop,
           vendor: "Apple"
@@ -31474,7 +31514,7 @@ var init_bowser = __esm({
       test: function test15(parser) {
         return parser.getOSName(true) === "windows";
       },
-      describe: function describe135() {
+      describe: function describe137() {
         return {
           type: PLATFORMS_MAP.desktop
         };
@@ -31483,36 +31523,53 @@ var init_bowser = __esm({
       test: function test16(parser) {
         return parser.getOSName(true) === "linux";
       },
-      describe: function describe136() {
+      describe: function describe138() {
         return {
           type: PLATFORMS_MAP.desktop
         };
       }
     }, {
       test: function test17(parser) {
+        return parser.getOSName(true) === "chrome os";
+      },
+      describe: function describe139() {
+        return {
+          type: PLATFORMS_MAP.desktop
+        };
+      }
+    }, {
+      test: function test18(parser) {
         return parser.getOSName(true) === "playstation 4";
       },
-      describe: function describe137() {
+      describe: function describe140() {
         return {
           type: PLATFORMS_MAP.tv
         };
       }
     }, {
-      test: function test18(parser) {
+      test: function test19(parser) {
         return parser.getOSName(true) === "roku";
       },
-      describe: function describe138() {
+      describe: function describe141() {
         return {
           type: PLATFORMS_MAP.tv
         };
       }
     }];
     parser_engines_default = [{
-      test: function test19(parser) {
+      test: function test20(parser) {
         return parser.getBrowserName(true) === "microsoft edge";
       },
-      describe: function describe139(ua) {
-        if (/\sedg\//i.test(ua)) return {
+      describe: function describe142(ua) {
+        if (/\sedgios\//i.test(ua)) {
+          var engine = {
+            name: ENGINE_MAP.WebKit
+          };
+          var _version = Utils.getFirstMatch(/webkit\/(\d+(\.?_?\d+)+)/i, ua);
+          if (_version) engine.version = _version;
+          return engine;
+        }
+        if (/\sedga?\//i.test(ua)) return {
           name: ENGINE_MAP.Blink
         };
         var version = Utils.getFirstMatch(/edge\/(\d+(\.?_?\d+)+)/i, ua);
@@ -31522,17 +31579,17 @@ var init_bowser = __esm({
         };
       }
     }, {
-      test: function test20(parser) {
+      test: function test21(parser) {
         return parser.getBrowserName(true) === "ladybird";
       },
-      describe: function describe140() {
+      describe: function describe143() {
         return {
           name: ENGINE_MAP.LibWeb
         };
       }
     }, {
       test: [/trident/i],
-      describe: function describe141(ua) {
+      describe: function describe144(ua) {
         var engine = {
           name: ENGINE_MAP.Trident
         };
@@ -31541,10 +31598,10 @@ var init_bowser = __esm({
         return engine;
       }
     }, {
-      test: function test21(parser) {
+      test: function test22(parser) {
         return parser.test(/presto/i);
       },
-      describe: function describe142(ua) {
+      describe: function describe145(ua) {
         var engine = {
           name: ENGINE_MAP.Presto
         };
@@ -31553,12 +31610,12 @@ var init_bowser = __esm({
         return engine;
       }
     }, {
-      test: function test22(parser) {
+      test: function test23(parser) {
         var isGecko = parser.test(/gecko/i);
         var likeGecko = parser.test(/like gecko/i);
         return isGecko && !likeGecko;
       },
-      describe: function describe143(ua) {
+      describe: function describe146(ua) {
         var engine = {
           name: ENGINE_MAP.Gecko
         };
@@ -31568,14 +31625,14 @@ var init_bowser = __esm({
       }
     }, {
       test: [/(apple)?webkit\/537\.36/i],
-      describe: function describe144() {
+      describe: function describe147() {
         return {
           name: ENGINE_MAP.Blink
         };
       }
     }, {
       test: [/(apple)?webkit/i],
-      describe: function describe145(ua) {
+      describe: function describe148(ua) {
         var engine = {
           name: ENGINE_MAP.WebKit
         };
@@ -31621,7 +31678,7 @@ var init_bowser = __esm({
       _proto.getUA = function getUA() {
         return this._ua;
       };
-      _proto.test = function test23(regex) {
+      _proto.test = function test24(regex) {
         return regex.test(this._ua);
       };
       _proto.parseBrowser = function parseBrowser() {
@@ -38382,7 +38439,7 @@ var init_package = __esm({
   "node_modules/@aws-sdk/nested-clients/package.json"() {
     package_default = {
       name: "@aws-sdk/nested-clients",
-      version: "3.998.3",
+      version: "3.998.4",
       description: "Nested clients for AWS SDK packages.",
       homepage: "https://github.com/aws/aws-sdk-js-v3/tree/main/packages/nested-clients",
       license: "Apache-2.0",
@@ -38482,7 +38539,7 @@ var init_package = __esm({
         "test:watch": "yarn g:vitest watch"
       },
       dependencies: {
-        "@aws-sdk/core": "^3.981.0",
+        "@aws-sdk/core": "^3.981.1",
         "@aws-sdk/signature-v4-multi-region": "^3.996.52",
         "@aws-sdk/types": "^3.975.1",
         "@smithy/core": "^3.40.0",
@@ -52288,7 +52345,7 @@ var require_dist_cjs16 = __commonJS({
     ];
     var CreateSessionCommand = class extends command5(_ep4, _mw05, "CreateSession", CreateSession$) {
     };
-    var version = "3.1171.0";
+    var version = "3.1175.0";
     var packageInfo = {
       version
     };
@@ -54844,6 +54901,7 @@ function createArchive(files, metadata, limits = DEFAULT_LIMITS) {
     createdAt: (/* @__PURE__ */ new Date()).toISOString(),
     profile: metadata.profile,
     ...metadata.sessionFormatVersion === void 0 ? {} : { sessionFormatVersion: metadata.sessionFormatVersion },
+    ...Number.isSafeInteger(metadata.skippedActiveSessions) && metadata.skippedActiveSessions > 0 ? { skippedActiveSessions: metadata.skippedActiveSessions } : {},
     files: files.map((file) => {
       const bytes2 = Buffer.from(file.bytes);
       total += bytes2.length;
@@ -55033,26 +55091,59 @@ function verifySettings(settings, prepared) {
     if (target2 === void 0 || target2.revision !== item.revision || hash(target2.user ?? {}) !== item.digest) throw new Error("Settings changed after preview: " + item.ns);
   }
 }
-async function applySettings(settings, prepared, checkRecoveryDirectory) {
+function prepareSettingsRollback(settings, beforeRecords) {
+  if (!Array.isArray(beforeRecords) || beforeRecords.length > 512) throw new Error("Invalid settings recovery snapshot");
+  const current = new Map(settings.describe({ redactSecrets: false }).map((section) => [section.ns, section]));
+  const seen = /* @__PURE__ */ new Set();
+  return beforeRecords.map((record) => {
+    if (!object(record) || typeof record.ns !== "string" || record.ns.length > 256 || !object(record.values) || seen.has(record.ns)) {
+      throw new Error("Invalid settings recovery section");
+    }
+    seen.add(record.ns);
+    const target2 = current.get(record.ns);
+    if (target2 === void 0 || !Number.isSafeInteger(target2.revision)) throw new Error("Settings namespace is unavailable: " + record.ns);
+    const before = structuredClone(target2.user ?? {});
+    return { ns: record.ns, revision: target2.revision, before, digest: hash(before), values: structuredClone(record.values) };
+  });
+}
+async function applySettings(settings, prepared, checkRecoveryDirectory, { recoveryDirectory } = {}) {
   const results = [];
   if (prepared.length === 0) return { complete: true, results };
   let recovery;
   try {
     verifySettings(settings, prepared);
-    const directory = join(await checkRecoveryDirectory(), "settings-" + randomUUID());
-    await mkdir(directory, { mode: 448 });
-    recovery = directory;
-    const file = await open(join(recovery, "before.json"), "wx", 384);
+    if (recoveryDirectory !== void 0) {
+      await checkRecoveryDirectory();
+      recovery = recoveryDirectory;
+    } else {
+      const directory = join(await checkRecoveryDirectory(), "settings-" + randomUUID());
+      await mkdir(directory, { mode: 448 });
+      recovery = directory;
+    }
+    const targetFile = join(recovery, recoveryDirectory !== void 0 ? "settings-before.json" : "before.json");
+    const resultsFile = join(recovery, "settings-results.json");
+    const file = await open(targetFile, "wx", 384);
     try {
       await file.writeFile(JSON.stringify(prepared.map((item) => ({ ns: item.ns, values: item.before }))));
       await file.sync();
     } finally {
       await file.close();
     }
+    const writeResults = async () => {
+      const handle = await open(resultsFile, "w", 384);
+      try {
+        await handle.writeFile(JSON.stringify(results));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    };
+    await writeResults();
     for (const item of prepared) {
       verifySettings(settings, [item]);
       await settings.replace(item.ns, item.values, item.revision);
       results.push({ namespace: item.ns, status: "written" });
+      await writeResults();
     }
     return { complete: true, recovery, results };
   } catch (error2) {
@@ -55134,28 +55225,42 @@ async function collectFiles({ profile, settings, components, isSessionActive, li
     if (settings === void 0) throw new Error("Settings service is unavailable");
     append("settings/sections.json", Buffer.from(JSON.stringify(exportSettings(settings))));
   }
+  const skippedActiveSessions = [];
   if (requested.includes("sessions")) {
     if (typeof isSessionActive !== "function") throw new Error("Session admission is unavailable");
     const rootPath = join2(home, "sessions");
-    await observe(rootPath, true);
+    const rootStat = await lstat(rootPath, { bigint: true });
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) throw new Error("Backup source directory is linked or unavailable");
     const root5 = await realpath(rootPath);
     const visited = [];
     async function walk(directory) {
-      await observe(directory, true);
+      const dirStat = await lstat(directory, { bigint: true });
+      if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) throw new Error("Backup source directory is linked or unavailable");
+      let includedInDir = false;
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path4 = join2(directory, entry.name);
         if (entry.isSymbolicLink()) throw new Error("Session snapshot contains a link");
         if (entry.isDirectory()) {
-          await walk(path4);
+          if (await walk(path4)) includedInDir = true;
           continue;
         }
         const name2 = relative(root5, path4).split(sep).join("/");
-        if (await isSessionActive(name2)) throw new Error("A retained session cannot be exported during use");
+        if (await isSessionActive(name2)) {
+          skippedActiveSessions.push(name2);
+          continue;
+        }
         const bytes = await capture(path4);
-        if (await isSessionActive(name2)) throw new Error("Session started during export");
+        if (await isSessionActive(name2)) {
+          observed.delete(path4);
+          skippedActiveSessions.push(name2);
+          continue;
+        }
         append("sessions/" + name2, bytes);
         visited.push(name2);
+        includedInDir = true;
       }
+      if (includedInDir && directory !== root5) await observe(directory, true);
+      return includedInDir;
     }
     await walk(root5);
     for (const name2 of visited) if (await isSessionActive(name2)) throw new Error("Session started during export");
@@ -55168,22 +55273,80 @@ async function collectFiles({ profile, settings, components, isSessionActive, li
     }
   }
   for (const [path4, stat2] of observed) await observe(path4, stat2.isDirectory());
+  Object.defineProperty(files, "skippedActiveSessions", { value: skippedActiveSessions, enumerable: false });
   return files;
+}
+async function inspectProfileStats({ profile, settings, isSessionActive }) {
+  let profileFiles = 0;
+  for (const name2 of PROFILE_FILES) {
+    try {
+      const stat2 = await lstat(join2(profile.dir, name2));
+      if (stat2.isFile() && !stat2.isSymbolicLink()) profileFiles += 1;
+    } catch {
+    }
+  }
+  let settingsSections = 0;
+  if (settings !== void 0) {
+    try {
+      settingsSections = settings.describe({ redactSecrets: true }).filter((section) => section.user !== void 0).length;
+    } catch {
+      settingsSections = 0;
+    }
+  }
+  let inactiveSessions = 0;
+  let activeSessions = 0;
+  const seenSessions = /* @__PURE__ */ new Set();
+  try {
+    const sessionRoot = join2(profile.home, "sessions");
+    const rootStat = await lstat(sessionRoot);
+    if (rootStat.isDirectory() && !rootStat.isSymbolicLink()) {
+      const root5 = await realpath(sessionRoot);
+      const walkCount = async (directory, depth = 0) => {
+        if (depth > 8) return;
+        for (const entry of await readdir(directory, { withFileTypes: true })) {
+          if (entry.isSymbolicLink()) continue;
+          const full = join2(directory, entry.name);
+          if (entry.isDirectory()) {
+            await walkCount(full, depth + 1);
+            continue;
+          }
+          const rel = relative(root5, full).split(sep).join("/");
+          const id = rel.split("/")[0].replace(/\.(?:jsonl|json)$/, "");
+          if (seenSessions.has(id)) continue;
+          seenSessions.add(id);
+          if (typeof isSessionActive === "function" && await isSessionActive(rel)) activeSessions += 1;
+          else inactiveSessions += 1;
+        }
+      };
+      await walkCount(root5);
+    }
+  } catch {
+  }
+  let hasCredentials = false;
+  try {
+    const stat2 = await lstat(join2(profile.home, ".credentials.yaml"));
+    hasCredentials = stat2.isFile() && !stat2.isSymbolicLink();
+  } catch {
+    hasCredentials = false;
+  }
+  return { profileFiles, settingsSections, inactiveSessions, activeSessions, hasCredentials };
 }
 
 // src/restore.js
 import { createHash as createHash3, randomUUID as randomUUID2 } from "node:crypto";
-import { lstat as lstat2, realpath as realpath2, mkdir as mkdir2, open as open3, rename, unlink } from "node:fs/promises";
+import { lstat as lstat2, realpath as realpath2, mkdir as mkdir2, open as open3, rename, unlink, readdir as readdir2, rm } from "node:fs/promises";
 import { dirname, join as join3, resolve, sep as sep2 } from "node:path";
+var RECOVERY_ID = /^(?:settings-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var digest2 = (bytes) => createHash3("sha256").update(bytes).digest("hex");
 async function inspect(path4) {
   try {
     const stat2 = await lstat2(path4);
     if (!stat2.isFile() || stat2.isSymbolicLink()) throw new Error("Restore target is not a regular file");
     if (stat2.size > DEFAULT_LIMITS.fileBytes) throw new Error("Restore target exceeds file limit");
-    return digest2(await stableFile(path4, DEFAULT_LIMITS.fileBytes));
+    const bytes = await stableFile(path4, DEFAULT_LIMITS.fileBytes);
+    return { revision: digest2(bytes), bytes: bytes.length };
   } catch (error2) {
-    if (error2.code === "ENOENT") return null;
+    if (error2.code === "ENOENT") return { revision: null, bytes: null };
     throw error2;
   }
 }
@@ -55231,6 +55394,15 @@ async function createRestoreManager({ roots, recoveryDirectory, isSessionActive,
     if (!stat2.isDirectory() || stat2.isSymbolicLink() || stat2.dev !== recoveryIdentity.dev || stat2.ino !== recoveryIdentity.ino || await realpath2(recoveryDirectory) !== recoveryRoot) throw new Error("Recovery directory changed");
     return recoveryRoot;
   }
+  async function resolveRecoveryEntry(operationId) {
+    if (typeof operationId !== "string" || !RECOVERY_ID.test(operationId)) throw new Error("Invalid recovery snapshot identifier");
+    const base = await checkRecoveryDirectory();
+    const path4 = resolve(base, operationId);
+    if (!path4.startsWith(base + sep2)) throw new Error("Invalid recovery snapshot path");
+    const stat2 = await lstat2(path4);
+    if (!stat2.isDirectory() || stat2.isSymbolicLink()) throw new Error("Recovery snapshot is unavailable");
+    return { path: path4, stat: stat2 };
+  }
   const plans = /* @__PURE__ */ new Map();
   let applying = false;
   const expire = () => {
@@ -55244,10 +55416,16 @@ async function createRestoreManager({ roots, recoveryDirectory, isSessionActive,
     if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || rootStat.dev !== identity.dev || rootStat.ino !== identity.ino || await realpath2(root5) !== root5) throw new Error("Restore component directory changed");
     if (entry.component === "sessions" && await isSessionActive(entry.relative)) throw new Error("A running session cannot be overwritten");
     const path4 = await target(root5, entry.relative);
-    return { path: path4, revision: await inspect(path4) };
+    const info = await inspect(path4);
+    return { path: path4, revision: info.revision, beforeBytes: info.bytes };
   }
   return {
     checkRecoveryDirectory,
+    async allocateRecoveryDirectory(operationId = randomUUID2()) {
+      const directory = join3(await checkRecoveryDirectory(), operationId);
+      await mkdir2(directory, { mode: 448 });
+      return { operationId, directory };
+    },
     async preview(files) {
       expire();
       if (plans.size >= maxPlans) throw new Error("Too many pending restore plans");
@@ -55256,41 +55434,71 @@ async function createRestoreManager({ roots, recoveryDirectory, isSessionActive,
       let preparedBytes = 0;
       for (let index = 0; index < entries.length; index++) {
         const entry = entries[index];
+        const spec = files[index];
         const current = await guard(entry);
+        if (spec.action === "delete") {
+          if (current.revision === null) continue;
+          if (typeof spec.expectedDigest !== "string" || spec.expectedDigest.length === 0) {
+            throw new Error(`Cannot roll back ${entry.name}: missing expected digest`);
+          }
+          if (current.revision !== spec.expectedDigest) {
+            throw new Error(`Cannot roll back ${entry.name}: file was modified after restore`);
+          }
+          prepared.push({ ...entry, action: "delete", bytes: null, digest: null, ...current });
+          continue;
+        }
         const original = current.revision === null ? null : await stableFile(current.path, DEFAULT_LIMITS.fileBytes);
         if (original !== null && digest2(original) !== current.revision) throw new Error("Restore target changed during preview");
-        const bytes = Buffer.from(await prepareFile({ name: entry.name, bytes: Buffer.from(files[index].bytes), original }));
+        const bytes = spec.raw === true ? Buffer.from(spec.bytes) : Buffer.from(await prepareFile({ name: entry.name, bytes: Buffer.from(spec.bytes), original }));
         preparedBytes += bytes.length;
         if (bytes.length > DEFAULT_LIMITS.fileBytes || preparedBytes > DEFAULT_LIMITS.expandedBytes) throw new Error("Merged restore exceeds size limit");
         if ((await guard(entry)).revision !== current.revision) throw new Error("Restore target changed during preview");
-        prepared.push({ ...entry, bytes, digest: digest2(bytes), ...current });
+        prepared.push({ ...entry, action: current.revision === null ? "create" : "replace", bytes, digest: digest2(bytes), ...current });
       }
+      if (prepared.length === 0) return { planId: null, expiresAt: Infinity, files: [] };
       const id = randomUUID2();
       const expiresAt = Date.now() + ttlMs;
       plans.set(id, { entries: prepared, expiresAt });
       return { planId: id, expiresAt, files: prepared.map((entry) => ({
         name: entry.name,
-        bytes: entry.bytes.length,
-        action: entry.revision === null ? "create" : "replace",
+        bytes: entry.action === "delete" ? 0 : entry.bytes.length,
+        beforeBytes: entry.beforeBytes,
+        action: entry.action,
         digest: entry.digest
       })) };
     },
-    async apply(planId) {
+    async apply(planId, options2 = {}) {
       expire();
       if (applying) throw new Error("Another restore is running");
       const plan = plans.get(planId);
       if (plan === void 0) throw new Error("Restore preview has expired");
       plans.delete(planId);
       applying = true;
-      const operationId = randomUUID2();
+      const operationId = options2.operationId ?? randomUUID2();
       let recovery;
       const results = [];
       try {
         for (const entry of plan.entries) if ((await guard(entry)).revision !== entry.revision) throw new Error("Restore target changed after preview");
-        const directory = join3(await checkRecoveryDirectory(), operationId);
-        await mkdir2(directory, { mode: 448 });
-        recovery = directory;
-        await atomicWrite(join3(recovery, "operation.json"), Buffer.from(JSON.stringify({ operationId, files: plan.entries.map((entry) => ({ name: entry.name, revision: entry.revision })) })));
+        if (options2.recoveryDirectory !== void 0) {
+          await checkRecoveryDirectory();
+          recovery = options2.recoveryDirectory;
+        } else {
+          const directory = join3(await checkRecoveryDirectory(), operationId);
+          await mkdir2(directory, { mode: 448 });
+          recovery = directory;
+        }
+        await atomicWrite(join3(recovery, "operation.json"), Buffer.from(JSON.stringify({
+          operationId,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          source: options2.source ?? null,
+          files: plan.entries.map((entry) => ({
+            name: entry.name,
+            action: entry.action,
+            revision: entry.revision,
+            afterDigest: entry.digest
+          }))
+        }, null, 2)));
+        await atomicWrite(join3(recovery, "results.json"), Buffer.from("[]"));
         for (const entry of plan.entries) {
           const current = await guard(entry);
           if (current.revision !== entry.revision) throw new Error("Restore target changed during apply");
@@ -55300,8 +55508,13 @@ async function createRestoreManager({ roots, recoveryDirectory, isSessionActive,
             await atomicWrite(join3(recovery, entry.name), original);
           }
           if ((await guard(entry)).revision !== entry.revision) throw new Error("Restore target changed before replacement");
-          await atomicWrite(current.path, entry.bytes);
-          results.push({ name: entry.name, status: "written" });
+          if (entry.action === "delete") {
+            await unlink(current.path);
+            results.push({ name: entry.name, status: "deleted" });
+          } else {
+            await atomicWrite(current.path, entry.bytes);
+            results.push({ name: entry.name, status: "written" });
+          }
           await atomicWrite(join3(recovery, "results.json"), Buffer.from(JSON.stringify(results)));
         }
         return { operationId, recovery, complete: true, results };
@@ -55310,6 +55523,127 @@ async function createRestoreManager({ roots, recoveryDirectory, isSessionActive,
       } finally {
         applying = false;
       }
+    },
+    async listRecoveries() {
+      const readJsonBounded = async (filePath) => JSON.parse((await stableFile(filePath, DEFAULT_LIMITS.manifestBytes)).toString("utf8"));
+      const base = await checkRecoveryDirectory();
+      const entries = await readdir2(base, { withFileTypes: true });
+      const snapshots = [];
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.isSymbolicLink() || !RECOVERY_ID.test(entry.name)) continue;
+        const dir = join3(base, entry.name);
+        try {
+          const stat2 = await lstat2(dir);
+          if (!stat2.isDirectory() || stat2.isSymbolicLink()) continue;
+          let operation2 = null;
+          let results = null;
+          let settingsBefore = null;
+          let settingsResults = null;
+          let meta = null;
+          try {
+            meta = await readJsonBounded(join3(dir, "snapshot.json"));
+          } catch {
+          }
+          try {
+            operation2 = await readJsonBounded(join3(dir, "operation.json"));
+          } catch {
+          }
+          try {
+            results = await readJsonBounded(join3(dir, "results.json"));
+          } catch {
+          }
+          try {
+            settingsBefore = await readJsonBounded(join3(dir, "settings-before.json"));
+          } catch {
+            try {
+              settingsBefore = await readJsonBounded(join3(dir, "before.json"));
+            } catch {
+            }
+          }
+          try {
+            settingsResults = await readJsonBounded(join3(dir, "settings-results.json"));
+          } catch {
+          }
+          const writtenNames = new Set((Array.isArray(results) ? results : []).map((item) => item?.name).filter(Boolean));
+          const files = (Array.isArray(operation2?.files) ? operation2.files : []).filter((item) => writtenNames.has(item.name));
+          const writtenNs = Array.isArray(settingsResults) ? new Set(settingsResults.map((item) => item?.namespace).filter(Boolean)) : null;
+          const restorableSettings = Array.isArray(settingsBefore) ? writtenNs !== null ? settingsBefore.filter((item) => writtenNs.has(item?.ns)) : meta?.complete === false ? [] : settingsBefore : [];
+          if (files.length === 0 && restorableSettings.length === 0) continue;
+          snapshots.push({
+            operationId: entry.name,
+            createdAt: meta?.createdAt ?? operation2?.createdAt ?? stat2.mtime.toISOString(),
+            source: meta?.source ?? operation2?.source ?? null,
+            kind: meta?.kind ?? "restore",
+            fileCount: files.length,
+            settingsCount: restorableSettings.length,
+            hasCredentials: files.some((item) => item.name.startsWith("credentials/")),
+            complete: meta?.complete ?? true
+          });
+        } catch {
+        }
+      }
+      return snapshots.sort((a5, b5) => b5.createdAt.localeCompare(a5.createdAt));
+    },
+    async readRecovery(operationId) {
+      const readJsonBounded = async (filePath) => JSON.parse((await stableFile(filePath, DEFAULT_LIMITS.manifestBytes)).toString("utf8"));
+      const { path: dir } = await resolveRecoveryEntry(operationId);
+      let operation2 = null;
+      let results = null;
+      let settingsBefore = null;
+      let settingsResults = null;
+      let meta = null;
+      try {
+        meta = await readJsonBounded(join3(dir, "snapshot.json"));
+      } catch {
+      }
+      try {
+        operation2 = await readJsonBounded(join3(dir, "operation.json"));
+      } catch {
+      }
+      try {
+        results = await readJsonBounded(join3(dir, "results.json"));
+      } catch {
+      }
+      try {
+        settingsBefore = await readJsonBounded(join3(dir, "settings-before.json"));
+      } catch {
+        try {
+          settingsBefore = await readJsonBounded(join3(dir, "before.json"));
+        } catch {
+        }
+      }
+      try {
+        settingsResults = await readJsonBounded(join3(dir, "settings-results.json"));
+      } catch {
+      }
+      const writtenNames = new Set((Array.isArray(results) ? results : []).map((item) => item?.name).filter(Boolean));
+      const fileEntries = [];
+      let totalBytes = 0;
+      for (const item of Array.isArray(operation2?.files) ? operation2.files : []) {
+        if (!writtenNames.has(item.name)) continue;
+        if (fileEntries.length >= DEFAULT_LIMITS.files) throw new Error("Recovery snapshot exceeds file count limit");
+        if (item.revision !== null) {
+          const backupPath = await target(dir, item.name);
+          const bytes = await stableFile(backupPath, DEFAULT_LIMITS.fileBytes);
+          totalBytes += bytes.length;
+          if (totalBytes > DEFAULT_LIMITS.expandedBytes) throw new Error("Recovery snapshot exceeds size limit");
+          fileEntries.push({ name: item.name, bytes, raw: true });
+        } else if (item.action === "create") {
+          fileEntries.push({ name: item.name, action: "delete", expectedDigest: item.afterDigest });
+        }
+      }
+      const writtenNs = Array.isArray(settingsResults) ? new Set(settingsResults.map((item) => item?.namespace).filter(Boolean)) : null;
+      const restorableSettings = Array.isArray(settingsBefore) ? writtenNs !== null ? settingsBefore.filter((item) => writtenNs.has(item?.ns)) : meta?.complete === false ? [] : settingsBefore : [];
+      return { operationId, files: fileEntries, settingsBefore: restorableSettings };
+    },
+    async deleteRecovery(operationId) {
+      const { path: dir } = await resolveRecoveryEntry(operationId);
+      await rm(dir, { recursive: true, force: false });
+      return { deleted: operationId };
+    },
+    async writeSnapshotMeta(directory, meta) {
+      await checkRecoveryDirectory();
+      await atomicWrite(join3(directory, "snapshot.json"), Buffer.from(JSON.stringify(meta, null, 2)));
     },
     dispose() {
       plans.clear();
@@ -55441,23 +55775,41 @@ async function createDataManager({
       assertActive();
       return { profile: profile.name, components: ["profile", ...settings === void 0 ? [] : ["settings"], "sessions", "credentials"], recoveryDirectory };
     },
+    async summary() {
+      assertActive();
+      const [stats, recoveries] = await Promise.all([
+        inspectProfileStats({ profile, settings, isSessionActive }),
+        restore.listRecoveries()
+      ]);
+      return { ...this.context(), stats: { ...stats, recoveryCount: recoveries.length }, recoveries };
+    },
     export(options2) {
       return prepare(async () => {
         const components = selected(options2);
         const files = await collectFiles({ profile, settings, components, isSessionActive });
         assertActive();
-        return createArchive(files, { profile: profile.name, ...components.includes("sessions") ? { sessionFormatVersion } : {} });
+        const skippedActiveSessions = files.skippedActiveSessions?.length ?? 0;
+        const archive = createArchive(files, {
+          profile: profile.name,
+          ...components.includes("sessions") ? { sessionFormatVersion } : {},
+          ...skippedActiveSessions > 0 ? { skippedActiveSessions } : {}
+        });
+        return { ...archive, skippedActiveSessions };
       });
     },
-    preview(bytes, options2) {
+    preview(bytes, options2 = {}) {
       return prepare(async () => {
         expire();
         if (plans.size >= maxPlans) throw new Error("Too many pending restore previews");
         const components = selected(options2);
         const archive = await readArchive(bytes);
         const entries = uniqueArchivePaths(archive.files.map((file) => file.name));
+        const archiveComponents = [...new Set(entries.map((entry) => entry.component))];
         const files = archive.files.filter((_file, index) => components.includes(entries[index].component));
-        if (files.length === 0) throw new Error("Backup contains none of the selected components");
+        if (files.length === 0) {
+          const available = archiveComponents.length > 0 ? ` (archive contains: ${archiveComponents.join(", ")})` : "";
+          throw new Error(`Backup contains none of the selected components${available}`);
+        }
         let settingsPlan = [];
         const restoredFiles = [];
         for (const file of files) {
@@ -55476,13 +55828,22 @@ async function createDataManager({
         assertActive();
         const planId = randomUUID3();
         const expiresAt = Math.min(Date.now() + ttlMs, filePlan?.expiresAt ?? Infinity);
-        plans.set(planId, { filePlan, settingsPlan, expiresAt, archiveDigest: archive.digest });
+        const source = typeof options2.source === "string" && options2.source.length > 0 ? options2.source : null;
+        plans.set(planId, { kind: "restore", source, filePlan, settingsPlan, expiresAt, archiveDigest: archive.digest });
         return {
           planId,
+          kind: "restore",
           expiresAt,
           archiveDigest: archive.digest,
+          archiveMeta: {
+            profile: archive.manifest.profile ?? null,
+            createdAt: archive.manifest.createdAt ?? null,
+            components: archiveComponents,
+            totalFiles: archive.files.length,
+            skippedActiveSessions: archive.manifest.skippedActiveSessions ?? 0
+          },
           files: filePlan?.files ?? [],
-          settings: settingsPlan.map((item) => ({ namespace: item.ns, revision: item.revision })),
+          settings: settingsPlan.map((item) => ({ namespace: item.ns, revision: item.revision, keyCount: Object.keys(item.values ?? {}).length })),
           warningCodes: [
             "warningPartial",
             ...restoredFiles.some((file) => file.name.startsWith("profile/")) ? ["warningExecutable", "warningProfileSecrets"] : [],
@@ -55496,6 +55857,54 @@ async function createDataManager({
         };
       });
     },
+    listRecoveries() {
+      assertActive();
+      return restore.listRecoveries();
+    },
+    previewRecovery(operationId) {
+      return prepare(async () => {
+        expire();
+        if (plans.size >= maxPlans) throw new Error("Too many pending restore previews");
+        const snapshot = await restore.readRecovery(operationId);
+        if (snapshot.files.length === 0 && snapshot.settingsBefore.length === 0) {
+          throw new Error("Recovery snapshot contains no restorable items");
+        }
+        for (const file of snapshot.files) {
+          const entry = uniqueArchivePaths([file.name])[0];
+          if (entry.component === "profile" && !PROFILE_FILES.includes(entry.relative)) throw new Error("Profile file is not allowed");
+          if (entry.component === "credentials" && entry.relative !== ".credentials.yaml") throw new Error("Credential file is not allowed");
+          if (entry.component === "settings") throw new Error("Settings files cannot be restored directly");
+        }
+        const settingsPlan = snapshot.settingsBefore.length > 0 && settings !== void 0 ? prepareSettingsRollback(settings, snapshot.settingsBefore) : [];
+        const rawFilePlan = snapshot.files.length === 0 ? null : await restore.preview(snapshot.files);
+        const filePlan = rawFilePlan && rawFilePlan.planId !== null ? rawFilePlan : null;
+        if ((filePlan?.files.length ?? 0) === 0 && settingsPlan.length === 0) {
+          throw new Error("Recovery snapshot has no remaining changes to roll back");
+        }
+        assertActive();
+        const planId = randomUUID3();
+        const expiresAt = Math.min(Date.now() + ttlMs, filePlan?.expiresAt ?? Infinity);
+        plans.set(planId, { kind: "rollback", source: `recovery:${operationId}`, filePlan, settingsPlan, expiresAt, archiveDigest: null });
+        return {
+          planId,
+          kind: "rollback",
+          recoveryId: operationId,
+          expiresAt,
+          archiveDigest: null,
+          files: filePlan?.files ?? [],
+          settings: settingsPlan.map((item) => ({ namespace: item.ns, revision: item.revision, keyCount: Object.keys(item.values ?? {}).length })),
+          warningCodes: [
+            "warningPartial",
+            ...snapshot.files.some((file) => file.name.startsWith("profile/")) ? ["warningExecutable"] : [],
+            ...snapshot.files.some((file) => file.name.startsWith("credentials/")) ? ["warningCredentials"] : []
+          ],
+          warnings: ["Rolling back creates a new private recovery snapshot before restoring previous values."]
+        };
+      });
+    },
+    deleteRecovery(operationId) {
+      return prepare(async () => restore.deleteRecovery(operationId));
+    },
     async apply(planId) {
       assertActive();
       expire();
@@ -55506,11 +55915,44 @@ async function createDataManager({
       applying = true;
       try {
         if (plan.settingsPlan.length > 0) verifySettings(settings, plan.settingsPlan);
-        const fileResult = plan.filePlan === null ? { complete: true, results: [] } : await restore.apply(plan.filePlan.planId);
+        const operationId = randomUUID3();
+        const fileResult = plan.filePlan === null ? { operationId, complete: true, results: [] } : await restore.apply(plan.filePlan.planId, { operationId, source: plan.source });
         const restartRequired = fileResult.results.length > 0;
-        if (!fileResult.complete) return { complete: false, files: fileResult, settings: { complete: false, results: [], skipped: true }, restartRequired };
+        if (!fileResult.complete) {
+          if (fileResult.recovery !== void 0) {
+            await restore.writeSnapshotMeta(fileResult.recovery, {
+              operationId,
+              createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+              kind: plan.kind ?? "restore",
+              source: plan.source ?? null,
+              complete: false
+            }).catch(() => {
+            });
+          }
+          return { complete: false, files: fileResult, settings: { complete: false, results: [], skipped: true }, restartRequired };
+        }
         assertActive();
-        const settingsResult = await applySettings(settings, plan.settingsPlan, restore.checkRecoveryDirectory);
+        let sharedRecovery = fileResult.recovery;
+        if (sharedRecovery === void 0 && plan.settingsPlan.length > 0) {
+          const allocated = await restore.allocateRecoveryDirectory(operationId);
+          sharedRecovery = allocated.directory;
+        }
+        const settingsResult = await applySettings(
+          settings,
+          plan.settingsPlan,
+          restore.checkRecoveryDirectory,
+          sharedRecovery !== void 0 ? { recoveryDirectory: sharedRecovery } : {}
+        );
+        if (sharedRecovery !== void 0) {
+          await restore.writeSnapshotMeta(sharedRecovery, {
+            operationId,
+            createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+            kind: plan.kind ?? "restore",
+            source: plan.source ?? null,
+            complete: settingsResult.complete
+          }).catch(() => {
+          });
+        }
         return { complete: settingsResult.complete, files: fileResult, settings: settingsResult, restartRequired };
       } finally {
         applying = false;
@@ -55552,7 +55994,12 @@ async function requestBytes(request2, maximum) {
 var optionsOf = (request2) => {
   const url = new URL(request2.url);
   const components = url.searchParams.get("components");
-  return { ...components === null ? {} : { components: components.split(",") }, credentialsConfirmed: url.searchParams.get("credentialsConfirmed") === "true" };
+  const source = url.searchParams.get("source");
+  return {
+    ...components === null ? {} : { components: components.split(",") },
+    credentialsConfirmed: url.searchParams.get("credentialsConfirmed") === "true",
+    ...source && source.length <= 200 ? { source } : {}
+  };
 };
 function registerDataRoutes(connection, manager, remote) {
   const pending = /* @__PURE__ */ new Set();
@@ -55574,16 +56021,28 @@ function registerDataRoutes(connection, manager, remote) {
     } }));
   };
   try {
-    register("context", ["GET"], 0, async () => json(manager.context()));
+    register("context", ["GET"], 0, async () => json(await manager.summary()));
     register("export", ["GET"], 0, async (request2) => {
       const archive = await manager.export(optionsOf(request2));
       return new Response(archive.bytes, { headers: {
         "content-type": "application/zip",
         "cache-control": "no-store",
+        ...archive.skippedActiveSessions > 0 ? { "x-dsh-skipped-active-sessions": String(archive.skippedActiveSessions) } : {},
         "content-disposition": 'attachment; filename="dsh-user-data-' + (/* @__PURE__ */ new Date()).toISOString().replaceAll(":", "-") + '.zip"'
       } });
     });
     register("preview", ["POST"], DEFAULT_LIMITS.archiveBytes, async (request2, maximum) => json(await manager.preview(await requestBytes(request2, maximum), optionsOf(request2))));
+    register("recovery.list", ["GET"], 0, async () => json(await manager.listRecoveries()));
+    register("recovery.preview", ["POST"], 4096, async (request2, maximum) => {
+      const value = JSON.parse((await requestBytes(request2, maximum)).toString("utf8"));
+      if (value === null || typeof value !== "object" || typeof value.operationId !== "string") throw new Error("Invalid recovery snapshot");
+      return json(await manager.previewRecovery(value.operationId));
+    });
+    register("recovery.delete", ["POST"], 4096, async (request2, maximum) => {
+      const value = JSON.parse((await requestBytes(request2, maximum)).toString("utf8"));
+      if (value === null || typeof value !== "object" || typeof value.operationId !== "string") throw new Error("Invalid recovery snapshot");
+      return json(await manager.deleteRecovery(value.operationId));
+    });
     if (remote) {
       register("remote.status", ["GET"], 0, async () => json(remote.status()));
       register("remote.save", ["POST"], 65536, async (request2, maximum) => {
@@ -55591,11 +56050,17 @@ function registerDataRoutes(connection, manager, remote) {
         if (value === null || typeof value !== "object" || value.config === null || typeof value.config !== "object" || value.secrets !== void 0 && (value.secrets === null || typeof value.secrets !== "object" || Array.isArray(value.secrets))) throw new Error("Invalid remote configuration");
         return json(await remote.save(value.config, value.secrets));
       });
+      register("remote.clear", ["POST"], 4096, async () => json(await remote.clear()));
       register("remote.run", ["POST"], 4096, async (request2, maximum) => {
         const value = JSON.parse((await requestBytes(request2, maximum)).toString("utf8"));
-        if (value === null || typeof value !== "object" || !["list", "test", "push", "delete", "download", "preview"].includes(value.action)) throw new Error("Invalid remote action");
+        if (value === null || typeof value !== "object" || !["list", "test", "push", "delete", "download", "preview", "preview-latest"].includes(value.action)) throw new Error("Invalid remote action");
+        if (value.action === "preview-latest") {
+          const latest = await remote.run("latest");
+          const plan = await manager.preview(latest.bytes, { ...optionsOf(request2), source: latest.name });
+          return json({ ...plan, sourceName: latest.name });
+        }
         const result = await remote.run(value.action === "preview" ? "download" : value.action, value.name);
-        if (value.action === "preview") return json(await manager.preview(result, optionsOf(request2)));
+        if (value.action === "preview") return json(await manager.preview(result, { ...optionsOf(request2), source: value.name }));
         if (value.action === "download") return new Response(result, { headers: {
           "content-type": "application/zip",
           "cache-control": "no-store",
@@ -57153,7 +57618,7 @@ var AbortError = class extends FetchBaseError {
 init_esm_min();
 init_from();
 var supportedSchemas = /* @__PURE__ */ new Set(["data:", "http:", "https:"]);
-async function fetch(url, options_) {
+async function fetch2(url, options_) {
   return new Promise((resolve2, reject) => {
     const request2 = new Request(url, options_);
     const { parsedURL, options: options2 } = getNodeRequestOptions(request2);
@@ -57285,7 +57750,7 @@ async function fetch(url, options_) {
             if (responseReferrerPolicy) {
               requestOptions.referrerPolicy = responseReferrerPolicy;
             }
-            resolve2(fetch(new Request(locationURL, requestOptions)));
+            resolve2(fetch2(new Request(locationURL, requestOptions)));
             finalize();
             return;
           }
@@ -57866,7 +58331,7 @@ async function requestDigest(requestOptions) {
 }
 function requestStandard(requestOptions) {
   const patcher = getPatcher();
-  return patcher.patchInline("request", (options2) => patcher.patchInline("fetch", fetch, options2.url, getFetchOptions(options2)), requestOptions);
+  return patcher.patchInline("request", (options2) => patcher.patchInline("fetch", fetch2, options2.url, getFetchOptions(options2)), requestOptions);
 }
 
 // node_modules/balanced-match/dist/esm/index.js
@@ -58089,16 +58554,16 @@ function expandSequence(body, isAlphaSequence, max, maxLength, budget) {
   const y = numeric(n3[1]);
   const width = Math.max(n3[0].length, n3[1].length);
   let incr = n3.length === 3 && n3[2] !== void 0 ? Math.max(Math.abs(numeric(n3[2])), 1) : 1;
-  let test23 = lte;
+  let test24 = lte;
   const reverse = y < x3;
   if (reverse) {
     incr *= -1;
-    test23 = gte;
+    test24 = gte;
   }
   const pad = n3.some(isPadded);
   const cost = pad ? width : 1;
   let length = 0;
-  for (let i7 = x3; test23(i7, y) && N.length < max; i7 += incr) {
+  for (let i7 = x3; test24(i7, y) && N.length < max; i7 += incr) {
     budget.remaining -= cost;
     if (budget.remaining < 0) {
       return void 0;
@@ -66527,13 +66992,40 @@ function createClient(remoteURL, options2 = {}) {
 // src/remote.js
 var import_client_s3 = __toESM(require_dist_cjs16(), 1);
 var REMOTE_NAME = /^dsh-user-data-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[0-9a-f-]{36}\.zip$/;
+var GITHUB_DEFAULT_ENDPOINT = "https://api.github.com";
+var GITHUB_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+var GITHUB_BRANCH_BAD = /(?:[\u0000-\u0020\u007f~^:?*[\\]|\.\.|@\{|\/\/|\/$|^\/|\.$|^\.|\.lock$)/;
+var RemoteError = class extends Error {
+  constructor(safeMessage, options2) {
+    super(safeMessage, options2);
+    this.name = "RemoteError";
+    this.safeMessage = safeMessage;
+    if (options2?.status !== void 0) this.status = options2.status;
+  }
+};
 var text = (value, name2, maximum = 500) => {
   if (typeof value !== "string" || value.length === 0 || value.length > maximum || /[\u0000-\u001f]/.test(value)) throw new Error(`Invalid ${name2}`);
   return value;
 };
+var encodePath2 = (value) => value.split("/").map(encodeURIComponent).join("/");
+function safeRemoteError(error2) {
+  if (error2 instanceof RemoteError && error2.safeMessage) return `Remote operation failed: ${error2.safeMessage}`;
+  const status = error2?.status ?? error2?.statusCode ?? error2?.$metadata?.httpStatusCode ?? error2?.response?.status;
+  if (status === 401) return "Remote operation failed: authentication failed (401). Check your saved credentials or token.";
+  if (status === 403) return "Remote operation failed: access denied (403). Check destination or repository permissions.";
+  if (status === 404) return "Remote operation failed: destination, repository, branch, or backup file was not found (404).";
+  if (status === 409 || status === 412 || status === 422) return "Remote operation failed: remote conflict or validation error. Check branch and path settings.";
+  if (status === 429) return "Remote operation failed: rate limit exceeded (429). Try again later.";
+  if (error2?.name === "TimeoutError" || error2?.name === "AbortError" || error2?.code === "ECONNABORTED") return "Remote operation failed: request timed out.";
+  if (["ENOTFOUND", "ECONNREFUSED", "ECONNRESET", "EAI_AGAIN", "ERR_TLS_CERT_ALTNAME_INVALID", "DEPTH_ZERO_SELF_SIGNED_CERT", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"].includes(error2?.code)) {
+    return "Remote operation failed: could not connect to the remote endpoint.";
+  }
+  return "Remote operation failed; check destination access and credential references.";
+}
 function remoteConfiguration(value) {
-  if (value === null || typeof value !== "object" || !["webdav", "s3"].includes(value.kind)) throw new Error("Invalid remote type");
-  const endpoint = new URL(text(value.endpoint, "remote endpoint"));
+  if (value === null || typeof value !== "object" || !["webdav", "s3", "github"].includes(value.kind)) throw new Error("Invalid remote type");
+  const rawEndpoint = value.kind === "github" && (value.endpoint === void 0 || value.endpoint === "") ? GITHUB_DEFAULT_ENDPOINT : value.endpoint;
+  const endpoint = new URL(text(rawEndpoint, "remote endpoint"));
   if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || !["https:", "http:"].includes(endpoint.protocol)) throw new Error("Remote endpoint must not contain credentials, query or fragment");
   if (endpoint.protocol === "http:" && !["127.0.0.1", "[::1]", "localhost"].includes(endpoint.hostname)) throw new Error("Remote endpoint requires HTTPS");
   const prefix2 = value.prefix === void 0 || value.prefix === "" ? "dsh-backups" : text(value.prefix, "remote directory", 200);
@@ -66545,7 +67037,8 @@ function remoteConfiguration(value) {
   const components = value.components ?? ["profile", "settings"];
   if (!Array.isArray(components) || components.length === 0 || new Set(components).size !== components.length || components.some((component) => !["profile", "settings", "sessions"].includes(component))) throw new Error("Automatic backups support profile, settings and inactive sessions only");
   const config = { kind: value.kind, endpoint: endpoint.href, prefix: prefix2, keep, intervalMs, components };
-  for (const field of value.kind === "webdav" ? ["usernameRef", "passwordRef"] : ["accessKeyRef", "secretKeyRef", "sessionTokenRef"]) {
+  const refFields = value.kind === "webdav" ? ["usernameRef", "passwordRef"] : value.kind === "s3" ? ["accessKeyRef", "secretKeyRef", "sessionTokenRef"] : ["tokenRef"];
+  for (const field of refFields) {
     if (value[field] !== void 0 && value[field] !== "") {
       if (typeof value[field] !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(value[field])) throw new Error("Invalid credential reference");
       config[field] = value[field];
@@ -66558,14 +67051,52 @@ function remoteConfiguration(value) {
     config.forcePathStyle = value.forcePathStyle === true;
     if (!config.accessKeyRef || !config.secretKeyRef) throw new Error("S3 requires access and secret credential references");
   }
+  if (value.kind === "github") {
+    const repo = text(value.repo, "GitHub repository", 140).trim().replace(/\.git$/i, "");
+    if (!GITHUB_REPO.test(repo) || repo.endsWith("/.") || repo.endsWith("/..")) throw new Error("Invalid GitHub repository (expected owner/repo)");
+    config.repo = repo;
+    const branch = value.branch === void 0 || value.branch === "" ? "main" : text(value.branch, "GitHub branch", 200).trim();
+    if (branch.length === 0 || GITHUB_BRANCH_BAD.test(branch)) throw new Error("Invalid GitHub branch");
+    config.branch = branch;
+    const githubMode = value.githubMode === void 0 || value.githubMode === "" ? "contents" : value.githubMode;
+    if (!["contents", "releases"].includes(githubMode)) throw new Error("Invalid GitHub sync mode");
+    config.githubMode = githubMode;
+    if (githubMode === "releases" && GITHUB_BRANCH_BAD.test(config.prefix)) throw new Error("Invalid GitHub release tag name");
+    if (!config.tokenRef) throw new Error("GitHub requires a personal access token credential reference");
+  }
   return config;
+}
+function trustedUploadUrl(template, endpointHref, releaseId, expectedRepo) {
+  if (typeof template !== "string" || template.length === 0) throw new RemoteError("GitHub release upload endpoint is missing");
+  const cleaned = template.replace(/\{[^}]*\}/g, "");
+  const upload = new URL(cleaned);
+  const api = new URL(endpointHref);
+  if (upload.username || upload.password || upload.search || upload.hash || upload.protocol !== api.protocol) {
+    throw new RemoteError("GitHub release upload endpoint is untrusted");
+  }
+  const sameOrigin = upload.origin === api.origin;
+  const githubCloudUploads = api.origin === "https://api.github.com" && upload.origin === "https://uploads.github.com";
+  if (!sameOrigin && !githubCloudUploads) {
+    throw new RemoteError("GitHub release upload endpoint is untrusted");
+  }
+  const idSegment = encodeURIComponent(String(releaseId));
+  const expectedSuffix = `/releases/${idSegment}/assets`;
+  if (!upload.pathname.endsWith(expectedSuffix)) {
+    throw new RemoteError("GitHub release upload endpoint is untrusted");
+  }
+  if (githubCloudUploads) {
+    const [owner, repo] = expectedRepo.split("/");
+    const exactPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${expectedSuffix}`;
+    if (upload.pathname !== exactPath) throw new RemoteError("GitHub release upload endpoint is untrusted");
+  }
+  return upload;
 }
 async function boundedBody(body) {
   const parts = [];
   let size = 0;
   for await (const part of body) {
     size += part.length;
-    if (size > DEFAULT_LIMITS.archiveBytes) throw new Error("Remote archive exceeds the size limit");
+    if (size > DEFAULT_LIMITS.archiveBytes) throw new RemoteError("Remote archive exceeds the size limit");
     parts.push(Buffer.from(part));
   }
   return Buffer.concat(parts);
@@ -66574,22 +67105,34 @@ async function remoteTransport(config, credentials) {
   const resolve2 = async (ref) => {
     if (ref === void 0) return void 0;
     const resolved = await credentials?.resolve(ref);
-    if (resolved === void 0) throw new Error("A configured remote credential is unavailable");
+    if (resolved === void 0) throw new RemoteError("A configured remote credential is unavailable");
     return resolved.value;
   };
   const key = (name2) => {
-    if (!REMOTE_NAME.test(name2)) throw new Error("Invalid backup name");
+    if (!REMOTE_NAME.test(name2)) throw new RemoteError("Invalid backup name");
     return `${config.prefix}/${name2}`;
   };
   if (config.kind === "webdav") {
     const client2 = createClient(config.endpoint, { username: await resolve2(config.usernameRef), password: await resolve2(config.passwordRef) });
     const request2 = { timeout: 3e4 };
+    const list3 = async () => {
+      let entries;
+      try {
+        entries = await client2.getDirectoryContents(config.prefix, request2);
+      } catch (error2) {
+        const status = error2?.status ?? error2?.response?.status;
+        if (status === 404) {
+          await client2.getDirectoryContents("/", request2);
+          return [];
+        }
+        throw error2;
+      }
+      if (entries.length > 1e4) throw new RemoteError("Remote listing exceeds the limit");
+      return entries.filter((item) => item.type === "file" && REMOTE_NAME.test(item.basename)).map((item) => ({ name: item.basename, bytes: item.size })).sort((a5, b5) => b5.name.localeCompare(a5.name));
+    };
     return {
-      async list() {
-        const entries = await client2.getDirectoryContents(config.prefix, request2);
-        if (entries.length > 1e4) throw new Error("Remote listing exceeds the limit");
-        return entries.filter((item) => item.type === "file" && REMOTE_NAME.test(item.basename)).map((item) => ({ name: item.basename, bytes: item.size })).sort((a5, b5) => b5.name.localeCompare(a5.name));
-      },
+      list: list3,
+      test: list3,
       async put(name2, bytes) {
         await client2.createDirectory(config.prefix, { ...request2, recursive: true });
         await client2.putFileContents(key(name2), Buffer.from(bytes), { ...request2, overwrite: false });
@@ -66599,6 +67142,269 @@ async function remoteTransport(config, credentials) {
       },
       async remove(name2) {
         await client2.deleteFile(key(name2), request2);
+      },
+      close() {
+      }
+    };
+  }
+  if (config.kind === "github") {
+    const token = await resolve2(config.tokenRef);
+    const base = config.endpoint.replace(/\/+$/, "");
+    const [owner, repo] = config.repo.split("/");
+    const repoBase = `${base}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    const branchParam = encodeURIComponent(config.branch);
+    const githubFetch = async (path4, { method = "GET", accept = "application/vnd.github+json", body, rawBody, contentType, timeoutMs = 3e4, absoluteUrl, redirect = "error" } = {}) => {
+      const headers = {
+        accept,
+        authorization: `Bearer ${token}`,
+        "user-agent": "dsh-user-data-backup",
+        "x-github-api-version": "2022-11-28"
+      };
+      let payload;
+      if (rawBody !== void 0) {
+        headers["content-type"] = contentType ?? "application/octet-stream";
+        payload = rawBody;
+      } else if (body !== void 0) {
+        headers["content-type"] = "application/json; charset=utf-8";
+        payload = JSON.stringify(body);
+      }
+      return fetch(absoluteUrl ?? `${repoBase}${path4}`, {
+        method,
+        headers,
+        redirect,
+        ...payload === void 0 ? {} : { body: payload },
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+    };
+    const assertOk = (response, context) => {
+      if (response.ok) return;
+      const error2 = new Error(context);
+      error2.status = response.status;
+      throw error2;
+    };
+    const inspectRepo = async () => {
+      const repoRes = await githubFetch("");
+      assertOk(repoRes, "GitHub repository check failed");
+      const repoInfo = await repoRes.json();
+      if (repoInfo?.permissions && repoInfo.permissions.push === false) {
+        throw new RemoteError("GitHub token lacks write permission to this repository");
+      }
+      return repoInfo;
+    };
+    const ensureBranch = async ({ requireCommit = false } = {}) => {
+      const check = await githubFetch(`/branches/${branchParam}`);
+      if (check.ok) return;
+      if (check.status !== 404) assertOk(check, "GitHub branch check failed");
+      const repoInfo = await inspectRepo();
+      const defaultBranch = repoInfo?.default_branch;
+      if (typeof defaultBranch === "string" && defaultBranch.length > 0 && defaultBranch !== config.branch) {
+        const refRes = await githubFetch(`/git/ref/heads/${encodeURIComponent(defaultBranch)}`);
+        if (refRes.ok) {
+          const refData = await refRes.json();
+          if (refData?.object?.sha) {
+            const createRef = await githubFetch("/git/refs", {
+              method: "POST",
+              body: { ref: `refs/heads/${config.branch}`, sha: refData.object.sha }
+            });
+            if (createRef.ok || createRef.status === 422) return;
+            assertOk(createRef, "GitHub branch creation failed");
+          }
+        }
+      }
+      if (requireCommit) {
+        const init = await githubFetch("/contents/.dsh-backup-keep", {
+          method: "PUT",
+          body: {
+            message: "chore(dsh-backup): initialize backup repository",
+            content: Buffer.from("Managed by @local/dsh-user-data-backup\n").toString("base64"),
+            branch: config.branch
+          }
+        });
+        if (!init.ok && init.status !== 422) assertOk(init, "GitHub repository initialization failed");
+      }
+    };
+    if (config.githubMode === "releases") {
+      const tag = config.prefix;
+      const tagParam = encodeURIComponent(tag);
+      const findRelease = async () => {
+        const response = await githubFetch(`/releases/tags/${tagParam}`);
+        if (response.status === 404) return null;
+        assertOk(response, "GitHub release lookup failed");
+        return response.json();
+      };
+      const ensureRelease = async () => {
+        const existing = await findRelease();
+        if (existing !== null) return existing;
+        const createBody = {
+          tag_name: tag,
+          target_commitish: config.branch,
+          name: `DSH Backups (${tag})`,
+          body: "Automated profile backups managed by @local/dsh-user-data-backup. Assets are verified by SHA-256.",
+          draft: false,
+          prerelease: true
+        };
+        let created = await githubFetch("/releases", { method: "POST", body: createBody });
+        if (created.status === 422) {
+          await ensureBranch({ requireCommit: true });
+          const retryExisting = await findRelease();
+          if (retryExisting !== null) return retryExisting;
+          created = await githubFetch("/releases", { method: "POST", body: createBody });
+        }
+        assertOk(created, "GitHub release creation failed");
+        return created.json();
+      };
+      const list4 = async () => {
+        const release2 = await findRelease();
+        if (release2 === null) {
+          await inspectRepo();
+          return [];
+        }
+        const assets = Array.isArray(release2.assets) ? release2.assets : [];
+        if (assets.length > 1e4) throw new RemoteError("Remote listing exceeds the limit");
+        return assets.filter((item) => typeof item?.name === "string" && REMOTE_NAME.test(item.name)).map((item) => ({ name: item.name, bytes: Number(item.size) || 0 })).sort((a5, b5) => b5.name.localeCompare(a5.name));
+      };
+      return {
+        list: list4,
+        async test() {
+          await inspectRepo();
+          return list4();
+        },
+        async put(name2, bytes) {
+          key(name2);
+          const release2 = await ensureRelease();
+          if (release2?.id === void 0 || release2?.id === null) throw new RemoteError("GitHub release metadata is missing an identifier");
+          const uploadUrl = trustedUploadUrl(release2.upload_url, config.endpoint, release2.id, config.repo);
+          uploadUrl.searchParams.set("name", name2);
+          const response = await githubFetch("", {
+            method: "POST",
+            absoluteUrl: uploadUrl.href,
+            rawBody: Buffer.from(bytes),
+            contentType: "application/zip",
+            timeoutMs: 6e4
+          });
+          assertOk(response, "GitHub release asset upload failed");
+        },
+        async get(name2) {
+          key(name2);
+          const release2 = await findRelease();
+          const asset = release2?.assets?.find((item) => item?.name === name2);
+          if (!asset?.id) {
+            const missing = new Error("GitHub release asset not found");
+            missing.status = 404;
+            throw missing;
+          }
+          const assetPath = `/releases/assets/${encodeURIComponent(String(asset.id))}`;
+          let response = await githubFetch(assetPath, {
+            accept: "application/octet-stream",
+            redirect: "manual",
+            timeoutMs: 6e4
+          });
+          if ([301, 302, 303, 307, 308].includes(response.status)) {
+            const location = response.headers.get("location");
+            await response.body?.cancel?.().catch(() => {
+            });
+            if (!location) throw new RemoteError("GitHub release asset redirect is missing a target");
+            const apiUrl = new URL(config.endpoint);
+            const targetUrl = new URL(location, `${repoBase}${assetPath}`);
+            if (targetUrl.username || targetUrl.password || targetUrl.protocol !== apiUrl.protocol) {
+              throw new RemoteError("GitHub release asset redirect target is untrusted");
+            }
+            response = await fetch(targetUrl.href, {
+              method: "GET",
+              redirect: "error",
+              headers: { "user-agent": "dsh-user-data-backup" },
+              signal: AbortSignal.timeout(6e4)
+            });
+          }
+          assertOk(response, "GitHub release asset download failed");
+          const declared = response.headers.get("content-length");
+          if (declared !== null && Number(declared) > DEFAULT_LIMITS.archiveBytes) {
+            await response.body?.cancel?.().catch(() => {
+            });
+            throw new RemoteError("Remote archive exceeds the size limit");
+          }
+          if (!response.body) throw new RemoteError("Remote archive is missing or exceeds the size limit");
+          return boundedBody(response.body);
+        },
+        async remove(name2) {
+          key(name2);
+          const release2 = await findRelease();
+          const asset = release2?.assets?.find((item) => item?.name === name2);
+          if (!asset?.id) {
+            const missing = new Error("GitHub release asset not found");
+            missing.status = 404;
+            throw missing;
+          }
+          const response = await githubFetch(`/releases/assets/${encodeURIComponent(String(asset.id))}`, { method: "DELETE" });
+          assertOk(response, "GitHub release asset deletion failed");
+        },
+        close() {
+        }
+      };
+    }
+    const list3 = async () => {
+      const response = await githubFetch(`/contents/${encodePath2(config.prefix)}?ref=${branchParam}`);
+      if (response.status === 404) {
+        await inspectRepo();
+        return [];
+      }
+      assertOk(response, "GitHub listing failed");
+      const entries = await response.json();
+      if (!Array.isArray(entries)) throw new RemoteError("Remote backup directory path is a file, not a directory");
+      if (entries.length > 1e4) throw new RemoteError("Remote listing exceeds the limit");
+      return entries.filter((item) => item.type === "file" && typeof item.name === "string" && REMOTE_NAME.test(item.name)).map((item) => ({ name: item.name, bytes: Number(item.size) || 0 })).sort((a5, b5) => b5.name.localeCompare(a5.name));
+    };
+    return {
+      list: list3,
+      async test() {
+        await inspectRepo();
+        return list3();
+      },
+      async put(name2, bytes) {
+        await ensureBranch();
+        const path4 = encodePath2(key(name2));
+        const response = await githubFetch(`/contents/${path4}`, {
+          method: "PUT",
+          body: {
+            message: `chore(dsh-backup): upload ${name2}`,
+            content: Buffer.from(bytes).toString("base64"),
+            branch: config.branch
+          },
+          timeoutMs: 6e4
+        });
+        assertOk(response, "GitHub upload failed");
+      },
+      async get(name2) {
+        const path4 = encodePath2(key(name2));
+        const response = await githubFetch(`/contents/${path4}?ref=${branchParam}`, {
+          accept: "application/vnd.github.raw+json",
+          timeoutMs: 6e4
+        });
+        assertOk(response, "GitHub download failed");
+        const declared = response.headers.get("content-length");
+        if (declared !== null && Number(declared) > DEFAULT_LIMITS.archiveBytes) {
+          await response.body?.cancel?.().catch(() => {
+          });
+          throw new RemoteError("Remote archive exceeds the size limit");
+        }
+        if (!response.body) throw new RemoteError("Remote archive is missing or exceeds the size limit");
+        return boundedBody(response.body);
+      },
+      async remove(name2) {
+        const path4 = encodePath2(key(name2));
+        const metaRes = await githubFetch(`/contents/${path4}?ref=${branchParam}`);
+        assertOk(metaRes, "GitHub file metadata lookup failed");
+        const meta = await metaRes.json();
+        if (typeof meta?.sha !== "string" || meta.sha.length === 0) throw new RemoteError("Remote backup metadata is missing its file digest");
+        const deleteRes = await githubFetch(`/contents/${path4}`, {
+          method: "DELETE",
+          body: {
+            message: `chore(dsh-backup): prune ${name2}`,
+            sha: meta.sha,
+            branch: config.branch
+          }
+        });
+        assertOk(deleteRes, "GitHub delete failed");
       },
       close() {
       }
@@ -66616,27 +67422,29 @@ async function remoteTransport(config, credentials) {
     maxAttempts: 2
   });
   const send = (command5) => client.send(command5, { abortSignal: AbortSignal.timeout(3e4) });
+  const list2 = async () => {
+    const result = [];
+    const seenTokens = /* @__PURE__ */ new Set();
+    let scanned = 0;
+    let token;
+    do {
+      const page = await send(new import_client_s3.ListObjectsV2Command({ Bucket: config.bucket, Prefix: `${config.prefix}/`, ContinuationToken: token }));
+      scanned += page.Contents?.length ?? 0;
+      if (scanned > 1e4) throw new RemoteError("Remote listing exceeds the limit");
+      for (const item of page.Contents ?? []) {
+        const name2 = item.Key?.slice(config.prefix.length + 1);
+        if (name2 && REMOTE_NAME.test(name2)) result.push({ name: name2, bytes: item.Size ?? 0 });
+      }
+      if (result.length > 1e4) throw new RemoteError("Remote listing exceeds the limit");
+      token = page.IsTruncated ? page.NextContinuationToken : void 0;
+      if (page.IsTruncated && (!token || seenTokens.has(token))) throw new RemoteError("Remote listing was truncated or repeated a cursor");
+      if (token) seenTokens.add(token);
+    } while (token);
+    return result.sort((a5, b5) => b5.name.localeCompare(a5.name));
+  };
   return {
-    async list() {
-      const result = [];
-      const seenTokens = /* @__PURE__ */ new Set();
-      let scanned = 0;
-      let token;
-      do {
-        const page = await send(new import_client_s3.ListObjectsV2Command({ Bucket: config.bucket, Prefix: `${config.prefix}/`, ContinuationToken: token }));
-        scanned += page.Contents?.length ?? 0;
-        if (scanned > 1e4) throw new Error("Remote listing exceeds the limit");
-        for (const item of page.Contents ?? []) {
-          const name2 = item.Key?.slice(config.prefix.length + 1);
-          if (name2 && REMOTE_NAME.test(name2)) result.push({ name: name2, bytes: item.Size ?? 0 });
-        }
-        if (result.length > 1e4) throw new Error("Remote listing exceeds the limit");
-        token = page.IsTruncated ? page.NextContinuationToken : void 0;
-        if (page.IsTruncated && (!token || seenTokens.has(token))) throw new Error("Remote listing was truncated or repeated a cursor");
-        if (token) seenTokens.add(token);
-      } while (token);
-      return result.sort((a5, b5) => b5.name.localeCompare(a5.name));
-    },
+    list: list2,
+    test: list2,
     async put(name2, bytes) {
       await send(new import_client_s3.PutObjectCommand({ Bucket: config.bucket, Key: key(name2), Body: bytes, IfNoneMatch: "*", ContentType: "application/zip" }));
     },
@@ -66644,7 +67452,7 @@ async function remoteTransport(config, credentials) {
       const response = await send(new import_client_s3.GetObjectCommand({ Bucket: config.bucket, Key: key(name2) }));
       if (!response.Body || (response.ContentLength ?? 0) > DEFAULT_LIMITS.archiveBytes) {
         response.Body?.destroy?.();
-        throw new Error("Remote archive is missing or exceeds the size limit");
+        throw new RemoteError("Remote archive is missing or exceeds the size limit");
       }
       return boundedBody(response.Body);
     },
@@ -66661,7 +67469,7 @@ async function uploadVerified(transport, bytes, keep) {
   await transport.put(name2, bytes);
   const downloaded = await transport.get(name2);
   const digest6 = (value) => createHash10("sha256").update(value).digest("hex");
-  if (digest6(downloaded) !== digest6(bytes)) throw new Error("Remote backup verification failed; previous backups were retained");
+  if (digest6(downloaded) !== digest6(bytes)) throw new RemoteError("Remote backup verification failed; previous backups were retained");
   const removed = [];
   let retentionFailed = false;
   try {
@@ -66678,6 +67486,22 @@ async function uploadVerified(transport, bytes, keep) {
 }
 
 // src/remote-manager.js
+var OWNED_REF = /^DSH_LOCAL_BACKUP_[A-Z]+_[0-9A-F]{32}$/;
+var SECRET_FIELDS = ["username", "password", "accessKey", "secretKey", "sessionToken", "token"];
+var SECRET_FIELDS_BY_KIND = {
+  webdav: ["username", "password"],
+  s3: ["accessKey", "secretKey", "sessionToken"],
+  github: ["token"]
+};
+var REF_FIELDS = SECRET_FIELDS.map((field) => `${field}Ref`);
+function ownedRefsOf(value) {
+  if (!value) return [];
+  return REF_FIELDS.map((field) => value[field]).filter((ref) => typeof ref === "string" && OWNED_REF.test(ref));
+}
+function destinationIdentity(cfg) {
+  if (!cfg) return "";
+  return JSON.stringify([cfg.kind, cfg.endpoint, cfg.prefix, cfg.repo ?? "", cfg.branch ?? "", cfg.githubMode ?? "", cfg.bucket ?? ""]);
+}
 async function createRemoteManager({ home, data, credentials }) {
   const directory = join9(home, "local-user-data");
   await mkdir4(directory, { recursive: true, mode: 448 });
@@ -66707,7 +67531,7 @@ async function createRemoteManager({ home, data, credentials }) {
     }, config.intervalMs);
     timer.unref?.();
   };
-  const exclusive = async (task) => {
+  const exclusive = async (task, { reschedule = false } = {}) => {
     assertOpen();
     if (operation2 !== null) throw new Error("Another remote operation is running");
     operation2 = Promise.resolve().then(task);
@@ -66715,7 +67539,7 @@ async function createRemoteManager({ home, data, credentials }) {
       return await operation2;
     } finally {
       operation2 = null;
-      schedule();
+      if (reschedule) schedule();
     }
   };
   async function run(action, name2) {
@@ -66723,28 +67547,46 @@ async function createRemoteManager({ home, data, credentials }) {
     if (config === null) throw new Error("Configure a remote destination first");
     const selected = config;
     return exclusive(async () => {
+      let archive = null;
+      if (action === "push") {
+        try {
+          archive = await data.export({ components: selected.components });
+          assertOpen();
+        } catch (error2) {
+          const message = error2?.message || "Local backup export failed";
+          last = { at: Date.now(), success: false, error: message };
+          throw error2;
+        }
+      }
       let transport;
       try {
         transport = await remoteTransport(selected, credentials);
-        if (action === "list" || action === "test") return await transport.list();
+        if (action === "test") return await (transport.test ? transport.test() : transport.list());
+        if (action === "list") return await transport.list();
         if (action === "download") return await transport.get(name2);
+        if (action === "latest") {
+          const listing = await transport.list();
+          if (listing.length === 0) throw new RemoteError("No remote backups found");
+          const latest = listing[0];
+          const bytes = await transport.get(latest.name);
+          return { name: latest.name, bytes };
+        }
         if (action === "delete") {
           await transport.remove(name2);
           return { removed: name2 };
         }
-        const archive = await data.export({ components: selected.components });
-        assertOpen();
         const result = await uploadVerified(transport, archive.bytes, selected.keep);
-        last = { at: Date.now(), success: true, name: result.name, bytes: result.bytes, retentionFailed: result.retentionFailed };
-        return result;
+        const skippedActiveSessions = archive.skippedActiveSessions ?? 0;
+        last = { at: Date.now(), success: true, name: result.name, bytes: result.bytes, retentionFailed: result.retentionFailed, skippedActiveSessions };
+        return { ...result, skippedActiveSessions };
       } catch (error2) {
-        const message = "Remote operation failed; check destination access and credential references.";
+        const message = safeRemoteError(error2);
         if (action === "push") last = { at: Date.now(), success: false, error: message };
         throw new Error(message, { cause: error2 });
       } finally {
         transport?.close();
       }
-    });
+    }, { reschedule: action === "push" });
   }
   schedule();
   return {
@@ -66753,10 +67595,12 @@ async function createRemoteManager({ home, data, credentials }) {
     },
     save(value, secrets = {}) {
       return exclusive(async () => {
+        const previous = config;
         const candidate = { ...value };
         const refs = [];
+        const allowedSecrets = SECRET_FIELDS_BY_KIND[candidate.kind] ?? [];
         try {
-          for (const field of ["username", "password", "accessKey", "secretKey", "sessionToken"]) {
+          for (const field of allowedSecrets) {
             const secret = secrets[field];
             if (secret === void 0 || secret === "") continue;
             if (credentials === void 0 || typeof secret !== "string" || secret.length > 16384) throw new Error("A writable credential provider is required");
@@ -66775,12 +67619,35 @@ async function createRemoteManager({ home, data, credentials }) {
               if (error2.code !== "ENOENT") throw error2;
             });
           }
+          if (destinationIdentity(previous) !== destinationIdentity(normalized)) last = null;
           config = normalized;
+          schedule();
+          if (credentials !== void 0) {
+            const retained2 = new Set(ownedRefsOf(normalized));
+            const obsolete = [.../* @__PURE__ */ new Set([...ownedRefsOf(previous), ...refs])].filter((ref) => !retained2.has(ref));
+            if (obsolete.length > 0) await Promise.allSettled(obsolete.map((ref) => credentials.unset(ref)));
+          }
           return { ...this.status(), busy: false };
         } catch (error2) {
           await Promise.allSettled(refs.map((ref) => credentials.unset(ref)));
           throw error2;
         }
+      });
+    },
+    clear() {
+      return exclusive(async () => {
+        const previous = config;
+        await unlink2(filename).catch((error2) => {
+          if (error2.code !== "ENOENT") throw error2;
+        });
+        config = null;
+        last = null;
+        schedule();
+        if (credentials !== void 0 && previous !== null) {
+          const obsolete = ownedRefsOf(previous);
+          if (obsolete.length > 0) await Promise.allSettled(obsolete.map((ref) => credentials.unset(ref)));
+        }
+        return { ...this.status(), busy: false };
       });
     },
     run,
@@ -66798,6 +67665,86 @@ async function createRemoteManager({ home, data, credentials }) {
 var name = "local-user-data-backup";
 var inject = ["connection", "settings", "agents"];
 var sessionId = (relative2) => relative2.split("/")[0].replace(/\.(?:jsonl|json)$/, "");
+function registerBackupTools(tools, manager, remote) {
+  if (!tools || typeof tools.register !== "function") return () => {
+  };
+  const disposers = [];
+  disposers.push(tools.register({
+    name: "backup_status",
+    description: "\u67E5\u770B\u5F53\u524D DSH \u914D\u7F6E\u7684\u672C\u5730\u6570\u636E\u8D44\u4EA7\u6982\u89C8\u3001\u4E91\u7AEF\u540C\u6B65\u76EE\u6807\u72B6\u6001\u3001\u6700\u8FD1\u5907\u4EFD\u7ED3\u679C\u4E0E\u672C\u5730\u6062\u590D\u5FEB\u7167\u6570\u91CF\uFF08\u4E0D\u5305\u542B\u4EFB\u4F55\u5BC6\u94A5\u6216\u51ED\u636E\u503C\uFF09\u3002",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: "object",
+        properties: {
+          profile: { type: "string" },
+          stats: { type: "object" },
+          recoveryCount: { type: "number" },
+          remote: { type: "object" }
+        }
+      },
+      render(_args, value) {
+        return [{ type: "text", text: JSON.stringify(value, null, 2) }];
+      }
+    },
+    async execute() {
+      const summary = await manager.summary();
+      const remoteStatus = remote.status();
+      const cfg = remoteStatus.config;
+      return {
+        profile: summary.profile,
+        stats: summary.stats,
+        recoveryCount: summary.recoveries.length,
+        remote: {
+          configured: cfg !== null,
+          kind: cfg?.kind ?? null,
+          githubMode: cfg?.githubMode ?? null,
+          target: cfg ? cfg.kind === "github" ? `${cfg.repo}@${cfg.branch}/${cfg.prefix}` : cfg.kind === "s3" ? `${cfg.bucket}/${cfg.prefix}` : `${cfg.endpoint.replace(/\/+$/, "")}/${cfg.prefix}` : null,
+          keep: cfg?.keep ?? null,
+          intervalMinutes: cfg?.intervalMs ? Math.round(cfg.intervalMs / 6e4) : 0,
+          busy: remoteStatus.busy,
+          last: remoteStatus.last,
+          nextAt: remoteStatus.nextAt ? new Date(remoteStatus.nextAt).toISOString() : null
+        }
+      };
+    }
+  }));
+  disposers.push(tools.register({
+    name: "backup_sync_now",
+    description: "\u4F7F\u7528\u5DF2\u4FDD\u5B58\u7684\u4E91\u7AEF\u540C\u6B65\u76EE\u6807\uFF08GitHub / WebDAV / S3\uFF09\u7ACB\u5373\u6267\u884C\u4E00\u6B21\u52A0\u5BC6\u4F20\u8F93\u4E0E SHA-256 \u56DE\u8BFB\u6821\u9A8C\u5907\u4EFD\uFF08\u81EA\u52A8\u6392\u9664\u672A\u52A0\u5BC6\u51ED\u636E\uFF09\u3002",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          bytes: { type: "number" },
+          digest: { type: "string" },
+          removedCount: { type: "number" },
+          retentionFailed: { type: "boolean" },
+          skippedActiveSessions: { type: "number" }
+        }
+      },
+      render(_args, value) {
+        return [{ type: "text", text: JSON.stringify(value, null, 2) }];
+      }
+    },
+    async execute() {
+      const result = await remote.run("push");
+      return {
+        name: result.name,
+        bytes: result.bytes,
+        digest: result.digest,
+        removedCount: result.removed?.length ?? 0,
+        retentionFailed: result.retentionFailed === true,
+        skippedActiveSessions: result.skippedActiveSessions ?? 0
+      };
+    }
+  }));
+  return () => {
+    for (const dispose of disposers) if (typeof dispose === "function") dispose();
+  };
+}
 async function apply(ctx) {
   const profile = ctx.get("profileContext");
   if (typeof profile?.home !== "string" || typeof profile.dir !== "string" || typeof profile.name !== "string") throw new Error("The active profile context is unavailable");
@@ -66812,6 +67759,8 @@ async function apply(ctx) {
   try {
     remote = await createRemoteManager({ home: profile.home, data: manager, credentials: ctx.get("credentials") });
     ctx.effect(() => registerDataRoutes(ctx.connection, manager, remote));
+    const tools = ctx.get("tools");
+    if (tools) ctx.effect(() => registerBackupTools(tools, manager, remote));
   } catch (error2) {
     await remote?.dispose();
     manager.dispose();
@@ -66821,7 +67770,8 @@ async function apply(ctx) {
 export {
   apply,
   inject,
-  name
+  name,
+  registerBackupTools
 };
 /*! Bundled license information:
 

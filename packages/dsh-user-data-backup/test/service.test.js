@@ -123,3 +123,127 @@ test('settings patches preserve omitted and declared secrets and never relocate 
   assert.deepEqual(mergeSettings(current, { password: '[redacted]' }), current)
   assert.throws(() => mergeSettings({}, JSON.parse('{"__proto__":{"x":1}}')), /reserved/)
 })
+
+test('recovery snapshots support full rollback of replaced files, newly created files, settings, and cleanup', async t => {
+  await mkdir('.debug/tests', { recursive: true })
+  const home = await mkdtemp(join(process.cwd(), '.debug/tests/rollback-'))
+  const dir = join(home, 'profiles', 'web')
+  await mkdir(dir, { recursive: true })
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const state = { general: { revision: 1, user: { theme: 'light' } } }
+  const settings = {
+    describe() { return [{ ns: 'general', revision: state.general.revision, user: structuredClone(state.general.user), secrets: [] }] },
+    async replace(ns, values, rev) {
+      assert.equal(rev, state[ns].revision)
+      state[ns] = { revision: rev + 1, user: structuredClone(values) }
+    },
+  }
+  const manager = await createDataManager({ profile: { name: 'web', home, dir }, settings, sessionFormatVersion: 4,
+    isSessionActive: () => false, isSessionRetained: () => false })
+  t.after(() => manager.dispose())
+
+  await writeFile(join(dir, 'package.json'), '{"name":"before"}')
+  const incoming = createArchive([
+    { name: 'profile/package.json', bytes: Buffer.from('{"name":"after"}') },
+    { name: 'profile/cordis.patch.yml', bytes: Buffer.from('enabled: true\n') },
+    { name: 'settings/sections.json', bytes: Buffer.from(JSON.stringify({ version: 1, sections: [{ ns: 'general', values: { theme: 'dark' }, secrets: [] }] })) },
+  ], { profile: 'other' })
+  const plan = await manager.preview(incoming.bytes, { components: ['profile', 'settings'], source: 'incoming.zip' })
+  assert.equal(plan.archiveMeta.profile, 'other')
+  assert.equal(plan.files.find(f => f.name === 'profile/package.json').beforeBytes, 17)
+  const applied = await manager.apply(plan.planId)
+  assert.equal(applied.complete, true)
+  assert.equal(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')).name, 'after')
+  assert.equal(await readFile(join(dir, 'cordis.patch.yml'), 'utf8'), 'enabled: true\n')
+  assert.equal(state.general.user.theme, 'dark')
+
+  const summary = await manager.summary()
+  assert.equal(summary.stats.profileFiles, 2)
+  assert.equal(summary.stats.settingsSections, 1)
+  assert.equal(summary.recoveries.length, 1)
+  const snapshot = summary.recoveries[0]
+  assert.equal(snapshot.source, 'incoming.zip')
+  assert.equal(snapshot.fileCount, 2)
+  assert.equal(snapshot.settingsCount, 1)
+
+  // Rollback preview restores replaced file, removes newly created file, and restores previous settings.
+  const rollbackPlan = await manager.previewRecovery(snapshot.operationId)
+  assert.equal(rollbackPlan.kind, 'rollback')
+  assert.equal(rollbackPlan.files.find(f => f.name === 'profile/cordis.patch.yml').action, 'delete')
+  assert.equal(rollbackPlan.files.find(f => f.name === 'profile/package.json').action, 'replace')
+  const rolledBack = await manager.apply(rollbackPlan.planId)
+  assert.equal(rolledBack.complete, true)
+  assert.equal(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')).name, 'before')
+  await assert.rejects(readFile(join(dir, 'cordis.patch.yml')), { code: 'ENOENT' })
+  assert.equal(state.general.user.theme, 'light')
+
+  // Cleanup removes the selected snapshot cleanly.
+  await manager.deleteRecovery(snapshot.operationId)
+  assert.equal((await manager.listRecoveries()).some(s => s.operationId === snapshot.operationId), false)
+})
+
+test('failed-before-first-write restore is not listed as rollable and partial settings failure only rolls back written sections', async t => {
+  await mkdir('.debug/tests', { recursive: true })
+  const home = await mkdtemp(join(process.cwd(), '.debug/tests/partial-rec-'))
+  const dir = join(home, 'profiles', 'web')
+  await mkdir(dir, { recursive: true })
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const state = {
+    a: { revision: 1, user: { v: 'a1' } },
+    b: { revision: 1, user: { v: 'b1' } },
+  }
+  let failSecond = false
+  const settings = {
+    describe() {
+      return Object.entries(state).map(([ns, s]) => ({ ns, revision: s.revision, user: structuredClone(s.user), secrets: [] }))
+    },
+    async replace(ns, values, rev) {
+      if (failSecond && ns === 'b') {
+        state.b = { revision: 2, user: { v: 'b-external' } }
+        throw new Error('Concurrent edit on b')
+      }
+      state[ns] = { revision: rev + 1, user: structuredClone(values) }
+    },
+  }
+  const manager = await createDataManager({ profile: { name: 'web', home, dir }, settings, sessionFormatVersion: 4,
+    isSessionActive: () => false, isSessionRetained: () => false })
+  t.after(() => manager.dispose())
+
+  // 1. File restore that aborts before writing the first file creates no rollable recovery snapshot.
+  await writeFile(join(dir, 'package.json'), '{"name":"orig"}')
+  const fileZip = createArchive([{ name: 'profile/package.json', bytes: Buffer.from('{"name":"new"}') }], { profile: 'web' })
+  const filePlan = await manager.preview(fileZip.bytes, { components: ['profile'] })
+  await writeFile(join(dir, 'package.json'), '{"name":"concurrent"}')
+  const aborted = await manager.apply(filePlan.planId)
+  assert.equal(aborted.complete, false)
+  assert.deepEqual(await manager.listRecoveries(), [])
+
+  // 2. Partial settings apply: only namespace 'a' was written before 'b' failed; rollback must not touch 'b'.
+  const settingsZip = createArchive([{
+    name: 'settings/sections.json',
+    bytes: Buffer.from(JSON.stringify({
+      version: 1,
+      sections: [
+        { ns: 'a', values: { v: 'a2' }, secrets: [] },
+        { ns: 'b', values: { v: 'b2' }, secrets: [] },
+      ],
+    })),
+  }], { profile: 'web' })
+  const sPlan = await manager.preview(settingsZip.bytes, { components: ['settings'] })
+  failSecond = true
+  const partial = await manager.apply(sPlan.planId)
+  assert.equal(partial.complete, false)
+  assert.equal(state.a.user.v, 'a2')
+  assert.equal(state.b.user.v, 'b-external')
+  const recs = await manager.listRecoveries()
+  assert.equal(recs.length, 1)
+  assert.equal(recs[0].settingsCount, 1)
+  assert.equal(recs[0].complete, false)
+  failSecond = false
+  const rbPlan = await manager.previewRecovery(recs[0].operationId)
+  assert.deepEqual(rbPlan.settings.map(s => s.namespace), ['a'])
+  const rbRes = await manager.apply(rbPlan.planId)
+  assert.equal(rbRes.complete, true)
+  assert.equal(state.a.user.v, 'a1')
+  assert.equal(state.b.user.v, 'b-external')
+})

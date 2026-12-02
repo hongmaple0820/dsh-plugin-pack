@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { parseArgs } from 'node:util'
+import { createServer } from 'node:http'
 import { chromium } from 'playwright'
 import webdav from 'webdav-server'
 const { values } = parseArgs({ options: { archive: { type: 'string' }, cli: { type: 'string' }, chrome: { type: 'string' } } })
@@ -75,7 +76,8 @@ try {
     if (denyDeletes && ctx.request.method === 'DELETE') { ctx.setCode(403); ctx.exit(); return }
     next()
   })
-  http = await new Promise(resolve => dav.start(0, resolve))
+  http = createServer((req, res) => dav.executeRequest(req, res))
+  await new Promise(resolve => http.listen(0, '127.0.0.1', resolve))
   browser = await chromium.launch({ executablePath: path.resolve(values.chrome), headless: true })
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } })
   const errors = []
@@ -105,10 +107,10 @@ try {
   await page.getByRole('button', { name: '账号菜单', exact: true }).click()
   await page.getByText('设置', { exact: true }).first().click()
   await page.getByText('数据管理', { exact: true }).first().click()
-  await page.getByRole('heading', { name: '远程备份', exact: true }).waitFor()
+  await page.getByRole('tab', { name: '侧栏偏好' }).click()
   const sidebarPrefs = { version: 1, view: 'all', projects: ['verification-project'] }
   await page.evaluate(() => localStorage.setItem('unrelated-verification-key', 'untouched'))
-  await page.getByLabel('选择侧栏偏好 JSON 文件', { exact: true }).setInputFiles({
+  await page.getByLabel('选择侧栏偏好 JSON 文件').setInputFiles({
     name: 'sidebar.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sidebarPrefs)),
   })
   await page.getByRole('button', { name: '恢复侧栏偏好', exact: true }).click()
@@ -118,7 +120,7 @@ try {
   await page.getByRole('button', { name: '下载侧栏偏好', exact: true }).click()
   const downloaded = await downloading
   assert.deepEqual(JSON.parse(fs.readFileSync(await downloaded.path(), 'utf8')), sidebarPrefs)
-  const prefsInput = page.getByLabel('选择侧栏偏好 JSON 文件', { exact: true })
+  const prefsInput = page.getByLabel('选择侧栏偏好 JSON 文件')
   const uploadPrefs = value => prefsInput.setInputFiles({
     name: 'sidebar.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)),
   })
@@ -131,9 +133,9 @@ try {
   await applyPreferences.click()
   await page.getByText('无法恢复侧栏偏好，请检查当前存储并重新预览。', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('dsh-claude-style.session-browser-view')), 'projects')
-  const destination = page.locator('.local-user-data-destination > summary')
-  assert.equal(await page.getByLabel('HTTPS 地址', { exact: true }).isVisible(), false)
-  await destination.press('Enter')
+  await page.getByRole('tab', { name: '云端同步' }).click()
+  await page.getByRole('heading', { name: '云端同步与远程备份', exact: true }).waitFor()
+  await page.getByText('WebDAV', { exact: true }).click()
   await page.getByLabel('HTTPS 地址', { exact: true }).fill(`http://127.0.0.1:${http.address().port}`)
   await page.getByLabel('用户名', { exact: true }).fill(username)
   await page.getByLabel('密码', { exact: true }).fill(password)
@@ -144,7 +146,7 @@ try {
   assert.equal(configuration.includes(username), false)
   assert.equal(configuration.includes(password), false)
   await page.getByRole('button', { name: '立即备份', exact: true }).click()
-  await page.getByText('备份已上传并通过回读校验。', { exact: true }).waitFor({ timeout: 20000 })
+  await page.getByText('备份已上传并通过 SHA-256 回读校验。', { exact: true }).waitFor({ timeout: 20000 })
   assert.equal(fs.readdirSync(path.join(directory, 'dsh-backups')).length, 1)
   denyDeletes = true
   await page.getByRole('button', { name: '立即备份', exact: true }).click()
@@ -157,5 +159,5 @@ try {
   stop()
   process.off('exit', stop)
   http?.closeAllConnections?.()
-  if (dav) await new Promise(resolve => dav.stop(resolve))
+  if (http) await new Promise(resolve => http.close(resolve))
 }

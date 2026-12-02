@@ -26,7 +26,12 @@ export async function requestBytes(request, maximum) {
 const optionsOf = request => {
   const url = new URL(request.url)
   const components = url.searchParams.get('components')
-  return { ...(components === null ? {} : { components: components.split(',') }), credentialsConfirmed: url.searchParams.get('credentialsConfirmed') === 'true' }
+  const source = url.searchParams.get('source')
+  return {
+    ...(components === null ? {} : { components: components.split(',') }),
+    credentialsConfirmed: url.searchParams.get('credentialsConfirmed') === 'true',
+    ...(source && source.length <= 200 ? { source } : {}),
+  }
 }
 
 /** Stop admission, remove registrations and drain requests before disposing their manager. */
@@ -47,14 +52,26 @@ export function registerDataRoutes(connection, manager, remote) {
     } }))
   }
   try {
-    register('context', ['GET'], 0, async () => json(manager.context()))
+    register('context', ['GET'], 0, async () => json(await manager.summary()))
     register('export', ['GET'], 0, async request => {
       const archive = await manager.export(optionsOf(request))
       return new Response(archive.bytes, { headers: { 'content-type': 'application/zip', 'cache-control': 'no-store',
+        ...(archive.skippedActiveSessions > 0 ? { 'x-dsh-skipped-active-sessions': String(archive.skippedActiveSessions) } : {}),
         'content-disposition': 'attachment; filename="dsh-user-data-' + new Date().toISOString().replaceAll(':', '-') + '.zip"' } })
     })
     register('preview', ['POST'], DEFAULT_LIMITS.archiveBytes, async (request, maximum) =>
       json(await manager.preview(await requestBytes(request, maximum), optionsOf(request))))
+    register('recovery.list', ['GET'], 0, async () => json(await manager.listRecoveries()))
+    register('recovery.preview', ['POST'], 4096, async (request, maximum) => {
+      const value = JSON.parse((await requestBytes(request, maximum)).toString('utf8'))
+      if (value === null || typeof value !== 'object' || typeof value.operationId !== 'string') throw new Error('Invalid recovery snapshot')
+      return json(await manager.previewRecovery(value.operationId))
+    })
+    register('recovery.delete', ['POST'], 4096, async (request, maximum) => {
+      const value = JSON.parse((await requestBytes(request, maximum)).toString('utf8'))
+      if (value === null || typeof value !== 'object' || typeof value.operationId !== 'string') throw new Error('Invalid recovery snapshot')
+      return json(await manager.deleteRecovery(value.operationId))
+    })
     if (remote) {
       register('remote.status', ['GET'], 0, async () => json(remote.status()))
       register('remote.save', ['POST'], 65536, async (request, maximum) => {
@@ -63,11 +80,17 @@ export function registerDataRoutes(connection, manager, remote) {
           || (value.secrets !== undefined && (value.secrets === null || typeof value.secrets !== 'object' || Array.isArray(value.secrets)))) throw new Error('Invalid remote configuration')
         return json(await remote.save(value.config, value.secrets))
       })
+      register('remote.clear', ['POST'], 4096, async () => json(await remote.clear()))
       register('remote.run', ['POST'], 4096, async (request, maximum) => {
         const value = JSON.parse((await requestBytes(request, maximum)).toString('utf8'))
-        if (value === null || typeof value !== 'object' || !['list', 'test', 'push', 'delete', 'download', 'preview'].includes(value.action)) throw new Error('Invalid remote action')
+        if (value === null || typeof value !== 'object' || !['list', 'test', 'push', 'delete', 'download', 'preview', 'preview-latest'].includes(value.action)) throw new Error('Invalid remote action')
+        if (value.action === 'preview-latest') {
+          const latest = await remote.run('latest')
+          const plan = await manager.preview(latest.bytes, { ...optionsOf(request), source: latest.name })
+          return json({ ...plan, sourceName: latest.name })
+        }
         const result = await remote.run(value.action === 'preview' ? 'download' : value.action, value.name)
-        if (value.action === 'preview') return json(await manager.preview(result, optionsOf(request)))
+        if (value.action === 'preview') return json(await manager.preview(result, { ...optionsOf(request), source: value.name }))
         if (value.action === 'download') return new Response(result, { headers: { 'content-type': 'application/zip', 'cache-control': 'no-store',
           'content-disposition': `attachment; filename="${value.name}"` } })
         return json(result)

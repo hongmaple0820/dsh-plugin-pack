@@ -64,23 +64,54 @@ export function verifySettings(settings, prepared) {
   }
 }
 
+/** Capture current revisions for an exact rollback snapshot saved in recovery storage. */
+export function prepareSettingsRollback(settings, beforeRecords) {
+  if (!Array.isArray(beforeRecords) || beforeRecords.length > 512) throw new Error('Invalid settings recovery snapshot')
+  const current = new Map(settings.describe({ redactSecrets: false }).map(section => [section.ns, section]))
+  const seen = new Set()
+  return beforeRecords.map(record => {
+    if (!object(record) || typeof record.ns !== 'string' || record.ns.length > 256 || !object(record.values) || seen.has(record.ns)) {
+      throw new Error('Invalid settings recovery section')
+    }
+    seen.add(record.ns)
+    const target = current.get(record.ns)
+    if (target === undefined || !Number.isSafeInteger(target.revision)) throw new Error('Settings namespace is unavailable: ' + record.ns)
+    const before = structuredClone(target.user ?? {})
+    return { ns: record.ns, revision: target.revision, before, digest: hash(before), values: structuredClone(record.values) }
+  })
+}
+
 /** Recovery contains original settings and must remain private; partial writes are reported individually. */
-export async function applySettings(settings, prepared, checkRecoveryDirectory) {
+export async function applySettings(settings, prepared, checkRecoveryDirectory, { recoveryDirectory } = {}) {
   const results = []
   if (prepared.length === 0) return { complete: true, results }
   let recovery
   try {
     verifySettings(settings, prepared)
-    const directory = join(await checkRecoveryDirectory(), 'settings-' + randomUUID())
-    await mkdir(directory, { mode: 0o700 })
-    recovery = directory
-    const file = await open(join(recovery, 'before.json'), 'wx', 0o600)
+    if (recoveryDirectory !== undefined) {
+      await checkRecoveryDirectory()
+      recovery = recoveryDirectory
+    } else {
+      const directory = join(await checkRecoveryDirectory(), 'settings-' + randomUUID())
+      await mkdir(directory, { mode: 0o700 })
+      recovery = directory
+    }
+    const targetFile = join(recovery, recoveryDirectory !== undefined ? 'settings-before.json' : 'before.json')
+    const resultsFile = join(recovery, 'settings-results.json')
+    const file = await open(targetFile, 'wx', 0o600)
     try { await file.writeFile(JSON.stringify(prepared.map(item => ({ ns: item.ns, values: item.before })))); await file.sync() }
     finally { await file.close() }
+    const writeResults = async () => {
+      const handle = await open(resultsFile, 'w', 0o600)
+      try { await handle.writeFile(JSON.stringify(results)); await handle.sync() }
+      finally { await handle.close() }
+    }
+    await writeResults()
     for (const item of prepared) {
       verifySettings(settings, [item])
       await settings.replace(item.ns, item.values, item.revision)
       results.push({ namespace: item.ns, status: 'written' })
+      await writeResults()
     }
     return { complete: true, recovery, results }
   } catch (error) { return { complete: false, recovery, results, error: error.message } }
