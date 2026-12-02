@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-wxmp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "微信公众号文章接入：扫码登录 + 搜号/文章列表/正文抓取 + 订阅本地库 + Agent 工具 + 可视化页面",
+  "description": "微信公众号插件（中英双语）：免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS 与 Webhook 推送、七格式导出与 21 个 Agent 工具",
   "type": "module",
   "exports": {
     ".": "./index.js",

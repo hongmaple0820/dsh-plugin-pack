@@ -1,6 +1,12 @@
 {
+  "meta": {
+    "title": "公众号",
+    "description": "微信公众号免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS/Webhook 推送、七格式导出与中英双语阅读界面。"
+  },
   "panel.name": "公众号",
   "tab.articles": "文章",
-  "tab.subscriptions": "订阅",
-  "tab.webhooks": "通知"
+  "tab.hot": "热点",
+  "tab.subs": "订阅",
+  "tab.tools": "工具",
+  "tab.system": "系统"
 }

@@ -1,100 +1,182 @@
-# dsh-wxmp
+# @local/dsh-wxmp
 
-微信公众号（wxmp）插件：扫码登录公众平台、搜索并订阅公众号、同步历史文章、抓正文转 Markdown，工具与页面双半边。标题「公众号」。
+> **v1.0.0** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
+> **WeChat Official Accounts, Cross-Platform Trend Radar & Offline Archive Workbench for DSH**
 
-## 安装
+[![version](https://img.shields.io/badge/version-1.0.0-07C160.svg)](#)
+[![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
+[![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
-DSH 侧安装 bundle patch（同 dsh-aihot 挂载方式）：
+[English Overview](#english-overview) · [快速安装](#快速安装) · [核心能力](#核心能力) · [国际化支持](#国际化支持--internationalization) · [界面标签页](#界面标签页) · [AI 工具列表](#ai-工具列表21-个) · [HTTP 接口路由](#http-接口路由) · [配置与存储](#配置与存储) · [测试验证](#测试验证)
 
+---
+
+## 核心能力
+
+`@local/dsh-wxmp` 是面向 Digital Shell (DSH) 的零外部运行时依赖（`0` runtime dependencies）微信公众号与热点情报插件，解决微信官方后台 `200013` 频控与扫码过期痛点，完整覆盖**发现 → 订阅 → 阅读 → 分析 → 推送 → 归档**链路：
+
+- **免登录 / 零 200013 合集直连通道（Album Direct Sync）**：支持直接订阅微信公开合集页 `mp.weixin.qq.com/mp/appmsgalbum`，无需扫码、永不触发 `ret=200013` 频控；粘贴任意微信文章链接即可自动识别所属公众号 `biz` 与公开合集列表，一键升级或订阅合集源。
+- **全网公开热文实时探测 + 热点风向标**：聚合 11 路公开信息源实时探测科技/AI/商业热文，支持话题簇（Topic Cluster）跨源共振分析、头条位识别、快照趋势对比（新上榜 / 飙升 / 持续霸榜 / 回落）。
+- **追踪词雷达（Watch Keyword Radar）与每日早报**：支持词边界匹配关注词、新命中未读角标与一键标已读；生成结构化每日早报（Daily Briefing）与 AI 摘要，并支持领域订阅包一键导入。
+- **可选微信读书备选通道（WeRead Fallback）**：当普通扫码订阅号撞 `200013` 频控时，若已配置微信读书 Cookie，可自动回退拉取最新文章；无 Cookie 则安全跳过。
+- **多账号凭证池与断点优先调度**：支持多公众号凭证轮换、单号 `200013` 冷却隔离、按历史发文时段排序与断点优先续抓，无需因单号受限而中断整轮同步。
+- **安全防盗链图片代理与正文还原**：内置严格 SSRF 白名单校验的 `/api/plugins/wxmp/image` 代理与正文 HTML→Markdown 解析，稳定渲染微信防盗链图片与嵌套代码块。
+- **7 种格式离线导出与外部集成**：支持 **HTML / Markdown (ZIP) / JSON / DOCX / PDF / XLSX / EPUB** 导出、个人/聚合 RSS 2.0、OPML、CSV 与 Feishu / WeCom / DingTalk / 通用 Webhook 实时推送。
+- **完整中英双语界面（`zh` / `en`）**：内置 DSH 官方 `locale/zh.json` 与 `locale/en.json`、`html[lang]` 自动探测与实时监听，以及顶栏一键 `EN / 中文` 切换与 `localStorage` 持久化。
+
+---
+
+## 快速安装
+
+在 DSH 目录执行（将 `<path-to-repo>` 替换为本地仓库实际路径）：
+
+```bash
+pnpm dsh plugin install <path-to-repo>/packages/dsh-wxmp
 ```
-plugin_manager install_bundle target="F:\maple\dsh-plugin-pack\packages\dsh-wxmp"
-```
 
-插件 manifest 为 `packages/dsh-wxmp/package.json`（`"dsh".bundle.patch="./cordis.patch.yml"`）；安装后 webServer 路由挂到 `/api/plugins/wxmp/*`，对话侧工具栏出现「公众号」页签。
+---
 
-## 工具（14 个，wxmp_*）
+## 国际化支持 / Internationalization
 
-| 工具 | 作用 | 关键参数 |
-| --- | --- | --- |
-| wxmp_login_status | 登录态查询；未登录时返回一次性扫码链接与会话码 | 无 |
-| wxmp_search_accounts | 搜索公众号 | `query`（必填）、`begin`、`count`（1-20） |
-| wxmp_list_articles | 公众号历史文章列表 | `fakeid`（必填）、`begin`、`count`（1-100）、`keyword` |
-| wxmp_read_article | 抓单篇文章正文（无需登录） | `url`（必填） |
-| wxmp_subscribe | 订阅/更新订阅 | `fakeid`（必填）、`nickname`、`alias`、`headImg`、`category` |
-| wxmp_unsubscribe | 取消订阅 | `fakeid`（必填） |
-| wxmp_list_subscriptions | 列出已订阅公众号（含分类、文章数、RSS 链接） | `category`（可选） |
-| wxmp_local_articles | 读本地文章库（增量翻页与关键词/分类过滤） | `fakeid`、`category`、`keyword`、`since`、`limit` |
-| wxmp_ai_digest | 一键生成本地公众号文章的结构化 Markdown 研读简报 | `fakeid`、`category`、`keyword`、`days`、`limit` |
-| wxmp_fetch_history | 深度拉取指定公众号更多历史文章并补全正文入库 | `fakeid`（必填）、`count`、`begin` |
-| wxmp_sync | 同步所有订阅的最新文章 | 无 |
-| wxmp_poll | 手动触发一轮增量轮询（同定时任务，已缓存正文自动跳过防封控） | 无 |
-| wxmp_get_rss_url | 聚合/单号 RSS 订阅链接 + 轮询状态 | `fakeid`（可选，缺省返回全部） |
-| wxmp_export_account | 整号导出（七格式） | `fakeid`、`format`、`range` |
+- **插件元数据与标签页**：提供标准 DSH [locale/zh.json](./locale/zh.json) 与 [locale/en.json](./locale/en.json)，完整覆盖 `meta.title`、`meta.description`、`panel.name` 及 5 个主标签页名称。
+- **前端界面自适应与切换**：
+  1. 优先读取用户手动切换并持久化在 `localStorage`（键名 `dsh.wxmp.lang`）中的语言偏好（`zh` 或 `en`）。
+  2. 若未手动覆盖，自动跟随宿主 `<html lang>` 属性（并挂载 `MutationObserver` 实时响应宿主语言变化）或 `navigator.language`。
+  3. 面板顶栏右侧提供 `EN` / `中文` 快捷切换按钮，点击后即时刷新全部按钮、弹窗、时间格式、热点标签、抽屉正文提示与滑块指示条宽度，且不重复触发接口请求。
 
-登录流程：`wxmp_login_status` 返回登录态 → 页面顶栏「扫码登录」弹出二维码自动轮询 → 状态转 `logged_in`（凭证存 `data/.credentials.json`，公众平台侧凭证约 4 天有效）。全部需要登录的接口会抛出 `LoginExpiredError`（ret=-1）或 `InvalidFakeidError`（ret=200002）。
+---
 
-## 页面（「公众号」）
+## 界面标签页
 
-三个核心页签（文章 / 订阅 / 通知）+ 顶栏账号状态胶囊，图片防盗链一律 `referrerpolicy="no-referrer"` 直连，无代理端点：
+| 标签页（中文） | Tab (English) | 说明 |
+| :--- | :--- | :--- |
+| **文章** | **Articles** | 本地已归档/在线文章检索、按公众号/分类/收藏/未读筛选、粘贴链接直接阅读、侧滑阅读抽屉（含自动发现合集升级提示） |
+| **热点** | **Hot** | 11 路全网热文实时探测、站内跨号热点话题簇共振排行、追踪词雷达与每日早报工作台 |
+| **订阅** | **Subscriptions** | 扫码登录与凭证状态总览、公众号搜索订阅、合集直连免登录订阅（Album Direct Sync）、领域订阅包、分类管理、7 格式批量导出与 OPML / CSV / RSS 集成 |
+| **工具** | **Tools** | 单篇链接即时解析、微信验证与频控辅助提示、RSS / JSON Feed 端点与 21 个 AI 工具集成文档 |
+| **系统** | **System** | 运行状态与配额监控、黑名单管理、可选微信读书备选通道配置与多平台 Webhook 推送管理 |
 
-- **顶栏账号胶囊**：已登录显示头像、昵称与有效期状态点（点击可续期或两步确认退出）；未登录/过期一键弹出扫码登录弹窗（自动拉取二维码并每 2s 轮询）。
-- **文章**：左栏公众号筛选（含文章数）+ 分类胶囊 + 智能搜索框（关键词过滤，粘贴 `mp.weixin.qq.com` 链接自动识别「直接阅读」）；支持分页加载更多；右侧滑出正文抽屉完整渲染 Markdown、优先读本地缓存、支持一键「复制 MD」喂给 AI。
-- **订阅**：统一「立即同步」与自动更新状态条 + 一键复制「聚合 RSS」（`/rss/all.xml`）；支持单搜与「批量添加」；已订阅行点击分类胶囊行内编辑、复制单号 RSS、弹窗选择时间范围与七种格式自动下载导出、两步确认退订防误触。
-- **通知（Webhook）**：URL 校验添加、一键「测试」推送、两步确认删除；轮询发现新文章时向所有 webhook POST `{event:'articles_added', added, articles:[...]}`。
+---
 
-## HTTP 路由（/api/plugins/wxmp）
+## AI 工具列表（21 个）
 
-GET 全部走 `?_method=...` 模拟（web 端禁用非 GET），写操作统一 POST `?_method=write`：
+| 工具名 | 用途 |
+| :--- | :--- |
+| `wxmp_login_status` | 查询当前公众号后台登录凭证状态与多账号池概要 |
+| `wxmp_search_accounts` | 按关键词检索公众号（返回名称、fakeid、头像与简介） |
+| `wxmp_list_articles` | 在线拉取指定公众号文章列表或正文摘要 |
+| `wxmp_read_article` | 抓取并解析单篇微信文章正文与所属合集元数据 |
+| `wxmp_subscribe` | 添加公众号订阅（支持指定 `category` 分类标签） |
+| `wxmp_unsubscribe` | 取消指定公众号订阅 |
+| `wxmp_list_subscriptions` | 列出当前全部已订阅公众号及合集源 |
+| `wxmp_local_articles` | 检索本地持久化存储中的已归档文章（支持关键词/分类/分页） |
+| `wxmp_sync` | 手动触发多账号/多订阅增量同步并投递 Webhook |
+| `wxmp_poll` | 无参触发一次即时后台轮询（`pollOnce`）抓取全部已订阅更新 |
+| `wxmp_get_rss_url` | 获取指定公众号或聚合 RSS 2.0 订阅链接及轮询状态 |
+| `wxmp_fetch_history` | 探测并查看公众号历史发文批次记录 |
+| `wxmp_hot_articles` | 基于本地已抓取文章计算跨号热点共振排行与话题簇 |
+| `wxmp_discover_hot` | 无需扫码，实时聚合 11 路公开源探测全网当前热文 |
+| `wxmp_watch_radar` | 管理关注追踪词与未读命中告警（增删关键词、标记已读） |
+| `wxmp_daily_briefing` | 生成今日或指定窗口的公众号热点早报与领域总结 |
+| `wxmp_ai_digest` | 面向 AI 客户端的结构化图文摘要与高信号精选输出 |
+| `wxmp_subscribe_album` | 免登录订阅微信公开合集页（零 `200013` 频控，支持文章页自动发现） |
+| `wxmp_account_info` | 查询或校验单个公众号的主体认证、统计与可用状态 |
+| `wxmp_blacklist` | 管理频控/无效黑名单（新增、移除、查看列表） |
+| `wxmp_export_account` | 为指定公众号准备并生成 7 格式离线归档导出链接 |
 
-| 路由 | 说明 |
-| --- | --- |
-| GET `/login/status`、`/login/qrcode` | 登录态 / 二维码 PNG |
-| POST `?_method=write` `/login/start` | 开始登录 |
-| POST `?_method=write` `/login/logout` | 退出登录 |
-| GET `/accounts/search` | 搜索公众号 |
-| GET `/articles` | 远端文章列表 |
-| GET `/local/articles` | 本地文章库 |
-| GET `/local/articles/{id}` | 单篇 Markdown |
-| GET `/subscriptions` | 订阅列表（含 `category`、`lastPoll`、`articleCount`、`categories` 汇总）；`?category=` 过滤 |
-| GET `/subscriptions?_method=set_category&fakeid=&category=` | 改订阅分类（未订阅 404） |
-| POST `?_method=write` `/subscribe`、`/unsubscribe` | 订阅 / 取消（`subscribe` 支持 `category=`） |
-| POST `?_method=write` `/sync` | 同步全部订阅 |
-| GET `/webhooks?_method=list\|add\|remove&url=` | Webhook 管理（运行期列表） |
-| GET `/rss/{fakeid}.xml` | RSS 2.0 输出（未订阅 404） |
-| GET `/rss/poll?_method=poll\|pause\|resume\|status` | 手动轮询 / 暂停 / 恢复 / 状态 |
-| GET `/export/{fakeid}.{format}` | 七格式导出（`?token=` 下载，`?_method=export&range=` 直出） |
+---
 
-## 配置（cordis.patch.yml）
+## HTTP 接口路由
+
+### JSON / API 路由（`/api/plugins/wxmp/*`）
+
+| 路径 | 职责 |
+| :--- | :--- |
+| `/api/plugins/wxmp/login/status` | 获取当前登录态、Cookie 过期时间与账号池统计 |
+| `/api/plugins/wxmp/login/start` | 初始化微信公众号后台扫码会话与轮询状态 |
+| `/api/plugins/wxmp/login/logout` | 退出当前账号或移除指定账号会话 |
+| `/api/plugins/wxmp/login/accounts` | 多账号凭证池列表、主账号切换与冷却状态管理 |
+| `/api/plugins/wxmp/login/manual` | 手动导入凭证（Cookie / Token） |
+| `/api/plugins/wxmp/search` | 搜索公众号（触发频控时给出明确错误码） |
+| `/api/plugins/wxmp/subscribe` | 增删改订阅与设置分类标签 |
+| `/api/plugins/wxmp/articles` | 本地文章列表检索与删除清理 |
+| `/api/plugins/wxmp/sync` | 手动触发一次增量同步（`actions.sync`） |
+| `/api/plugins/wxmp/hot` | 本地跨号热点排行与趋势快照分析 |
+| `/api/plugins/wxmp/hot/discover` | 11 路公开源全网热文实时探测（支持强制刷新） |
+| `/api/plugins/wxmp/hot/read` | 读取并解析公开探测热文全文内容 |
+| `/api/plugins/wxmp/radar` | 关注词雷达规则管理与命中列表查询 |
+| `/api/plugins/wxmp/briefing` | 获取结构化每日早报内容 |
+| `/api/plugins/wxmp/packs` | 获取或一键导入预设领域订阅包 |
+| `/api/plugins/wxmp/album/discover` | 从微信文章链接自动提取 `biz` 与可直连合集列表 |
+| `/api/plugins/wxmp/album/subscribe` | 免登录订阅公开合集（`mp/appmsgalbum`） |
+| `/api/plugins/wxmp/weread/cookie` | 读取、保存或清除可选微信读书备选 Cookie |
+| `/api/plugins/wxmp/article` | 抓取或读取单篇文章完整 HTML / Markdown / 元数据 |
+| `/api/plugins/wxmp/history` | 获取公众号历史抓取任务与批次记录 |
+| `/api/plugins/wxmp/online/articles` | 在线预览公众号最新或指定偏移文章列表 |
+| `/api/plugins/wxmp/account/info` | 查询公众号主体详情与认证状态 |
+| `/api/plugins/wxmp/blacklist` | 黑名单查询、添加与移除 |
+| `/api/plugins/wxmp/stats` | 获取存储后端类型、文章数、订阅数等运行指标 |
+| `/api/plugins/wxmp/webhooks` | 管理 WeCom / Feishu / DingTalk / JSON Webhook 并支持测试推送 |
+| `/api/plugins/wxmp/feed/articles.json` | 增量 JSON Feed（支持 `since` 游标与限制条数） |
+
+### 静态 / 控制与流式输出端点（`web.register`）
+
+| 路径 | 职责 |
+| :--- | :--- |
+| `/api/plugins/wxmp/login/qrcode` | 返回当前登录二维码图片流 |
+| `/api/plugins/wxmp/subscriptions` | 导出 OPML / CSV / JSON 订阅清单 |
+| `/api/plugins/wxmp/feed/article.md` | 按文章链接或 ID 输出纯 Markdown 文件 |
+| `/api/plugins/wxmp/image` | 带 SSRF 白名单校验与防盗链 Referer 头的微信图片代理 |
+| `/api/plugins/wxmp/rss/poll` | 查询定时轮询状态、立即执行轮询（`post`）或暂停/恢复（`pause` / `resume`） |
+| `/api/plugins/wxmp/rss/*` | 单号 RSS (`/rss/<fakeid>.xml`) 与全量聚合 RSS (`/rss/all.xml`) |
+| `/api/plugins/wxmp/export/*` | 基于一次性安全 Token 的 7 格式归档文件下载 |
+
+---
+
+## 配置与存储
+
+默认配置见 [cordis.patch.yml](./cordis.patch.yml)：
 
 ```yaml
-timeoutMs: 15000            # 单请求超时
-rateLimitGlobalPerMin: 10   # 全局限频
-articleIntervalMs: 3000     # 文章抓取最小间隔
-cacheTtlMs: 60000           # 搜索结果本地缓存
-pollIntervalMs: 600000      # 定时增量抓取间隔（0 = 不注册定时器）
-pollLimit: 10               # 每个订阅单次抓取条数
-webhooks: []                # webhook 通知 URL 初值（运行期可通过 /webhooks 增删）
+timeoutMs: 15000
+rateLimitGlobalPerMin: 10
+articleIntervalMs: 3000
+cacheTtlMs: 60000
+pollIntervalMs: 600000
+pollLimit: 10
+webhooks: []
 ```
 
-## 数据与依赖
+持久化采用三层自动降级策略（均零强绑定外部运行依赖）：
+1. **DSH Storage Domain**（优先）：对接 DSH 宿主持久化存储域。
+2. **better-sqlite3**（次选）：宿主环境可用时自动建库建表并自动迁移新列（如 `category`）。
+3. **Memory Fallback**（兜底）：无外部存储注入或测试环境下自动降级为内存存储，并支持运行时热升级。
 
-- 存储三级优先：DSH storage 域（`ctx.get('storage')`，宿主持久化）→ `better-sqlite3`（表 `subscriptions` / `articles`，`UNIQUE(fakeid, link)` 去重，旧库缺 `category` 列自动 ALTER 补列）→ 同接口内存实现（进程重启即丢）。
-- 目录：`data/.credentials.json`（登录凭证）、`data/wxmp.sqlite3`（SQLite 库）。
-- 依赖仅 `better-sqlite3`（可选）；网络层用注入的 `fetchImpl`，可在测试中替换。除它之外零第三方依赖（zip/OOXML/EPUB/PDF 全为手写）。
+---
 
-## 测试
+## 测试验证
 
+```powershell
+# 1. 对全部 JS 源文件进行语法校验
+Get-ChildItem packages/dsh-wxmp/*.js, packages/dsh-wxmp/lib/*.js | ForEach-Object {
+  node --check $_.FullName
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+# 2. 运行全部自动化单测与端到端回归测试
+node --test packages/dsh-wxmp/test/*.mjs
 ```
-node --check index.js lib/*.js client.js
-node --test test/*.mjs
-```
 
-当前 54 个用例全过（mock fetch 覆盖：登录四步、searchBiz、双层 publish_info、authorinfo、文章页解析、htmlToMarkdown；三存储后端的去重/游标/持久化/分类；RSS 与轮询 pause-resume；七格式导出；webhook 投递与 poll 集成；新增路由契约）。
+---
 
-## 整号导出（wxmp_export_account + /export 路由）
+## English Overview
 
-- 工具 `wxmp_export_account({ fakeid, format, range })`：从本地库导出整号文章，返回下载链接（token 有效 10 分钟）。`format` ∈ md|html|json|xlsx|docx|epub|pdf；`range` ∈ all | days:N | {since,until}（Unix 秒，since 为下界）| incremental（全量并返回 nextSince 供下次 {since} 增量）。
-- 路由：`GET /api/plugins/wxmp/export/{fakeid}.{format}?token=…`（token 下载）；`GET …?_method=export&range=days:7`（直接导出下载）。
-- 纯读本地库，不触发微信抓取；docx/epub 会现抓微信图片内嵌（失败单张跳过）。
-- 上限：md/html/json/xlsx 3000 篇，docx/epub 500，pdf 200（超出截断并标记 truncated）。
-- 实现说明：全部为纯 JS 实现（自写最小 zip writer / OOXML / EPUB3 / PDF 1.4），零新增 npm 依赖。PDF 使用内置 Helvetica 非 CID 字体，中文将以可读结构化文本降级呈现（标题/链接引用式，正文文本化）；本环境无中文字体文件可内嵌，属可接受降级。xlsx 为最小 OOXML 工作簿（无需 SheetJS）。
+`@local/dsh-wxmp` **v1.0.0** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
+
+### Highlights
+
+- **Zero-Login / Zero-`200013` Album Direct Sync**: Subscribe directly to public WeChat albums (`mp.weixin.qq.com/mp/appmsgalbum`) without scanning a QR code or hitting WeChat MP rate limits. Paste any WeChat article link to automatically discover its account `biz` and linked albums.
+- **Live Cross-Platform Trend Discovery**: Aggregates 11 public sources to surface trending tech/AI stories, topic cluster resonance, headline slot detection, and snapshot deltas (new / surging / persistent / cooling).
+- **Watch Keyword Radar & Daily Briefing**: Word-boundary watch rules with unread badges, daily briefing synthesis, AI digest endpoints, and curated domain subscription packs.
+- **Optional WeRead Fallback & Multi-Account Pool**: Rotates across multiple credentials with per-account `200013` cooldown isolation and optional WeRead cookie fallback when MP endpoints throttle.
+- **Rich Output & Full Bilingual UI**: SSRF-safe `/api/plugins/wxmp/image` proxy, HTML-to-Markdown parser, 7 export formats (HTML / MD ZIP / JSON / XLSX / DOCX / EPUB / PDF), RSS 2.0 / OPML / CSV / Webhooks, and complete Chinese/English (`zh` / `en`) i18n with `<html lang>` auto-detection and topbar `EN / 中文` switcher.

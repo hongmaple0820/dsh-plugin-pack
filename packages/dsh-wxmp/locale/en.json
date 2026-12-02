@@ -1,6 +1,12 @@
 {
+  "meta": {
+    "title": "WeChat MP",
+    "description": "Zero-200013 WeChat Official Account album direct sync, live cross-platform hot discovery, watch keyword radar, daily AI briefing, RSS/webhook push, 7-format export, and bilingual UI."
+  },
   "panel.name": "WeChat MP",
   "tab.articles": "Articles",
-  "tab.subscriptions": "Subscriptions",
-  "tab.webhooks": "Notifications"
+  "tab.hot": "Hot",
+  "tab.subs": "Subscriptions",
+  "tab.tools": "Tools",
+  "tab.system": "System"
 }
