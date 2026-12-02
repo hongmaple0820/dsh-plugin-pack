@@ -1,7 +1,7 @@
 # 参与开源贡献 · DSH Plugin Pack
 
 <p align="center">
-  <a href="./CONTRIBUTING.md">English</a> · <strong>简体中文</strong> · <a href="./README.zh-CN.md">简体中文 README</a>
+  <a href="./CONTRIBUTING.md">English</a> · <strong>简体中文</strong> · <a href="./README.md">简体中文 README</a>
 </p>
 
 感谢你对 **DSH Plugin Pack** 的关注！无论是修复 Bug、完善文档与中英翻译、优化界面交互，还是提交全新的 DeepSeek Harness (DSH) 插件，我们都非常欢迎你的 Issue 与 Pull Request。

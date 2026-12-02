@@ -1,7 +1,7 @@
 # Contributing to DSH Plugin Pack
 
 <p align="center">
-  <strong>English</strong> · <a href="./CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="./README.md">README</a>
+  <strong>English</strong> · <a href="./CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="./.github/README.md">README (EN)</a>
 </p>
 
 Thank you for your interest in **DSH Plugin Pack**! Bug fixes, documentation & translation improvements, UX refinements, and new DeepSeek Harness (DSH) plugins are all warmly welcome via GitHub Issues and Pull Requests.

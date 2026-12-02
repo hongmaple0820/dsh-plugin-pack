@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "huangmaple (hongmaple) <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hongmaple0820/dsh-plugin-pack.git"
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hongmaple0820/dsh-plugin-pack/issues"
   },
   "description": "DSH plugin pack: 6 bilingual (zh/en) DeepSeek Harness extensions (@hongmaple0820/dsh-*)",
   "main": "server.js",
