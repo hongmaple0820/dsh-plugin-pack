@@ -81,9 +81,41 @@ test('locale/zh.json and locale/en.json have 100% key parity and bilingual label
   assert.equal(en.meta.title, 'Pipelines')
 })
 
+function stripJsComments(source) {
+  let out = ''
+  let quote = null
+  let esc = false
+  let inLineComment = false
+  let inBlockComment = false
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i]
+    const next = source[i + 1]
+    if (inLineComment) {
+      if (ch === '\n') { inLineComment = false; out += ch }
+      continue
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') { inBlockComment = false; i += 1 }
+      continue
+    }
+    if (quote) {
+      out += ch
+      if (esc) { esc = false; continue }
+      if (ch === '\\') { esc = true; continue }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '/' && next === '/') { inLineComment = true; i += 1; continue }
+    if (ch === '/' && next === '*') { inBlockComment = true; i += 1; continue }
+    if (ch === "'" || ch === '"' || ch === '`') quote = ch
+    out += ch
+  }
+  return out
+}
+
 test('client.js EN_DICT covers every static CJK UI string and has zero untranslated UI entries', () => {
   const src = fs.readFileSync(path.join(PKG_DIR, 'client.js'), 'utf8')
-  const noComments = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  const noComments = stripJsComments(src)
   const { mod, sandboxDoc } = loadClientModule('en-US')
   assert.ok(mod.internals && mod.internals.EN_DICT, 'internals.EN_DICT must be exported')
   const { EN_DICT, translateUiText } = mod.internals
@@ -92,9 +124,7 @@ test('client.js EN_DICT covers every static CJK UI string and has zero untransla
   const dictStart = src.indexOf('const EN_DICT =')
   const wrapEnd = src.indexOf('const STYLE_ID =')
   assert.ok(dictStart > 0 && wrapEnd > dictStart)
-  const appCodeOnly = (src.slice(0, dictStart) + '\n' + src.slice(wrapEnd))
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  const appCodeOnly = stripJsComments(src.slice(0, dictStart) + '\n' + src.slice(wrapEnd))
   const literals = new Set()
   for (const m of appCodeOnly.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*[\u4e00-\u9fff](?:\\.|(?!\1)[^\\\n])*)\1/g)) {
     literals.add(m[2])
@@ -109,6 +139,7 @@ test('client.js EN_DICT covers every static CJK UI string and has zero untransla
     assert.ok(Object.prototype.hasOwnProperty.call(EN_DICT, lit), `Missing EN_DICT entry for: ${lit}`)
     assert.equal(/[\u4e00-\u9fff]/.test(EN_DICT[lit]), false, `EN_DICT translation still contains CJK for: ${lit}`)
   }
+  assert.ok(EN_DICT['数据来自 Host 的 /api/plugins/cicd/*；命令在 Host 本机执行，部署经 dsh-remote 的 SSH 通道送达目标机。'])
   assert.equal(typeof translateUiText, 'function')
   assert.ok(noComments.includes('MutationObserver'))
 })

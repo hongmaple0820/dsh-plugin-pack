@@ -919,7 +919,8 @@ window.__ModuleLoader__.load({
           "复制失败，请手动复制地址栏": "Copy failed; copy the URL bar manually",
           "复制链接": "Copy Link",
           "流水线": "Pipelines",
-          "构建、多机发布、审批、构建主机与 RBAC 权限管理": "Builds, multi-host deploys, approvals, build runners, and RBAC access control"
+          "构建、多机发布、审批、构建主机与 RBAC 权限管理": "Builds, multi-host deploys, approvals, build runners, and RBAC access control",
+          "数据来自 Host 的 /api/plugins/cicd/*；命令在 Host 本机执行，部署经 dsh-remote 的 SSH 通道送达目标机。": "Data served by Host /api/plugins/cicd/*; builds run on Host and deploys reach servers via dsh-remote SSH."
     }
 
     const EN_PATTERNS = [
@@ -1087,13 +1088,10 @@ window.__ModuleLoader__.load({
       return value
     }
 
-    function translateChildren(items, allowFreeText) {
+    function translateChildren(items) {
       return items.map((child) => {
-        if (typeof child === 'string') {
-          if (allowFreeText) return translateUiText(child)
-          return Object.prototype.hasOwnProperty.call(EN_DICT, child) ? EN_DICT[child] : child
-        }
-        if (Array.isArray(child)) return translateChildren(child, allowFreeText)
+        if (typeof child === 'string') return translateUiText(child)
+        if (Array.isArray(child)) return translateChildren(child)
         return child
       })
     }
@@ -1112,8 +1110,11 @@ window.__ModuleLoader__.load({
           }
         }
       }
-      const allowFreeText = type !== 'pre' && type !== 'code' && type !== 'textarea'
-      const nextChildren = translateChildren(children, allowFreeText)
+      const cls = props && typeof props.className === 'string' ? props.className : ''
+      const preserveRaw = type === 'pre' || type === 'code' || type === 'textarea'
+        || Boolean(props && props['data-no-i18n'])
+        || /\bcicd-log-text\b/.test(cls)
+      const nextChildren = preserveRaw ? children : translateChildren(children)
       return rawH(type, nextProps, ...nextChildren)
     }
 
