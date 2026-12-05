@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+/**
+ * DSH Plugin Pack 一键双轨发版与纯 GitHub 离线分发脚本：
+ *  - npm 轨：强制官方 https://registry.npmjs.org/ + `--auth-type=web` 浏览器一键授权，按依赖顺序幂等发布全部未发布包
+ *  - GitHub 轨：同步原生 4 平台插件市场清单、推送 main 与发布标签，触发 GitHub Actions 云端运行跨平台测试并产出离线整包 + 全部 .tgz + SHA256SUMS.txt
+ *  - pack 模式：仅在本地执行完整校验、打包到 dist/offline/ 并做离线自检，不推 Git、不发 npm
+ *
+ * 用法:
+ *   node scripts/release.mjs [选项]
+ *   .\release.ps1 [-Mode split|github|npm-only|pack] [-Packages a,b] [-Tag <tag>] [-DryRun]
+ *   或直接双击 .\release.cmd
+ */
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
+import { validateRegistryUrl } from '../packages/dsh-agent-pack/lib/lifecycle.js'
+import { packOfflineRelease, RELEASE_PACKAGES, runNpmSync } from './pack-offline.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+export const REPO_ROOT = resolve(HERE, '..')
+export const DEFAULT_REGISTRY = 'https://registry.npmjs.org/'
+export const GITHUB_REPO = 'hongmaple0820/dsh-plugin-pack'
+
+const MODE_ALIAS = {
+  split: 'split',
+  all: 'split',
+  ci: 'split',
+  github: 'github',
+  'github-only': 'github',
+  'npm-only': 'npm-only',
+  npm: 'npm-only',
+  local: 'npm-only',
+  pack: 'pack',
+}
+
+export function isValidGitTag(tag) {
+  if (!tag || typeof tag !== 'string') return false
+  // Must match the CI validator in .github/workflows/release.yml (no '/' allowed).
+  if (!/^[0-9A-Za-z][0-9A-Za-z._-]*$/.test(tag)) return false
+  if (tag.includes('..') || tag.endsWith('.') || tag.endsWith('.lock')) return false
+  return true
+}
+
+export function parseArgs(argv = []) {
+  const opts = {
+    mode: 'split',
+    packages: [...RELEASE_PACKAGES],
+    tag: '',
+    dryRun: false,
+    skipTests: false,
+    skipSync: false,
+    skipGit: false,
+    waitCi: false,
+    allowDirty: false,
+    keepDist: false,
+    otp: '',
+    registry: DEFAULT_REGISTRY,
+    help: false,
+  }
+
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    const nextVal = () => {
+      if (i + 1 >= argv.length) throw new Error(`参数 ${a} 缺少取值`)
+      return argv[++i]
+    }
+    if (a === '-h' || a === '--help') opts.help = true
+    else if (a === '--mode') opts.mode = nextVal()
+    else if (a.startsWith('--mode=')) opts.mode = a.slice(7)
+    else if (a === '--packages') opts.packages = nextVal().split(',').map((s) => s.trim()).filter(Boolean)
+    else if (a.startsWith('--packages=')) opts.packages = a.slice(11).split(',').map((s) => s.trim()).filter(Boolean)
+    else if (a === '--tag') opts.tag = nextVal()
+    else if (a.startsWith('--tag=')) opts.tag = a.slice(6)
+    else if (a === '--dry-run') opts.dryRun = true
+    else if (a === '--skip-tests') opts.skipTests = true
+    else if (a === '--skip-sync') opts.skipSync = true
+    else if (a === '--skip-git') opts.skipGit = true
+    else if (a === '--wait-ci') opts.waitCi = true
+    else if (a === '--allow-dirty') opts.allowDirty = true
+    else if (a === '--keep-dist') opts.keepDist = true
+    else if (a === '--otp') opts.otp = nextVal()
+    else if (a.startsWith('--otp=')) opts.otp = a.slice(6)
+    else if (a === '--registry') opts.registry = nextVal()
+    else if (a.startsWith('--registry=')) opts.registry = a.slice(11)
+    else throw new Error(`未知参数: ${a}`)
+  }
+
+  const canonical = MODE_ALIAS[opts.mode]
+  if (!canonical) {
+    throw new Error(`--mode 仅支持 split | github | npm-only | pack（兼容 all | ci | local），收到: ${opts.mode}`)
+  }
+  opts.mode = canonical
+
+  if (opts.packages.length === 0) {
+    throw new Error('--packages 不能为空')
+  }
+  const known = new Set(RELEASE_PACKAGES)
+  for (const p of opts.packages) {
+    if (!known.has(p)) {
+      throw new Error(`未知包名: ${p}。支持: ${RELEASE_PACKAGES.join(', ')}`)
+    }
+  }
+  // Always ensure dsh-agent-pack is published before plugins that depend on it.
+  if (opts.packages.includes('dsh-agent-pack')) {
+    opts.packages = ['dsh-agent-pack', ...opts.packages.filter((p) => p !== 'dsh-agent-pack')]
+  }
+
+  if (opts.tag && !isValidGitTag(opts.tag)) {
+    throw new Error(`非法 Git 标签名: ${opts.tag}`)
+  }
+  if (opts.otp && !/^\d{6,8}$/.test(opts.otp)) {
+    throw new Error('--otp 必须为 6-8 位数字验证码')
+  }
+  opts.registry = `${validateRegistryUrl(opts.registry)}/`
+  return opts
+}
+
+export function readPackageCatalog(root = REPO_ROOT, packageNames = RELEASE_PACKAGES) {
+  return packageNames.map((dirName) => {
+    const dir = join(root, 'packages', dirName)
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    return {
+      dirName,
+      dir,
+      name: pkg.name,
+      version: pkg.version,
+      spec: `${pkg.name}@${pkg.version}`,
+      bin: pkg.bin || null,
+    }
+  })
+}
+
+export function inspectPackageTarball(entries = [], pkgMeta = {}) {
+  const set = new Set(entries.map((s) => s.trim()).filter(Boolean))
+  const hasPkgJson = set.has('package/package.json')
+  const missingBins = []
+  if (pkgMeta.bin && typeof pkgMeta.bin === 'object') {
+    for (const rel of Object.values(pkgMeta.bin)) {
+      const normalized = `package/${String(rel).replace(/^\.\//, '')}`
+      if (!set.has(normalized)) missingBins.push(normalized)
+    }
+  }
+  const forbidden = [...set].filter((e) => /(^|\/)\.env($|\.)|daemon\.lock$|\.sqlite3$/i.test(e))
+  return {
+    ok: hasPkgJson && missingBins.length === 0 && forbidden.length === 0,
+    hasPkgJson,
+    missingBins,
+    forbidden,
+  }
+}
+
+function listTarEntries(tgzPath) {
+  const raw = execFileSync('tar', ['-tzf', basename(tgzPath)], {
+    cwd: dirname(tgzPath),
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  return raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+}
+
+function runCmd(cmd, args, { cwd = REPO_ROOT, env = process.env, inherit = true, allowFail = false } = {}) {
+  // No `shell` option by design: everything goes through spawnSync with an explicit argv array,
+  // so no unvalidated value can ever reach a command interpreter.
+  const res = spawnSync(cmd, args, {
+    cwd,
+    env,
+    stdio: inherit ? 'inherit' : 'pipe',
+    encoding: 'utf8',
+    shell: false,
+    windowsHide: !inherit,
+  })
+  if (res.status !== 0 && !allowFail) {
+    const safeArgs = args.map((a) => (a.startsWith('--otp=') ? '--otp=***' : a))
+    const errMsg = res.error?.message ? ` (${res.error.message})` : ''
+    const detail = res.stderr ? `\n${String(res.stderr).trim()}` : ''
+    throw new Error(`命令执行失败: ${cmd} ${safeArgs.join(' ')} (exit=${res.status})${errMsg}${detail}`)
+  }
+  return res
+}
+
+function packOne(pkgDir, distDir) {
+  mkdirSync(distDir, { recursive: true })
+  const res = runNpmSync(['pack', '--json', '--pack-destination', distDir], { cwd: pkgDir, inherit: false })
+  const info = JSON.parse(res.stdout || '[]')[0]
+  if (!info?.filename) throw new Error(`npm pack 未返回文件名: ${pkgDir}`)
+  return { path: join(distDir, info.filename), size: info.size || 0 }
+}
+
+function runTestSuites(root = REPO_ROOT) {
+  console.log('\n==> [Test] 运行 DSH 兼容测试 + 多 Agent 全量端到端测试 + 发版脚本自测...')
+  runCmd(process.execPath, ['test/mount.mjs'], { cwd: root })
+  runCmd(process.execPath, ['test/multi-agent.mjs'], { cwd: root })
+  runCmd(process.execPath, ['test/release.test.mjs'], { cwd: root })
+
+  const claudeCmd = process.platform === 'win32' ? 'claude.exe' : 'claude'
+  const claudeCheck = runCmd(claudeCmd, ['--version'], {
+    cwd: root,
+    inherit: false,
+    allowFail: true,
+  })
+  if (claudeCheck.status === 0) {
+    console.log('\n==> [Validate] 运行 claude plugin validate 校验原生插件市场...')
+    runCmd(claudeCmd, ['plugin', 'validate', '.'], { cwd: root })
+  }
+}
+
+function ensureNpmAuth(registry) {
+  console.log(`\n==> [npm] 检查 ${registry} 登录态（强制绕开本地只读镜像）...`)
+  const check = runNpmSync(['whoami', `--registry=${registry}`], { inherit: false, allowFail: true })
+  if (check.status === 0 && check.stdout?.trim()) {
+    console.log(`✓ 已授权 npm 账号: ${check.stdout.trim()}`)
+    return check.stdout.trim()
+  }
+  console.log('当前未登录 npmjs，即将打开浏览器 Web 授权登录（只需在浏览器点确认）：')
+  runNpmSync(['login', '--auth-type=web', `--registry=${registry}`], { inherit: true })
+  const verify = runNpmSync(['whoami', `--registry=${registry}`], { inherit: false })
+  const user = String(verify.stdout || '').trim()
+  console.log(`✓ npm 授权成功: ${user}`)
+  return user
+}
+
+export function isAlreadyOnNpm(pkgName, version, registry) {
+  // Uses `npm view` (handles scoped packages `@scope/name`, `.npmrc` proxies, and auth reliably).
+  const res = runNpmSync(['view', `${pkgName}@${version}`, 'version', `--registry=${registry}`], {
+    inherit: false,
+    allowFail: true,
+  })
+  return res.status === 0 && String(res.stdout || '').trim() === version
+}
+
+async function publishTarball(pkgMeta, tgzPath, opts) {
+  if (isAlreadyOnNpm(pkgMeta.name, pkgMeta.version, opts.registry)) {
+    console.log(`- [SKIP] ${pkgMeta.spec} 已存在于 ${opts.registry}`)
+    return { spec: pkgMeta.spec, status: 'already-published' }
+  }
+  const args = ['publish', tgzPath, '--access', 'public', `--registry=${opts.registry}`, '--auth-type=web']
+  if (opts.otp) args.push(`--otp=${opts.otp}`)
+  if (opts.dryRun) {
+    const safeArgs = args.map((a) => (a.startsWith('--otp=') ? '--otp=***' : a))
+    console.log(`[dry-run] 将执行: npm ${safeArgs.join(' ')}`)
+    return { spec: pkgMeta.spec, status: 'dry-run' }
+  }
+  if (!opts.otp && process.stdin.isTTY && process.stdout.isTTY) {
+    console.log('提示：若账号开启了两步验证，终端弹出 npm 授权链接后按一次回车，在浏览器中点确认即可自动继续发布。')
+  }
+  console.log(`\n==> [npm] 发布 ${pkgMeta.spec} (${basename(tgzPath)})...`)
+  try {
+    runNpmSync(args, { inherit: true })
+  } catch (err) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      throw new Error(
+        `${err.message}\n提示：当前处于非交互终端，npm 2FA 无法弹出浏览器确认。请在本机终端运行 .\\release.cmd 或 .\\release.ps1 完成浏览器一键授权，或传入 --otp <6位验证码>。`,
+      )
+    }
+    throw err
+  }
+  console.log(`✓ 已发布 https://www.npmjs.com/package/${pkgMeta.name}`)
+  return { spec: pkgMeta.spec, status: 'published' }
+}
+
+async function triggerGithubRelease(tag, waitCi, dryRun, root = REPO_ROOT) {
+  const branchRes = runCmd('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+    cwd: root,
+    inherit: false,
+    allowFail: true,
+  })
+  const currentBranch = String(branchRes.stdout || '').trim()
+  const tagExistsLocal = runCmd('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`], {
+    cwd: root,
+    inherit: false,
+    allowFail: true,
+  }).status === 0
+
+  if (dryRun) {
+    console.log(`[dry-run] 当前分支=${currentBranch || 'unknown'}，将执行 git push origin main${tagExistsLocal ? '' : ` && git tag -- ${tag}`} && git push origin refs/tags/${tag}`)
+    console.log(`[dry-run] GitHub Actions 将在云端跑全平台单测并上传离线整包 + 7 个 .tgz + SHA256SUMS.txt 至 Release ${tag}`)
+    return
+  }
+
+  if (currentBranch !== 'main') {
+    throw new Error(`当前位于分支 "${currentBranch}" 而非 main，拒绝打标推送。请切换至 main 后重试，或传 --skip-git。`)
+  }
+
+  const remoteTagCheck = runCmd('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], {
+    cwd: root,
+    inherit: false,
+    allowFail: true,
+  })
+  const tagAlreadyOnOrigin = remoteTagCheck.status === 0 && Boolean(String(remoteTagCheck.stdout || '').trim())
+
+  console.log(`\n==> [GitHub 轨] 推送 main 与标签 ${tag} 触发云端测试与离线整包 Release...`)
+  runCmd('git', ['push', 'origin', 'main'], { cwd: root })
+  if (!tagExistsLocal) runCmd('git', ['tag', '--', tag], { cwd: root })
+  runCmd('git', ['push', 'origin', `refs/tags/${tag}`], { cwd: root })
+
+  if (tagAlreadyOnOrigin) {
+    console.log(`! 注意：远端已存在标签 ${tag}，本次推送不会重新触发 tag 工作流；如需补发请传新 --tag 或在 GitHub Actions 手动运行 workflow_dispatch。`)
+  } else {
+    console.log(`✓ 已触发 GitHub Actions: https://github.com/${GITHUB_REPO}/actions/workflows/release.yml`)
+  }
+  console.log(`  Release 产物地址: https://github.com/${GITHUB_REPO}/releases/tag/${tag}`)
+
+  if (waitCi && !tagAlreadyOnOrigin) {
+    const ghCmd = process.platform === 'win32' ? 'gh.exe' : 'gh'
+    const ghCheck = runCmd(ghCmd, ['--version'], { inherit: false, allowFail: true })
+    if (ghCheck.status === 0) {
+      await new Promise((r) => setTimeout(r, 3000))
+      const listRes = runCmd(
+        ghCmd,
+        ['run', 'list', '--workflow=release.yml', '--limit=5', '--json', 'databaseId,headBranch,url'],
+        { cwd: root, inherit: false, allowFail: true },
+      )
+      if (listRes.status === 0 && listRes.stdout) {
+        const runs = JSON.parse(listRes.stdout)
+        const match = runs.find((r) => r.headBranch === tag) || runs[0]
+        if (match?.databaseId) {
+          console.log(`==> [CI] 等待云端构建完成 (#${match.databaseId}): ${match.url}`)
+          runCmd(ghCmd, ['run', 'watch', String(match.databaseId), '--exit-status'], { cwd: root })
+        }
+      }
+    } else {
+      console.log('  未安装 gh CLI，跳过等待；可在上方 GitHub Actions 链接查看实时进度。')
+    }
+  }
+}
+
+function printHelp() {
+  console.log(`
+DSH Plugin Pack 一键双轨发版与纯 GitHub 离线分发工具（npm 浏览器一键授权 + GitHub 云端离线整包 Release）
+
+用法:
+  node scripts/release.mjs [选项]
+  .\\release.ps1 [-Mode split|github|npm-only|pack] [-Tag agent-pack-v0.1.0] [-DryRun]
+  或直接双击 .\\release.cmd
+
+模式 (--mode):
+  split      (默认) 本地校验打包并浏览器一键授权发 npm（跳过已发版本）+ 推 main 与发布标签触发 GitHub 云端离线整包 Release
+  github     纯 GitHub 离线分发（不发 npm）：推 main 与标签交 GitHub 云端产出离线整包 (.zip/.tar.gz) + 7 个 .tgz + SHA256SUMS.txt
+  npm-only   仅本地打包并在浏览器一键授权发 npm，不推 Git 标签
+  pack       仅全量检验、打包离线整包与全部 .tgz 到 dist/offline/ 并做离线自检，不推 Git、不发 npm
+
+常用选项:
+  --packages <list>   逗号分隔指定发布包（默认全部 7 个，自动保证 dsh-agent-pack 最先发布）
+  --tag <name>        指定 GitHub Release 标签（默认 agent-pack-v<dsh-agent-pack版本>）
+  --dry-run           完整演练（不执行 git push / git tag / npm publish）
+  --skip-tests        跳过单元测试与插件校验
+  --skip-sync         跳过原生多平台插件市场同步
+  --skip-git          split 模式下跳过 git push / 打标签
+  --wait-ci           推送标签后在终端等待 GitHub Actions 完成再退出
+  --allow-dirty       允许工作区存在未提交改动
+  --keep-dist         保留临时 dist/release/ 构建目录（默认发布完自动清理）
+  --otp <code6>       npm 2FA 验证码（非交互终端备用；本机终端留空自动走浏览器授权）
+  --registry <url>    发布仓库（默认 ${DEFAULT_REGISTRY}）
+`.trim())
+}
+
+export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT) {
+  const opts = parseArgs(argv)
+  if (opts.help) {
+    printHelp()
+    return { ok: true, help: true }
+  }
+
+  const catalog = readPackageCatalog(root, opts.packages)
+  const agentPkg = readPackageCatalog(root, ['dsh-agent-pack'])[0]
+  const releaseTag = opts.tag || `agent-pack-v${agentPkg.version}`
+
+  console.log(`=== DSH Plugin Pack 准备发版 [${opts.mode}] tag=${releaseTag}${opts.dryRun ? ' (DRY-RUN)' : ''} ===`)
+  console.log(`目标包 (${catalog.length}): ${catalog.map((p) => p.spec).join(', ')}`)
+
+  if (!opts.skipSync && !opts.dryRun) {
+    console.log('\n==> [Marketplace] 同步 4 大 Agent 平台原生插件市场清单...')
+    exportRepoMarketplace({ repoDir: root, mode: 'portable' })
+  }
+
+  if (opts.mode !== 'pack' && !opts.allowDirty && !opts.skipGit && !opts.dryRun) {
+    const st = runCmd('git', ['status', '--porcelain'], { cwd: root, inherit: false })
+    if (st.stdout.trim()) {
+      throw new Error('当前工作区有未提交改动，请先 git commit（或传 --allow-dirty / 使用 --mode pack）')
+    }
+  }
+
+  if (!opts.skipTests) {
+    runTestSuites(root)
+  }
+
+  if (opts.mode === 'pack') {
+    const offline = packOfflineRelease(['--version', agentPkg.version, '--out-dir', join(root, 'dist', 'offline')], root)
+    console.log('\n=== 离线整包与全量 .tgz 打包完成 ===')
+    return { ok: true, mode: 'pack', tag: releaseTag, offline }
+  }
+
+  const publishResults = []
+  const distDir = join(root, 'dist', 'release')
+
+  if (opts.mode !== 'github') {
+    mkdirSync(distDir, { recursive: true })
+    try {
+      const packedList = []
+      console.log('\n==> [Pack] 本地打包并校验 tarball 完整性...')
+      for (const pkgMeta of catalog) {
+        const packed = packOne(pkgMeta.dir, distDir)
+        const check = inspectPackageTarball(listTarEntries(packed.path), pkgMeta)
+        if (!check.ok) {
+          throw new Error(
+            `包 ${pkgMeta.spec} tarball 校验失败：hasPkgJson=${check.hasPkgJson}, missingBins=${check.missingBins.join(',') || 'none'}, forbidden=${check.forbidden.join(',') || 'none'}`,
+          )
+        }
+        console.log(`✓ ${pkgMeta.spec} -> ${basename(packed.path)} (${Math.round(packed.size / 1024)} KB)`)
+        packedList.push({ pkgMeta, packed })
+      }
+
+      if (!opts.dryRun) {
+        ensureNpmAuth(opts.registry)
+      } else {
+        console.log(`\n[dry-run] 发布时将强制使用 ${opts.registry} 并校验 npm 浏览器登录授权`)
+      }
+
+      for (const { pkgMeta, packed } of packedList) {
+        publishResults.push(await publishTarball(pkgMeta, packed.path, opts))
+      }
+    } finally {
+      if (!opts.keepDist && existsSync(distDir)) {
+        rmSync(distDir, { recursive: true, force: true })
+      }
+    }
+  }
+
+  if ((opts.mode === 'split' || opts.mode === 'github') && !opts.skipGit) {
+    await triggerGithubRelease(releaseTag, opts.waitCi, opts.dryRun, root)
+  }
+
+  console.log('\n=== 发版汇总 ===')
+  for (const r of publishResults) {
+    console.log(`- ${r.spec}: ${r.status}`)
+  }
+  console.log(`=== 发版流程完成 [${opts.mode}] ===`)
+  return { ok: true, mode: opts.mode, tag: releaseTag, publishResults }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runRelease().catch((err) => {
+    console.error('\n✗ 发版中断:', err?.message || err)
+    process.exit(1)
+  })
+}

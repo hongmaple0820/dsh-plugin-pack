@@ -1,69 +1,26 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+/**
+ * 安全封装：`npm run publish:npm` 只能是「仅发 npm」。
+ * 禁止通过命令行参数覆盖为 --mode github / split（那会推送 main 与打标签）
+ * 或注入 --skip-tests / --allow-dirty 绕过测试与工作区检查。
+ */
+import { runRelease } from './release.mjs'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const ROOT = path.resolve(__dirname, '..')
-const REGISTRY = 'https://registry.npmjs.org'
-// Publish dsh-agent-pack FIRST because the 4 standalone-capable plugin packages depend on it.
-const PACKAGES = [
-  'dsh-agent-pack',
-  'dsh-wxmp',
-  'dsh-sidebar-layout',
-  'dsh-user-data-backup',
-  'dsh-aihot',
-  'dsh-remote',
-  'dsh-cicd',
-]
-
-function run(cmd, args, { capture = false } = {}) {
-  return spawnSync(cmd, args, {
-    cwd: ROOT,
-    shell: process.platform === 'win32',
-    stdio: capture ? 'pipe' : 'inherit',
-    encoding: 'utf8',
-  })
+const FORBIDDEN = ['--mode', '--mode=', '--skip-tests', '--allow-dirty']
+const offending = process.argv.slice(2).filter((a) => FORBIDDEN.some((f) => a === f || a.startsWith(f)))
+if (offending.length > 0) {
+  console.error(
+    `[publish:npm] 拒绝执行：该入口只允许发布 npm，不接受这些参数: ${offending.join(', ')}\n` +
+      '如需完整双轨发版或纯 GitHub 离线分发，请改用：\n' +
+      '  .\\release.ps1 -Mode split   （npm + GitHub 双轨）\n' +
+      '  .\\release.ps1 -Mode github  （纯 GitHub 离线整包）\n' +
+      '  node scripts/release.mjs --help',
+  )
+  process.exit(1)
 }
 
-console.log(`Working directory: ${ROOT}`)
-console.log(`Target registry:   ${REGISTRY}\n`)
-
-// 1. Ensure npm auth
-const who = run('npm', ['whoami', '--registry', REGISTRY], { capture: true })
-if (who.status !== 0) {
-  console.log('Not logged in to npmjs.org. Starting interactive login...')
-  const login = run('npm', ['login', '--registry', REGISTRY])
-  if (login.status !== 0) process.exit(login.status || 1)
-} else {
-  console.log(`Logged in as: ${who.stdout.trim()}\n`)
-}
-
-// 2. Publish each package idempotently
-const results = []
-for (const dirName of PACKAGES) {
-  const pkgDir = `./packages/${dirName}`
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', dirName, 'package.json'), 'utf8'))
-  const spec = `${pkg.name}@${pkg.version}`
-
-  const existing = run('npm', ['view', spec, 'version', '--registry', REGISTRY], { capture: true })
-  if (existing.status === 0 && existing.stdout.trim() === pkg.version) {
-    console.log(`[SKIP] ${spec} already published on ${REGISTRY}`)
-    results.push({ spec, status: 'already-published' })
-    continue
-  }
-
-  console.log(`\n==> Publishing ${spec} ...`)
-  const pub = run('npm', ['publish', pkgDir, '--registry', REGISTRY, '--access', 'public'])
-  if (pub.status !== 0) {
-    console.error(`\n[FAILED] ${spec} publish failed (exit ${pub.status}). Fix/re-run script to resume; already published packages will be skipped.`)
-    process.exit(pub.status || 1)
-  }
-  results.push({ spec, status: 'published' })
-}
-
-console.log('\n=== Publish Summary ===')
-for (const r of results) {
-  console.log(`- ${r.spec}: ${r.status}`)
-}
+// --mode npm-only 放在最后，确保不会被后续参数覆盖；不强制跳过测试与脏检查。
+runRelease([...process.argv.slice(2), '--mode', 'npm-only']).catch((err) => {
+  console.error('\n✗ 发布中断:', err?.message || err)
+  process.exit(1)
+})

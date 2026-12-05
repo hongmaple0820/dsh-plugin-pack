@@ -13,7 +13,9 @@ packages/*/r.txt
 /*.mjs
 /*.py
 /*.sh
+!release.sh
 /*.ps1
+!release.ps1
 /*.bat
 /deploy22/
 /-w

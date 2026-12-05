@@ -506,9 +506,9 @@ export function buildHostSnippets({ origin, homeDir, mode = 'portable' } = {}) {
  *  - `marketplace.json`                      (ZCode)
  *  - `plugins/<name>/`                       (5 universal cross-host bundles)
  */
-export function exportRepoMarketplace({ repoDir, mode = 'portable', homeDir } = {}) {
+export function exportRepoMarketplace({ repoDir, mode = 'portable', homeDir, bridgeScript: bridgeOverride } = {}) {
   const root = resolve(repoDir)
-  const bridgeScript = join(PACK_DIR, 'bin', 'stdio-bridge.mjs')
+  const bridgeScript = bridgeOverride || join(PACK_DIR, 'bin', 'stdio-bridge.mjs')
   const bundles = resolveBundles()
 
   // 1. Claude Code root marketplace (.claude-plugin/marketplace.json)

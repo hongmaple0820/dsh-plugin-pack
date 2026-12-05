@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { inspectPackageTarball, parseArgs, readPackageCatalog, runRelease } from '../scripts/release.mjs'
+import { packOfflineRelease, parseOfflineArgs, RELEASE_PACKAGES } from '../scripts/pack-offline.mjs'
+
+const passed = []
+const failed = []
+
+async function check(name, fn) {
+  try {
+    await fn()
+    passed.push(name)
+  } catch (err) {
+    failed.push(`${name}: ${err?.stack || err?.message || err}`)
+  }
+}
+
+await check('parseArgs resolves mode aliases, enforces dsh-agent-pack first, and rejects invalid flags', async () => {
+  assert.equal(parseArgs([]).mode, 'split')
+  assert.equal(parseArgs(['--mode', 'all']).mode, 'split')
+  assert.equal(parseArgs(['--mode=local']).mode, 'npm-only')
+  assert.equal(parseArgs(['--mode', 'github-only']).mode, 'github')
+  assert.equal(parseArgs(['--mode', 'pack']).mode, 'pack')
+
+  const reordered = parseArgs(['--packages=dsh-remote,dsh-agent-pack,dsh-aihot'])
+  assert.deepEqual(reordered.packages, ['dsh-agent-pack', 'dsh-remote', 'dsh-aihot'])
+
+  assert.throws(() => parseArgs(['--mode', 'invalid']))
+  assert.throws(() => parseArgs(['--packages', 'unknown-pkg']))
+  assert.throws(() => parseArgs(['--tag', 'bad tag with spaces']))
+  assert.throws(() => parseArgs(['--tag', '--delete']))
+  assert.throws(() => parseArgs(['--tag', 'v1..2']))
+  assert.throws(() => parseArgs(['--otp', '123&calc']))
+  assert.throws(() => parseArgs(['--registry', 'http://127.0.0.1:4873']))
+  assert.throws(() => parseOfflineArgs(['--version', '../escape']))
+})
+
+await check('inspectPackageTarball validates package.json, bin entries, and blocks secret files', async () => {
+  const ok = inspectPackageTarball(
+    ['package/package.json', 'package/bin/daemon.mjs', 'package/bin/stdio-bridge.mjs'],
+    { bin: { 'dsh-agent-pack': 'bin/daemon.mjs', 'dsh-agent-pack-mcp': 'bin/stdio-bridge.mjs' } },
+  )
+  assert.equal(ok.ok, true)
+
+  const missingBin = inspectPackageTarball(
+    ['package/package.json'],
+    { bin: { 'dsh-remote': 'bin/mcp.mjs' } },
+  )
+  assert.equal(missingBin.ok, false)
+  assert.deepEqual(missingBin.missingBins, ['package/bin/mcp.mjs'])
+
+  const leakedLock = inspectPackageTarball(
+    ['package/package.json', 'package/daemon.lock'],
+    {},
+  )
+  assert.equal(leakedLock.ok, false)
+  assert.equal(leakedLock.forbidden.length, 1)
+})
+
+await check('runRelease --dry-run packs and verifies tarballs without publishing or pushing', async () => {
+  const catalog = readPackageCatalog()
+  assert.equal(catalog.length, RELEASE_PACKAGES.length)
+  assert.equal(catalog[0].dirName, 'dsh-agent-pack')
+
+  const res = await runRelease(['--mode', 'split', '--packages', 'dsh-agent-pack,dsh-aihot', '--dry-run', '--skip-tests', '--skip-sync'])
+  assert.equal(res.ok, true)
+  assert.equal(res.mode, 'split')
+  assert.equal(res.publishResults.length, 2)
+  assert.ok(res.publishResults.every((r) => r.status === 'dry-run' || r.status === 'already-published'))
+  assert.equal(existsSync(join(process.cwd(), 'dist', 'release')), false, 'dist/release must be cleaned up after --dry-run')
+})
+
+await check('packOfflineRelease builds all 7 .tgz + .zip + .tar.gz + SHA256SUMS.txt and passes offline self-test', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'dsh-offline-test-'))
+  try {
+    // Seed a stale unrelated .tgz to verify SHA256SUMS.txt never mixes stale files.
+    const staleFile = join(outDir, 'stale-old-0.0.1.tgz')
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(staleFile, 'stale', 'utf8')
+
+    const res = packOfflineRelease(['--version', '0.1.0-test', '--out-dir', outDir])
+    assert.equal(res.ok, true)
+    assert.ok(res.selftest.includes('offline-selftest-ok:'))
+    assert.equal(res.tarballs.length, 7)
+    assert.ok(existsSync(res.zipPath), 'Missing offline .zip bundle')
+    assert.ok(existsSync(res.tgzPath), 'Missing offline .tar.gz bundle')
+    assert.ok(existsSync(res.sumsPath), 'Missing SHA256SUMS.txt')
+
+    const sums = readFileSync(res.sumsPath, 'utf8').trim().split('\n')
+    // Strictly 7 .tgz + 1 .zip + 1 .tar.gz = 9 lines (stale-old-0.0.1.tgz excluded)
+    assert.equal(sums.length, 9, `Expected 9 checksum lines, got ${sums.length}`)
+    assert.ok(!sums.some((line) => line.includes('stale-old-0.0.1.tgz')), 'Stale artifact leaked into SHA256SUMS.txt')
+    assert.ok(sums.every((line) => /^[0-9a-f]{64}  \S+$/.test(line)))
+
+    // Offline bundle must be genuinely offline: every bundled plugin manifest launches the bundle's
+    // OWN bridge script via node, never `npx` (which would require network access).
+    const { execFileSync } = await import('node:child_process')
+    const unpackDir = mkdtempSync(join(tmpdir(), 'dsh-offline-unpack-'))
+    try {
+      execFileSync('tar', ['-xzf', res.tgzPath, '-C', unpackDir], { stdio: 'pipe', windowsHide: true })
+      const bundleRoot = join(unpackDir, 'dsh-plugin-pack-v0.1.0-test-offline')
+      for (const name of ['dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd', 'dsh-pack-all']) {
+        const mcp = JSON.parse(readFileSync(join(bundleRoot, 'plugins', name, '.mcp.json'), 'utf8'))
+        const srv = mcp.mcpServers[name]
+        assert.equal(srv.command, 'node', `Offline bundle plugin ${name} must launch via node, got ${srv.command}`)
+        assert.ok(
+          String(srv.args[0]).replace(/\\/g, '/').endsWith('packages/dsh-agent-pack/bin/stdio-bridge.mjs'),
+          `Offline bundle plugin ${name} must point at its own bundled stdio-bridge.mjs, got ${srv.args[0]}`,
+        )
+      }
+    } finally {
+      rmSync(unpackDir, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(outDir, { recursive: true, force: true })
+  }
+})
+
+await check('publish:npm refuses --mode/--skip-tests escalation', async () => {
+  const { spawnSync } = await import('node:child_process')
+  for (const bad of [['--mode=github'], ['--skip-tests'], ['--allow-dirty']]) {
+    const res = spawnSync(process.execPath, ['scripts/publish-npm.mjs', ...bad], { encoding: 'utf8', windowsHide: true })
+    assert.equal(res.status, 1, `publish:npm must reject ${bad.join(' ')}`)
+    assert.ok(String(res.stderr).includes('拒绝执行'), `Expected refusal for ${bad.join(' ')}, got: ${res.stderr}`)
+  }
+})
+
+await check('isValidGitTag matches the CI validator (no slash, no leading dash)', async () => {
+  const { isValidGitTag } = await import('../scripts/release.mjs')
+  for (const ok of ['agent-pack-v0.1.0', 'v1.2.3', 'release-2026.12.05']) assert.equal(isValidGitTag(ok), true, ok)
+  for (const bad of ['a/b', '--delete', '-f', 'v1..2', 'v1.', 'v1.lock', '', 'bad tag']) {
+    assert.equal(isValidGitTag(bad), false, `Should reject tag: ${bad}`)
+  }
+})
+
+console.log('--- Release & Offline Pack 验收通过 ---')
+for (const p of passed) console.log('  ✓ ' + p)
+if (failed.length > 0) {
+  console.log('--- 失败 ---')
+  for (const f of failed) console.log('  ✗ ' + f)
+  process.exitCode = 1
+} else {
+  console.log(`\n全部通过：${passed.length} 项发版自动化校验。`)
+}

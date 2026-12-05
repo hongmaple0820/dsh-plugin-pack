@@ -1,0 +1,104 @@
+name: Release & Offline Bundle
+
+on:
+  push:
+    tags:
+      - 'agent-pack-v*'
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional GitHub Release tag (e.g. agent-pack-v0.1.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Two near-simultaneous tag pushes must never race on the same Release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run DSH mount & Multi-Agent E2E tests
+        run: |
+          node test/mount.mjs
+          node test/multi-agent.mjs
+          node test/release.test.mjs
+
+  release:
+    name: Pack Offline Bundle & Publish GitHub Release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Determine release version & tag
+        id: meta
+        shell: bash
+        env:
+          GH_REF_TYPE: ${{ github.ref_type }}
+          GH_REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          AGENT_VER=$(node -p "JSON.parse(require('node:fs').readFileSync('packages/dsh-agent-pack/package.json','utf8')).version")
+          if [[ ! "$AGENT_VER" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+            echo "Invalid package version: $AGENT_VER" >&2
+            exit 1
+          fi
+          if [ "$GH_REF_TYPE" = "tag" ]; then
+            TAG="$GH_REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="agent-pack-v${AGENT_VER}"
+          fi
+          if [[ ! "$TAG" =~ ^[0-9A-Za-z][0-9A-Za-z._/-]*$ ]] || [[ "$TAG" == *".."* ]] || [[ "$TAG" == *"/" ]] || [[ "$TAG" == *.lock ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "$AGENT_VER" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Pack offline universal bundles (.zip, .tar.gz, 7x .tgz, SHA256SUMS.txt)
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: node scripts/pack-offline.mjs --version "$RELEASE_VERSION" --out-dir dist/offline
+
+      - name: Upload GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "DSH Plugin Pack (${{ steps.meta.outputs.tag }})"
+          generate_release_notes: true
+          files: |
+            dist/offline/*.tgz
+            dist/offline/*.zip
+            dist/offline/*.tar.gz
+            dist/offline/SHA256SUMS.txt

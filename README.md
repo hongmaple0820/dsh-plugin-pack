@@ -137,11 +137,12 @@ dsh-agent-pack start --open
 
 ---
 
-## 5. 全量验证命令
+## 5. 全量验证与一键发版
 
 ```bash
 npm test
 npm run test:multi-agent
+npm run test:release
 node --test packages/dsh-wxmp/test/*.mjs
 node packages/dsh-remote/test/smoke.mjs && node --test packages/dsh-remote/test/i18n.test.mjs
 node packages/dsh-cicd/test/smoke.mjs && node --test packages/dsh-cicd/test/i18n.test.mjs
@@ -149,6 +150,8 @@ node packages/dsh-aihot/test/smoke.mjs && node --test packages/dsh-aihot/test/i1
 node packages/dsh-sidebar-layout/test/smoke.mjs && node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 npm --prefix packages/dsh-user-data-backup test
 ```
+
+**一键双轨发版（npm 浏览器一键授权 + GitHub 云端离线整包 Release）**：直接双击 [`release.cmd`](release.cmd)，或执行 `.\release.ps1` / `./release.sh`（支持 `-Mode split|github|npm-only|pack` 与 `-DryRun`），详见 [`docs/RELEASE.md`](docs/RELEASE.md)。
 
 ---
 

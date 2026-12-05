@@ -19,10 +19,16 @@
     "start": "node server.js",
     "test": "node test/mount.mjs",
     "test:multi-agent": "node test/multi-agent.mjs",
-    "test:all": "node test/mount.mjs && node test/multi-agent.mjs",
+    "test:release": "node test/release.test.mjs",
+    "test:all": "node test/mount.mjs && node test/multi-agent.mjs && node test/release.test.mjs",
     "agent-pack:start": "node packages/dsh-agent-pack/bin/daemon.mjs start --open",
     "agent-pack:export": "node packages/dsh-agent-pack/bin/daemon.mjs export-adapters",
     "sync:marketplace": "node packages/dsh-agent-pack/bin/daemon.mjs sync-marketplace",
+    "pack:offline": "node scripts/pack-offline.mjs",
+    "release": "node scripts/release.mjs",
+    "release:npm": "node scripts/release.mjs --mode npm-only",
+    "release:github": "node scripts/release.mjs --mode github",
+    "release:pack": "node scripts/release.mjs --mode pack",
     "publish:npm": "node scripts/publish-npm.mjs"
   },
   "dependencies": {
