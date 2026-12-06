@@ -182,6 +182,7 @@ node scripts/release.mjs --mode verify
 | `当前工作区有未提交改动` | 有改动未 commit | 先 `git commit`；临时可用 `-AllowDirty`（不建议用于正式发布） |
 | `当前位于分支 xxx 而非 main` | 不在 `main` 分支 | `git switch main`；或 `-SkipGit` 只发 npm |
 | 标签已存在导致推送失败 | 同名 `agent-pack-v*` 已推过 | 用 `-Tag` 指定新标签，或确认该 Release 是否已完成 |
+| `git push origin main (exit=128)` / `Failed to connect to github.com port 443` | git 默认不读 Windows 系统代理（如 Clash 的 `127.0.0.1:7897`），而 DNS 已被 fake-ip 劫持到 `198.18.0.x` | 脚本自 v2.1.0 起会自动读取系统代理并注入 git；仍失败时手动执行 `git config --global http.proxy http://127.0.0.1:<端口>`，或关闭 TUN 后确认 `curl -I https://github.com` 可达再重跑 |
 | `tarball 校验失败` | 包内缺 `files` 声明的文件 / 泄漏敏感文件 | 检查该包 `package.json` 的 `files`，确保不含 `.env`、`daemon.lock`、`*.sqlite3` |
 | GitHub Actions 测试失败 | 某平台（多为 Windows）单测失败 | 本地复现 `node test/mount.mjs` 等，修好后再打新标签 |
 | 发布完发现版本号写错 | 已发布版本不可覆盖 | 发补丁版本（如 `2.1.1`）并对旧版 `npm deprecate` |
@@ -232,5 +233,5 @@ node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){const
 
 | 版本 | 变更 |
 | :--- | :--- |
-| v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |
+| v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；**git 自动继承 Windows 系统代理**（修复 `git push` exit=128）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |
 | v2.0.0 | 双轨发版：npm 浏览器授权 + GitHub 云端离线整包；幂等发布与断点续传 |

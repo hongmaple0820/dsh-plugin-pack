@@ -162,12 +162,52 @@ function listTarEntries(tgzPath) {
   return raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
 }
 
+let cachedGitProxy = null
+
+/**
+ * Git does not read the Windows WinINET proxy, so `git push` fails on machines where
+ * only the system proxy (Clash / V2Ray on 127.0.0.1:7897 etc.) has network access.
+ * Detect the system proxy once and hand it to git through GIT_CONFIG_* env vars.
+ * Explicit http.proxy / HTTP(S)_PROXY settings always win; nothing is injected then.
+ */
+export function resolveGitProxyEnv(platform = process.platform, env = process.env) {
+  if (env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy || env.ALL_PROXY) return {}
+  if (cachedGitProxy !== null) return cachedGitProxy
+  let proxy = ''
+  if (platform === 'win32') {
+    try {
+      const out = execFileSync(
+        'reg',
+        ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'],
+        { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+      )
+      const enabled = /ProxyEnable\s+REG_DWORD\s+0x1/i.test(out)
+      const server = (out.match(/ProxyServer\s+REG_SZ\s+(\S+)/i) || [])[1] || ''
+      // Only accept a plain host:port; ignore PAC scripts and per-protocol lists.
+      if (enabled && /^[\w.-]+:\d{2,5}$/.test(server)) proxy = `http://${server}`
+    } catch {
+      proxy = ''
+    }
+  }
+  cachedGitProxy = proxy
+    ? {
+        GIT_CONFIG_COUNT: '2',
+        GIT_CONFIG_KEY_0: 'http.proxy',
+        GIT_CONFIG_VALUE_0: proxy,
+        GIT_CONFIG_KEY_1: 'https.proxy',
+        GIT_CONFIG_VALUE_1: proxy,
+      }
+    : {}
+  return cachedGitProxy
+}
+
 function runCmd(cmd, args, { cwd = REPO_ROOT, env = process.env, inherit = true, allowFail = false } = {}) {
   // No `shell` option by design: everything goes through spawnSync with an explicit argv array,
   // so no unvalidated value can ever reach a command interpreter.
+  const childEnv = cmd === 'git' ? { ...env, ...resolveGitProxyEnv(process.platform, env) } : env
   const res = spawnSync(cmd, args, {
     cwd,
-    env,
+    env: childEnv,
     stdio: inherit ? 'inherit' : 'pipe',
     encoding: 'utf8',
     shell: false,
@@ -177,6 +217,13 @@ function runCmd(cmd, args, { cwd = REPO_ROOT, env = process.env, inherit = true,
     const safeArgs = args.map((a) => (a.startsWith('--otp=') ? '--otp=***' : a))
     const errMsg = res.error?.message ? ` (${res.error.message})` : ''
     const detail = res.stderr ? `\n${String(res.stderr).trim()}` : ''
+    const networkFailure = cmd === 'git' && /Couldn't connect|Connection (closed|timed out|refused)|Failed to connect|unable to access/i.test(detail)
+    const hint = networkFailure
+      ? '\n\u63d0\u793a\uff1aGitHub \u8fde\u63a5\u5931\u8d25\u591a\u6570\u662f\u4ee3\u7406\u672a\u751f\u6548\u3002\u811a\u672c\u5df2\u81ea\u52a8\u8bfb\u53d6\u7cfb\u7edf\u4ee3\u7406\uff1b\u82e5\u4ecd\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u6267\u884c\uff1a'
+        + 'git config --global http.proxy http://127.0.0.1:<\u4ee3\u7406\u7aef\u53e3>'
+        + '\n\u6216\u5148\u5173\u6389 TUN/\u5206\u6d41\u6a21\u5f0f\uff0c\u786e\u8ba4 curl -I https://github.com \u53ef\u8fbe\u540e\u91cd\u8dd1\u3002'
+      : ''
+    throw new Error(`\u547d\u4ee4\u6267\u884c\u5931\u8d25: ${cmd} ${safeArgs.join(' ')} (exit=${res.status})${errMsg}${detail}${hint}`)
     throw new Error(`命令执行失败: ${cmd} ${safeArgs.join(' ')} (exit=${res.status})${errMsg}${detail}`)
   }
   return res
