@@ -1,4 +1,4 @@
-/**
+﻿/**
  * v2.0.0 国际化与发版完整性测试（@hongmaple0820/dsh-sidebar-layout）：
  * 1. 验证 package.json 版本、files 清单存在性与零运行时依赖；
  * 2. 验证 locale/zh.json 与 locale/en.json 键完全对等并符合 DSH meta 约定；
@@ -39,10 +39,10 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
   return sandbox.result
 }
 
-test('package.json v2.0.0：版本、files 清单存在性与零运行依赖', () => {
+test('package.json v2.1.0：版本、files 清单存在性与零运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-sidebar-layout')
-  assert.equal(pkg.version, '2.0.0')
+  assert.equal(pkg.version, '2.1.0')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(Array.isArray(pkg.files) && pkg.files.length >= 6)
   for (const rel of pkg.files) {
@@ -100,4 +100,34 @@ test('getLang 与 tr 根据宿主 document.documentElement.lang 准确切换中�
   assert.equal(enEnv.getLang(), 'en')
   assert.equal(enEnv.tr('expandNav'), 'Expand navigation')
   assert.equal(enEnv.tr('hiddenCount', 3), '3 hidden')
+})
+
+
+test('v2.1.0 新增词条覆盖未读/归档/工作区/提醒模式且中英对等', () => {
+  const { I18N } = loadClientI18n()
+  const required = [
+    'filterUnread', 'filterRead', 'filterIdle',
+    'archiveInbox', 'archiveArchived', 'archiveAll',
+    'viewFlat', 'viewDate', 'viewWorkspace', 'viewCycleTitle',
+    'readFilterTitle', 'archiveFilterTitle',
+    'markRead', 'markUnread', 'archiveAction', 'unarchiveAction', 'workspaceNone',
+    'alertsModeTitle', 'alertsPill', 'alertsCards', 'alertsOff',
+  ]
+  for (const key of required) {
+    assert.ok(key in I18N.zh, `I18N.zh 缺少新词条: ${key}`)
+    assert.ok(key in I18N.en, `I18N.en 缺少新词条: ${key}`)
+    assert.ok(String(I18N.zh[key]).trim().length > 0)
+    assert.ok(String(I18N.en[key]).trim().length > 0)
+  }
+  assert.notEqual(I18N.zh.viewDate, I18N.zh.viewWorkspace)
+  assert.notEqual(I18N.zh.filterUnread, I18N.zh.filterRead)
+})
+
+test('版本一致性：package.json / client.js publicApi / README 声明同一版本', () => {
+  const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
+  const src = readFileSync(join(PKG_DIR, 'client.js'), 'utf8')
+  assert.equal(pkg.version, '2.1.0')
+  assert.ok(src.includes("version: '2.1.0'"), 'client.js publicApi should declare the same version')
+  const readme = readFileSync(join(PKG_DIR, 'README.md'), 'utf8')
+  assert.ok(readme.includes('2.1.0'), 'README must describe v2.1.0')
 })

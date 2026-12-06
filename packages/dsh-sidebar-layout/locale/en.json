@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Sidebar mission control",
-    "description": "Resizable split sidebar with icon dock, panel pinning/hiding, bidirectional collapse, compact density, session search/status filter/updated-time sorting/date groups, and persistent bottom-left action alerts with direct approval and quick reply."
+    "description": "Resizable split sidebar with icon dock, panel pinning/hiding and bidirectional collapse, a session radar (full-text search, status/unread/archive/workspace filters, date and workspace grouping with real dates), and a composer-safe alert pill with one-click open, direct approval and quick reply."
   }
 }

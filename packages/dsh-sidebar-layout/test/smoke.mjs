@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+﻿import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,9 +8,14 @@ import {
   deriveSessionRadarState,
   resolveApprovalReason,
   countRadarStatuses,
+  computeUnread,
   filterAndSortSessions,
   groupSessionsByDate,
+  groupSessionsByWorkspace,
+  formatDayLabel,
+  formatDateGroupLabel,
   formatRelativeTime,
+  shortPathName,
   diffAlertTransitions,
   mergeAlertStack,
   computeSplitDrag,
@@ -183,6 +188,103 @@ test('computePanelPresentation pins to negative order and counts hidden panels',
   assert.equal(res.items[0].isPinned, true)
   assert.ok(res.items[2].order < res.items[0].order)
   assert.equal(res.items[3].isHidden, true)
+})
+
+/* ── v2.1.0: read/unread, inbox/archive, workspace, real date labels ── */
+
+test('computeUnread: blocking states unread, running read, archive always read, read-map beats host flag', () => {
+  assert.equal(computeUnread({ id: 'a', status: 'approval' }), true)
+  assert.equal(computeUnread({ id: 'b', status: 'question' }), true)
+  assert.equal(computeUnread({ id: 'c', status: 'error' }), true)
+  assert.equal(computeUnread({ id: 'd', status: 'running', completionUnread: true }), false)
+  assert.equal(computeUnread({ id: 'e', status: 'done', archived: true, completionUnread: true }), false)
+  // no read mark → fall back to the host completionUnread flag
+  assert.equal(computeUnread({ id: 'f', status: 'done', completionUnread: true }), true)
+  assert.equal(computeUnread({ id: 'g', status: 'idle', completionUnread: false }), false)
+  // read mark newer than the session change → read, even if the host still flags unread
+  const readMap = new Map([['h', 2000]])
+  assert.equal(computeUnread({ id: 'h', status: 'done', updatedAt: 1000, completionUnread: true }, readMap), false)
+  assert.equal(computeUnread({ id: 'h', status: 'done', updatedAt: 3000, completionUnread: false }, readMap), true)
+})
+
+test('countRadarStatuses reports unread/read/archived/inbox and keeps archived out of all', () => {
+  const counts = countRadarStatuses([
+    { id: 'a', status: 'approval' },
+    { id: 'b', status: 'idle', completionUnread: true },
+    { id: 'c', status: 'idle', completionUnread: false },
+    { id: 'd', status: 'running' },
+    { id: 'z', status: 'idle', archived: true },
+  ])
+  assert.equal(counts.all, 4)
+  assert.equal(counts.inbox, 4)
+  assert.equal(counts.archived, 1)
+  assert.equal(counts.unread, 2)
+  assert.equal(counts.read, 2)
+  assert.equal(counts.idle, 2)
+})
+
+test('filterAndSortSessions honours readFilter, archiveFilter and workspaceFilter', () => {
+  const items = [
+    { id: 'u1', status: 'approval', updatedAt: 500, cwd: '/p/alpha' },
+    { id: 'r1', status: 'idle', updatedAt: 400, cwd: '/p/alpha', completionUnread: false },
+    { id: 'u2', status: 'idle', updatedAt: 300, cwd: '/p/beta', completionUnread: true },
+    { id: 'a1', status: 'idle', updatedAt: 200, cwd: '/p/beta', archived: true },
+  ]
+  assert.deepEqual(filterAndSortSessions(items, { readFilter: 'unread' }).map((x) => x.id), ['u1', 'u2'])
+  assert.deepEqual(filterAndSortSessions(items, { readFilter: 'read' }).map((x) => x.id), ['r1'])
+  // inbox is the default: archived sessions are hidden
+  assert.deepEqual(filterAndSortSessions(items, {}).map((x) => x.id), ['u1', 'r1', 'u2'])
+  assert.deepEqual(filterAndSortSessions(items, { archiveFilter: 'archived' }).map((x) => x.id), ['a1'])
+  assert.equal(filterAndSortSessions(items, { archiveFilter: 'all' }).length, 4)
+  assert.deepEqual(filterAndSortSessions(items, { workspaceFilter: '/p/beta' }).map((x) => x.id), ['u2'])
+  // combinations compose
+  assert.deepEqual(
+    filterAndSortSessions(items, { archiveFilter: 'all', readFilter: 'unread', workspaceFilter: '/p/beta' }).map((x) => x.id),
+    ['u2'],
+  )
+})
+
+test('date groups carry real date labels and per-day sub-groups', () => {
+  const now = new Date('2026-12-05T14:00:00+08:00').getTime()
+  const day = 86_400_000
+  assert.equal(formatDayLabel(now, now, 'zh'), '12-05')
+  assert.equal(formatDateGroupLabel('today', now, 'zh'), '今天 · 12-05')
+  assert.equal(formatDateGroupLabel('yesterday', now, 'zh'), '昨天 · 12-04')
+  assert.equal(formatDateGroupLabel('week', now, 'zh'), '近 7 天 · 11-29 ~ 12-05')
+  assert.equal(formatDateGroupLabel('today', now, 'en'), 'Today · Dec 5')
+  assert.equal(formatDateGroupLabel('active', now, 'zh'), '活跃 / 待处理')
+
+  const groups = groupSessionsByDate([
+    { id: 't', status: 'idle', updatedAt: now - 3600_000 },
+    { id: 'y', status: 'idle', updatedAt: now - day },
+    { id: 'w1', status: 'idle', updatedAt: now - 3 * day },
+    { id: 'w2', status: 'idle', updatedAt: now - 3 * day - 3600_000 },
+    { id: 'w3', status: 'idle', updatedAt: now - 5 * day },
+  ], now, { pinActive: false, lang: 'zh' })
+  const week = groups.find((g) => g.key === 'week')
+  assert.ok(week, 'week bucket should exist')
+  assert.ok(week.dateLabel.startsWith('近 7 天 ·'), `unexpected label: ${week.dateLabel}`)
+  assert.equal(week.dayGroups.length, 2, 'two distinct days inside the week bucket')
+  assert.equal(week.dayGroups[0].count + week.dayGroups[1].count, 3)
+  assert.ok(/^\d{2}-\d{2}$/.test(week.dayGroups[0].dateLabel))
+  assert.ok(groups.every((g) => typeof g.dateLabel === 'string' && g.dateLabel.length > 0))
+})
+
+test('groupSessionsByWorkspace groups by cwd, sorts by recency and puts unowned sessions last', () => {
+  const entries = [
+    { id: 'a1', cwd: '/proj/alpha', status: 'idle', updatedAt: 100 },
+    { id: 'a2', cwd: '/proj/alpha', status: 'running', updatedAt: 300 },
+    { id: 'b1', cwd: 'E:\\proj\\beta', status: 'idle', updatedAt: 200 },
+    { id: 'n1', cwd: '', status: 'idle', updatedAt: 900 },
+  ]
+  const groups = groupSessionsByWorkspace(entries)
+  assert.equal(groups[0].key, '/proj/alpha')
+  assert.equal(groups[0].label, 'alpha')
+  assert.equal(groups[0].count, 2)
+  assert.equal(groups[0].runningCount, 1)
+  assert.equal(groups[1].label, 'beta')
+  assert.equal(groups[groups.length - 1].key, '__none__', 'workspace-less sessions go last')
+  assert.equal(shortPathName('E:\\proj\\beta\\'), 'beta')
 })
 
 /* ── 2. End-to-end sandbox execution of real client.js ── */
@@ -526,6 +628,10 @@ test('real client.js mounts, handles alerts + approval + quick reply + shortcuts
   ])
   for (const fn of statusSubs) fn()
 
+  // v2.1.0 default alert mode is a single compact pill; expand it into cards first
+  assert.ok(env.document.querySelector('.dswl-alert-pill'), 'pill alert chip should render by default')
+  env.document.querySelector('.dswl-alert-pill').click()
+
   // Persistent alert stack rendered both approval and done cards
   const alertCards = env.document.querySelectorAll('.dswl-alert-card')
   assert.equal(alertCards.length, 2)
@@ -561,11 +667,69 @@ test('real client.js mounts, handles alerts + approval + quick reply + shortcuts
   const dateBtn = env.document.querySelector('.dswl-date-btn')
   dateBtn.click()
   assert.equal(env.document.documentElement.getAttribute('data-dswl-radar-active'), '1')
+
+  // First click: flat → date. Date headers must carry a real date label.
+  const dateHeads = env.document.querySelectorAll('.dswl-group-head')
+  assert.ok(dateHeads.length >= 1, 'date view should render at least one group header')
+  assert.ok(
+    dateHeads.some((h) => h.querySelector('.dswl-date-label')),
+    `date group headers must show a real date, got: ${dateHeads.map((h) => h.innerHTML).join(' | ')}`,
+  )
+
   const radarRows = env.document.querySelectorAll('.dswl-radar-row')
   assert.equal(radarRows.length, 2)
+  // Icon-first rows: a status glyph + unread marker instead of verbose text tags
+  assert.ok(radarRows[0].querySelector('.dswl-glyph'), 'row should render a status glyph')
+  assert.ok(radarRows[0].querySelector('.dswl-unread'), 'row should render an unread marker slot')
+  assert.ok(!radarRows[0].querySelector('.dswl-status-tag'), 'no verbose status tag inside rows')
+  // Approval row is unread by definition
+  const approvalRow = radarRows.find((r) => r.dataset.sessionId === 's-app')
+  assert.ok(approvalRow.classList.contains('is-unread'), 'approval session must be marked unread')
+
   radarRows[0].click()
   assert.equal(openedSessions.length, 1)
   assert.equal(selectedPanel, null)
+
+  // Read-state filter: both rows are unread at this point (approval is unread by
+  // definition; the done row has a future updatedAt vs. the just-written read mark)
+  env.document.querySelector('.dswl-seg-read-unread').click()
+  assert.equal(env.document.querySelectorAll('.dswl-radar-row').length, 2)
+  env.document.querySelector('.dswl-seg-read-read').click()
+  assert.equal(env.document.querySelectorAll('.dswl-radar-row').length, 0, 'no session is read yet')
+  env.document.querySelector('.dswl-seg-read-all').click()
+
+  // Mark the done session read through the row menu, then the unread filter must drop it
+  const markRow = env.document.querySelectorAll('.dswl-radar-row').find((r) => r.dataset.sessionId === 's-run')
+  markRow.querySelector('.dswl-row-more').click()
+  env.document.querySelectorAll('.dswl-panel-pop-item')[0].click()
+  env.document.querySelector('.dswl-seg-read-unread').click()
+  assert.deepEqual(env.document.querySelectorAll('.dswl-radar-row').map((r) => r.dataset.sessionId), ['s-app'])
+  env.document.querySelector('.dswl-seg-read-all').click()
+
+  // Archive filter: archive the done session through the row menu, then it leaves the inbox
+  const doneRow = env.document.querySelectorAll('.dswl-radar-row').find((r) => r.dataset.sessionId === 's-run')
+  assert.ok(doneRow, 'done row should be present')
+  doneRow.querySelector('.dswl-row-more').click()
+  const menuButtons = env.document.querySelectorAll('.dswl-panel-pop-item')
+  assert.ok(menuButtons.length >= 3, 'row menu should offer mark-read / archive / open')
+  assert.equal(menuButtons[1].innerHTML.includes('归档'), true)
+  menuButtons[1].click()
+  assert.deepEqual(
+    env.document.querySelectorAll('.dswl-radar-row').map((r) => r.dataset.sessionId),
+    ['s-app'],
+    'archived session must leave the inbox view',
+  )
+  env.document.querySelector('.dswl-seg-archive-archived').click()
+  assert.deepEqual(
+    env.document.querySelectorAll('.dswl-radar-row').map((r) => r.dataset.sessionId),
+    ['s-run'],
+    'archived view must show only archived sessions',
+  )
+  env.document.querySelector('.dswl-seg-archive-inbox').click()
+
+  // Third click: date → workspace view groups by cwd/project
+  dateBtn.click()
+  assert.ok(env.document.querySelector('.dswl-group-head'), 'workspace view should render group headers')
 
   // Teardown must leave zero injected elements, attributes, styles, or listeners
   effectDisposer()
@@ -631,6 +795,50 @@ test('client.js registers shell.overlay via ctx.slots when React is available an
 
   disposer()
   assert.equal(slotDisposed, true)
+})
+
+/* ── v2.1.0: CSS isolation regression (the original "it breaks the composer" bug) ── */
+
+test('client CSS never styles bare host selectors and keeps every global rule behind data-dswl-active', () => {
+  const src = readFileSync(join(PKG_DIR, 'client.js'), 'utf8')
+  const cssMatch = src.match(/const CSS = `([\s\S]*?)`\r?\n/)
+  assert.ok(cssMatch, 'client.js must expose a CSS template literal')
+  const css = cssMatch[1]
+
+  // 1) No unscoped `!important` on a host-only selector: every rule that could
+  //    reach the composer must be gated by our own attributes.
+  const BANNED = [
+    /^\s*\[data-sidebar-scrollport\]\s*\{/m,
+    /^\s*\[class\*="regionArea"\]\s*\{/m,
+    /^\s*\[class\*="listArea"\]\s*\{/m,
+  ]
+  for (const re of BANNED) {
+    assert.ok(!re.test(css), `unscoped host selector still present: ${re}`)
+  }
+
+  // 2) Every rule touching the scrollport must carry our ownership flag.
+  const scrollportRules = css.match(/^\[data-sidebar-scrollport\][^{]*\{/gm) || []
+  assert.ok(scrollportRules.length > 0, 'expected scoped scrollport rules')
+  for (const rule of scrollportRules) {
+    assert.ok(
+      rule.includes('data-dswl-owns') || rule.includes('data-dswl-'),
+      `scrollport rule must be scoped to an owned node: ${rule.trim()}`,
+    )
+  }
+
+  // 3) We must never re-declare the host's display/overflow on the scrollport
+  //    (that is what broke the bottom input area and the stop button).
+  const scrollportBlock = css.match(/\[data-sidebar-scrollport\]\[data-dswl-owns="1"\] \{([\s\S]*?)\}/)
+  assert.ok(scrollportBlock, 'scoped scrollport block must exist')
+  assert.ok(!/display\s*:/.test(scrollportBlock[1]), 'scrollport block must not set display')
+  assert.ok(!/overflow\s*:/.test(scrollportBlock[1]), 'scrollport block must not set overflow')
+
+  // 4) The alert dock must sit inside the sidebar column and clear the composer.
+  const stackBlock = css.match(/\.dswl-alert-stack \{([\s\S]*?)\}/)
+  assert.ok(stackBlock, 'alert stack CSS block must exist')
+  assert.ok(/--dswl-composer-h/.test(stackBlock[1]), 'alert dock must offset by composer height')
+  assert.ok(/--dswl-sidebar-w/.test(stackBlock[1]), 'alert dock width must be bounded to the sidebar')
+  assert.ok(/--dswl-alert-x/.test(stackBlock[1]), 'alert dock left must follow the measured sidebar edge')
 })
 
 test('package manifest, locale, icon, patch, and Host index.js pass DSH mount contract', async () => {

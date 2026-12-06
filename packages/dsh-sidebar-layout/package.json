@@ -1,8 +1,16 @@
 {
   "name": "@hongmaple0820/dsh-sidebar-layout",
-  "version": "2.0.0",
-  "description": "侧栏调度台：拖拽分隔高度、列表/Dock 切换、面板置顶收纳、双向折叠、会话状态雷达（搜索/状态筛选/变更时间排序/日期分组）与左下角持久化提醒弹窗（快捷跳转/审批/直接回复）",
+  "version": "2.1.0",
+  "description": "侧栏调度台：可拖拽分隔高度、列表/Dock 切换、面板置顶收纳、双向折叠，会话雷达（全文搜索/状态/未读已读/未归档已归档/工作区/日期视图），以及不遮挡输入区的提醒胶囊（快捷跳转/审批/直接回复）",
   "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-sidebar-layout"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -17,6 +25,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "LICENSE",
     "README.md"
   ],
   "dsh": {

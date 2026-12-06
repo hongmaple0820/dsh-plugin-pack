@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @hongmaple0820/dsh-sidebar-layout · Client v2.0（侧栏调度台 · Sidebar Mission Control）
  *
  * 五大能力（全部原生融合 `--dsw-*` token，渐进增强，卸载 100% 无痕回滚）：
@@ -32,11 +32,19 @@ window.__ModuleLoader__.load({
       navMode: STORAGE_PREFIX + 'nav-mode', // 'list' | 'grid2' | 'dock'
       density: STORAGE_PREFIX + 'density', // 'normal' | 'compact'
       panelPrefs: STORAGE_PREFIX + 'panel-prefs', // { pinned: string[], hidden: string[] }
-      radarPrefs: STORAGE_PREFIX + 'radar-prefs', // { mode, sortBy, statusFilter, dateGroup, pinActive, collapsedGroups }
+      radarPrefs: STORAGE_PREFIX + 'radar-prefs', // { viewMode, sortBy, statusFilter, readFilter, archiveFilter, workspaceFilter, pinActive, collapsedGroups }
+      readMarks: STORAGE_PREFIX + 'read-marks', // { [sessionId]: epochMs }
+      archiveMarks: STORAGE_PREFIX + 'archive-marks', // string[]
       alertsMuted: STORAGE_PREFIX + 'alerts-muted',
+      alertsMode: STORAGE_PREFIX + 'alerts-mode', // 'pill' | 'cards' | 'off'
+      disabled: STORAGE_PREFIX + 'disabled', // string[] parts turned off by the user / another plugin
     }
 
     const ATTRS = {
+      active: 'data-dswl-active',
+      owns: 'data-dswl-owns',
+      region: 'data-dswl-region',
+      alertsMode: 'data-dswl-alerts',
       wsCollapsed: 'data-dswl-collapsed',
       navCollapsed: 'data-dswl-nav-collapsed',
       navMode: 'data-dswl-nav-mode',
@@ -111,6 +119,29 @@ window.__ModuleLoader__.load({
         filterRunning: '运行中',
         filterDone: '完成',
         filterError: '异常',
+        filterIdle: '空闲',
+        filterUnread: '未读',
+        filterRead: '已读',
+        archiveInbox: '未归档',
+        archiveArchived: '已归档',
+        archiveAll: '全部',
+        viewFlat: '平铺',
+        viewDate: '按日期',
+        viewWorkspace: '按工作区',
+        viewCycleTitle: '切换列表视图：平铺 / 日期 / 工作区',
+        readFilterTitle: '按已读状态筛选',
+        archiveFilterTitle: '按归档状态筛选',
+        markRead: '标为已读',
+        markUnread: '标为未读',
+        archiveAction: '归档会话',
+        unarchiveAction: '取消归档',
+        workspaceNone: '未归属工作区',
+        alertsModeTitle: '切换提醒显示：胶囊 / 卡片 / 关闭',
+        alertsPill: '胶囊',
+        alertsCards: '卡片',
+        alertsOff: '关闭',
+        pinActiveShort: '置顶',
+        rowActions: '会话操作',
         groupActive: '活跃 / 待处理',
         groupToday: '今天',
         groupYesterday: '昨天',
@@ -180,6 +211,29 @@ window.__ModuleLoader__.load({
         filterRunning: 'Running',
         filterDone: 'Done',
         filterError: 'Error',
+        filterIdle: 'Idle',
+        filterUnread: 'Unread',
+        filterRead: 'Read',
+        archiveInbox: 'Inbox',
+        archiveArchived: 'Archived',
+        archiveAll: 'All',
+        viewFlat: 'Flat',
+        viewDate: 'Date',
+        viewWorkspace: 'Workspace',
+        viewCycleTitle: 'Switch list view: flat / date / workspace',
+        readFilterTitle: 'Filter by read state',
+        archiveFilterTitle: 'Filter by archive state',
+        markRead: 'Mark as read',
+        markUnread: 'Mark as unread',
+        archiveAction: 'Archive session',
+        unarchiveAction: 'Unarchive session',
+        workspaceNone: 'No workspace',
+        alertsModeTitle: 'Alert display: pill / cards / off',
+        alertsPill: 'Pill',
+        alertsCards: 'Cards',
+        alertsOff: 'Off',
+        pinActiveShort: 'Pin',
+        rowActions: 'Session actions',
         groupActive: 'Active & Action Needed',
         groupToday: 'Today',
         groupYesterday: 'Yesterday',
@@ -246,6 +300,20 @@ window.__ModuleLoader__.load({
       bell: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5a3.5 3.5 0 0 0-3.5 3.5v2.3L3.3 10.5h9.4l-1.2-2.2V6A3.5 3.5 0 0 0 8 2.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 12.2a1.5 1.5 0 0 0 2.8 0" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
       bellOff: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 2.5 13.5 13.5M6.2 3.1A3.5 3.5 0 0 1 11.5 6v2.3l.8 1.4M4.5 6v2.3L3.3 10.5h6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       arrowUpRight: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 11 11 5m0 0H6.5M11 5v4.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      // Status glyphs (icon-first rows)
+      shield: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.2 13 4v4.1c0 3-2.1 4.9-5 5.7-2.9-.8-5-2.7-5-5.7V4l5-1.8Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M8 6v2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="10.7" r=".75" fill="currentColor"/></svg>',
+      bubble: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 7.6c0 2.5-2.2 4.5-5 4.5-.7 0-1.4-.1-2-.4L3 13l.7-2.3A4.3 4.3 0 0 1 3 7.6c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><circle cx="6" cy="7.7" r=".7" fill="currentColor"/><circle cx="8.2" cy="7.7" r=".7" fill="currentColor"/><circle cx="10.4" cy="7.7" r=".7" fill="currentColor"/></svg>',
+      warn: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.35"/><path d="M8 4.9v3.9" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="8" cy="11.2" r=".8" fill="currentColor"/></svg>',
+      check: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.4 6.4 11.3 12.5 5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      spinner: '<svg class="dswl-spin" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.4" stroke="currentColor" stroke-width="1.6" opacity=".22"/><path d="M13.4 8A5.4 5.4 0 0 0 8 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      archive: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.4" y="3" width="11.2" height="2.6" rx="1" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 5.6v6.4c0 .7.6 1.2 1.2 1.2h6.8c.6 0 1.2-.5 1.2-1.2V5.6" stroke="currentColor" stroke-width="1.3"/><path d="M6.4 8.4h3.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+      inbox: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.6 9.2 4.2 4a1.4 1.4 0 0 1 1.3-1h5a1.4 1.4 0 0 1 1.3 1l1.6 5.2v2.4c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4V9.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.6 9.3h3l.7 1.3h2.4l.7-1.3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+      folder: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.6 5.2c0-.8.6-1.4 1.4-1.4h2.2l1.2 1.3h4.6c.8 0 1.4.6 1.4 1.4v4.9c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4V5.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+      mail: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.4" y="3.8" width="11.2" height="8.4" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="m3.2 5 4.8 3.4L12.8 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      mailOpen: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.4 6.4 8 2.9l5.6 3.5v5.2c0 .7-.6 1.3-1.3 1.3H3.7c-.7 0-1.3-.6-1.3-1.3V6.4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m2.7 6.6 5.3 3.4 5.3-3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      dots: '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.6" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.4" cy="8" r="1"/></svg>',
+      // Overflow menu actions
+      eye: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8s2.3-3.6 6-3.6S14 8 14 8s-2.3 3.6-6 3.6S2 8 2 8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.7" stroke="currentColor" stroke-width="1.3"/></svg>',
     }
 
     /* ── Safe Storage Helpers ── */
@@ -342,32 +410,66 @@ window.__ModuleLoader__.load({
       return { status: 'idle', needsAttention: false, pendingKind: null, pendingKey: null, pendingObj: null, detail: '', toolName: '' }
     }
 
-    const countRadarStatuses = (entries) => {
-      const counts = { all: 0, attention: 0, approval: 0, question: 0, running: 0, done: 0, error: 0 }
+    /* ── Read/unread derivation (mirrors lib/radar-core.js computeUnread) ── */
+    const computeUnread = (item, readMap) => {
+      if (!item) return false
+      if (item.archived) return false
+      const status = item.status
+      if (status === 'approval' || status === 'question' || status === 'error') return true
+      if (status === 'running') return false
+      const readAt = readMap instanceof Map ? Number(readMap.get(item.id) || 0) : 0
+      if (readAt > 0) return (Number(item.updatedAt) || 0) > readAt
+      return Boolean(item.completionUnread)
+    }
+
+    const countRadarStatuses = (entries, opts) => {
+      const readMap = opts?.readMap instanceof Map ? opts.readMap : null
+      const counts = { all: 0, attention: 0, approval: 0, question: 0, running: 0, done: 0, error: 0, idle: 0, unread: 0, read: 0, archived: 0, inbox: 0 }
       for (const item of entries) {
         if (item.blank) continue
+        if (item.archived) { counts.archived += 1; continue }
         counts.all += 1
+        counts.inbox += 1
         if (item.status === 'approval') { counts.approval += 1; counts.attention += 1 }
         else if (item.status === 'question') { counts.question += 1; counts.attention += 1 }
         else if (item.status === 'error') { counts.error += 1; counts.attention += 1 }
         else if (item.status === 'running') counts.running += 1
         else if (item.status === 'done') counts.done += 1
+        else counts.idle += 1
+        if (computeUnread(item, readMap)) counts.unread += 1
+        else counts.read += 1
       }
       return counts
     }
 
     const filterAndSortSessions = (entries, opts) => {
-      const statusFilter = opts.statusFilter || 'all'
-      const sortBy = opts.sortBy || 'updated'
-      const q = String(opts.query || '').trim().toLowerCase()
-      const snippetMap = opts.searchSnippets instanceof Map ? opts.searchSnippets : null
+      const o = opts || {}
+      const statusFilter = o.statusFilter || 'all'
+      const sortBy = o.sortBy || 'updated'
+      const readFilter = o.readFilter || 'all'
+      const archiveFilter = o.archiveFilter || 'inbox'
+      const workspaceFilter = o.workspaceFilter || ''
+      const readMap = o.readMap instanceof Map ? o.readMap : null
+      const q = String(o.query || '').trim().toLowerCase()
+      const snippetMap = o.searchSnippets instanceof Map ? o.searchSnippets : null
       const filtered = []
       for (const item of entries) {
         if (item.blank) continue
+        if (archiveFilter === 'archived') {
+          if (!item.archived) continue
+        } else if (archiveFilter !== 'all') {
+          if (item.archived) continue
+        }
         if (statusFilter === 'attention') {
           if (item.status !== 'approval' && item.status !== 'question' && item.status !== 'error') continue
         } else if (statusFilter !== 'all' && item.status !== statusFilter) {
           continue
+        }
+        if (readFilter === 'unread' && !computeUnread(item, readMap)) continue
+        if (readFilter === 'read' && computeUnread(item, readMap)) continue
+        if (workspaceFilter) {
+          const wsKey = item.workspaceKey || item.cwd || ''
+          if (wsKey !== workspaceFilter) continue
         }
         let snippet = ''
         if (q) {
@@ -396,12 +498,43 @@ window.__ModuleLoader__.load({
       return filtered
     }
 
-    const groupSessionsByDate = (entries, now, pinActive) => {
+    const DAY_MS = 86_400_000
+    const pad2 = (n) => String(n).padStart(2, '0')
+
+    const formatDayLabel = (timestamp, now, lang) => {
+      const ts = Number(timestamp)
+      if (!Number.isFinite(ts) || ts <= 0) return ''
+      const d = new Date(ts)
+      if (lang === 'en') {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        return `${months[d.getMonth()]} ${d.getDate()}`
+      }
+      return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+    }
+
+    const formatDateGroupLabel = (key, now, lang) => {
+      const isEn = lang === 'en'
+      const today = formatDayLabel(now, now, lang)
+      const yesterday = formatDayLabel(now - DAY_MS, now, lang)
+      if (key === 'today') return isEn ? `Today · ${today}` : `今天 · ${today}`
+      if (key === 'yesterday') return isEn ? `Yesterday · ${yesterday}` : `昨天 · ${yesterday}`
+      if (key === 'week') {
+        const from = formatDayLabel(now - 6 * DAY_MS, now, lang)
+        return isEn ? `Last 7 days · ${from} – ${today}` : `近 7 天 · ${from} ~ ${today}`
+      }
+      if (key === 'active') return isEn ? 'Active & Action Needed' : '活跃 / 待处理'
+      return isEn ? 'Earlier' : '更早'
+    }
+
+    const groupSessionsByDate = (entries, now, options) => {
+      const opts = typeof options === 'boolean' ? { pinActive: options } : (options || {})
+      const pinActive = opts.pinActive !== false
+      const lang = opts.lang || 'zh'
       const startOfToday = new Date(now)
       startOfToday.setHours(0, 0, 0, 0)
       const todayMs = startOfToday.getTime()
-      const yesterdayMs = todayMs - 86_400_000
-      const weekMs = todayMs - 6 * 86_400_000
+      const yesterdayMs = todayMs - DAY_MS
+      const weekMs = todayMs - 6 * DAY_MS
       const buckets = { active: [], today: [], yesterday: [], week: [], earlier: [] }
       for (const item of entries) {
         const isActive = item.status === 'approval' || item.status === 'question' || item.status === 'error' || item.status === 'running'
@@ -417,12 +550,67 @@ window.__ModuleLoader__.load({
         if (buckets[key].length === 0) continue
         let attentionCount = 0
         let runningCount = 0
+        let unreadCount = 0
         for (const item of buckets[key]) {
           if (item.status === 'approval' || item.status === 'question' || item.status === 'error') attentionCount += 1
           else if (item.status === 'running') runningCount += 1
+          if (item.unread) unreadCount += 1
         }
-        groups.push({ key, items: buckets[key], count: buckets[key].length, attentionCount, runningCount })
+        let dayGroups = null
+        if (key === 'week' || key === 'earlier') {
+          const byDay = new Map()
+          for (const item of buckets[key]) {
+            const d = new Date(Number(item.updatedAt) || 0)
+            d.setHours(0, 0, 0, 0)
+            const dayKey = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+            if (!byDay.has(dayKey)) byDay.set(dayKey, [])
+            byDay.get(dayKey).push(item)
+          }
+          dayGroups = [...byDay.entries()]
+            .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+            .map(([dayKey, items]) => ({ dayKey, dateLabel: formatDayLabel(items[0]?.updatedAt || 0, now, lang), items, count: items.length }))
+        }
+        groups.push({
+          key,
+          items: buckets[key],
+          count: buckets[key].length,
+          attentionCount,
+          runningCount,
+          unreadCount,
+          dateLabel: formatDateGroupLabel(key, now, lang),
+          dayGroups,
+        })
       }
+      return groups
+    }
+
+    const groupSessionsByWorkspace = (entries) => {
+      const map = new Map()
+      for (const item of entries) {
+        const key = item.workspaceKey || item.cwd || '__none__'
+        if (!map.has(key)) {
+          map.set(key, { key, cwd: item.cwd || '', label: key === '__none__' ? '' : shortPathName(item.cwd || key), items: [] })
+        }
+        map.get(key).items.push(item)
+      }
+      const groups = [...map.values()].map((g) => {
+        let attentionCount = 0
+        let runningCount = 0
+        let unreadCount = 0
+        let latest = 0
+        for (const item of g.items) {
+          if (item.status === 'approval' || item.status === 'question' || item.status === 'error') attentionCount += 1
+          else if (item.status === 'running') runningCount += 1
+          if (item.unread) unreadCount += 1
+          latest = Math.max(latest, Number(item.updatedAt) || 0)
+        }
+        return { ...g, count: g.items.length, attentionCount, runningCount, unreadCount, latest }
+      })
+      groups.sort((a, b) => {
+        if (a.key === '__none__') return 1
+        if (b.key === '__none__') return -1
+        return b.latest - a.latest
+      })
       return groups
     }
 
@@ -438,10 +626,8 @@ window.__ModuleLoader__.load({
       if (diffHour < 24) return isEn ? `${diffHour}h` : `${diffHour}时`
       const diffDay = Math.floor(diffHour / 24)
       if (diffDay < 30) return isEn ? `${diffDay}d` : `${diffDay}天`
-      const d = new Date(ts)
-      return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      return formatDayLabel(ts, now, lang)
     }
-
     const computeSplitDrag = (pointerClientY, viewportTop, viewportHeight) => {
       const height = Math.max(1, Number(viewportHeight) || 1)
       const relY = pointerClientY - viewportTop
@@ -581,25 +767,112 @@ window.__ModuleLoader__.load({
 
     /* ── Stylesheet (100% --dsw-* semantic tokens + smooth micro-motion) ── */
     const CSS = `
-:root {
+/* ══════════════════════════════════════════════════════════════════════════
+   v2.1.0 · Everything below is scoped to nodes this plugin explicitly owns.
+   Global rules are gated behind :root[data-dswl-active="1"], so a disabled
+   plugin (or another theme plugin that took over) sees zero CSS side effects.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root[data-dswl-active="1"] {
   --dswl-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dswl-c-approval: var(--dsw-alias-state-warn-primary, #d97706);
   --dswl-c-question: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #2563eb));
   --dswl-c-error: var(--dsw-alias-state-error-primary, #dc2626);
   --dswl-c-running: var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary, #3b82f6));
   --dswl-c-done: var(--dsw-alias-state-success-primary, #16a34a);
+  --dswl-c-unread: var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary, #2563eb));
+  --dswl-row-h: 30px;
+  --dswl-radius: var(--dsw-radius-sm, 7px);
+  --dswl-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.2));
+  --dswl-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
+  --dswl-layer1: var(--dsw-alias-bg-layer-1, rgba(128, 128, 128, 0.06));
+  --dswl-layer2: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base, rgba(128, 128, 128, 0.12)));
+  --dswl-label1: var(--dsw-alias-label-primary, currentColor);
+  --dswl-label2: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.92));
+  --dswl-label3: var(--dsw-alias-label-tertiary, rgba(128, 128, 128, 0.72));
+  --dswl-sidebar-w: 272px;
+  --dswl-composer-h: 0px;
 }
 
-/* 1) Core split-scroll viewport */
-[data-sidebar-scrollport] {
-  display: flex !important;
-  flex-direction: column !important;
-  align-content: stretch !important;
-  overflow: hidden !important;
+/* ── 1) Split layout: additive only, never re-declares host display/overflow ── */
+[data-sidebar-scrollport][data-dswl-owns="1"] {
+  position: relative;
+  min-height: 0;
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: var(--dswl-nav-max, 36%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transition: max-height 120ms var(--dswl-ease);
+}
+:root[data-dswl-dragging="1"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  transition: none !important;
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav[data-dswl-fade="bottom"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav[data-dswl-fade="top"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18px);
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav[data-dswl-fade="both"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%);
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  display: flex;
+  flex-direction: column;
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav > [data-dswl-panel-hidden="1"] {
+  display: none !important;
+}
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav > [data-dswl-panel-pinned="1"] {
   position: relative;
 }
+[data-sidebar-scrollport][data-dswl-owns="1"] > nav > [data-dswl-panel-pinned="1"]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--dsw-alias-brand-primary, var(--dswl-c-question));
+  opacity: 0.6;
+  pointer-events: none;
+}
 
-/* 1a) Subtle nav mini-bar (compact header above nav) */
+/* Workspace region: only the element we tagged, and only its direct child wrapper */
+[data-dswl-region="1"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+[data-dswl-region="1"] > * {
+  min-height: 0;
+}
+:root[data-dswl-collapsed="1"] [data-dswl-region="1"] {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+:root[data-dswl-collapsed="1"] [data-dswl-region="1"] [class*="listArea"],
+:root[data-dswl-collapsed="1"] .dswl-radar-bar,
+:root[data-dswl-collapsed="1"] .dswl-radar-list {
+  display: none !important;
+}
+:root[data-dswl-collapsed="1"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  max-height: none !important;
+  flex: 1 1 auto !important;
+}
+
+/* ── 1a) Compact control bar above the nav panel list ── */
 .dswl-nav-bar {
   flex: 0 0 auto;
   display: flex;
@@ -608,7 +881,7 @@ window.__ModuleLoader__.load({
   gap: 4px;
   padding: 2px 6px 3px 10px;
   min-height: 22px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   font-size: 11px;
   line-height: 16px;
   user-select: none;
@@ -624,18 +897,18 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
   cursor: pointer;
 }
-.dswl-nav-bar-title:hover { color: var(--dsw-alias-label-primary); }
+.dswl-nav-bar-title:hover { color: var(--dswl-label1); }
 .dswl-nav-bar-actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  opacity: 0.72;
+  opacity: 0.68;
   transition: opacity 140ms ease;
 }
-[data-sidebar-scrollport]:hover .dswl-nav-bar-actions,
-.dswl-nav-bar:focus-within .dswl-nav-bar-actions {
-  opacity: 1;
-}
+[data-sidebar-scrollport][data-dswl-owns="1"]:hover .dswl-nav-bar-actions,
+.dswl-nav-bar:focus-within .dswl-nav-bar-actions { opacity: 1; }
+
+/* ── 1b) Icon buttons (icon-first, text only in tooltips) ── */
 .dswl-icon-btn {
   appearance: none;
   flex: none;
@@ -647,151 +920,99 @@ window.__ModuleLoader__.load({
   height: 22px;
   padding: 0 4px;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dswl-radius);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, transform 90ms ease;
 }
 .dswl-icon-btn:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
+  background: var(--dswl-hover);
+  color: var(--dswl-label1);
 }
-.dswl-icon-btn:active { transform: scale(0.95); }
+.dswl-icon-btn:active { transform: scale(0.94); }
 .dswl-icon-btn[aria-pressed="true"],
 .dswl-icon-btn.is-active {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary));
+  background: var(--dswl-hover);
+  color: var(--dsw-alias-brand-primary, var(--dswl-label1));
 }
 .dswl-icon-btn:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dswl-c-question));
   outline-offset: -2px;
 }
-
-/* 1b) Navigation region with dynamic height & transparent scroll fade masks */
-[data-sidebar-scrollport] > nav {
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: var(--dswl-nav-max, 36%);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  transition: max-height 120ms var(--dswl-ease);
-}
-[${ATTRS.dragging}="1"] [data-sidebar-scrollport] > nav {
-  transition: none !important;
-}
-[data-sidebar-scrollport] > nav[${ATTRS.navFade}="bottom"] {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
-}
-[data-sidebar-scrollport] > nav[${ATTRS.navFade}="top"] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 18px);
-}
-[data-sidebar-scrollport] > nav[${ATTRS.navFade}="both"] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 16px), transparent 100%);
+.dswl-icon-btn > svg { display: block; }
+.dswl-count-dot {
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 99px;
+  background: var(--dswl-c-error);
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-/* Custom panel pin/hide via flex ordering */
-[data-sidebar-scrollport] > nav {
-  display: flex !important;
-  flex-direction: column;
-}
-[data-sidebar-scrollport] > nav > [${ATTRS.panelHidden}="1"] {
-  display: none !important;
-}
-[data-sidebar-scrollport] > nav > [${ATTRS.panelPinned}="1"] {
-  position: relative;
-}
-[data-sidebar-scrollport] > nav > [${ATTRS.panelPinned}="1"]::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--dsw-alias-brand-primary, var(--dswl-c-question));
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-/* Nav layout modes: grid2 & dock */
-[${ATTRS.navMode}="grid2"] [data-sidebar-scrollport] > nav {
-  display: grid !important;
+/* ── 1c) Nav layout modes ── */
+:root[data-dswl-nav-mode="grid2"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 4px;
   padding: 2px 6px 4px;
   align-content: start;
 }
-[${ATTRS.navMode}="grid2"] [data-sidebar-scrollport] > nav > [class*="panelEntry"] {
-  min-width: 0;
-}
-[${ATTRS.navMode}="grid2"] [data-sidebar-scrollport] > nav [class*="panelRow"] {
+:root[data-dswl-nav-mode="grid2"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav > [class*="panelEntry"] { min-width: 0; }
+:root[data-dswl-nav-mode="grid2"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelRow"] {
   padding-left: 7px !important;
   padding-right: 6px !important;
   min-height: 28px !important;
   gap: 6px !important;
 }
-[${ATTRS.navMode}="grid2"] [data-sidebar-scrollport] > nav [class*="panelTitle"] {
+:root[data-dswl-nav-mode="grid2"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelTitle"] {
   font-size: 12px !important;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[${ATTRS.navMode}="grid2"] [data-sidebar-scrollport] > nav [class*="panelUnpin"] {
-  display: none !important;
-}
+:root[data-dswl-nav-mode="grid2"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelUnpin"] { display: none !important; }
 
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav {
-  display: grid !important;
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav {
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: 4px;
   padding: 3px 8px 5px;
   align-content: start;
 }
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav > [class*="panelEntry"] {
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav > [class*="panelEntry"] {
   min-width: 0;
   justify-content: center;
 }
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav > [${ATTRS.panelPinned}="1"]::before {
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav > [data-dswl-panel-pinned="1"]::before {
   left: 50%;
   top: 2px;
   transform: translateX(-50%);
   width: 10px;
   height: 2px;
 }
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav [class*="panelRow"] {
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelRow"] {
   width: 100%;
   height: 34px !important;
   min-height: 34px !important;
   padding: 0 !important;
   justify-content: center !important;
-  border-radius: var(--dsw-radius-sm, 8px);
+  border-radius: var(--dswl-radius);
 }
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav [class*="panelTitle"],
-[${ATTRS.navMode}="dock"] [data-sidebar-scrollport] > nav [class*="panelUnpin"] {
-  display: none !important;
-}
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelTitle"],
+:root[data-dswl-nav-mode="dock"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelUnpin"] { display: none !important; }
 
-/* Nav collapsed state */
-[${ATTRS.navCollapsed}="1"] [data-sidebar-scrollport] > nav {
-  display: none !important;
-}
-[${ATTRS.navCollapsed}="1"] .dswl-nav-collapse-btn svg {
-  transform: rotate(-90deg);
-}
-.dswl-nav-collapse-btn svg {
-  transition: transform 150ms var(--dswl-ease);
-}
+:root[data-dswl-nav-collapsed="1"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav { display: none !important; }
+:root[data-dswl-nav-collapsed="1"] .dswl-nav-collapse-btn svg { transform: rotate(-90deg); }
+.dswl-nav-collapse-btn svg { transition: transform 150ms var(--dswl-ease); }
 
-/* 1c) Resizable Splitter */
+/* ── 1d) Splitter ── */
 .dswl-splitter {
   flex: 0 0 auto;
   position: relative;
@@ -809,56 +1030,25 @@ window.__ModuleLoader__.load({
   content: "";
   width: 100%;
   height: 1px;
-  background: var(--dsw-alias-border-l2, rgba(128,128,128,0.2));
+  background: var(--dswl-border);
   transition: height 120ms ease, background-color 120ms ease, width 150ms var(--dswl-ease);
   border-radius: 99px;
 }
 .dswl-splitter:hover::before,
 .dswl-splitter:focus-visible::before,
-[${ATTRS.dragging}="1"] .dswl-splitter::before {
+:root[data-dswl-dragging="1"] .dswl-splitter::before {
   height: 3px;
   width: 56%;
   background: var(--dsw-alias-brand-primary, var(--dswl-c-question));
 }
-.dswl-splitter:focus-visible {
-  outline: none;
-}
-[${ATTRS.dragging}="1"],
-[${ATTRS.dragging}="1"] * {
+.dswl-splitter:focus-visible { outline: none; }
+:root[data-dswl-dragging="1"],
+:root[data-dswl-dragging="1"] * {
   cursor: ns-resize !important;
   user-select: none !important;
 }
 
-/* 1d) Workspace region */
-[data-sidebar-scrollport] > [class*="regionArea"] {
-  flex: 1 1 auto;
-  min-height: 120px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-[data-sidebar-scrollport] [class*="regionArea"] > * {
-  flex: 1 1 auto !important;
-  max-height: none !important;
-  min-height: 0;
-}
-
-/* Workspace collapsed state */
-[${ATTRS.wsCollapsed}="1"] [data-sidebar-scrollport] > [class*="regionArea"] {
-  flex: 0 0 auto !important;
-  min-height: 0 !important;
-}
-[${ATTRS.wsCollapsed}="1"] [data-sidebar-scrollport] [class*="listArea"],
-[${ATTRS.wsCollapsed}="1"] .dswl-radar-bar,
-[${ATTRS.wsCollapsed}="1"] .dswl-radar-list {
-  display: none !important;
-}
-[${ATTRS.wsCollapsed}="1"] [data-sidebar-scrollport] > nav {
-  max-height: none !important;
-  flex: 1 1 auto !important;
-}
-
-/* Workspace toggle button & collapsed count badges */
+/* ── 1e) Workspace header controls ── */
 .dswl-ws-controls {
   flex: none;
   display: inline-flex;
@@ -873,8 +1063,8 @@ window.__ModuleLoader__.load({
   padding: 0 5px;
   height: 18px;
   border-radius: 99px;
-  background: var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.12));
-  color: var(--dsw-alias-label-secondary);
+  background: var(--dswl-layer1);
+  color: var(--dswl-label2);
   font-size: 11px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
@@ -893,39 +1083,25 @@ window.__ModuleLoader__.load({
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dswl-radius);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   cursor: pointer;
 }
-.dswl-ws-toggle:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-.dswl-ws-toggle svg {
-  transition: transform 150ms var(--dswl-ease);
-}
-[${ATTRS.wsCollapsed}="1"] .dswl-ws-toggle svg {
-  transform: rotate(-90deg);
-}
+.dswl-ws-toggle:hover { background: var(--dswl-hover); color: var(--dswl-label1); }
+.dswl-ws-toggle svg { transition: transform 150ms var(--dswl-ease); }
+:root[data-dswl-collapsed="1"] .dswl-ws-toggle svg { transform: rotate(-90deg); }
 
-/* 1e) Compact density mode */
-[${ATTRS.density}="compact"] [data-sidebar-scrollport] > nav [class*="panelRow"] {
-  min-height: 28px !important;
-  padding-top: 2px !important;
-  padding-bottom: 2px !important;
-}
-[${ATTRS.density}="compact"] [data-sidebar-scrollport] [class*="listArea"] button,
-[${ATTRS.density}="compact"] [data-sidebar-scrollport] [class*="listArea"] [role="button"] {
+/* ── 1f) Compact density ── */
+:root[data-dswl-density="compact"] [data-sidebar-scrollport][data-dswl-owns="1"] > nav [class*="panelRow"] {
   min-height: 26px !important;
-  padding-top: 2px !important;
-  padding-bottom: 2px !important;
+  padding-top: 1px !important;
+  padding-bottom: 1px !important;
 }
-[${ATTRS.density}="compact"] .dswl-radar-row {
-  padding: 4px 8px;
-}
+:root[data-dswl-density="compact"] .dswl-radar-row { padding: 3px 7px; }
+:root[data-dswl-density="compact"] { --dswl-row-h: 26px; }
 
-/* 2) Panel Manager Popover */
+/* ── 2) Panel manager popover ── */
 .dswl-panel-popover {
   position: fixed;
   z-index: 9990;
@@ -934,10 +1110,10 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   border-radius: var(--dsw-radius-md, 10px);
-  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base));
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
+  background: var(--dswl-layer2);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
   font-size: 12px;
   overflow: hidden;
   animation: dswl-pop 140ms var(--dswl-ease);
@@ -947,7 +1123,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px 6px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--dswl-border);
   font-weight: 600;
   font-size: 12px;
 }
@@ -964,11 +1140,9 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dswl-radius);
 }
-.dswl-panel-pop-item:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
+.dswl-panel-pop-item:hover { background: var(--dswl-hover); }
 .dswl-panel-pop-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -976,40 +1150,35 @@ window.__ModuleLoader__.load({
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dswl-panel-pop-item.is-hidden .dswl-panel-pop-name {
-  opacity: 0.48;
-  text-decoration: line-through;
-}
+.dswl-panel-pop-item.is-hidden .dswl-panel-pop-name { opacity: 0.48; text-decoration: line-through; }
 .dswl-mini-chip {
   appearance: none;
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dswl-border);
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dswl-label2);
   border-radius: 5px;
   height: 20px;
   padding: 0 6px;
   font: inherit;
   font-size: 11px;
   cursor: pointer;
+  white-space: nowrap;
 }
-.dswl-mini-chip:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
+.dswl-mini-chip:hover { background: var(--dswl-hover); color: var(--dswl-label1); }
 .dswl-mini-chip.is-on {
-  border-color: var(--dsw-alias-brand-primary, var(--dswl-c-question));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dswl-c-question)) 55%, transparent);
   color: var(--dsw-alias-brand-primary, var(--dswl-c-question));
   background: color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dswl-c-question)) 10%, transparent);
 }
 
-/* 3) Session Radar Control Bar & List */
+/* ── 3) Session radar: control bar ── */
 .dswl-radar-bar {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 5px;
   padding: 4px 8px 6px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.14));
+  border-bottom: 0.5px solid var(--dswl-border);
 }
 .dswl-radar-search-row {
   display: flex;
@@ -1024,15 +1193,15 @@ window.__ModuleLoader__.load({
   gap: 5px;
   height: 26px;
   padding: 0 6px 0 8px;
-  border-radius: var(--dsw-radius-sm, 7px);
-  border: 0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.22));
-  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.06));
-  color: var(--dsw-alias-label-tertiary);
+  border-radius: var(--dswl-radius);
+  border: 0.5px solid var(--dswl-border);
+  background: var(--dswl-layer1);
+  color: var(--dswl-label3);
   transition: border-color 140ms ease;
 }
 .dswl-radar-search-wrap:focus-within {
   border-color: var(--dsw-alias-brand-primary, var(--dswl-c-question));
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
 }
 .dswl-radar-search-input {
   flex: 1 1 auto;
@@ -1040,14 +1209,50 @@ window.__ModuleLoader__.load({
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
   font: inherit;
   font-size: 12px;
   line-height: 18px;
 }
-.dswl-radar-search-input::placeholder {
-  color: var(--dsw-alias-label-tertiary);
+.dswl-radar-search-input::placeholder { color: var(--dswl-label3); }
+
+/* Segmented icon toggles (read state / archive / view) */
+.dswl-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 7px;
+  background: var(--dswl-layer1);
 }
+.dswl-seg-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dswl-label3);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.dswl-seg-btn:hover { color: var(--dswl-label1); }
+.dswl-seg-btn[aria-pressed="true"] {
+  background: var(--dswl-layer2);
+  color: var(--dswl-label1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.dswl-seg-btn.is-unread-on { color: var(--dswl-c-unread); }
+.dswl-seg-btn .dswl-seg-n { font-variant-numeric: tabular-nums; opacity: 0.75; }
+
 .dswl-radar-pills {
   display: flex;
   align-items: center;
@@ -1063,8 +1268,8 @@ window.__ModuleLoader__.load({
   padding: 0 6px;
   border-radius: 99px;
   border: 0.5px solid transparent;
-  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.08));
-  color: var(--dsw-alias-label-secondary);
+  background: var(--dswl-layer1);
+  color: var(--dswl-label2);
   font: inherit;
   font-size: 11px;
   line-height: 18px;
@@ -1072,27 +1277,19 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.dswl-pill:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-.dswl-pill.is-zero {
-  opacity: 0.56;
-}
+.dswl-pill:hover { background: var(--dswl-hover); color: var(--dswl-label1); }
+.dswl-pill.is-zero { opacity: 0.5; }
 .dswl-pill.is-active {
   background: color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dswl-c-question)) 14%, transparent);
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dswl-c-question)) 38%, transparent);
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
   font-weight: 500;
 }
 .dswl-pill.is-attention:not(.is-zero) {
   color: var(--dswl-c-approval);
   background: color-mix(in srgb, var(--dswl-c-approval) 13%, transparent);
 }
-.dswl-pill.is-attention.is-active {
-  border-color: var(--dswl-c-approval);
-  color: var(--dswl-c-approval);
-}
+.dswl-pill.is-attention.is-active { border-color: var(--dswl-c-approval); color: var(--dswl-c-approval); }
 .dswl-pill.is-error:not(.is-zero) {
   color: var(--dswl-c-error);
   background: color-mix(in srgb, var(--dswl-c-error) 12%, transparent);
@@ -1100,13 +1297,11 @@ window.__ModuleLoader__.load({
 .dswl-pill-n {
   font-variant-numeric: tabular-nums;
   font-size: 10px;
-  opacity: 0.85;
+  opacity: 0.8;
 }
 
-/* Hide native listArea cleanly when radar view is active */
-[${ATTRS.radarActive}="1"] [data-sidebar-scrollport] [class*="regionArea"] [class*="listArea"] {
-  display: none !important;
-}
+/* ── 3a) Radar list ── */
+:root[data-dswl-radar-active="1"] [data-dswl-region="1"] [class*="listArea"] { display: none !important; }
 .dswl-radar-list {
   display: none;
   flex: 1 1 auto;
@@ -1117,25 +1312,25 @@ window.__ModuleLoader__.load({
   scrollbar-width: thin;
   padding: 4px 6px 10px;
 }
-[${ATTRS.radarActive}="1"] .dswl-radar-list {
+:root[data-dswl-radar-active="1"] .dswl-radar-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .dswl-radar-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 2px 4px 4px;
   font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
 }
-.dswl-radar-meta-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.dswl-group-head {
+.dswl-radar-meta-actions { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Group headers (date / workspace / day) */
+.dswl-group-head,
+.dswl-day-head {
   appearance: none;
   width: 100%;
   display: flex;
@@ -1146,7 +1341,7 @@ window.__ModuleLoader__.load({
   margin-top: 3px;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -1154,39 +1349,70 @@ window.__ModuleLoader__.load({
   text-align: left;
   border-radius: 5px;
 }
-.dswl-group-head:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
+.dswl-group-head:hover,
+.dswl-day-head:hover { background: var(--dswl-hover); color: var(--dswl-label2); }
+.dswl-day-head {
+  font-weight: 500;
+  font-size: 10.5px;
+  padding: 3px 6px 2px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.9;
 }
-.dswl-group-head-left {
+.dswl-group-head-left,
+.dswl-day-head-left {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
-.dswl-group-head svg {
-  transition: transform 140ms var(--dswl-ease);
-}
-.dswl-group-head[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
+.dswl-group-head svg,
+.dswl-day-head svg { transition: transform 140ms var(--dswl-ease); flex: none; }
+.dswl-group-head[aria-expanded="false"] svg,
+.dswl-day-head[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .dswl-group-head-badges {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
+.dswl-date-label {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+  font-weight: 400;
+}
+.dswl-group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42%;
+}
+.dswl-ws-path {
+  font-size: 10px;
+  opacity: 0.6;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42%;
+  direction: rtl;
+  text-align: left;
+}
+
+/* Session rows: icon-first, text only as tooltip */
 .dswl-radar-row {
   appearance: none;
   width: 100%;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--dswl-row-h);
+  padding: 4px 8px;
   border: 0.5px solid transparent;
-  border-radius: var(--dsw-radius-sm, 7px);
+  border-radius: var(--dswl-radius);
   background: transparent;
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
   font: inherit;
   font-size: 12.5px;
   line-height: 17px;
@@ -1194,18 +1420,19 @@ window.__ModuleLoader__.load({
   cursor: pointer;
   transition: background-color 110ms ease, border-color 110ms ease;
 }
-.dswl-radar-row:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
+.dswl-radar-row:hover { background: var(--dswl-hover); }
 .dswl-radar-row.is-current {
-  background: var(--dsw-alias-interactive-bg-hover);
-  border-color: var(--dsw-alias-border-l2);
+  background: var(--dswl-hover);
+  border-color: var(--dswl-border);
 }
+.dswl-radar-row.is-unread .dswl-radar-row-title { font-weight: 600; }
+.dswl-radar-row.is-archived { opacity: 0.62; }
 .dswl-radar-row-top {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .dswl-radar-row-title {
   flex: 1 1 auto;
@@ -1218,17 +1445,24 @@ window.__ModuleLoader__.load({
 .dswl-radar-row-time {
   flex: none;
   font-size: 10.5px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.dswl-row-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
 }
 .dswl-radar-row-sub {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-left: 14px;
+  padding-left: 20px;
   font-size: 11px;
   line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
   min-width: 0;
 }
 .dswl-radar-row-sub-text {
@@ -1238,6 +1472,44 @@ window.__ModuleLoader__.load({
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Status glyphs (replace verbose text tags) */
+.dswl-glyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  color: var(--dswl-label3);
+}
+.dswl-glyph svg { display: block; }
+.dswl-glyph.is-approval { color: var(--dswl-c-approval); }
+.dswl-glyph.is-question { color: var(--dswl-c-question); }
+.dswl-glyph.is-error { color: var(--dswl-c-error); }
+.dswl-glyph.is-running { color: var(--dswl-c-running); }
+.dswl-glyph.is-done { color: var(--dswl-c-done); }
+.dswl-glyph.is-archived { color: var(--dswl-label3); opacity: 0.7; }
+.dswl-glyph.is-unread { color: var(--dswl-c-unread); }
+
+/* Unread marker: small solid dot on the left, like the host's own list */
+.dswl-unread {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dswl-c-unread);
+  margin-right: -2px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dswl-c-unread) 16%, transparent);
+}
+.dswl-unread.is-empty { background: transparent; box-shadow: none; }
+
+/* Spinner for running (token-based, no layout impact) */
+.dswl-spin { animation: dswl-rotate 1.1s linear infinite; transform-origin: 50% 50%; }
+@keyframes dswl-rotate { to { transform: rotate(360deg); } }
+
+/* Status tag kept for alert cards only */
 .dswl-status-tag {
   flex: none;
   font-size: 10px;
@@ -1251,15 +1523,16 @@ window.__ModuleLoader__.load({
 .dswl-status-tag.is-error { color: var(--dswl-c-error); background: color-mix(in srgb, var(--dswl-c-error) 14%, transparent); }
 .dswl-status-tag.is-running { color: var(--dswl-c-running); background: color-mix(in srgb, var(--dswl-c-running) 14%, transparent); }
 .dswl-status-tag.is-done { color: var(--dswl-c-done); background: color-mix(in srgb, var(--dswl-c-done) 14%, transparent); }
+.dswl-status-tag.is-idle { color: var(--dswl-label3); background: var(--dswl-layer1); }
 
-/* Status indicator dots */
+/* Legacy dot (kept for compatibility with older markup) */
 .dswl-dot {
   position: relative;
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--dsw-alias-label-tertiary);
+  background: var(--dswl-label3);
   opacity: 0.4;
 }
 .dswl-dot.is-approval { background: var(--dswl-c-approval); opacity: 1; }
@@ -1267,70 +1540,83 @@ window.__ModuleLoader__.load({
 .dswl-dot.is-error { background: var(--dswl-c-error); opacity: 1; }
 .dswl-dot.is-done { background: var(--dswl-c-done); opacity: 1; }
 .dswl-dot.is-running { background: var(--dswl-c-running); opacity: 1; }
-.dswl-dot.is-running::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1.5px solid var(--dswl-c-running);
-  opacity: 0;
-  animation: dswl-pulse 2.1s var(--dswl-ease) infinite;
-}
-@keyframes dswl-pulse {
-  0% { transform: scale(0.75); opacity: 0.65; }
-  75% { transform: scale(1.65); opacity: 0; }
-  100% { transform: scale(1.65); opacity: 0; }
-}
+
 .dswl-radar-empty {
   padding: 20px 10px;
   text-align: center;
   font-size: 12px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dswl-label3);
 }
 
-/* 4) Bottom-Left Persistent Alert Stack (shell.overlay / fallback) */
+/* ── 4) Alert dock: constrained to the sidebar column so it can never cover
+        the composer / stop button in the main pane ── */
 .dswl-alert-stack {
   position: fixed;
-  left: var(--dswl-alert-left, 274px);
-  bottom: 18px;
+  left: var(--dswl-alert-x, 12px);
+  bottom: calc(var(--dswl-composer-h, 0px) + 14px);
   z-index: 9980;
-  width: min(352px, calc(100vw - var(--dswl-alert-left, 274px) - 20px));
-  max-width: 368px;
+  width: min(300px, calc(var(--dswl-sidebar-w, 272px) - 20px));
+  max-height: 62vh;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   pointer-events: none;
   font-size: 12.5px;
   line-height: 18px;
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
 }
+:root[data-dswl-alerts="off"] .dswl-alert-stack { display: none !important; }
+
+/* Pill mode: a single compact summary chip, expands on click */
+.dswl-alert-pill {
+  pointer-events: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: 99px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
+  background: var(--dswl-layer2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+  color: var(--dswl-label1);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.dswl-alert-pill:hover { background: var(--dswl-hover); }
+.dswl-alert-pill .dswl-pill-n { font-size: 10.5px; }
+
 .dswl-alert-stack-bar {
   pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px;
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base));
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-  font-size: 11.5px;
-  color: var(--dsw-alias-label-secondary);
+  padding: 3px 7px;
+  border-radius: var(--dswl-radius);
+  background: var(--dswl-layer2);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
+  font-size: 11px;
+  color: var(--dswl-label2);
 }
 .dswl-alert-card {
   pointer-events: auto;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px 11px 10px 14px;
+  gap: 6px;
+  padding: 9px 10px 9px 13px;
   border-radius: var(--dsw-radius-md, 10px);
-  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base));
+  background: var(--dswl-layer2);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.18);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.16);
   overflow: hidden;
   animation: dswl-alert-in 180ms var(--dswl-ease);
 }
@@ -1340,7 +1626,7 @@ window.__ModuleLoader__.load({
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3.5px;
+  width: 3px;
   background: var(--dswl-c-done);
 }
 .dswl-alert-card.is-approval::before { background: var(--dswl-c-approval); }
@@ -1352,7 +1638,7 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .dswl-alert-head-main {
   flex: 1 1 auto;
@@ -1365,23 +1651,22 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .dswl-alert-title {
   font-weight: 600;
   font-size: 12.5px;
-  color: var(--dsw-alias-label-primary);
+  color: var(--dswl-label1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
-.dswl-alert-title:hover {
-  text-decoration: underline;
-}
+.dswl-alert-title:hover { text-decoration: underline; }
 .dswl-alert-detail {
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dswl-label2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1391,7 +1676,7 @@ window.__ModuleLoader__.load({
 .dswl-alert-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .dswl-btn {
@@ -1400,19 +1685,19 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 25px;
-  padding: 0 9px;
-  border-radius: var(--dsw-radius-sm, 6px);
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
-  background: var(--dsw-alias-bg-layer-1, transparent);
-  color: var(--dsw-alias-label-primary);
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--dswl-radius);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
+  background: var(--dswl-layer1);
+  color: var(--dswl-label1);
   font: inherit;
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 120ms ease, opacity 120ms ease, transform 90ms ease;
 }
-.dswl-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.dswl-btn:hover:not(:disabled) { background: var(--dswl-hover); }
 .dswl-btn:active:not(:disabled) { transform: scale(0.97); }
 .dswl-btn:disabled { opacity: 0.55; cursor: default; }
 .dswl-btn-primary {
@@ -1420,60 +1705,47 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-brand-primary, var(--dswl-c-question));
   color: var(--dsw-alias-label-on-brand, #fff);
 }
-.dswl-btn-primary:hover:not(:disabled) {
-  background: var(--dsw-alias-brand-primary, var(--dswl-c-question));
-  opacity: 0.9;
-}
+.dswl-btn-primary:hover:not(:disabled) { opacity: 0.9; background: var(--dsw-alias-brand-primary, var(--dswl-c-question)); }
 .dswl-btn-danger {
   color: var(--dswl-c-error);
   border-color: color-mix(in srgb, var(--dswl-c-error) 45%, transparent);
 }
-.dswl-btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--dswl-c-error) 12%, transparent);
-}
-.dswl-alert-reply {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
+.dswl-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dswl-c-error) 12%, transparent); }
+.dswl-alert-reply { display: flex; align-items: center; gap: 5px; }
 .dswl-alert-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 27px;
-  padding: 0 8px;
-  border-radius: var(--dsw-radius-sm, 6px);
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
+  height: 26px;
+  padding: 0 7px;
+  border-radius: var(--dswl-radius);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.28));
+  background: var(--dsw-alias-bg-base, transparent);
+  color: var(--dswl-label1);
   font: inherit;
   font-size: 12px;
   outline: none;
 }
-.dswl-alert-input:focus {
-  border-color: var(--dsw-alias-brand-primary, var(--dswl-c-question));
-}
-.dswl-alert-feedback {
-  font-size: 11px;
-  color: var(--dswl-c-error);
-}
-.dswl-alert-feedback.is-ok {
-  color: var(--dswl-c-done);
-}
+.dswl-alert-input:focus { border-color: var(--dsw-alias-brand-primary, var(--dswl-c-question)); }
+.dswl-alert-feedback { font-size: 11px; color: var(--dswl-c-error); }
+.dswl-alert-feedback.is-ok { color: var(--dswl-c-done); }
+
 @keyframes dswl-pop {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes dswl-alert-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dswl-dot.is-running::after,
   .dswl-alert-card,
-  .dswl-panel-popover { animation: none !important; }
-  [data-sidebar-scrollport] > nav,
+  .dswl-panel-popover,
+  .dswl-spin { animation: none !important; }
+  [data-sidebar-scrollport][data-dswl-owns="1"] > nav,
   .dswl-ws-toggle svg,
-  .dswl-nav-collapse-btn svg { transition: none !important; }
+  .dswl-nav-collapse-btn svg,
+  .dswl-group-head svg,
+  .dswl-day-head svg { transition: none !important; }
 }
 `
 
@@ -1508,15 +1780,50 @@ window.__ModuleLoader__.load({
       })()
       let radarPrefs = (() => {
         const p = readJson(KEYS.radarPrefs, {})
+        const legacyDate = Boolean(p.dateGroup)
+        const viewMode = ['flat', 'date', 'workspace'].includes(p.viewMode)
+          ? p.viewMode
+          : legacyDate ? 'date' : 'flat'
         return {
+          viewMode,
           sortBy: ['updated', 'status', 'native'].includes(p.sortBy) ? p.sortBy : 'native',
-          statusFilter: ['all', 'attention', 'running', 'done', 'error'].includes(p.statusFilter) ? p.statusFilter : 'all',
-          dateGroup: Boolean(p.dateGroup),
+          statusFilter: ['all', 'attention', 'running', 'done', 'error', 'idle'].includes(p.statusFilter) ? p.statusFilter : 'all',
+          readFilter: ['all', 'unread', 'read'].includes(p.readFilter) ? p.readFilter : 'all',
+          archiveFilter: ['inbox', 'archived', 'all'].includes(p.archiveFilter) ? p.archiveFilter : 'inbox',
+          workspaceFilter: typeof p.workspaceFilter === 'string' ? p.workspaceFilter : '',
           pinActive: p.pinActive !== false,
           collapsedGroups: p.collapsedGroups && typeof p.collapsedGroups === 'object' ? p.collapsedGroups : {},
+          collapsedWorkspaces: p.collapsedWorkspaces && typeof p.collapsedWorkspaces === 'object' ? p.collapsedWorkspaces : {},
         }
       })()
       let alertsMuted = readStr(KEYS.alertsMuted, '0') === '1'
+      let alertsMode = (() => {
+        const m = readStr(KEYS.alertsMode, 'pill')
+        return ['pill', 'cards', 'off'].includes(m) ? m : 'pill'
+      })()
+      /* Parts another plugin (or the user) may switch off: 'layout' | 'list' | 'alerts' */
+      let disabledParts = (() => {
+        const raw = readJson(KEYS.disabled, [])
+        return new Set(Array.isArray(raw) ? raw : [])
+      })()
+      /* Local read/archive marks (Host has no archive API, so this is a local view layer) */
+      let readMarks = (() => {
+        const raw = readJson(KEYS.readMarks, {})
+        const map = new Map()
+        if (raw && typeof raw === 'object') {
+          for (const [id, ts] of Object.entries(raw)) {
+            const n = Number(ts)
+            if (id && Number.isFinite(n) && n > 0) map.set(id, n)
+          }
+        }
+        return map
+      })()
+      let archiveMarks = (() => {
+        const raw = readJson(STORAGE_PREFIX + 'archive-marks', [])
+        return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [])
+      })()
+      const saveReadMarks = () => writeJson(KEYS.readMarks, Object.fromEntries(readMarks))
+      const saveArchiveMarks = () => writeJson(KEYS.archiveMarks, [...archiveMarks])
 
       /* Live session & alert state */
       let sessionsSvc = null
@@ -1532,7 +1839,7 @@ window.__ModuleLoader__.load({
       let prevStateById = new Map()
       let baselineInitialized = false
       let currentEntries = []
-      let currentCounts = { all: 0, attention: 0, approval: 0, question: 0, running: 0, done: 0, error: 0 }
+      let currentCounts = { all: 0, attention: 0, approval: 0, question: 0, running: 0, done: 0, error: 0, idle: 0, unread: 0, read: 0, archived: 0, inbox: 0 }
       let alertStack = []
       let alertsExpanded = false
       const alertListeners = new Set()
@@ -1639,25 +1946,53 @@ window.__ModuleLoader__.load({
 
       /* ── Apply Root Attributes & Split Ratio ── */
       const isRadarActive = () => {
+        if (disabledParts.has('list')) return false
         return Boolean(
           searchQuery.trim() ||
           radarPrefs.statusFilter !== 'all' ||
+          radarPrefs.readFilter !== 'all' ||
+          radarPrefs.archiveFilter !== 'inbox' ||
+          radarPrefs.workspaceFilter ||
           radarPrefs.sortBy !== 'native' ||
-          radarPrefs.dateGroup
+          radarPrefs.viewMode !== 'flat'
         )
+      }
+
+      /* Detect the composer so the alert dock can never cover it */
+      const updateComposerMetrics = () => {
+        try {
+          const root = document.documentElement
+          const viewport = document.querySelector('[data-sidebar-scrollport]')
+          const sidebar = viewport?.closest('aside, [class*="sidebar"], [class*="Sidebar"]') || viewport?.parentElement
+          const rect = sidebar?.getBoundingClientRect?.()
+          if (rect && rect.width > 40) {
+            root.style.setProperty('--dswl-sidebar-w', `${Math.round(rect.width)}px`)
+            // Align the alert dock to the real sidebar edge so theme plugins that add
+            // padding or a rail cannot push it over the main pane.
+            const left = Math.max(4, Math.round(rect.left) + 10)
+            root.style.setProperty('--dswl-alert-x', `${left}px`)
+          }
+          // The composer/stop button lives at the bottom of the main pane; measure its height.
+          const composer = document.querySelector('[class*="composer"], [class*="Composer"], [data-composer]')
+          const composerRect = composer?.getBoundingClientRect?.()
+          const h = composerRect && composerRect.height > 0 && composerRect.height < 400 ? Math.round(composerRect.height) : 0
+          root.style.setProperty('--dswl-composer-h', `${h}px`)
+        } catch {}
       }
 
       const applyRootAttrs = () => {
         const root = document.documentElement
+        root.setAttribute(ATTRS.active, disabledParts.size === 3 ? '0' : '1')
         root.setAttribute(ATTRS.wsCollapsed, wsCollapsed ? '1' : '0')
         root.setAttribute(ATTRS.navCollapsed, navCollapsed ? '1' : '0')
         root.setAttribute(ATTRS.navMode, navMode)
         root.setAttribute(ATTRS.density, density)
         root.setAttribute(ATTRS.radarActive, isRadarActive() ? '1' : '0')
+        root.setAttribute(ATTRS.alertsMode, alertsMode)
 
         const viewport = document.querySelector('[data-sidebar-scrollport]')
         if (viewport) {
-          if (splitRatio !== null && !wsCollapsed && !navCollapsed) {
+          if (splitRatio !== null && !wsCollapsed && !navCollapsed && !disabledParts.has('layout')) {
             viewport.style.setProperty('--dswl-nav-max', `${Math.round(splitRatio * 1000) / 10}%`)
           } else {
             viewport.style.removeProperty('--dswl-nav-max')
@@ -1679,18 +2014,10 @@ window.__ModuleLoader__.load({
         }
         updateNavBarControls()
         updateWorkspaceCountBadge()
-        updateAlertLeftOffset()
+        updateComposerMetrics()
       }
 
-      const updateAlertLeftOffset = () => {
-        try {
-          const viewport = document.querySelector('[data-sidebar-scrollport]')
-          const sidebar = viewport?.closest('aside, [class*="sidebar"], [class*="Sidebar"]') || viewport?.parentElement
-          const rect = sidebar?.getBoundingClientRect?.()
-          const leftPx = rect && rect.width > 40 ? Math.round(rect.right + 14) : 76
-          document.documentElement.style.setProperty('--dswl-alert-left', `${leftPx}px`)
-        } catch {}
-      }
+      const updateAlertLeftOffset = () => updateComposerMetrics()
 
       /* ── Nav Scroll Fade & Wheel Guard ── */
       const updateNavFade = (nav) => {
@@ -1904,9 +2231,10 @@ window.__ModuleLoader__.load({
         }
         const muteBtn = bar.querySelector('.dswl-mute-btn')
         if (muteBtn) {
-          muteBtn.innerHTML = alertsMuted ? ICON.bellOff : ICON.bell
-          muteBtn.setAttribute('aria-pressed', alertsMuted ? 'true' : 'false')
-          muteBtn.title = alertsMuted ? tr('unmuteAlerts') : tr('muteAlerts')
+          muteBtn.innerHTML = alertsMode === 'off' ? ICON.bellOff : ICON.bell
+          muteBtn.setAttribute('aria-pressed', alertsMode === 'off' ? 'true' : 'false')
+          const modeName = alertsMode === 'off' ? tr('alertsOff') : alertsMode === 'cards' ? tr('alertsCards') : tr('alertsPill')
+          muteBtn.title = `${tr('alertsModeTitle')} · ${modeName}`
           muteBtn.setAttribute('aria-label', muteBtn.title)
         }
       }
@@ -1962,8 +2290,13 @@ window.__ModuleLoader__.load({
           muteBtn.type = 'button'
           muteBtn.className = 'dswl-icon-btn dswl-mute-btn'
           muteBtn.addEventListener('click', () => {
-            alertsMuted = !alertsMuted
+            const order = ['pill', 'cards', 'off']
+            alertsMode = order[(order.indexOf(alertsMode) + 1) % order.length]
+            alertsMuted = alertsMode === 'off'
+            writeStr(KEYS.alertsMode, alertsMode)
             writeStr(KEYS.alertsMuted, alertsMuted ? '1' : '0')
+            alertsExpanded = false
+            applyRootAttrs()
             updateNavBarControls()
             notifyAlertUi()
           })
@@ -2191,7 +2524,7 @@ window.__ModuleLoader__.load({
           bar = document.createElement('div')
           bar.className = 'dswl-radar-bar dswl-injected'
 
-          // Row 1: Search + Sort + Date View toggle
+          /* Row 1 — search + view cycle + sort */
           const searchRow = document.createElement('div')
           searchRow.className = 'dswl-radar-search-row'
 
@@ -2251,6 +2584,22 @@ window.__ModuleLoader__.load({
           searchWrap.appendChild(input)
           searchWrap.appendChild(clearBtn)
 
+          /* View cycle: flat → date → workspace (icon-only, tooltip explains) */
+          const viewBtn = document.createElement('button')
+          viewBtn.type = 'button'
+          viewBtn.className = 'dswl-icon-btn dswl-date-btn'
+          viewBtn.addEventListener('click', () => {
+            const cycle = ['flat', 'date', 'workspace']
+            const idx = cycle.indexOf(radarPrefs.viewMode)
+            radarPrefs.viewMode = cycle[(idx + 1) % cycle.length]
+            if (radarPrefs.viewMode !== 'flat' && radarPrefs.sortBy === 'native') radarPrefs.sortBy = 'updated'
+            if (radarPrefs.viewMode !== 'workspace') radarPrefs.workspaceFilter = ''
+            saveRadarPrefs()
+            applyRootAttrs()
+            renderRadarBarState()
+            renderRadarList()
+          })
+
           const sortBtn = document.createElement('button')
           sortBtn.type = 'button'
           sortBtn.className = 'dswl-icon-btn dswl-sort-btn'
@@ -2263,26 +2612,11 @@ window.__ModuleLoader__.load({
             renderRadarList()
           })
 
-          const dateBtn = document.createElement('button')
-          dateBtn.type = 'button'
-          dateBtn.className = 'dswl-icon-btn dswl-date-btn'
-          dateBtn.innerHTML = ICON.calendar
-          dateBtn.addEventListener('click', () => {
-            radarPrefs.dateGroup = !radarPrefs.dateGroup
-            if (radarPrefs.dateGroup && radarPrefs.sortBy === 'native') {
-              radarPrefs.sortBy = 'updated'
-            }
-            saveRadarPrefs()
-            applyRootAttrs()
-            renderRadarBarState()
-            renderRadarList()
-          })
-
           searchRow.appendChild(searchWrap)
+          searchRow.appendChild(viewBtn)
           searchRow.appendChild(sortBtn)
-          searchRow.appendChild(dateBtn)
 
-          // Row 2: Status filter pills
+          /* Row 2 — status pills (icon + short label + count) */
           const pills = document.createElement('div')
           pills.className = 'dswl-radar-pills'
           const pillDefs = [
@@ -2291,6 +2625,7 @@ window.__ModuleLoader__.load({
             { id: 'running', key: 'filterRunning' },
             { id: 'done', key: 'filterDone' },
             { id: 'error', key: 'filterError', cls: 'is-error' },
+            { id: 'idle', key: 'filterIdle' },
           ]
           for (const def of pillDefs) {
             const pill = document.createElement('button')
@@ -2299,9 +2634,7 @@ window.__ModuleLoader__.load({
             pill.dataset.filter = def.id
             pill.addEventListener('click', () => {
               radarPrefs.statusFilter = radarPrefs.statusFilter === def.id && def.id !== 'all' ? 'all' : def.id
-              if (radarPrefs.statusFilter !== 'all' && radarPrefs.sortBy === 'native') {
-                radarPrefs.sortBy = 'updated'
-              }
+              if (radarPrefs.statusFilter !== 'all' && radarPrefs.sortBy === 'native') radarPrefs.sortBy = 'updated'
               saveRadarPrefs()
               applyRootAttrs()
               renderRadarBarState()
@@ -2310,8 +2643,59 @@ window.__ModuleLoader__.load({
             pills.appendChild(pill)
           }
 
+          /* Row 3 — read / archive segmented toggles (icon-first, counts inline) */
+          const toggles = document.createElement('div')
+          toggles.className = 'dswl-radar-pills dswl-radar-toggles'
+
+          const readSeg = document.createElement('div')
+          readSeg.className = 'dswl-seg dswl-read-seg'
+          for (const def of [
+            { id: 'all', icon: ICON.dots, key: 'filterAll' },
+            { id: 'unread', icon: ICON.mail, key: 'filterUnread', cls: 'is-unread-on' },
+            { id: 'read', icon: ICON.mailOpen, key: 'filterRead' },
+          ]) {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.className = 'dswl-seg-btn dswl-seg-read-' + def.id + (def.cls ? ` ${def.cls}` : '')
+            b.dataset.read = def.id
+            b.innerHTML = def.icon
+            b.addEventListener('click', () => {
+              radarPrefs.readFilter = def.id
+              saveRadarPrefs()
+              applyRootAttrs()
+              renderRadarBarState()
+              renderRadarList()
+            })
+            readSeg.appendChild(b)
+          }
+
+          const archiveSeg = document.createElement('div')
+          archiveSeg.className = 'dswl-seg dswl-archive-seg'
+          for (const def of [
+            { id: 'inbox', icon: ICON.inbox, key: 'archiveInbox' },
+            { id: 'archived', icon: ICON.archive, key: 'archiveArchived' },
+          ]) {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.className = 'dswl-seg-btn dswl-seg-archive-' + def.id
+            b.dataset.archive = def.id
+            b.innerHTML = def.icon
+            b.addEventListener('click', () => {
+              radarPrefs.archiveFilter = def.id
+              saveRadarPrefs()
+              applyRootAttrs()
+              renderRadarBarState()
+              renderRadarList()
+            })
+            archiveSeg.appendChild(b)
+          }
+
+          toggles.appendChild(readSeg)
+          toggles.appendChild(archiveSeg)
+
           bar.appendChild(searchRow)
           bar.appendChild(pills)
+          bar.appendChild(toggles)
           header.insertAdjacentElement('afterend', bar)
         }
 
@@ -2327,9 +2711,21 @@ window.__ModuleLoader__.load({
         renderRadarList()
       }
 
+      const VIEW_ICON = { flat: 'list', date: 'calendar', workspace: 'folder' }
+      const VIEW_LABEL = { flat: 'viewFlat', date: 'viewDate', workspace: 'viewWorkspace' }
+
       const renderRadarBarState = () => {
         const bar = document.querySelector('.dswl-radar-bar')
         if (!bar) return
+
+        const viewBtn = bar.querySelector('.dswl-date-btn')
+        if (viewBtn) {
+          viewBtn.innerHTML = ICON[VIEW_ICON[radarPrefs.viewMode]] || ICON.list
+          viewBtn.classList.toggle('is-active', radarPrefs.viewMode !== 'flat')
+          viewBtn.title = `${tr('viewCycleTitle')} · ${tr(VIEW_LABEL[radarPrefs.viewMode])}`
+          viewBtn.setAttribute('aria-label', viewBtn.title)
+          viewBtn.setAttribute('aria-pressed', radarPrefs.viewMode !== 'flat' ? 'true' : 'false')
+        }
         const sortBtn = bar.querySelector('.dswl-sort-btn')
         if (sortBtn) {
           const sortLabel = radarPrefs.sortBy === 'updated'
@@ -2342,12 +2738,6 @@ window.__ModuleLoader__.load({
           sortBtn.title = `${tr('sortCycleTitle')} · ${sortLabel}`
           sortBtn.setAttribute('aria-label', sortBtn.title)
         }
-        const dateBtn = bar.querySelector('.dswl-date-btn')
-        if (dateBtn) {
-          dateBtn.setAttribute('aria-pressed', radarPrefs.dateGroup ? 'true' : 'false')
-          dateBtn.title = tr('dateViewTitle')
-          dateBtn.setAttribute('aria-label', tr('dateViewTitle'))
-        }
 
         const pillLabelMap = {
           all: tr('filterAll'),
@@ -2355,6 +2745,7 @@ window.__ModuleLoader__.load({
           running: tr('filterRunning'),
           done: tr('filterDone'),
           error: tr('filterError'),
+          idle: tr('filterIdle'),
         }
         for (const pill of bar.querySelectorAll('.dswl-pill')) {
           const id = pill.dataset.filter
@@ -2364,67 +2755,182 @@ window.__ModuleLoader__.load({
           pill.classList.toggle('is-zero', id !== 'all' && n === 0)
           pill.innerHTML = `<span>${pillLabelMap[id] || id}</span><span class="dswl-pill-n">${n}</span>`
         }
+
+        const readLabelMap = { all: tr('filterAll'), unread: tr('filterUnread'), read: tr('filterRead') }
+        const archiveLabelMap = { inbox: tr('archiveInbox'), archived: tr('archiveArchived') }
+        for (const b of bar.querySelectorAll('.dswl-seg-btn')) {
+          if (b.classList.contains('dswl-seg-read-all') || b.classList.contains('dswl-seg-read-unread') || b.classList.contains('dswl-seg-read-read')) {
+            const id = b.classList.contains('dswl-seg-read-unread') ? 'unread' : b.classList.contains('dswl-seg-read-read') ? 'read' : 'all'
+            const n = id === 'unread' ? currentCounts.unread : id === 'read' ? currentCounts.read : currentCounts.all
+            b.setAttribute('aria-pressed', radarPrefs.readFilter === id ? 'true' : 'false')
+            b.title = `${tr('readFilterTitle')} · ${readLabelMap[id]} (${n})`
+            b.setAttribute('aria-label', b.title)
+            b.innerHTML = `${id === 'all' ? ICON.dots : id === 'unread' ? ICON.mail : ICON.mailOpen}<span class="dswl-seg-n">${n}</span>`
+            continue
+          }
+          if (b.classList.contains('dswl-seg-archive-inbox') || b.classList.contains('dswl-seg-archive-archived')) {
+            const id = b.classList.contains('dswl-seg-archive-archived') ? 'archived' : 'inbox'
+            const n = id === 'archived' ? currentCounts.archived : currentCounts.inbox
+            b.setAttribute('aria-pressed', radarPrefs.archiveFilter === id ? 'true' : 'false')
+            b.title = `${tr('archiveFilterTitle')} · ${archiveLabelMap[id]} (${n})`
+            b.setAttribute('aria-label', b.title)
+            b.innerHTML = `${id === 'archived' ? ICON.archive : ICON.inbox}<span class="dswl-seg-n">${n}</span>`
+          }
+        }
       }
 
-      const renderSessionRowEl = (item, now, activeSessionId, lang) => {
-        const row = document.createElement('button')
-        row.type = 'button'
-        row.className = 'dswl-radar-row' + (activeSessionId === item.id ? ' is-current' : '')
-        row.dataset.sessionId = item.id
-        row.addEventListener('click', () => {
+      /* Row overflow menu (mark read / archive) — one popover for any row */
+      let rowMenu = null
+      let rowMenuOutside = null
+      const closeRowMenu = () => {
+        if (rowMenuOutside) {
+          document.removeEventListener('pointerdown', rowMenuOutside, true)
+          rowMenuOutside = null
+        }
+        if (rowMenu) { rowMenu.remove(); rowMenu = null }
+      }
+
+      const markReadState = (sessionId, unread, updatedAt) => {
+        if (unread) readMarks.delete(sessionId)
+        // Clamp past a future-dated updatedAt so "mark read" always wins
+        else readMarks.set(sessionId, Math.max(Date.now(), Number(updatedAt) + 1 || 0))
+        saveReadMarks()
+        reconcileSessions()
+      }
+
+      const toggleArchive = (sessionId) => {
+        if (archiveMarks.has(sessionId)) archiveMarks.delete(sessionId)
+        else archiveMarks.add(sessionId)
+        saveArchiveMarks()
+        reconcileSessions()
+      }
+
+      const openRowMenu = (anchor, item) => {
+        closeRowMenu()
+        const menu = document.createElement('div')
+        menu.className = 'dswl-panel-popover dswl-injected'
+        menu.style.width = '172px'
+        menu.style.maxHeight = 'none'
+        menu.setAttribute('role', 'menu')
+        const mk = (icon, label, onClick) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'dswl-panel-pop-item'
+          b.style.cssText = 'border:0;background:transparent;width:100%;cursor:pointer;font:inherit;font-size:12px;color:inherit;text-align:left'
+          b.innerHTML = `<span style="display:inline-flex">${icon}</span><span class="dswl-panel-pop-name">${label}</span>`
+          b.addEventListener('click', (ev) => { ev.stopPropagation(); onClick() })
+          return b
+        }
+        const isUnread = computeUnread(item, readMarks)
+        menu.appendChild(mk(isUnread ? ICON.mailOpen : ICON.mail, isUnread ? tr('markRead') : tr('markUnread'), () => {
+          closeRowMenu()
+          markReadState(item.id, !isUnread, item.updatedAt)
+        }))
+        menu.appendChild(mk(ICON.archive, item.archived ? tr('unarchiveAction') : tr('archiveAction'), () => {
+          closeRowMenu()
+          toggleArchive(item.id)
+        }))
+        menu.appendChild(mk(ICON.arrowUpRight, tr('jumpToSession'), () => {
+          closeRowMenu()
           navigateToSession(item.id)
-          // Dismiss matching done alert if user explicitly opened it
+        }))
+        document.body.appendChild(menu)
+        const rect = anchor.getBoundingClientRect?.() || { bottom: 100, right: 260 }
+        const top = Math.min(window.innerHeight - 140, Math.max(8, rect.bottom + 4))
+        const left = Math.min(window.innerWidth - 184, Math.max(8, rect.right - 172))
+        menu.style.top = `${top}px`
+        menu.style.left = `${left}px`
+        rowMenu = menu
+        const onOutside = (ev) => {
+          if (!menu.contains(ev.target)) closeRowMenu()
+        }
+        rowMenuOutside = onOutside
+        setTimeout(() => { if (rowMenu === menu) document.addEventListener('pointerdown', onOutside, true) }, 0)
+      }
+
+      const STATUS_ICON = { approval: 'shield', question: 'bubble', error: 'warn', running: 'spinner', done: 'check', idle: 'dots' }
+      const STATUS_LABEL = { approval: 'statusApproval', question: 'statusQuestion', error: 'statusError', running: 'statusRunning', done: 'statusDone' }
+
+      const renderSessionRowEl = (item, now, activeSessionId, lang) => {
+        const unread = computeUnread(item, readMarks)
+        const row = document.createElement('div')
+        row.className = 'dswl-radar-row'
+          + (activeSessionId === item.id ? ' is-current' : '')
+          + (unread ? ' is-unread' : '')
+          + (item.archived ? ' is-archived' : '')
+        row.dataset.sessionId = item.id
+        row.setAttribute('role', 'button')
+        row.tabIndex = 0
+        const titleText = item.displayTitle || item.title || item.id
+        row.title = [
+          STATUS_LABEL[item.status] ? tr(STATUS_LABEL[item.status]) : '',
+          item.cwd ? shortPathName(item.cwd) : '',
+          titleText,
+        ].filter(Boolean).join(' · ')
+        row.addEventListener('click', () => {
+          markReadState(item.id, false, item.updatedAt)
+          navigateToSession(item.id)
           if (alertStack.some((a) => a.sessionId === item.id && a.kind === 'done')) {
             alertStack = alertStack.filter((a) => !(a.sessionId === item.id && a.kind === 'done'))
             notifyAlertUi()
           }
         })
+        row.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); row.click() }
+        })
 
         const top = document.createElement('div')
         top.className = 'dswl-radar-row-top'
 
-        const dot = document.createElement('span')
-        dot.className = `dswl-dot is-${item.status}`
+        const unreadDot = document.createElement('span')
+        unreadDot.className = 'dswl-unread' + (unread ? '' : ' is-empty')
+
+        const glyph = document.createElement('span')
+        glyph.className = `dswl-glyph is-${item.status}`
+        glyph.innerHTML = ICON[STATUS_ICON[item.status]] || ICON.dots
 
         const title = document.createElement('span')
         title.className = 'dswl-radar-row-title'
-        title.textContent = item.displayTitle || item.title || item.id
-        title.title = title.textContent
+        title.textContent = titleText
+
+        const icons = document.createElement('span')
+        icons.className = 'dswl-row-icons'
+        if (item.archived) {
+          const a = document.createElement('span')
+          a.className = 'dswl-glyph is-archived'
+          a.innerHTML = ICON.archive
+          icons.appendChild(a)
+        }
+        const more = document.createElement('button')
+        more.type = 'button'
+        more.className = 'dswl-icon-btn dswl-row-more'
+        more.style.cssText = 'min-width:16px;height:16px;padding:0;opacity:.55'
+        more.innerHTML = ICON.dots
+        more.title = tr('rowActions')
+        more.addEventListener('click', (ev) => { ev.stopPropagation(); openRowMenu(more, item) })
+        icons.appendChild(more)
 
         const time = document.createElement('span')
         time.className = 'dswl-radar-row-time'
         time.textContent = formatRelativeTime(item.updatedAt, now, lang)
 
-        top.appendChild(dot)
+        top.appendChild(unreadDot)
+        top.appendChild(glyph)
         top.appendChild(title)
+        top.appendChild(icons)
         top.appendChild(time)
         row.appendChild(top)
 
-        const subText = item.snippet || item.detail || shortPathName(item.cwd)
-        const showStatusTag = item.status !== 'idle'
-        if (showStatusTag || subText) {
+        /* Second line only when there is something useful (snippet / detail / workspace) */
+        const subText = item.snippet || item.detail || (radarPrefs.viewMode !== 'workspace' && item.cwd ? shortPathName(item.cwd) : '')
+        if (subText) {
           const sub = document.createElement('div')
           sub.className = 'dswl-radar-row-sub'
-          if (showStatusTag) {
-            const tag = document.createElement('span')
-            tag.className = `dswl-status-tag is-${item.status}`
-            const statusLabels = {
-              approval: tr('statusApproval'),
-              question: tr('statusQuestion'),
-              error: tr('statusError'),
-              running: tr('statusRunning'),
-              done: tr('statusDone'),
-            }
-            tag.textContent = statusLabels[item.status] || item.status
-            sub.appendChild(tag)
-          }
-          if (subText) {
-            const span = document.createElement('span')
-            span.className = 'dswl-radar-row-sub-text'
-            span.textContent = subText
-            span.title = subText
-            sub.appendChild(span)
-          }
+          const span = document.createElement('span')
+          span.className = 'dswl-radar-row-sub-text'
+          span.textContent = subText
+          span.title = subText
+          sub.appendChild(span)
           row.appendChild(sub)
         }
         return row
@@ -2447,29 +2953,70 @@ window.__ModuleLoader__.load({
         const now = Date.now()
         const lang = getLang()
         const activeSessionId = getActiveSessionId()
-        const items = filterAndSortSessions(currentEntries, {
+        const baseItems = filterAndSortSessions(currentEntries, {
           statusFilter: radarPrefs.statusFilter,
+          readFilter: radarPrefs.readFilter,
+          archiveFilter: radarPrefs.archiveFilter,
+          workspaceFilter: radarPrefs.workspaceFilter,
           sortBy: radarPrefs.sortBy === 'native' ? 'updated' : radarPrefs.sortBy,
           query: searchQuery,
           searchSnippets,
+          readMap: readMarks,
         })
 
-        // Meta bar: result count + active-pin toggle (when date view) + reset to native
+        const mkGroupHead = (key, label, g, collapsed, onToggle, opts) => {
+          const o = opts || {}
+          const head = document.createElement('button')
+          head.type = 'button'
+          head.className = 'dswl-group-head'
+          head.dataset.group = key
+          head.setAttribute('aria-expanded', collapsed ? 'false' : 'true')
+          head.addEventListener('click', onToggle)
+          const left = document.createElement('span')
+          left.className = 'dswl-group-head-left'
+          left.innerHTML = ICON.chevron
+          const lbl = document.createElement('span')
+          lbl.className = o.dateLabel ? 'dswl-date-label' : 'dswl-group-label'
+          lbl.textContent = label || key
+          if (o.dateLabel) lbl.setAttribute('data-date-label', label)
+          left.appendChild(lbl)
+          const badges = document.createElement('span')
+          badges.className = 'dswl-group-head-badges'
+          if (g.attentionCount > 0) {
+            const attn = document.createElement('span')
+            attn.className = 'dswl-status-tag is-approval'
+            attn.textContent = `!${g.attentionCount}`
+            badges.appendChild(attn)
+          }
+          if (g.runningCount > 0) {
+            const run = document.createElement('span')
+            run.className = 'dswl-status-tag is-running'
+            run.textContent = `●${g.runningCount}`
+            badges.appendChild(run)
+          }
+          const cnt = document.createElement('span')
+          cnt.textContent = String(g.count)
+          badges.appendChild(cnt)
+          head.appendChild(left)
+          head.appendChild(badges)
+          return head
+        }
+
+        /* Meta line: result count + pin-active toggle (date view) + reset-to-native */
         const meta = document.createElement('div')
         meta.className = 'dswl-radar-meta'
         const metaLeft = document.createElement('span')
         metaLeft.textContent = searchBusy
           ? tr('searching')
-          : `${items.length} / ${currentCounts.all} · ${radarPrefs.sortBy === 'status' ? tr('sortStatus') : tr('sortUpdated')}`
-
+          : `${baseItems.length} / ${currentCounts[radarPrefs.archiveFilter === 'archived' ? 'archived' : 'all']}`
         const metaRight = document.createElement('span')
         metaRight.className = 'dswl-radar-meta-actions'
 
-        if (radarPrefs.dateGroup) {
+        if (radarPrefs.viewMode === 'date') {
           const pinBtn = document.createElement('button')
           pinBtn.type = 'button'
           pinBtn.className = 'dswl-mini-chip' + (radarPrefs.pinActive ? ' is-on' : '')
-          pinBtn.textContent = tr('pinActiveTitle').slice(0, lang === 'en' ? 10 : 4)
+          pinBtn.textContent = tr('pinActiveShort')
           pinBtn.title = tr('pinActiveTitle')
           pinBtn.addEventListener('click', () => {
             radarPrefs.pinActive = !radarPrefs.pinActive
@@ -2478,7 +3025,6 @@ window.__ModuleLoader__.load({
           })
           metaRight.appendChild(pinBtn)
         }
-
         const nativeBtn = document.createElement('button')
         nativeBtn.type = 'button'
         nativeBtn.className = 'dswl-mini-chip'
@@ -2488,7 +3034,10 @@ window.__ModuleLoader__.load({
           searchSnippets = new Map()
           radarPrefs.sortBy = 'native'
           radarPrefs.statusFilter = 'all'
-          radarPrefs.dateGroup = false
+          radarPrefs.readFilter = 'all'
+          radarPrefs.archiveFilter = 'inbox'
+          radarPrefs.workspaceFilter = ''
+          radarPrefs.viewMode = 'flat'
           saveRadarPrefs()
           const input = document.querySelector('.dswl-radar-search-input')
           if (input) input.value = ''
@@ -2498,12 +3047,11 @@ window.__ModuleLoader__.load({
           renderRadarBarState()
         })
         metaRight.appendChild(nativeBtn)
-
         meta.appendChild(metaLeft)
         meta.appendChild(metaRight)
         list.appendChild(meta)
 
-        if (items.length === 0) {
+        if (baseItems.length === 0) {
           const empty = document.createElement('div')
           empty.className = 'dswl-radar-empty'
           empty.textContent = tr('emptyRadar')
@@ -2511,66 +3059,59 @@ window.__ModuleLoader__.load({
           return
         }
 
-        if (radarPrefs.dateGroup) {
-          const groups = groupSessionsByDate(items, now, radarPrefs.pinActive)
-          const groupLabels = {
-            active: tr('groupActive'),
-            today: tr('groupToday'),
-            yesterday: tr('groupYesterday'),
-            week: tr('groupWeek'),
-            earlier: tr('groupEarlier'),
-          }
+        if (radarPrefs.viewMode === 'date') {
+          const groups = groupSessionsByDate(baseItems, now, { pinActive: radarPrefs.pinActive, lang })
           for (const g of groups) {
             const collapsed = Boolean(radarPrefs.collapsedGroups[g.key]) && g.key !== 'active'
-            const gHead = document.createElement('button')
-            gHead.type = 'button'
-            gHead.className = 'dswl-group-head'
-            gHead.setAttribute('aria-expanded', collapsed ? 'false' : 'true')
-            gHead.addEventListener('click', () => {
+            const head = mkGroupHead(g.key, g.dateLabel, g, collapsed, () => {
               radarPrefs.collapsedGroups = { ...radarPrefs.collapsedGroups, [g.key]: !collapsed }
               saveRadarPrefs()
               renderRadarList()
-            })
+            }, { dateLabel: g.key !== 'active' })
+            list.appendChild(head)
+            if (collapsed) continue
 
-            const left = document.createElement('span')
-            left.className = 'dswl-group-head-left'
-            left.innerHTML = ICON.chevron
-            const lbl = document.createElement('span')
-            lbl.textContent = groupLabels[g.key] || g.key
-            left.appendChild(lbl)
-
-            const badges = document.createElement('span')
-            badges.className = 'dswl-group-head-badges'
-            if (g.attentionCount > 0) {
-              const attn = document.createElement('span')
-              attn.className = 'dswl-status-tag is-approval'
-              attn.textContent = `!${g.attentionCount}`
-              badges.appendChild(attn)
-            }
-            if (g.runningCount > 0) {
-              const run = document.createElement('span')
-              run.className = 'dswl-status-tag is-running'
-              run.textContent = `●${g.runningCount}`
-              badges.appendChild(run)
-            }
-            const cnt = document.createElement('span')
-            cnt.textContent = String(g.count)
-            badges.appendChild(cnt)
-
-            gHead.appendChild(left)
-            gHead.appendChild(badges)
-            list.appendChild(gHead)
-
-            if (!collapsed) {
-              for (const item of g.items) {
-                list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
+            if (g.dayGroups && g.dayGroups.length > 1) {
+              for (const dg of g.dayGroups) {
+                const sub = document.createElement('div')
+                sub.className = 'dswl-day-head'
+                sub.innerHTML = `<span class="dswl-day-head-left"><span class="dswl-date-label">${dg.dateLabel}</span></span><span class="dswl-group-head-badges">${dg.count}</span>`
+                list.appendChild(sub)
+                for (const item of dg.items) list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
               }
+            } else {
+              for (const item of g.items) list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
             }
           }
-        } else {
-          for (const item of items) {
-            list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
+          return
+        }
+
+        if (radarPrefs.viewMode === 'workspace') {
+          const groups = groupSessionsByWorkspace(baseItems)
+          for (const g of groups) {
+            const collapsed = Boolean(radarPrefs.collapsedWorkspaces[g.key])
+            const head = mkGroupHead(`ws:${g.key}`, g.label || tr('workspaceNone'), g, collapsed, () => {
+              radarPrefs.collapsedWorkspaces = { ...radarPrefs.collapsedWorkspaces, [g.key]: !collapsed }
+              saveRadarPrefs()
+              renderRadarList()
+            })
+            if (g.cwd) {
+              const path = document.createElement('span')
+              path.className = 'dswl-ws-path'
+              path.textContent = g.cwd
+              path.title = g.cwd
+              head.querySelector('.dswl-group-head-left')?.appendChild(path)
+            }
+            list.appendChild(head)
+            if (!collapsed) {
+              for (const item of g.items) list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
+            }
           }
+          return
+        }
+
+        for (const item of baseItems) {
+          list.appendChild(renderSessionRowEl(item, now, activeSessionId, lang))
         }
       }
 
@@ -2603,25 +3144,32 @@ window.__ModuleLoader__.load({
 
           const uiStatus = statusMap?.get?.(id)
           const derived = deriveSessionRadarState(summary, uiStatus, errorBySession.get(id))
-          entries.push({
+          const workspaceKey = (summary.workspaceId || summary.workspace || summary.cwd || '')
+          const archived = archiveMarks.has(id)
+          const base = {
             id: summary.id || id,
             title: summary.title || '',
             displayTitle: summary.displayTitle || summary.title || id,
             cwd: summary.cwd || '',
+            workspaceKey: String(workspaceKey || ''),
+            archived,
             blank: Boolean(summary.blank),
             updatedAt: Number(summary.updatedAt) || 0,
             running: Boolean(uiStatus?.running ?? summary.running),
+            completionUnread: Boolean(uiStatus?.completionUnread),
             status: derived.status,
             needsAttention: derived.needsAttention,
             pendingKind: derived.pendingKind,
             pendingKey: derived.pendingKey,
             detail: derived.detail,
             toolName: derived.toolName,
-          })
+          }
+          base.unread = computeUnread(base, readMarks)
+          entries.push(base)
         }
 
         currentEntries = entries
-        currentCounts = countRadarStatuses(entries)
+        currentCounts = countRadarStatuses(entries, { readMap: readMarks })
 
         // Alert transition detection (only after list phase is ready or non-empty)
         const listReady = listSnap?.phase === 'ready' || entries.length > 0
@@ -2632,7 +3180,7 @@ window.__ModuleLoader__.load({
             surfaceLiveOnBoot: true,
             activeSessionId: getActiveSessionId(),
             isWindowVisible: isVisible,
-            muted: alertsMuted,
+            muted: alertsMuted || alertsMode === 'off',
             now: Date.now(),
           })
           baselineInitialized = true
@@ -2845,7 +3393,28 @@ window.__ModuleLoader__.load({
             return () => { alertListeners.delete(onUpdate) }
           }, [])
 
-          if (alertStack.length === 0) return null
+          if (alertStack.length === 0 || alertsMode === 'off') return null
+
+          // Pill mode: one compact chip; click to expand into cards
+          if (alertsMode === 'pill' && !alertsExpanded) {
+            const top = alertStack[0]
+            const kindIcon = { approval: ICON.shield, question: ICON.bubble, error: ICON.warn, done: ICON.check }
+            const kindLabel = { approval: tr('alertApproval'), question: tr('alertQuestion'), error: tr('alertError'), done: tr('alertDone') }
+            return h('div', { className: 'dswl-alert-stack dswl-injected', 'aria-live': 'polite' },
+              h('button', {
+                type: 'button',
+                className: `dswl-alert-pill is-${top.kind}`,
+                title: tr('alertsModeTitle'),
+                onClick: () => { alertsExpanded = true; notifyAlertUi() },
+                dangerouslySetInnerHTML: {
+                  __html: `<span class="dswl-glyph is-${top.kind}">${kindIcon[top.kind] || ICON.dots}</span>`
+                    + `<span>${kindLabel[top.kind] || top.kind}</span>`
+                    + (alertStack.length > 1 ? `<span class="dswl-pill-n">+${alertStack.length - 1}</span>` : ''),
+                },
+              }),
+            )
+          }
+
           const maxVisible = alertsExpanded ? 8 : 3
           const visible = alertStack.slice(0, maxVisible)
           const hiddenCount = Math.max(0, alertStack.length - visible.length)
@@ -2883,11 +3452,27 @@ window.__ModuleLoader__.load({
       const renderFallbackAlerts = () => {
         if (!fallbackAlertRoot) return
         fallbackAlertRoot.innerHTML = ''
-        if (alertStack.length === 0) {
+        if (alertStack.length === 0 || alertsMode === 'off') {
           fallbackAlertRoot.style.display = 'none'
           return
         }
         fallbackAlertRoot.style.display = 'flex'
+
+        if (alertsMode === 'pill' && !alertsExpanded) {
+          const top = alertStack[0]
+          const kindIcon = { approval: ICON.shield, question: ICON.bubble, error: ICON.warn, done: ICON.check }
+          const kindLabel = { approval: tr('alertApproval'), question: tr('alertQuestion'), error: tr('alertError'), done: tr('alertDone') }
+          const pill = document.createElement('button')
+          pill.type = 'button'
+          pill.className = `dswl-alert-pill is-${top.kind}`
+          pill.title = tr('alertsModeTitle')
+          pill.innerHTML = `<span class="dswl-glyph is-${top.kind}">${kindIcon[top.kind] || ICON.dots}</span><span>${kindLabel[top.kind] || top.kind}</span>`
+            + (alertStack.length > 1 ? `<span class="dswl-pill-n">+${alertStack.length - 1}</span>` : '')
+          pill.addEventListener('click', () => { alertsExpanded = true; notifyAlertUi() })
+          fallbackAlertRoot.appendChild(pill)
+          return
+        }
+
         const maxVisible = alertsExpanded ? 8 : 3
         const visible = alertStack.slice(0, maxVisible)
         const hiddenCount = Math.max(0, alertStack.length - visible.length)
@@ -3068,6 +3653,11 @@ window.__ModuleLoader__.load({
 
         attachScopedObserver(viewport)
 
+        /* Mark ownership only on nodes we actually enhance, so every scoped CSS
+           rule is a no-op for a host theme or another sidebar plugin. */
+        if (!disabledParts.has('layout')) viewport.setAttribute(ATTRS.owns, '1')
+        else viewport.removeAttribute(ATTRS.owns)
+
         const nav = viewport.querySelector(':scope > nav')
         const region = Array.prototype.find.call(
           viewport.children,
@@ -3083,9 +3673,13 @@ window.__ModuleLoader__.load({
           ensureSplitter(viewport, region)
         }
         if (region) {
+          region.setAttribute(ATTRS.region, '1')
           const header = region.querySelector('[class*="sectionHeader"]')
           if (header) ensureWorkspaceControls(header)
-          ensureRadarUI(region)
+          if (!disabledParts.has('list')) ensureRadarUI(region)
+          else {
+            region.querySelectorAll('.dswl-radar-bar, .dswl-radar-list').forEach((n) => n.remove())
+          }
         }
 
         applyRootAttrs()
@@ -3133,6 +3727,37 @@ window.__ModuleLoader__.load({
           if (nav) syncNavPanels(nav)
           return
         }
+        if (key === 'u') {
+          ev.preventDefault()
+          const order = ['all', 'unread', 'read']
+          radarPrefs.readFilter = order[(order.indexOf(radarPrefs.readFilter) + 1) % order.length]
+          saveRadarPrefs()
+          applyRootAttrs()
+          renderRadarBarState()
+          renderRadarList()
+          return
+        }
+        if (key === 'v') {
+          ev.preventDefault()
+          const order = ['flat', 'date', 'workspace']
+          radarPrefs.viewMode = order[(order.indexOf(radarPrefs.viewMode) + 1) % order.length]
+          if (radarPrefs.viewMode !== 'flat' && radarPrefs.sortBy === 'native') radarPrefs.sortBy = 'updated'
+          if (radarPrefs.viewMode !== 'workspace') radarPrefs.workspaceFilter = ''
+          saveRadarPrefs()
+          applyRootAttrs()
+          renderRadarBarState()
+          renderRadarList()
+          return
+        }
+        if (key === 'a') {
+          ev.preventDefault()
+          radarPrefs.archiveFilter = radarPrefs.archiveFilter === 'archived' ? 'inbox' : 'archived'
+          saveRadarPrefs()
+          applyRootAttrs()
+          renderRadarBarState()
+          renderRadarList()
+          return
+        }
         if (key === '/') {
           ev.preventDefault()
           if (wsCollapsed) {
@@ -3177,11 +3802,37 @@ window.__ModuleLoader__.load({
           panelPrefs = readJson(KEYS.panelPrefs, { pinned: [], hidden: [] })
         } else if (ev.key === KEYS.radarPrefs) {
           radarPrefs = { ...radarPrefs, ...readJson(KEYS.radarPrefs, {}) }
+        } else if (ev.key === KEYS.readMarks) {
+          const raw = readJson(KEYS.readMarks, {})
+          readMarks = new Map(Object.entries(raw).map(([id, ts]) => [id, Number(ts) || 0]).filter(([, n]) => n > 0))
+        } else if (ev.key === KEYS.archiveMarks) {
+          const raw = readJson(KEYS.archiveMarks, [])
+          archiveMarks = new Set(Array.isArray(raw) ? raw : [])
+        } else if (ev.key === KEYS.disabled) {
+          const raw = readJson(KEYS.disabled, [])
+          disabledParts = new Set(Array.isArray(raw) ? raw : [])
+        } else if (ev.key === KEYS.alertsMode) {
+          alertsMode = ['pill', 'cards', 'off'].includes(ev.newValue) ? ev.newValue : 'pill'
         } else if (ev.key === KEYS.alertsMuted) {
           alertsMuted = ev.newValue === '1'
         }
         sync()
         notifyAlertUi()
+      }
+
+      /* ── Public coexist API: other plugins (or the user) can switch a part off ──
+         window.dshSidebarLayout.disable('layout' | 'list' | 'alerts')
+         window.dshSidebarLayout.enable('layout')
+         window.dshSidebarLayout.setAlertsMode('pill' | 'cards' | 'off')
+         window.dshSidebarLayout.isEnabled('list') -> boolean */
+      const PART_ALIASES = { layout: 'layout', split: 'layout', list: 'list', radar: 'list', alerts: 'alerts', alert: 'alerts' }
+      let publicApi = null
+      const refreshVisibility = () => {
+        // 'list' only owns the radar when it is actually active; otherwise the host list stays native.
+        const root = document.documentElement
+        if (disabledParts.has('alerts')) root.setAttribute(ATTRS.alertsMode, 'off')
+        else root.setAttribute(ATTRS.alertsMode, alertsMode)
+        root.setAttribute(ATTRS.active, disabledParts.size === 3 ? '0' : '1')
       }
 
       /* ── Start Installing Everything ── */
@@ -3194,6 +3845,60 @@ window.__ModuleLoader__.load({
 
       applyRootAttrs()
       sync()
+
+      publicApi = {
+        version: '2.1.0',
+        disable(part) {
+          const key = PART_ALIASES[String(part || '').toLowerCase()]
+          if (!key) return false
+          disabledParts.add(key)
+          writeJson(KEYS.disabled, [...disabledParts])
+          if (key === 'alerts') { alertsMode = 'off'; alertsExpanded = false }
+          refreshVisibility()
+          applyRootAttrs()
+          scheduleSync()
+          notifyAlertUi()
+          return true
+        },
+        enable(part) {
+          const key = PART_ALIASES[String(part || '').toLowerCase()]
+          if (!key) return false
+          disabledParts.delete(key)
+          writeJson(KEYS.disabled, [...disabledParts])
+          if (key === 'alerts' && alertsMode === 'off') alertsMode = 'pill'
+          refreshVisibility()
+          applyRootAttrs()
+          scheduleSync()
+          notifyAlertUi()
+          return true
+        },
+        isEnabled(part) {
+          const key = PART_ALIASES[String(part || '').toLowerCase()]
+          return key ? !disabledParts.has(key) : false
+        },
+        setAlertsMode(mode) {
+          if (!['pill', 'cards', 'off'].includes(mode)) return false
+          alertsMode = mode
+          alertsExpanded = false
+          writeStr(KEYS.alertsMode, mode)
+          applyRootAttrs()
+          notifyAlertUi()
+          return true
+        },
+        setView(mode) {
+          if (!['flat', 'date', 'workspace'].includes(mode)) return false
+          radarPrefs.viewMode = mode
+          if (mode !== 'workspace') radarPrefs.workspaceFilter = ''
+          saveRadarPrefs()
+          applyRootAttrs()
+          renderRadarBarState()
+          renderRadarList()
+          return true
+        },
+        refresh: () => scheduleSync(),
+      }
+      try { window.dshSidebarLayout = publicApi } catch {}
+      refreshVisibility()
 
       if (typeof MutationObserver !== 'undefined' && document.body) {
         bodyObserver = new MutationObserver(scheduleSync)
@@ -3361,10 +4066,19 @@ window.__ModuleLoader__.load({
         }
         mutatedPanels.clear()
         for (const node of document.querySelectorAll('.dswl-injected')) node.remove()
+        for (const node of document.querySelectorAll(`[${ATTRS.region}]`)) node.removeAttribute(ATTRS.region)
+        for (const node of document.querySelectorAll(`[${ATTRS.owns}]`)) node.removeAttribute(ATTRS.owns)
         const viewport = document.querySelector('[data-sidebar-scrollport]')
         if (viewport) viewport.style.removeProperty('--dswl-nav-max')
         for (const attr of Object.values(ATTRS)) document.documentElement.removeAttribute(attr)
         document.documentElement.style.removeProperty('--dswl-alert-left')
+        document.documentElement.style.removeProperty('--dswl-alert-x')
+        document.documentElement.style.removeProperty('--dswl-sidebar-w')
+        document.documentElement.style.removeProperty('--dswl-composer-h')
+        closeRowMenu()
+        if (publicApi && window.dshSidebarLayout === publicApi) {
+          try { delete window.dshSidebarLayout } catch { window.dshSidebarLayout = undefined }
+        }
         for (let i = cleanups.length - 1; i >= 0; i -= 1) {
           try { cleanups[i]() } catch {}
         }
