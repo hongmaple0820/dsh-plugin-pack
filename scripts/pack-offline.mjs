@@ -62,7 +62,7 @@ export function resolveNpmCliScript() {
 /**
  * Invokes npm WITHOUT `shell: true` by running `node <npm-cli.js>` directly (falling back to `npm` on POSIX).
  */
-export function runNpmSync(args, { cwd = REPO_ROOT, inherit = false, allowFail = false, env = process.env } = {}) {
+export function runNpmSync(args, { cwd = REPO_ROOT, inherit = false, allowFail = false, env = process.env, timeout } = {}) {
   const npmCli = resolveNpmCliScript()
   const cmd = npmCli ? process.execPath : 'npm'
   const fullArgs = npmCli ? [npmCli, ...args] : args
@@ -73,6 +73,7 @@ export function runNpmSync(args, { cwd = REPO_ROOT, inherit = false, allowFail =
     encoding: 'utf8',
     shell: false,
     windowsHide: !inherit,
+    ...(Number.isFinite(timeout) && timeout > 0 ? { timeout, killSignal: 'SIGTERM' } : {}),
   })
   if (res.status !== 0 && !allowFail) {
     const safeArgs = args.map((a) => (a.startsWith('--otp=') ? '--otp=***' : a))

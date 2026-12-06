@@ -135,6 +135,16 @@ node packages/dsh-sidebar-layout/test/smoke.mjs && node --test packages/dsh-side
 npm --prefix packages/dsh-user-data-backup test
 ```
 
+### One-command release
+
+```powershell
+.\release.ps1                 # default: publish to npm + push main & tag (GitHub offline Release)
+.\release.ps1 -Mode verify    # read-only: compare local versions against npmjs (no publish, no git)
+.\release.ps1 -Mode npm-only -Packages dsh-sidebar-layout   # publish a single package to npm
+```
+
+Or just double-click `release.cmd`. The script opens the npm browser authorization page for you — you only click **Authorize**. Full mode table, authorization notes, post-release checks and troubleshooting: [docs/RELEASE.md](../docs/RELEASE.md).
+
 ---
 
 ## 6. Contributing

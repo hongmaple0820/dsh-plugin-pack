@@ -23,6 +23,8 @@ await check('parseArgs resolves mode aliases, enforces dsh-agent-pack first, and
   assert.equal(parseArgs(['--mode=local']).mode, 'npm-only')
   assert.equal(parseArgs(['--mode', 'github-only']).mode, 'github')
   assert.equal(parseArgs(['--mode', 'pack']).mode, 'pack')
+  assert.equal(parseArgs(['--mode', 'verify']).mode, 'verify')
+  assert.equal(parseArgs(['--mode=check']).mode, 'verify')
 
   const reordered = parseArgs(['--packages=dsh-remote,dsh-agent-pack,dsh-aihot'])
   assert.deepEqual(reordered.packages, ['dsh-agent-pack', 'dsh-remote', 'dsh-aihot'])

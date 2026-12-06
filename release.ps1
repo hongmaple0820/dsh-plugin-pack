@@ -4,9 +4,10 @@
 #   .\release.ps1 -Mode github              # 纯 GitHub 离线分发（不发 npm）：推标签交 GitHub 产出离线整包 (.zip/.tar.gz) + 7 个 .tgz + SHA256SUMS.txt
 #   .\release.ps1 -Mode npm-only            # 仅本地打包并在浏览器一键授权直发 npm，不推 Git 标签
 #   .\release.ps1 -Mode pack                # 仅全量检验并打包离线整包到 dist\offline\，不推 Git、不发 npm
+#   .\release.ps1 -Mode verify              # 只读核对 npmjs 上各包的 latest 与本地版本发布状态（不发布/不推 Git）
 #   .\release.ps1 -DryRun                   # 全流程演练
 param(
-    [ValidateSet("split", "all", "ci", "github", "github-only", "npm-only", "npm", "local", "pack")]
+    [ValidateSet("split", "all", "ci", "github", "github-only", "npm-only", "npm", "local", "pack", "verify", "check")]
     [string]$Mode = "split",
     [string[]]$Packages = @(),
     [string]$Tag = "",

@@ -151,7 +151,15 @@ node packages/dsh-sidebar-layout/test/smoke.mjs && node --test packages/dsh-side
 npm --prefix packages/dsh-user-data-backup test
 ```
 
-**一键双轨发版（npm 浏览器一键授权 + GitHub 云端离线整包 Release）**：直接双击 [`release.cmd`](release.cmd)，或执行 `.\release.ps1` / `./release.sh`（支持 `-Mode split|github|npm-only|pack` 与 `-DryRun`），详见 [`docs/RELEASE.md`](docs/RELEASE.md)。
+**一键双轨发版（npm 浏览器一键授权 + GitHub 云端离线整包 Release）**：
+
+```powershell
+.\release.ps1                 # 默认：发 npm + 推 main 与标签触发 GitHub 离线整包 Release
+.\release.ps1 -Mode verify    # 只读核对 npm 上各包的最新版本与待发布版本（不发布、不推 Git）
+.\release.ps1 -Mode npm-only -Packages dsh-sidebar-layout   # 只发单个包到 npm
+```
+
+也可直接双击 [`release.cmd`](release.cmd)，或在 macOS / Linux 执行 `./release.sh`。完整模式说明、授权步骤、发布后核对与故障排查见 [`docs/RELEASE.md`](docs/RELEASE.md)。
 
 ---
 

@@ -1,55 +1,236 @@
 # 发版与离线分发指南（Release Guide）
 
-本仓库提供**一键交互式浏览器授权发版 + GitHub 云端离线整包 Release** 双轨流程，无需手工逐包敲命令或修改本地 npm 镜像配置。
+本仓库提供**一键浏览器授权发版 + GitHub 云端离线整包 Release** 的双轨流程。你只需要在浏览器里点一次授权，其余（同步市场清单、跑测试、打包校验、按依赖顺序发布、推标签、产出离线整包）全部由脚本完成。
 
-## 1. 一键发版入口
+- 核心编排器：[`scripts/release.mjs`](../scripts/release.mjs)
+- 离线打包器：[`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs)
+- 云端 Release：[`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
-| 入口 | 平台 | 说明 |
+---
+
+## 1. 前置条件
+
+| 项目 | 要求 | 检查方式 |
 | :--- | :--- | :--- |
-| [release.cmd](../release.cmd) | Windows | 资源管理器直接**双击**运行（默认 `split` 双轨：浏览器授权发 npm + 推标签触发 GitHub 离线整包 Release） |
-| [release.ps1](../release.ps1) | Windows PowerShell | 支持 `-Mode`、`-Packages`、`-Tag`、`-DryRun`、`-SkipTests`、`-WaitCi`、`-Otp` 等参数 |
-| [release.sh](../release.sh) | macOS / Linux / Git Bash | 等价命令行入口，透传参数至 `scripts/release.mjs` |
-| [scripts/release.mjs](../scripts/release.mjs) | 跨平台 Node 22+ | 核心编排器：同步 4 平台原生市场清单 → 跑全量测试与 `claude plugin validate` → 打包并校验 7 个 `.tgz` → 强制官方源 `--auth-type=web` 幂等发布 npm → 推送 `main` 与标签触发 GitHub Release |
-| [scripts/pack-offline.mjs](../scripts/pack-offline.mjs) | 跨平台 Node 22+ | 离线整包构建器：生成全部 7 个 `.tgz` + 通用零联网离线整包（`.zip` / `.tar.gz`）+ 独立子进程开机自检 + `SHA256SUMS.txt` |
+| Node.js | **>= 22**（用到原生 ESM、`node:test`） | `node -v` |
+| Git | 已在 `main` 分支，且已配置 `origin` | `git status` / `git remote -v` |
+| npm 账号 | 有 `@hongmaple0820` scope 的发布权限 | 脚本会引导浏览器授权 |
+| 工作区 | **干净**（无未提交改动） | `git status --porcelain` 应为空 |
+| 发布源 | 必须 `https://registry.npmjs.org/`（脚本强制，绕开国内只读镜像） | 脚本自动处理 |
 
-## 2. 常用一键命令
+> npm 的 `publish` 只认官方源。本机 `.npmrc` 若指向 `registry.npmmirror.com`，脚本会自动带 `--registry=https://registry.npmjs.org/` 覆盖，无需你手动改配置。
 
-### 方式 A：默认双轨发版（浏览器授权发 npm + 推送标签交 GitHub 云端发布离线整包）
+---
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1
-```
+## 2. 最快用法（三条命令）
 
-> 或直接在资源管理器双击根目录的 `release.cmd`。
+### 方式 A：双击运行（推荐，最省事）
 
-### 方式 B：仅补发 npmjs（跳过已发布版本与重复测试，只需点浏览器确认授权）
+在资源管理器打开仓库根目录，**双击 `release.cmd`**。
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Mode npm-only -SkipTests
-```
+它会：打开终端 → 同步市场清单 → 跑全量测试 → 打包校验 → **自动弹出浏览器授权页** → 你点一次 `Authorize` → 自动继续发布并推标签。
 
-### 方式 C：纯 GitHub 离线分发（不发 npm，推标签由 GitHub Actions 自动产出离线整包与全部 `.tgz`）
+### 方式 B：PowerShell 一条命令
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Mode github
+.\release.ps1
 ```
 
-### 方式 D：本地离线打包与演练
+### 方式 C：只发 npm、不推 Git 标签
 
 ```powershell
-# 仅本地打包离线整包与 7 个 .tgz 到 dist\offline\ 并执行离线开机自检
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Mode pack
-
-# 全流程演练（不执行 npm publish / git push / git tag）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -DryRun
-
-# 仅演练指定子集包
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Packages dsh-agent-pack,dsh-remote -DryRun
+.\release.ps1 -Mode npm-only
 ```
 
-## 3. 发布顺序与幂等保证
+> macOS / Linux / Git Bash 用 `./release.sh`，参数同名。
 
-- 脚本始终强制将 **`@hongmaple0820/dsh-agent-pack`** 排在第一位发布，确保依赖它的 4 个独立插件（`dsh-wxmp`、`dsh-aihot`、`dsh-remote`、`dsh-cicd`）安装时依赖已就绪。
-- 强制使用 `https://registry.npmjs.org/`（绕开只读国内镜像）并传入 `--auth-type=web`，本机交互窗口遇到 2FA 时只需**按一次回车**在浏览器中一键点确认。
-- 每个包发布前都会通过 `npm view` 核对 npmjs（原生支持 scoped 包 `@hongmaple0820/*` 与代理配置），**已存在的版本自动跳过**；中途失败可随时重跑断点续传。
-- GitHub Actions（[.github/workflows/release.yml](../.github/workflows/release.yml)）在 `agent-pack-v*` / `v*` 标签推送后自动在 Ubuntu + Windows 双平台跑完单测，再上传全部 **10 个发行资产**（7 个 `.tgz` + 通用 `.zip` + `.tar.gz` + `SHA256SUMS.txt`）到 GitHub Releases。
+---
+
+## 3. 模式速查表
+
+| `-Mode` | 发 npm | 推 `main` + 打标签 | 产出离线整包 | 用途 |
+| :--- | :---: | :---: | :---: | :--- |
+| `split`（默认） | ✅ | ✅ | ✅（GitHub 云端） | 正式发版：npm + GitHub Release 全都要 |
+| `npm-only` | ✅ | ❌ | ❌ | 只补发 npm，不动 Git |
+| `github` | ❌ | ✅ | ✅（GitHub 云端） | 只做离线分发，不发 npm |
+| `pack` | ❌ | ❌ | ✅（本地 `dist/offline/`） | 本地打包与离线自检 |
+| `verify` | ❌ | ❌ | ❌ | **只读核对** npm 上已发布版本 |
+
+别名：`all` / `ci` → `split`，`npm` / `local` → `npm-only`，`github-only` → `github`，`check` → `verify`。
+
+### 各模式的执行步骤
+
+**`split`（默认）**
+1. 同步 4 大宿主原生插件市场清单（`.antigravity-plugin/`、`.claude-plugin/`、`.agents/plugins/`、`marketplace.json`）
+2. `node test/mount.mjs` → `node test/multi-agent.mjs` → `node test/release.test.mjs`
+3. 若存在 `claude` CLI，额外跑 `claude plugin validate .`
+4. 校验工作区干净
+5. 逐包 `npm pack` 并校验 tarball（必须含 `package.json`、`bin/*` 目标文件；禁止泄漏 `.env` / `daemon.lock` / `*.sqlite3`）
+6. 检查 npm 登录态 → 未登录则弹浏览器授权（**你只需点确认**）
+7. 按依赖顺序发布（`dsh-agent-pack` 最先；已存在的版本自动跳过）
+8. `git push origin main` → 打标签 `agent-pack-v<dsh-agent-pack 版本>` → `git push` 标签
+9. GitHub Actions 在 Ubuntu + Windows 跑测试后，上传 10 个离线发行资产
+
+**`npm-only`**：跳过第 1、8、9 步，只做 5–7 步。
+
+**`github`**：跳过第 5–7 步（不发 npm），只做 1–4、8、9 步。
+
+**`pack`**：跳过第 4、6–9 步，把 7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` 输出到 `dist/offline/`，并在子进程里做一次离线开机自检。
+
+**`verify`**：只读。逐个 `npm view` 查询，打印「本地版本 vs npm latest vs 是否已发布」的对照表，不打包、不发布、不推 Git。
+
+---
+
+## 4. 只发布指定包
+
+`-Packages` 接受逗号分隔的目录名（`packages/` 下的名字）：
+
+```powershell
+# 只发侧栏插件
+.\release.ps1 -Mode npm-only -Packages dsh-sidebar-layout
+
+# 发两个包，脚本仍会把 dsh-agent-pack 排到最前
+.\release.ps1 -Mode split -Packages dsh-agent-pack,dsh-remote
+
+# macOS / Linux / Git Bash
+./release.sh --mode npm-only --packages dsh-sidebar-layout
+```
+
+可用的包名：
+
+```
+dsh-agent-pack  dsh-wxmp  dsh-sidebar-layout  dsh-user-data-backup
+dsh-aihot  dsh-remote  dsh-cicd
+```
+
+> ⚠️ `dsh-wxmp`、`dsh-aihot`、`dsh-remote`、`dsh-cicd` 都依赖 `@hongmaple0820/dsh-agent-pack@^0.1.0`。如果 npm 上还没有 `dsh-agent-pack`，单独发这 4 个包会让用户 `npm install` 解析失败。**首次发版请带上 `dsh-agent-pack`。**
+
+---
+
+## 5. 授权流程（你唯一需要动手的地方）
+
+脚本调用 `npm login --auth-type=web --registry=https://registry.npmjs.org/`，终端会打印：
+
+```
+Login at:
+https://www.npmjs.com/login?next=/login/cli/<uuid>
+```
+
+浏览器通常会自动打开；若没有，复制该链接手动打开，登录后在页面点 **Authorize**。
+
+| 情况 | 处理 |
+| :--- | :--- |
+| 页面显示已登录 | 直接点 `Authorize` 即可 |
+| 链接过期（约 15 分钟） | 重新运行脚本，会生成新链接 |
+| 账号开了 2FA 且浏览器打不开 | 用 `-Otp 123456` 传入 6 位验证码 |
+| 终端提示「不是交互式终端」 | 说明当前是 CI / 后台 / 重定向环境，改用本机终端双击 `release.cmd` |
+
+授权成功后脚本会打印 `✓ npm 授权成功: <用户名>` 并自动继续，无需二次确认。
+
+---
+
+## 6. 发布顺序与幂等保证
+
+- **依赖优先**：`dsh-agent-pack` 永远排第一，其余包随后。
+- **幂等**：每个包发布前用 `npm view <name>@<version> version` 核对，已存在的版本标记 `[SKIP]` 跳过。
+- **断点续传**：中途失败（网络、2FA 超时、CI 排队）直接重跑同一条命令即可，已发布的不会重复发。
+- **强制官方源**：所有 npm 命令都带 `--registry=https://registry.npmjs.org/`；`--registry` 参数会经 `validateRegistryUrl` 校验，禁止 `http://` 与内网地址。
+- **命令注入防护**：所有子进程都用 `spawnSync` + 显式 argv 数组（`shell: false`），包名、标签名、版本号都先做正则校验。
+
+---
+
+## 7. 发布后核对
+
+### 方式一：命令核对（推荐先跑这个）
+
+```powershell
+.\release.ps1 -Mode verify
+# 或
+node scripts/release.mjs --mode verify
+```
+
+输出示例：
+
+```
+  package@version                            npm latest  状态
+  -----------------------------------------  ----------  ----
+  @scope/dsh-agent-pack@0.1.0                (未发布)     · 待发布
+  @scope/dsh-sidebar-layout@2.1.0            2.0.0        · 待发布
+  @scope/dsh-user-data-backup@1.0.0          1.0.0        ✓ 已发布
+```
+
+### 方式二：网页核对
+
+| 核对项 | 位置 |
+| :--- | :--- |
+| npm 包版本 | `https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout` |
+| GitHub Release | `https://github.com/hongmaple0820/dsh-plugin-pack/releases` |
+| CI 双平台测试 | 仓库 **Actions** → `Release & Offline Bundle` |
+| 离线包完整性 | Release 资产应为 10 个：7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` |
+| 官网版本号 | `docs/site.js` 中各插件的 `version` 字段与 `package.json` 一致 |
+
+---
+
+## 8. 常见问题（Troubleshooting）
+
+| 现象 | 原因 | 处理 |
+| :--- | :--- | :--- |
+| `npm error need auth` / `E401` | 未登录或 token 过期 | 重跑脚本走浏览器授权；或 `npm login --auth-type=web --registry=https://registry.npmjs.org/` |
+| 发布成功但用户装到旧版本 | 本机 registry 是 `registry.npmmirror.com` | 脚本已强制官方源；用户侧可 `npm i @scope/pkg@latest --registry=https://registry.npmjs.org/` |
+| `当前终端不是交互式终端` | 在 CI、后台任务、管道里运行 | 改在本机终端双击 `release.cmd`；或先手动登录一次再跑 |
+| 浏览器授权页一直无响应 | 登录进程被终端回收 | 重新运行脚本，保持终端窗口开着直到出现「✓ npm 授权成功」 |
+| `当前工作区有未提交改动` | 有改动未 commit | 先 `git commit`；临时可用 `-AllowDirty`（不建议用于正式发布） |
+| `当前位于分支 xxx 而非 main` | 不在 `main` 分支 | `git switch main`；或 `-SkipGit` 只发 npm |
+| 标签已存在导致推送失败 | 同名 `agent-pack-v*` 已推过 | 用 `-Tag` 指定新标签，或确认该 Release 是否已完成 |
+| `tarball 校验失败` | 包内缺 `files` 声明的文件 / 泄漏敏感文件 | 检查该包 `package.json` 的 `files`，确保不含 `.env`、`daemon.lock`、`*.sqlite3` |
+| GitHub Actions 测试失败 | 某平台（多为 Windows）单测失败 | 本地复现 `node test/mount.mjs` 等，修好后再打新标签 |
+| 发布完发现版本号写错 | 已发布版本不可覆盖 | 发补丁版本（如 `2.1.1`）并对旧版 `npm deprecate` |
+
+> **不要用 `npm unpublish` 修发布**：24 小时后不可撤回，且会让已安装用户解析失败。正确做法是发补丁版本 + `npm deprecate`。
+
+---
+
+## 9. 许可证与元数据检查（发版前自检）
+
+每个子包都必须满足（否则 npm 页面缺信息、合规审计不通过）：
+
+```jsonc
+{
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": { "type": "git", "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git", "directory": "packages/<name>" },
+  "files": ["...", "LICENSE"]
+}
+```
+
+并确认 `packages/<name>/LICENSE` 存在（内容与根 `LICENSE` 的 Community License v1.0 一致）。
+
+一键自查：
+
+```powershell
+node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){const p='packages/'+d+'/package.json';if(!fs.existsSync(p))continue;const j=JSON.parse(fs.readFileSync(p,'utf8'));console.log(d.padEnd(22),'v'+j.version,'license='+(j.license||'(缺失)'),'LICENSE='+fs.existsSync('packages/'+d+'/LICENSE'));}"
+```
+
+---
+
+## 10. 文件职责
+
+| 文件 | 职责 |
+| :--- | :--- |
+| [`release.cmd`](../release.cmd) | Windows 双击入口，转调 `release.ps1` |
+| [`release.ps1`](../release.ps1) | Windows 参数层（`-Mode` / `-Packages` / `-Tag` / `-DryRun` …） |
+| [`release.sh`](../release.sh) | macOS / Linux / Git Bash 入口，透传参数 |
+| [`scripts/release.mjs`](../scripts/release.mjs) | 编排器：市场同步 → 测试 → 打包校验 → 授权 → 发布 → 推标签 |
+| [`scripts/publish-npm.mjs`](../scripts/publish-npm.mjs) | 受保护的 npm-only 快捷入口（拒绝 `--mode` / `--skip-tests` 等越权参数） |
+| [`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs) | 7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` + 离线自检 |
+| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、离线包、标签校验） |
+
+---
+
+## 11. 修订记录
+
+| 版本 | 变更 |
+| :--- | :--- |
+| v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |
+| v2.0.0 | 双轨发版：npm 浏览器授权 + GitHub 云端离线整包；幂等发布与断点续传 |

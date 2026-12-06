@@ -33,6 +33,8 @@ const MODE_ALIAS = {
   npm: 'npm-only',
   local: 'npm-only',
   pack: 'pack',
+  verify: 'verify',
+  check: 'verify',
 }
 
 export function isValidGitTag(tag) {
@@ -89,7 +91,7 @@ export function parseArgs(argv = []) {
 
   const canonical = MODE_ALIAS[opts.mode]
   if (!canonical) {
-    throw new Error(`--mode 仅支持 split | github | npm-only | pack（兼容 all | ci | local），收到: ${opts.mode}`)
+    throw new Error(`--mode 仅支持 split | github | npm-only | pack | verify（兼容 all | ci | local | check），收到: ${opts.mode}`)
   }
   opts.mode = canonical
 
@@ -206,6 +208,8 @@ function runTestSuites(root = REPO_ROOT) {
   }
 }
 
+const AUTH_TIMEOUT_MS = 15 * 60 * 1000
+
 function ensureNpmAuth(registry) {
   console.log(`\n==> [npm] 检查 ${registry} 登录态（强制绕开本地只读镜像）...`)
   const check = runNpmSync(['whoami', `--registry=${registry}`], { inherit: false, allowFail: true })
@@ -213,8 +217,37 @@ function ensureNpmAuth(registry) {
     console.log(`✓ 已授权 npm 账号: ${check.stdout.trim()}`)
     return check.stdout.trim()
   }
-  console.log('当前未登录 npmjs，即将打开浏览器 Web 授权登录（只需在浏览器点确认）：')
-  runNpmSync(['login', '--auth-type=web', `--registry=${registry}`], { inherit: true })
+
+  const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+  if (!interactive) {
+    throw new Error(
+      [
+        '当前终端不是交互式终端，无法完成 npm 浏览器授权。',
+        '请在本机终端执行（推荐）：',
+        '  Windows: 资源管理器双击 release.cmd，或 powershell -File .\\release.ps1',
+        `  macOS/Linux: ./release.sh`,
+        '或先手动登录一次：',
+        `  npm login --auth-type=web --registry=${registry}`,
+        '若账号开启了 2FA 且无法弹浏览器，可改用 --otp <6位验证码>。',
+      ].join('\n'),
+    )
+  }
+
+  console.log('当前未登录 npmjs，即将打开浏览器 Web 授权页（只需在浏览器点一次确认）：')
+  console.log('提示：若浏览器未自动弹出，请复制下面打印的 Login at 链接手动打开。')
+  console.log(`授权有效期约 ${Math.round(AUTH_TIMEOUT_MS / 60000)} 分钟；超时后请重新运行本脚本。`)
+  try {
+    runNpmSync(['login', '--auth-type=web', `--registry=${registry}`], {
+      inherit: true,
+      timeout: AUTH_TIMEOUT_MS,
+    })
+  } catch (err) {
+    throw new Error(
+      `npm 登录未完成（超时或被中断）：${err?.message || err}\n` +
+        `请重新运行本脚本；或先手动执行 npm login --auth-type=web --registry=${registry}`,
+    )
+  }
+
   const verify = runNpmSync(['whoami', `--registry=${registry}`], { inherit: false })
   const user = String(verify.stdout || '').trim()
   console.log(`✓ npm 授权成功: ${user}`)
@@ -340,6 +373,7 @@ DSH Plugin Pack 一键双轨发版与纯 GitHub 离线分发工具（npm 浏览�
   github     纯 GitHub 离线分发（不发 npm）：推 main 与标签交 GitHub 云端产出离线整包 (.zip/.tar.gz) + 7 个 .tgz + SHA256SUMS.txt
   npm-only   仅本地打包并在浏览器一键授权发 npm，不推 Git 标签
   pack       仅全量检验、打包离线整包与全部 .tgz 到 dist/offline/ 并做离线自检，不推 Git、不发 npm
+  verify     只读核对：列出每个包在 npmjs 上的 latest 与“本地版本是否已发布”，不打包/不发布/不推 Git（兼容 check）
 
 常用选项:
   --packages <list>   逗号分隔指定发布包（默认全部 7 个，自动保证 dsh-agent-pack 最先发布）
@@ -369,6 +403,38 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
 
   console.log(`=== DSH Plugin Pack 准备发版 [${opts.mode}] tag=${releaseTag}${opts.dryRun ? ' (DRY-RUN)' : ''} ===`)
   console.log(`目标包 (${catalog.length}): ${catalog.map((p) => p.spec).join(', ')}`)
+
+  if (opts.mode === 'verify') {
+    console.log('\n==> [Verify] 核对 npmjs 发布状态（只读：不打包、不发布、不推 Git）...')
+    const rows = []
+    for (const pkgMeta of catalog) {
+      const latestRes = runNpmSync(['view', pkgMeta.name, 'version', `--registry=${opts.registry}`], {
+        inherit: false,
+        allowFail: true,
+      })
+      const latest = latestRes.status === 0 ? String(latestRes.stdout || '').trim() : ''
+      const exact = latest !== '' && isAlreadyOnNpm(pkgMeta.name, pkgMeta.version, opts.registry)
+      rows.push({ spec: pkgMeta.spec, latest: latest || '(未发布)', exact })
+    }
+
+    const w1 = Math.max(...rows.map((r) => r.spec.length), 12)
+    const w2 = Math.max(...rows.map((r) => r.latest.length), 10)
+    console.log(`\n  ${'package@version'.padEnd(w1)}  ${'npm latest'.padEnd(w2)}  状态`)
+    console.log(`  ${'-'.repeat(w1)}  ${'-'.repeat(w2)}  ----`)
+    for (const r of rows) {
+      console.log(`  ${r.spec.padEnd(w1)}  ${r.latest.padEnd(w2)}  ${r.exact ? '✓ 已发布' : '· 待发布'}`)
+    }
+
+    const pending = rows.filter((r) => !r.exact)
+    if (pending.length === 0) {
+      console.log(`\n✓ ${rows.length} 个目标版本均已存在于 ${opts.registry}`)
+    } else {
+      console.log(`\n· 还有 ${pending.length} 个版本未发布：${pending.map((r) => r.spec).join(', ')}`)
+      console.log('  发布：.\\release.ps1 -Mode split（或 -Mode npm-only 只发 npm、不推标签）')
+    }
+    console.log(`=== 核对完成 [verify] ===`)
+    return { ok: true, mode: 'verify', rows, pending: pending.length }
+  }
 
   if (!opts.skipSync && !opts.dryRun) {
     console.log('\n==> [Marketplace] 同步 4 大 Agent 平台原生插件市场清单...')
