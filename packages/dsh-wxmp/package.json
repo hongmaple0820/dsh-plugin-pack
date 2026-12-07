@@ -3,6 +3,12 @@
   "version": "1.1.0",
   "description": "微信公众号插件（中英双语）：免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS 与 Webhook 推送、七格式导出与 21 个 Agent 工具；支持 DSH 与独立 npx 多 Agent 开箱即用",
   "type": "module",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-wxmp"
+  },
   "bin": {
     "dsh-wxmp": "bin/mcp.mjs"
   },

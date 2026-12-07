@@ -2,6 +2,12 @@
   "name": "@hongmaple0820/dsh-cicd",
   "version": "3.1.0",
   "type": "module",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-cicd"
+  },
   "description": "Lightweight local-first CI/CD for DSH & standalone multi-agent MCP: pipe.yml pipelines, local & remote runner builds, SSH/container/K8s releases with current/previous symlinks, rollback, RBAC, and run history.",
   "bin": {
     "dsh-cicd": "bin/mcp.mjs"

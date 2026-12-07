@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "description": "独立数据管理：备份预览、可靠恢复与远程备份",
   "type": "module",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-user-data-backup"
+  },
   "main": "./index.js",
   "exports": {
     ".": "./index.js",

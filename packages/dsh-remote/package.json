@@ -2,6 +2,12 @@
   "name": "@hongmaple0820/dsh-remote",
   "version": "2.9.0",
   "type": "module",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",
+    "directory": "packages/dsh-remote"
+  },
   "description": "SSH, SFTP, local port forwards, PTY shells, embedded VNC desktop and cluster exec for DSH and standalone npx multi-agent MCP & Workbench (zh/en i18n).",
   "bin": {
     "dsh-remote": "bin/mcp.mjs"
