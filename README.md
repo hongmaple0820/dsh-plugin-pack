@@ -225,6 +225,8 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
   <img src="docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="docs/assets/zfb.jpg" alt="支付宝赞赏" width="220" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/wxmp.png" alt="微信公众号：鸿枫技术栈" width="220" />
 </p>
 
 **交流反馈：**
@@ -235,6 +237,9 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 | 作者微信 | `mapleCx330` |
 | 作者 QQ | `2496155694` |
 | 邮箱 | [2496155694@qq.com](mailto:2496155694@qq.com) |
+| 微信公众号 | `鸿枫技术栈`（见上方二维码） |
+| X (Twitter) | https://x.com/hongmaple0820 |
+| B站 | https://space.bilibili.com/435181713 |
 | 作者官网 | https://scale-os.hongmaple.top/ |
 | 项目官网 | https://hongmaple0820.github.io/dsh-plugin-pack/ |
 | GitHub 上游 | https://github.com/hongmaple0820/dsh-plugin-pack |

@@ -209,6 +209,8 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
   <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="220" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" width="220" />
 </p>
 
 **Community & Contact:**
@@ -219,6 +221,9 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
 | WeChat | `mapleCx330` |
 | QQ | `2496155694` |
 | Email | [2496155694@qq.com](mailto:2496155694@qq.com) |
+| WeChat Official Account | `鸿枫技术栈` (QR code above) |
+| X (Twitter) | https://x.com/hongmaple0820 |
+| Bilibili | https://space.bilibili.com/435181713 |
 | Author Website | https://scale-os.hongmaple.top/ |
 | Project Docs Site | https://hongmaple0820.github.io/dsh-plugin-pack/ |
 | GitHub Upstream | https://github.com/hongmaple0820/dsh-plugin-pack |
