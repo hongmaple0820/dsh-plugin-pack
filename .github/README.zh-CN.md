@@ -174,6 +174,8 @@ npm --prefix packages/dsh-user-data-backup test
 授权申请请说明：使用主体 / 使用场景 / 部署形态 / 预期营收规模 / 授权期限。
 
 - 邮箱：**[2496155694@qq.com](mailto:2496155694@qq.com)**（主题请注明「DSH Plugin Pack 商业授权」）
+- 微信号：**`mapleCx330`**
+- QQ 号：**`2496155694`**
 - 作者官网：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
 - 项目官网：**[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)**
 - 上游仓库 Issues：**[https://github.com/hongmaple0820/dsh-plugin-pack/issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues)**
@@ -203,7 +205,9 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 
 | 渠道 | 地址 |
 |---|---|
-| QQ 群 | `628043364`（技术交流、问题反馈；**商业授权请走邮箱或官网**） |
+| QQ 群 | `628043364`（技术交流、问题反馈；**商业授权请走邮箱、官网或联系作者微信/QQ**） |
+| 作者微信 | `mapleCx330` |
+| 作者 QQ | `2496155694` |
 | 邮箱 | [2496155694@qq.com](mailto:2496155694@qq.com) |
 | 作者官网 | https://scale-os.hongmaple.top/ |
 | 项目官网 | https://hongmaple0820.github.io/dsh-plugin-pack/ |

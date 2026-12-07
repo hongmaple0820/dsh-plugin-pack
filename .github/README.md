@@ -184,6 +184,8 @@ Licensed under the DSH Plugin Pack Community License v1.0 — see the LICENSE fi
 License applications should state: the using entity, intended use case, deployment model, expected revenue scale, and license term.
 
 - Email: **[2496155694@qq.com](mailto:2496155694@qq.com)** (subject line: `"DSH Plugin Pack Commercial License"`)
+- WeChat: **`mapleCx330`**
+- QQ: **`2496155694`**
 - Author Website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
 - Project Docs Website: **[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)**
 - Upstream issues: **[https://github.com/hongmaple0820/dsh-plugin-pack/issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues)**
@@ -213,7 +215,9 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
 
 | Channel | Link |
 |---|---|
-| QQ Group | `628043364` (technical discussion & feedback; **for commercial licensing use email or the website**) |
+| QQ Group | `628043364` (technical discussion & feedback; **for commercial licensing use email, website, WeChat, or QQ**) |
+| WeChat | `mapleCx330` |
+| QQ | `2496155694` |
 | Email | [2496155694@qq.com](mailto:2496155694@qq.com) |
 | Author Website | https://scale-os.hongmaple.top/ |
 | Project Docs Site | https://hongmaple0820.github.io/dsh-plugin-pack/ |
