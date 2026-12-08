@@ -213,6 +213,21 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
   <img src="../docs/assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" width="220" />
 </p>
 
+### Knowledge Planet: 枫琳agent社群
+
+> **Community:** 枫琳agent社群 (Host: 夏韵鸿枫 / 鸿枫) · **Annual Fee:** `¥99/year` · **Join Link:** [https://t.zsxq.com/6T5Eq](https://t.zsxq.com/6T5Eq)
+
+- **Four Core Benefits:**
+  - Exclusive skill packs & config templates
+  - Deep real-world case study breakdowns
+  - 1v1 Q&A with community experts
+  - Early access to new features
+- **Scope Notice:** Knowledge Planet is a personal/developer learning community and **does not grant a commercial license**; commercial licensing must be contracted separately via email ([2496155694@qq.com](mailto:2496155694@qq.com)) or the author's website.
+
+<p align="center">
+  <img src="../docs/assets/zsxq.jpg" alt="Knowledge Planet: 枫琳agent社群" width="220" />
+</p>
+
 **Community & Contact:**
 
 | Channel | Link |

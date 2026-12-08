@@ -269,17 +269,50 @@
             </p>
             <div class="qr-grid">
               <div class="qr-box">
-                <img src="./assets/wxPay.jpg" alt="WeChat Pay Sponsorship" loading="lazy" />
+                <img class="qr-zoomable" src="./assets/wxPay.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/wxPay.jpg" alt="WeChat Pay Sponsorship" />
                 <div class="qr-caption" data-i18n="qrWechat">WeChat Pay</div>
               </div>
               <div class="qr-box">
-                <img src="./assets/zfb.jpg" alt="Alipay Sponsorship" loading="lazy" />
+                <img class="qr-zoomable" src="./assets/zfb.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/zfb.jpg" alt="Alipay Sponsorship" />
                 <div class="qr-caption" data-i18n="qrAlipay">Alipay</div>
               </div>
               <div class="qr-box">
-                <img src="./assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" />
+                <img class="qr-zoomable" src="./assets/wxmp.png" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" />
                 <div class="qr-caption" data-i18n="qrWxmp">WeChat Official: 鸿枫技术栈</div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sponsor-card zsxq-card">
+          <div class="zsxq-grid">
+            <div class="zsxq-info">
+              <h3 data-i18n="zsxqTitle">Knowledge Planet · 枫琳agent社群</h3>
+              <div class="tag-row">
+                <span class="meta-tag accent" data-i18n="zsxqHostTag">Host: 夏韵鸿枫 / 鸿枫</span>
+                <span class="meta-tag" data-i18n="zsxqFeeTag">¥99/year</span>
+              </div>
+              <p data-i18n="zsxqLead">
+                A dedicated learning community for developers building AI agents and DSH extensions:
+              </p>
+              <ul class="zsxq-benefits">
+                <li data-i18n="zsxqBenefit1">Exclusive skill packs &amp; config templates</li>
+                <li data-i18n="zsxqBenefit2">Deep real-world case study breakdowns</li>
+                <li data-i18n="zsxqBenefit3">1v1 Q&amp;A with community experts</li>
+                <li data-i18n="zsxqBenefit4">Early access to new features</li>
+              </ul>
+              <p class="zsxq-boundary" data-i18n="zsxqBoundary">
+                Note: Knowledge Planet is a personal/developer learning community and does not grant a commercial license. Commercial licensing must be contracted separately via email or the author's website.
+              </p>
+              <div class="contrib-links">
+                <a class="btn btn-primary btn-sm" href="https://t.zsxq.com/6T5Eq" target="_blank" rel="noreferrer noopener" data-i18n="zsxqJoinBtn">Join 枫琳agent社群 ↗</a>
+              </div>
+            </div>
+            <div class="zsxq-qr-panel">
+              <div class="zsxq-qr-frame">
+                <img class="qr-zoomable" src="./assets/zsxq.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/zsxq.jpg" alt="Knowledge Planet: 枫琳agent社群" />
+              </div>
+              <div class="qr-caption" data-i18n="zsxqQrCaption">枫琳agent社群 · Click QR to zoom</div>
             </div>
           </div>
         </div>
@@ -316,6 +349,15 @@
         <button id="drawerClose" type="button" class="icon-btn" data-i18n="closeLabel">关闭</button>
       </div>
       <div id="drawerBody" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- QR Lightbox Modal -->
+  <div id="qrLightbox" class="lightbox-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lightboxCaption">
+    <div class="lightbox-dialog">
+      <button id="lightboxClose" type="button" class="icon-btn lightbox-close" data-i18n="closeLabel">Close</button>
+      <img id="lightboxImg" src="" alt="" />
+      <div id="lightboxCaption" class="qr-caption"></div>
     </div>
   </div>
 

@@ -295,9 +295,20 @@
       commercialInquiryBtn: '申请商业授权',
       sponsorCardTitle: '自愿赞赏支持',
       sponsorCardDesc: '如果这 6 款零额外依赖的 DSH 插件为你节省了时间或提升了效率，欢迎扫码自愿赞赏支持持续维护与社区更新。赞赏完全自愿，不影响许可证授予的非商业使用权。',
-      qrWechat: '微信赞赏',
-      qrAlipay: '支付宝赞赏',
-      qrWxmp: '微信公众号：鸿枫技术栈',
+      qrWechat: '微信赞赏（点击放大）',
+      qrAlipay: '支付宝赞赏（点击放大）',
+      qrWxmp: '微信公众号：鸿枫技术栈（点击放大）',
+      zsxqTitle: '知识星球 · 枫琳agent社群',
+      zsxqHostTag: '星主：夏韵鸿枫 / 鸿枫',
+      zsxqFeeTag: '¥99/年',
+      zsxqLead: '面向 AI Agent 与 DSH 插件开发者的实战进阶学习社群：',
+      zsxqBenefit1: '专属技能包和配置模板',
+      zsxqBenefit2: '深度实战案例拆解',
+      zsxqBenefit3: '社区专家 1v1 答疑',
+      zsxqBenefit4: '新功能优先体验权',
+      zsxqBoundary: '边界说明：知识星球为个人/开发者进阶学习社群，不等同于商业授权；商业授权须走邮箱或官网单独签约。',
+      zsxqJoinBtn: '加入枫琳agent社群 ↗',
+      zsxqQrCaption: '枫琳agent社群 · 点击二维码放大',
       drawerOverview: '核心能力',
       drawerInstall: '快速安装（npm）',
       drawerConfig: 'cordis.patch.yml 配置示例',
@@ -391,9 +402,20 @@
       commercialInquiryBtn: 'Commercial Licensing Inquiry',
       sponsorCardTitle: 'Voluntary Sponsorship',
       sponsorCardDesc: 'If these 6 zero-dependency DSH plugins saved you time, voluntary sponsorship helps fund ongoing maintenance, new plugins, and community support. Sponsorship is completely optional and does not affect noncommercial license rights.',
-      qrWechat: 'WeChat Pay',
-      qrAlipay: 'Alipay',
-      qrWxmp: 'WeChat Official: 鸿枫技术栈',
+      qrWechat: 'WeChat Pay (Click to zoom)',
+      qrAlipay: 'Alipay (Click to zoom)',
+      qrWxmp: 'WeChat Official: 鸿枫技术栈 (Click to zoom)',
+      zsxqTitle: 'Knowledge Planet · 枫琳agent社群',
+      zsxqHostTag: 'Host: 夏韵鸿枫 / 鸿枫',
+      zsxqFeeTag: '¥99/year',
+      zsxqLead: 'A dedicated learning community for developers building AI agents and DSH extensions:',
+      zsxqBenefit1: 'Exclusive skill packs & config templates',
+      zsxqBenefit2: 'Deep real-world case study breakdowns',
+      zsxqBenefit3: '1v1 Q&A with community experts',
+      zsxqBenefit4: 'Early access to new features',
+      zsxqBoundary: 'Scope Notice: Knowledge Planet is a personal/developer learning community and does not grant a commercial license. Commercial licensing must be contracted separately via email or the author\'s website.',
+      zsxqJoinBtn: 'Join 枫琳agent社群 ↗',
+      zsxqQrCaption: '枫琳agent社群 · Click QR to zoom',
       drawerOverview: 'Key Capabilities',
       drawerInstall: 'Quick Install (npm)',
       drawerConfig: 'cordis.patch.yml Example',
@@ -675,6 +697,30 @@
     }
   }
 
+  function openLightbox(imgEl) {
+    const lb = document.getElementById('qrLightbox')
+    const lbImg = document.getElementById('lightboxImg')
+    const lbCap = document.getElementById('lightboxCaption')
+    if (!lb || !lbImg || !imgEl) return
+    lbImg.src = imgEl.currentSrc || imgEl.src
+    lbImg.alt = imgEl.alt || ''
+    if (lbCap) {
+      const box = imgEl.closest('.qr-box, .zsxq-qr-panel')
+      const cap = box ? box.querySelector('.qr-caption') : null
+      lbCap.textContent = cap ? cap.textContent : (imgEl.alt || '')
+    }
+    lb.classList.add('is-open')
+    lb.setAttribute('aria-hidden', 'false')
+  }
+
+  function closeLightbox() {
+    const lb = document.getElementById('qrLightbox')
+    if (lb) {
+      lb.classList.remove('is-open')
+      lb.setAttribute('aria-hidden', 'true')
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderPlugins()
@@ -755,8 +801,34 @@
       })
     }
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && state.activePluginId) closeDrawer()
+      if (e.key === 'Escape') {
+        if (state.activePluginId) closeDrawer()
+        closeLightbox()
+      }
     })
+
+    document.querySelectorAll('img[data-fallback-src]').forEach((img) => {
+      img.addEventListener('error', () => {
+        const fb = img.getAttribute('data-fallback-src')
+        if (fb && !img.dataset.fallbackApplied) {
+          img.dataset.fallbackApplied = '1'
+          img.src = fb
+        }
+      })
+    })
+
+    document.querySelectorAll('.qr-zoomable').forEach((img) => {
+      img.addEventListener('click', () => openLightbox(img))
+    })
+
+    const lbClose = document.getElementById('lightboxClose')
+    if (lbClose) lbClose.addEventListener('click', closeLightbox)
+    const lb = document.getElementById('qrLightbox')
+    if (lb) {
+      lb.addEventListener('click', (e) => {
+        if (e.target === lb) closeLightbox()
+      })
+    }
 
     renderAll()
   }

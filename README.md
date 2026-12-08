@@ -229,6 +229,21 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
   <img src="docs/assets/wxmp.png" alt="微信公众号：鸿枫技术栈" width="220" />
 </p>
 
+### 知识星球：枫琳agent社群
+
+> **社群名称：** 枫琳agent社群（星主：夏韵鸿枫 / 鸿枫） · **年费：** `¥99/年` · **加入链接：** [https://t.zsxq.com/6T5Eq](https://t.zsxq.com/6T5Eq)
+
+- **四大核心权益：**
+  - 专属技能包和配置模板
+  - 深度实战案例拆解
+  - 社区专家 1v1 答疑
+  - 新功能优先体验权
+- **边界说明：** 知识星球为个人/开发者进阶学习社群，**不等同于商业授权**；商业授权须走邮箱（[2496155694@qq.com](mailto:2496155694@qq.com)）或官网单独签约。
+
+<p align="center">
+  <img src="docs/assets/zsxq.jpg" alt="知识星球：枫琳agent社群" width="220" />
+</p>
+
 **交流反馈：**
 
 | 渠道 | 地址 |
