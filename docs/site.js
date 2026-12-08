@@ -817,8 +817,18 @@
       })
     })
 
-    document.querySelectorAll('.qr-zoomable').forEach((img) => {
-      img.addEventListener('click', () => openLightbox(img))
+    document.querySelectorAll('.qr-box, .zsxq-qr-panel').forEach((card) => {
+      const img = card.querySelector('.qr-zoomable')
+      if (!img) return
+      card.setAttribute('role', 'button')
+      card.setAttribute('tabindex', '0')
+      card.addEventListener('click', () => openLightbox(img))
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          openLightbox(img)
+        }
+      })
     })
 
     const lbClose = document.getElementById('lightboxClose')

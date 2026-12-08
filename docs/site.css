@@ -851,6 +851,13 @@ input {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   text-align: center;
+  cursor: zoom-in;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.qr-box:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .qr-box img {
@@ -927,6 +934,13 @@ input {
   border-radius: var(--radius-sm);
   background: #ffffff;
   border: 1px solid var(--border);
+  cursor: zoom-in;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zsxq-qr-panel:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
 }
 
 .zsxq-qr-frame {
