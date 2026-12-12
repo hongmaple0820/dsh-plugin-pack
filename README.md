@@ -207,7 +207,9 @@ npm 包（`@hongmaple0820/dsh-*`）、GitHub Release 离线包、插件包与静
 
 ---
 
-## 8. 作者与打赏支持
+## 8. 社区
+
+> 本项目把「作者、知识库、产品、赞赏、社群」这一块统一称为 **社区 / Community**——官网导航、章节标题、文档与对外沟通一律用这个名称（协议条款本身见第 7 节）。
 
 **作者：** 鸿枫（hongmaple） · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
 

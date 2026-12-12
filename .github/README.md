@@ -191,7 +191,9 @@ Copyright (c) 2026 鸿枫 (hongmaple). Bundled third-party components (such as `
 
 ---
 
-## 8. Author & Sponsorship
+## 8. Community
+
+> This project refers to "author, knowledge base, products, sponsorship and the community" as one block — **Community**. Site navigation, section titles, docs and any external comms use that single name (the license terms themselves live in §7).
 
 **Author:** 鸿枫 (hongmaple) · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
 
