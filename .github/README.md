@@ -1,10 +1,12 @@
 # DSH Plugin Pack (`v1.0.0`)
 
+> **Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **Upstream:** [github.com/hongmaple0820/dsh-plugin-pack](https://github.com/hongmaple0820/dsh-plugin-pack)
+> **License:** [DSH Plugin Pack Community License v2.0](../LICENSE) (published artifacts free, including commercial use; commercial use of the source code requires a paid license)
+> **Website / Docs:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **Issues:** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **Commercial licensing:** 2496155694@qq.com
+
 **[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Contributing](../CONTRIBUTING.md)**
 
-> \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com)** \] · [Full license](../LICENSE)
-
-[![License](https://img.shields.io/badge/License-Community%20v1.0%20(Noncommercial)-10b981.svg)](../LICENSE)
+[![License](https://img.shields.io/badge/License-Community%20v2.0%20(Artifacts%20free)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
 [![i18n](https://img.shields.io/badge/i18n-en%20%7C%20zh-0ea5e9.svg)](#4-unified-internationalization-en--zh)
 [![Docs Site](https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
@@ -155,45 +157,37 @@ Bug fixes, translations, documentation improvements, and new DSH plugins are war
 
 ## 7. License
 
-> **Free for noncommercial use · Derivative works allowed · Attribution & upstream notice required · Commercial use requires a paid license from the author**
+This project is licensed under the **[DSH Plugin Pack Community License v2.0](../LICENSE)**. In one sentence: **using what we publish is free; changing our source code to make money is what requires a paid license.**
 
-This project is licensed under the **[DSH Plugin Pack Community License v1.0](../LICENSE)** — built on the PolyForm Noncommercial License 1.0.0, plus additional terms covering attribution, commercial licensing, and prohibited uses.
+### ✅ Free — using the artifacts, no license needed
 
-| You may | You must | You may not |
-| :--- | :--- | :--- |
-| ✅ Download, run, and modify the source for free | 📌 Keep the `LICENSE` file and all copyright notices | ❌ Generate any direct or indirect commercial benefit (selling, subscriptions, ad monetization, production deployment by a company…) |
-| ✅ Build derivative works, including closed-source forks | 📌 Prominently credit the original author and upstream repository in your README **and** in your UI / release notes | ❌ Bundle this project or a derivative into a paid product |
-| ✅ Use it for personal study, research, teaching, and nonprofit purposes | 📌 Ship the full license text (or its permanent URL) with every derivative | ❌ Use it for any illegal, infringing, or public-order-violating purpose |
-| ✅ Share it publicly in non-profit demos and community events | 📌 Never imply the original author endorses your derivative | ❌ Use "DSH Plugin Pack" / "hongmaple" / "hongmaple" as your own trademark or product name |
+The npm packages (`@hongmaple0820/dsh-*`), GitHub Release bundles, plugin bundles and the static docs website — **use them for anything, free**, including:
 
-### Required attribution notice
+- **Internal use by any company** — development and production, any scale, any number of seats or machines, no application required;
+- **Deployment as part of your own commercial product or service** — sold, subscribed, metered, ad-supported or given away; the artifact is just a dependency, your product remains entirely yours;
+- **Delivery of paid client projects, consulting and contract work** — you may install and configure these plugins for a paying client and charge for that work;
+- **Paid training, courses and support** (provided you do not misrepresent yourself as the author or an official channel);
+- **Personal, teaching, research and nonprofit use**.
 
-Every redistributed copy and derivative must display the following notice both at the top of its documentation and in its UI or release notes:
+No copyleft, no source disclosure, no royalty. Your product, code and data stay yours.
 
-```text
-This project is a derivative of DSH Plugin Pack (@hongmaple0820/dsh-*)
-Original author: 鸿枫 (hongmaple)
-Upstream repository: https://github.com/hongmaple0820/dsh-plugin-pack
-Licensed under the DSH Plugin Pack Community License v1.0 — see the LICENSE file
-```
+### 💼 Paid — commercial use of the source code
 
-### Commercial licensing
+A paid, written commercial source license from the author is required when you:
 
-**Any commercial use requires the author's prior written authorization and a paid license fee.** Unauthorized commercial use is a breach of this license and the author reserves all legal remedies.
+- **fork or modify the Source Code for a Commercial Purpose**, including private internal forks used in a commercial product or service;
+- **redistribute modified Source Code**, or ship a closed-source rebrand / re-skin / renamed build as your own product;
+- offer a **paid hosted, managed, packaged or white-labelled service** built on the Source Code;
+- **incorporate a substantial portion of the Source Code** into another product rather than consuming it as a dependency.
 
-License applications should state: the using entity, intended use case, deployment model, expected revenue scale, and license term.
+### 📌 Applies to both
 
-- Email: **[2496155694@qq.com](mailto:2496155694@qq.com)** (subject line: `"DSH Plugin Pack Commercial License"`)
-- WeChat: **`mapleCx330`**
-- QQ: **`2496155694`**
-- Author Website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
-- Project Docs Website: **[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)**
-- Upstream issues: **[https://github.com/hongmaple0820/dsh-plugin-pack/issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues)**
-- Gitee mirror: **[https://gitee.com/hongmaple/dsh-plugin-pack](https://gitee.com/hongmaple/dsh-plugin-pack)**
+- **Mandatory attribution** — keep the `LICENSE` and bundled third-party notices, and credit the original author and upstream repository in at least two prominent places. Using an unmodified artifact as a dependency needs only a single credit.
+- **No product whose main purpose is to replace DSH Plugin Pack.**
 
-### Disclaimer
+> For a commercial source license, contact **[2496155694@qq.com](mailto:2496155694@qq.com)** (WeChat `mapleCx330` / QQ `2496155694`) with your entity, intended use, deployment model, expected revenue and term. The QQ group `628043364` is for technical discussion only.
 
-This software is provided **"AS IS"**, without warranty or condition of any kind, express or implied. **You assume all risk** for using, modifying, deploying, or distributing it. The author is not liable for any direct or indirect damages — including device damage, data loss, business interruption, or lost profits — arising from its use. To the maximum extent permitted by applicable law, the author's total liability is zero.
+Copyright (c) 2026 鸿枫 (hongmaple). Bundled third-party components (such as `noVNC`) remain under their own licenses and are not subject to the commercial source-license terms.
 
 ---
 
@@ -203,7 +197,7 @@ This software is provided **"AS IS"**, without warranty or condition of any kind
 
 DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions** with full bilingual UI and 480+ automated checks. If these plugins saved you time or boosted your workflow, a voluntary sponsorship is warmly appreciated to fund ongoing maintenance and new plugins.
 
-> Sponsorship is entirely voluntary and does not affect any noncommercial rights granted by the license.
+> Sponsorship is entirely voluntary and does not affect any rights granted by the license — artifact use is free.
 
 <p align="center">
   <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
@@ -228,6 +222,20 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
   <img src="../docs/assets/zsxq.jpg" alt="Knowledge Planet: 枫琳agent社群" width="220" />
 </p>
 
+### 📚 Knowledge Base (public)
+
+**Agent OS Knowledge & Engineering Governance** — a continuously updated public wiki: Agent OS blueprints, delivery practice, memory and context strategy, evaluation, open-source picks and model benchmarks. Engineering practice from this project is distilled there as well.
+
+> 📌 Open the knowledge base: <https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb>
+
+### 🧩 More products
+
+More open-source products, components and tools — see the author's website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
+
+- [Memloom](https://github.com/hongmaple0820/memloom) — tiered cognitive & procedural memory OS
+- [MapleStrike](https://github.com/hongmaple0820/maple-strike) — browser tactical game with zero external assets
+- [Magpie Plugin Pack](https://github.com/hongmaple0820/magpie-plugin-pack) — universal multi-host plugin suite
+
 **Community & Contact:**
 
 | Channel | Link |
@@ -239,7 +247,20 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
 | WeChat Official Account | `鸿枫技术栈` (QR code above) |
 | X (Twitter) | https://x.com/hongmaple0820 |
 | Bilibili | https://space.bilibili.com/435181713 |
-| Author Website | https://scale-os.hongmaple.top/ |
+| Author Website (more products) | https://scale-os.hongmaple.top/ |
 | Project Docs Site | https://hongmaple0820.github.io/dsh-plugin-pack/ |
+| Public Knowledge Base | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub Upstream | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee Mirror | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=hongmaple0820/dsh-plugin-pack&type=Date)](https://star-history.com/#hongmaple0820/dsh-plugin-pack&Date)
+
+---
+
+<p align="center">
+  <sub>DSH Plugin Pack · Built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">Website</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
+</p>

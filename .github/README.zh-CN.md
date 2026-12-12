@@ -1,10 +1,12 @@
 # DSH Plugin Pack (`v1.0.0`)
 
+> **作者：** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **上游仓库：** [github.com/hongmaple0820/dsh-plugin-pack](https://github.com/hongmaple0820/dsh-plugin-pack)
+> **许可证：** [DSH Plugin Pack 社区许可协议 v2.0](../LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权）
+> **官网 / 文档：** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **问题反馈：** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **商业授权：** 2496155694@qq.com
+
 **[简体中文](README.zh-CN.md) · [English](README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[参与开源](../CONTRIBUTING.zh-CN.md)**
 
-> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com)** \] · [协议全文](../LICENSE)
-
-[![License](https://img.shields.io/badge/License-Community%20v1.0%20(非商用免费)-10b981.svg)](../LICENSE)
+[![License](https://img.shields.io/badge/License-Community%20v2.0%20(制品免费)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
 [![i18n](https://img.shields.io/badge/i18n-en%20%7C%20zh-0ea5e9.svg)](#4-统一国际化设计)
 [![Docs Site](https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
@@ -143,47 +145,39 @@ npm --prefix packages/dsh-user-data-backup test
 
 ---
 
-## 7. 许可证
+## 7. 开源协议
 
-> **免费非商用 · 允许二次开发 · 必须保留署名与上游 · 商用需联系作者付费授权**
+本项目依据 **[DSH Plugin Pack 社区许可协议 v2.0](../LICENSE)** 授权。核心是一句话：**用我们发布的制品是免费的，改我们的源码去赚钱才需要付费授权。**
 
-本项目采用 **[《DSH Plugin Pack 社区许可协议 v1.0》](../LICENSE)**（基础文本为 PolyForm Noncommercial License 1.0.0，叠加署名与商用授权附加条款）。
+### ✅ 免费 —— 使用制品，无需任何授权
 
-| 你可以 | 你必须 | 你不可以 |
-| :--- | :--- | :--- |
-| ✅ 免费下载、运行、修改源码 | 📌 保留 `LICENSE` 文件与版权声明 | ❌ 任何直接或间接商业收益（售卖、订阅、广告变现、公司生产部署等） |
-| ✅ 基于源码二次开发（含闭源修改） | 📌 在 README 与界面/发行说明中显著标注原作者与上游仓库 | ❌ 将本项目或其衍生品打包进付费产品 |
-| ✅ 用于个人学习、研究、教学、非营利场景 | 📌 衍生产品附带本协议全文或永久链接 | ❌ 用于任何违法、侵权或违背公序良俗的用途 |
-| ✅ 非盈利性的公开演示与社区分享 | 📌 不得暗示原作者为你的衍生品背书 | ❌ 使用「DSH Plugin Pack」「hongmaple」作为你的商标或产品名 |
+npm 包（`@hongmaple0820/dsh-*`）、GitHub Release 离线包、插件包与静态官网，**拿去做任何事都免费**，包括：
 
-### 署名与上游声明（强制）
+- **公司内部使用** —— 开发与生产环境、任意规模、任意席位与机器，无需申请；
+- **部署进你自有的商业产品或服务** —— 销售、订阅、按量计费、广告变现都可以；制品只是依赖，你的产品完全属于你；
+- **交付收费客户项目** —— 为付费客户安装与配置插件并收取服务费；
+- **付费培训、课程与技术支持**（不得冒充作者或官方渠道）；
+- **个人、教学、科研与非营利组织的任何使用**。
 
-任何二次分发与衍生作品，请在说明文档首部与程序界面/发行说明中显著注明：
+没有传染性、不要求开源、不收版税。你的产品、你的代码、你的数据完全属于你。
 
-```text
-本项目基于 DSH Plugin Pack (@hongmaple0820/dsh-*) 二次开发
-原作者：鸿枫（hongmaple）
-上游仓库：https://github.com/hongmaple0820/dsh-plugin-pack
-本项目遵循《DSH Plugin Pack 社区许可协议 v1.0》：见 LICENSE 文件
-```
+### 💼 付费 —— 使用源码进行商业活动
 
-### 商业授权
+以下情形需事先取得作者书面签署的商业源码授权：
 
-**任何商业用途必须事先取得作者的书面授权并支付授权费用。** 未获授权的商业使用均属违约，作者保留追究法律责任的权利。
+- 为商业目的 **fork 或改造源码**（含私有内部定制版）；
+- **再分发改造后的源码**，或把闭源改造版当作自有产品发布（换皮、改名、重打包）；
+- 基于源码提供 **收费托管、代管、打包或白标服务**；
+- 把源码的实质性部分 **并进另一款产品**（而非作为依赖使用）。
 
-授权申请请说明：使用主体 / 使用场景 / 部署形态 / 预期营收规模 / 授权期限。
+### 📌 两种情形都适用
 
-- 邮箱：**[2496155694@qq.com](mailto:2496155694@qq.com)**（主题请注明「DSH Plugin Pack 商业授权」）
-- 微信号：**`mapleCx330`**
-- QQ 号：**`2496155694`**
-- 作者官网：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
-- 项目官网：**[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)**
-- 上游仓库 Issues：**[https://github.com/hongmaple0820/dsh-plugin-pack/issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues)**
-- Gitee 镜像：**[https://gitee.com/hongmaple/dsh-plugin-pack](https://gitee.com/hongmaple/dsh-plugin-pack)**
+- **强制署名** —— 保留 `LICENSE` 与随附的第三方声明，并在至少两处显著位置注明原作者与上游仓库；把未修改的制品当作依赖使用时，一处署名即可。
+- **不得售卖以「替代 DSH Plugin Pack」为主要目的的竞品。**
 
-### 免责声明
+> 商业源码授权请联系 **[2496155694@qq.com](mailto:2496155694@qq.com)**（微信号 `mapleCx330` / QQ `2496155694`），说明主体、用途、部署形态、预期营收与期限。QQ 群 `628043364` 仅供技术交流，商业授权请走邮箱或官网。
 
-本项目按 **「现状」（AS IS）** 提供，不附带任何明示或默示担保。使用、修改、部署、分发本项目的**全部风险由使用者自行承担**；因使用本项目导致的任何直接或间接损失，作者不承担任何责任，且无义务提供更新、维护或技术支持。在适用法律允许的最大范围内，作者的赔偿责任上限为零。
+版权所有 (c) 2026 鸿枫 (hongmaple)。第三方组件（如 `noVNC`）各自适用其原始许可，不受上述源码授权约束。
 
 ---
 
@@ -193,7 +187,7 @@ npm --prefix packages/dsh-user-data-backup test
 
 DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 插件**，内置完整中英双语与 480+ 项自动化校验。如果这套工具为你节省了时间或提升了效率，欢迎自愿赞赏支持持续迭代与社区维护。
 
-> 赞赏完全自愿，不影响你依许可证享有的任何非商业使用权。
+> 赞赏完全自愿，不影响你依许可证享有的任何权利（制品使用本就免费）。
 
 <p align="center">
   <img src="../docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
@@ -218,6 +212,20 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
   <img src="../docs/assets/zsxq.jpg" alt="知识星球：枫琳agent社群" width="220" />
 </p>
 
+### 📚 知识库（公开）
+
+**Agent OS 知识与工程化治理** —— 一份持续更新的公开知识库：Agent OS 蓝图、落地实践、记忆与上下文策略、评测方法、开源项目推荐与模型排行。
+
+> 📌 打开知识库：[https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb](https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb)
+
+### 🧩 更多产品
+
+更多开源产品、组件与工具，请前往作者官网查看：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
+
+- [Memloom](https://github.com/hongmaple0820/memloom) · 分层认知与程序性记忆 OS
+- [枫击 MapleStrike](https://github.com/hongmaple0820/maple-strike) · 零外部素材的浏览器战术游戏
+- [Magpie Plugin Pack](https://github.com/hongmaple0820/magpie-plugin-pack) · 多宿主通用插件套件
+
 **交流反馈：**
 
 | 渠道 | 地址 |
@@ -229,7 +237,20 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 | 微信公众号 | `鸿枫技术栈`（见上方二维码） |
 | X (Twitter) | https://x.com/hongmaple0820 |
 | B站 | https://space.bilibili.com/435181713 |
-| 作者官网 | https://scale-os.hongmaple.top/ |
+| 作者官网（更多产品） | https://scale-os.hongmaple.top/ |
 | 项目官网 | https://hongmaple0820.github.io/dsh-plugin-pack/ |
+| 公开知识库 | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub 上游 | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee 镜像 | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=hongmaple0820/dsh-plugin-pack&type=Date)](https://star-history.com/#hongmaple0820/dsh-plugin-pack&Date)
+
+---
+
+<p align="center">
+  <sub>DSH Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">官网</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
+</p>
