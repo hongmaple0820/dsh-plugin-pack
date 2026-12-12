@@ -205,7 +205,7 @@ node scripts/release.mjs --mode verify
 }
 ```
 
-并确认 `packages/<name>/LICENSE` 存在（内容与根 `LICENSE` 的 Community License v1.0 一致）。
+并确认 `packages/<name>/LICENSE` 存在（内容与根 `LICENSE` 的 Community License v2.0 一致）。
 
 一键自查：
 
