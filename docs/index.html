@@ -1,20 +1,34 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DSH Plugin Pack · Open-Source Extensions for DeepSeek Harness</title>
-  <meta name="description" content="6 production-ready, zero-dependency bilingual (en/zh) plugin bundles for DeepSeek Harness (DSH): WeChat Official Account Radar, Remote Ops, CI/CD, AIHot, Sidebar Radar & Encrypted Backup." />
-  <link rel="stylesheet" href="./site.css?v=20261208" />
+  <title>DSH Plugin Pack — Field Manual for DeepSeek Harness Extensions</title>
+  <meta name="description" content="Six production-ready, zero-dependency bilingual plugin bundles for DeepSeek Harness (DSH): WeChat Official Account Radar, Remote Ops, CI/CD, AIHot, Sidebar Radar & Encrypted Backup." />
+  <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
+  <meta property="og:description" content="Six zero-dependency, bilingual DSH plugins — installable from npm, documented in-page." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./site.css?v=20261212" />
+  <script>
+    /* Applied before first paint so a saved theme or language never flashes. */
+    try {
+      var t = localStorage.getItem('dsh.pack.site.theme');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      if (localStorage.getItem('dsh.pack.site.lang') === 'zh') document.documentElement.lang = 'zh-CN';
+    } catch (e) { /* file:// or private mode */ }
+  </script>
 </head>
-<body>
+<body id="top">
   <div class="page-backdrop" aria-hidden="true"></div>
+  <a class="skip" href="#main" data-i18n="skipLink">Skip to content</a>
 
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#top">
-        <span class="brand-mark" aria-hidden="true">D</span>
-        <span>DSH Plugin Pack</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false"><path d="M8 8h16M8 16h10M8 24h13" /></svg>
+        </span>
+        <span class="brand-name">DSH Plugin Pack</span>
         <span class="version-pill">v1.0.0</span>
       </a>
 
@@ -22,80 +36,74 @@
         <a href="#top" data-i18n="navOverview">Overview</a>
         <a href="#plugins" data-i18n="navPlugins">Plugins</a>
         <a href="#install" data-i18n="navInstall">Install</a>
-        <a href="#architecture" data-i18n="navArch">Architecture</a>
-        <a href="#contributing" data-i18n="navContrib">Contributing</a>
-        <a href="#sponsorship" data-i18n="navSponsor">License &amp; Sponsor</a>
+        <a href="#resources" data-i18n="navResources">Knowledge</a>
+        <a href="#sponsorship" data-i18n="navSponsor">License</a>
+        <a href="#contributing" data-i18n="navContrib">Contribute</a>
       </nav>
 
       <div class="header-actions">
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
-        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☀ Light</button>
-        <a class="icon-btn" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub ↗</a>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ 暗色</button>
+        <a class="icon-btn icon-btn-solid" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero">
+  <main id="main">
+    <section class="hero" id="overview">
       <div class="container hero-grid">
-        <div>
-          <div class="eyebrow">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span data-i18n="eyebrow">Open Source · Zero Extra Runtime Deps · Bilingual zh / en</span>
-          </div>
+        <div class="hero-copy">
+          <p class="doc-stamp"><span class="doc-stamp-mark">DSH</span> <span data-i18n="docStamp">FIELD MANUAL · REV. 01 · 2026</span></p>
           <h1>
-            <span data-i18n="heroTitlePre">Production-Ready Extensions for </span><br />
-            <span class="grad" data-i18n="heroTitleGrad">DeepSeek Harness</span>
+            <span class="hero-title-main" data-i18n="heroTitlePre">Extend DeepSeek Harness</span>
+            <span class="hero-title-sub" data-i18n="heroTitleGrad">with six native plugins.</span>
           </h1>
           <p class="hero-lead" data-i18n="heroLead">
-            Six zero-bloat native DSH plugins published on npm (@hongmaple0820/dsh-*): WeChat Official Account Radar, Remote SSH/noVNC Ops, Local-First CI/CD, AIHot News Tracker, Sidebar Radar, and Encrypted Profile Backup.
+            Six zero-bloat native DSH plugins on npm (@hongmaple0820/dsh-*): WeChat Official Account Radar, Remote SSH/noVNC Ops, Local-First CI/CD, AIHot News Tracker, Sidebar Radar, and Encrypted Profile Backup.
           </p>
+
+          <div class="spec-strip">
+            <span><b data-i18n="specRuntime">RUNTIME</b> Node ≥ 22</span>
+            <span><b data-i18n="specDeps">DEPS</b> 0 extra</span>
+            <span><b>I18N</b> zh / en</span>
+            <span><b data-i18n="specLicense">LICENSE</b> Community v2.0</span>
+          </div>
+
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">Explore 6 Plugins</a>
-            <a class="btn btn-secondary" href="#install" data-i18n="ctaInstall">Generate Config</a>
-            <a class="btn btn-secondary" href="#contributing" data-i18n="ctaContrib">Contribute / PR</a>
+            <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">Explore the 6 plugins</a>
+            <a class="btn btn-secondary" href="#install" data-i18n="ctaInstall">Generate config</a>
+            <a class="btn btn-text" href="#resources" data-i18n="ctaKb">Open knowledge base ↗</a>
           </div>
 
           <div class="metrics-row">
-            <div class="metric-chip">
-              <div class="metric-value">6</div>
-              <div class="metric-label" data-i18n="metricPlugins">DSH Plugins</div>
-            </div>
-            <div class="metric-chip">
-              <div class="metric-value">81</div>
-              <div class="metric-label" data-i18n="metricTools">AI Agent Tools</div>
-            </div>
-            <div class="metric-chip">
-              <div class="metric-value">130</div>
-              <div class="metric-label" data-i18n="metricRoutes">HTTP Routes</div>
-            </div>
-            <div class="metric-chip">
-              <div class="metric-value">0</div>
-              <div class="metric-label" data-i18n="metricDeps">Extra Runtime Deps</div>
-            </div>
+            <div class="metric-chip"><div class="metric-value">6</div><div class="metric-label" data-i18n="metricPlugins">DSH plugins</div></div>
+            <div class="metric-chip"><div class="metric-value">81</div><div class="metric-label" data-i18n="metricTools">Agent tools</div></div>
+            <div class="metric-chip"><div class="metric-value">130</div><div class="metric-label" data-i18n="metricRoutes">HTTP routes</div></div>
+            <div class="metric-chip"><div class="metric-value">0</div><div class="metric-label" data-i18n="metricDeps">Extra deps</div></div>
           </div>
         </div>
 
-        <div class="hero-terminal" aria-label="Quick start preview">
+        <aside class="hero-terminal" aria-label="Quick start preview">
           <div class="terminal-bar">
-            <div class="terminal-dots"><span></span><span></span><span></span></div>
-            <span class="terminal-title">dsh-plugin-pack · quickstart</span>
+            <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="terminal-title">quickstart.sh</span>
+            <span class="terminal-tag mono">VERIFIED</span>
           </div>
           <div class="terminal-body">
-            <div><span class="t-comment"># 1. Install published plugins from npm</span></div>
+            <div><span class="t-comment"># 1. install from npm</span></div>
             <div><span class="t-cmd">$</span> npm i <span class="t-pkg">@hongmaple0820/dsh-wxmp</span> <span class="t-pkg">@hongmaple0820/dsh-remote</span> <span class="t-pkg">@hongmaple0820/dsh-cicd</span></div>
             <br />
-            <div><span class="t-comment"># 2. Verify all 6 bundles with the mount gate</span></div>
+            <div><span class="t-comment"># 2. run the mount gate</span></div>
             <div><span class="t-cmd">$</span> npm test</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-wxmp</span> (21 tools · 32 routes)</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-remote</span> (13 tools · 36 routes)</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-cicd</span> (37 tools · 50 routes)</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-aihot</span> (8 tools · 12 routes)</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-sidebar-layout</span> (overlay)</div>
-            <div><span class="t-ok">  ✓ @hongmaple0820/dsh-user-data-backup</span> (2 tools)</div>
-            <div><span class="t-ok">PASS: 6 bundles · 81 tools · zh/en verified</span></div>
+            <div><span class="t-ok">  ✓ dsh-wxmp</span> <span class="t-dim">21 tools · 32 routes</span></div>
+            <div><span class="t-ok">  ✓ dsh-remote</span> <span class="t-dim">13 tools · 36 routes</span></div>
+            <div><span class="t-ok">  ✓ dsh-cicd</span> <span class="t-dim">37 tools · 50 routes</span></div>
+            <div><span class="t-ok">  ✓ dsh-aihot</span> <span class="t-dim">8 tools · 12 routes</span></div>
+            <div><span class="t-ok">  ✓ dsh-sidebar-layout</span> <span class="t-dim">overlay</span></div>
+            <div><span class="t-ok">  ✓ dsh-user-data-backup</span> <span class="t-dim">2 tools</span></div>
+            <div class="t-pass">PASS · 6 bundles · 81 tools · zh/en</div>
           </div>
-        </div>
+        </aside>
       </div>
     </section>
 
@@ -103,21 +111,20 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 class="section-title" data-i18n="pluginsTitle">产品矩阵与交互式文档</h2>
-            <p class="section-desc" data-i18n="pluginsDesc">
-              点击任意插件卡片上的「查看文档」，即可直接在当前页面查阅完整特性、配置片段、国际化方式与验证命令。
-            </p>
+            <span class="sec-index">01 / CATALOG</span>
+            <h2 class="section-title" data-i18n="pluginsTitle">Plugin catalog &amp; in-page docs</h2>
+            <p class="section-desc" data-i18n="pluginsDesc">Open any plugin card to read its full feature set, config snippet, i18n keys and verification commands right here.</p>
           </div>
         </div>
 
         <div class="catalog-controls">
           <div class="filter-pills" role="tablist" aria-label="Plugin Categories">
-            <button type="button" class="pill is-active" data-filter="all" data-i18n="filterAll">全部 (6)</button>
-            <button type="button" class="pill" data-filter="intel" data-i18n="filterIntel">情报与内容 (2)</button>
-            <button type="button" class="pill" data-filter="devops" data-i18n="filterDevops">运维与交付 (2)</button>
-            <button type="button" class="pill" data-filter="workspace" data-i18n="filterWorkspace">工作台与数据 (2)</button>
+            <button type="button" class="pill is-active" data-filter="all" data-i18n="filterAll">All (6)</button>
+            <button type="button" class="pill" data-filter="intel" data-i18n="filterIntel">Intel &amp; feeds (2)</button>
+            <button type="button" class="pill" data-filter="devops" data-i18n="filterDevops">DevOps (2)</button>
+            <button type="button" class="pill" data-filter="workspace" data-i18n="filterWorkspace">Workspace (2)</button>
           </div>
-          <input id="pluginSearch" class="search-input" type="search" placeholder="搜索插件名、功能或包名…" aria-label="Search plugins" />
+          <input id="pluginSearch" class="search-input" type="search" aria-label="Search plugins" />
         </div>
 
         <div id="pluginGrid" class="plugin-grid"></div>
@@ -128,29 +135,26 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 class="section-title" data-i18n="installTitle">交互式安装与配置生成器</h2>
-            <p class="section-desc" data-i18n="installDesc">
-              勾选你需要的插件，立即生成可直接粘贴到 DSH cordis.patch.yml 的配置，或复制 npm 安装与本地开发路径。
-            </p>
+            <span class="sec-index">02 / INSTALL</span>
+            <h2 class="section-title" data-i18n="installTitle">Install &amp; config builder</h2>
+            <p class="section-desc" data-i18n="installDesc">Pick the plugins you need and copy a ready-to-paste cordis.patch.yml, npm install command, or local dev path.</p>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button id="selectAllPkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectAll">全选 6 个</button>
-            <button id="selectCorePkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectMinimal">仅选常用</button>
+          <div class="head-actions">
+            <button id="selectAllPkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectAll">Select all 6</button>
+            <button id="selectCorePkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectMinimal">Core 3 only</button>
           </div>
         </div>
 
         <div class="install-box">
           <div id="pkgSelector" class="selector-row" role="group" aria-label="Select plugins"></div>
-
           <div class="tabs-bar">
             <div class="tab-group" role="tablist">
               <button type="button" class="tab-btn is-active" data-install-tab="patch-npm" role="tab" aria-selected="true" data-i18n="tabPatchNpm">cordis.patch.yml (npm)</button>
-              <button type="button" class="tab-btn" data-install-tab="npm-cli" role="tab" aria-selected="false" data-i18n="tabNpmCli">npm install 命令</button>
-              <button type="button" class="tab-btn" data-install-tab="local-dev" role="tab" aria-selected="false" data-i18n="tabLocalDev">本地开发路径 (源码)</button>
+              <button type="button" class="tab-btn" data-install-tab="npm-cli" role="tab" aria-selected="false" data-i18n="tabNpmCli">npm install</button>
+              <button type="button" class="tab-btn" data-install-tab="local-dev" role="tab" aria-selected="false" data-i18n="tabLocalDev">Local dev path</button>
             </div>
-            <button id="copyInstallBtn" type="button" class="btn btn-primary btn-sm" data-i18n="copyBtn">一键复制</button>
+            <button id="copyInstallBtn" type="button" class="btn btn-primary btn-sm" data-i18n="copyBtn">Copy</button>
           </div>
-
           <pre id="installCode" class="code-block"></pre>
         </div>
       </div>
@@ -160,11 +164,46 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 class="section-title" data-i18n="archTitle">工程原则与统一国际化设计</h2>
-            <p class="section-desc" data-i18n="archDesc">所有插件遵循同一套可审计、零 bloat、原生主题融合的工程规范。</p>
+            <span class="sec-index">03 / PRINCIPLES</span>
+            <h2 class="section-title" data-i18n="archTitle">Engineering principles &amp; unified i18n</h2>
+            <p class="section-desc" data-i18n="archDesc">Every bundle follows the same auditable, zero-dependency spec designed for native DSH integration.</p>
           </div>
         </div>
         <div id="pillarsGrid" class="pillars-grid"></div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="resources">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="sec-index">04 / RESOURCES</span>
+            <h2 class="section-title" data-i18n="resTitle">Knowledge base &amp; more from the author</h2>
+            <p class="section-desc" data-i18n="resDesc">Go deeper into agent engineering, or browse the rest of the open-source catalog on the author's website.</p>
+          </div>
+        </div>
+
+        <div class="resources-grid">
+          <article class="resource-card resource-card-feature">
+            <p class="res-tag mono" data-i18n="kbTag">[ KNOWLEDGE BASE · PUBLIC ]</p>
+            <h3 data-i18n="kbTitle">Agent OS knowledge &amp; engineering governance</h3>
+            <p data-i18n="kbDesc">A continuously updated public wiki: Agent OS blueprints, delivery practice, memory &amp; context strategy, evaluation, open-source picks and model benchmarks. Field notes from this project are distilled there too.</p>
+            <a class="btn btn-primary btn-sm" href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noopener" data-i18n="kbCta">Open the knowledge base ↗</a>
+            <code class="res-url mono">my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb</code>
+          </article>
+
+          <article class="resource-card">
+            <p class="res-tag mono" data-i18n="siteTag">[ AUTHOR WEBSITE · ALL PRODUCTS ]</p>
+            <h3 data-i18n="siteTitle">More products, one place</h3>
+            <p data-i18n="siteDesc">The full open-source catalog, components and tools — maintained by 鸿枫 (hongmaple).</p>
+            <a class="btn btn-secondary btn-sm" href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener" data-i18n="siteCta">Visit scale-os.hongmaple.top ↗</a>
+            <ul class="product-list mono">
+              <li><a href="https://github.com/hongmaple0820/memloom" target="_blank" rel="noopener"><span>MEM</span> Memloom · memory OS ↗</a></li>
+              <li><a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener"><span>STK</span> MapleStrike · browser game ↗</a></li>
+              <li><a href="https://github.com/hongmaple0820/magpie-plugin-pack" target="_blank" rel="noopener"><span>MAG</span> Magpie Plugin Pack ↗</a></li>
+            </ul>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -172,147 +211,93 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 class="section-title" data-i18n="contribTitle">欢迎参与开源共建</h2>
-            <p class="section-desc" data-i18n="contribDesc">
-              无论是修复 Bug、补充英文文案、优化交互体验，还是贡献全新的 DSH 插件，我们都非常欢迎你提交 Issue 与 Pull Request！
-            </p>
+            <span class="sec-index">05 / CONTRIBUTE</span>
+            <h2 class="section-title" data-i18n="contribTitle">Contribute to the pack</h2>
+            <p class="section-desc" data-i18n="contribDesc">Bug fixes, better translations, UX tweaks and brand-new DSH plugins are all welcome via Issues and Pull Requests.</p>
           </div>
         </div>
-
         <div id="contribGrid" class="contrib-grid"></div>
-
         <div class="contrib-links">
-          <a class="btn btn-primary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer noopener" data-i18n="contribGuideBtn">Read CONTRIBUTING.md</a>
-          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/issues" target="_blank" rel="noreferrer noopener" data-i18n="contribIssueBtn">Open an Issue</a>
-          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/pulls" target="_blank" rel="noreferrer noopener" data-i18n="contribPrBtn">Submit a PR</a>
-          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noreferrer noopener" data-i18n="contribLicenseBtn">Community License v1.0</a>
-          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/RELEASE.md" target="_blank" rel="noreferrer noopener" data-i18n="contribReleaseBtn">Release &amp; Offline Guide</a>
+          <a class="btn btn-primary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-i18n="contribGuideBtn">Read CONTRIBUTING.md</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/issues" target="_blank" rel="noopener" data-i18n="contribIssueBtn">Open an Issue</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/pulls" target="_blank" rel="noopener" data-i18n="contribPrBtn">Submit a PR</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="contribLicenseBtn">Community License v2.0</a>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/RELEASE.md" target="_blank" rel="noopener" data-i18n="contribReleaseBtn">Release &amp; offline guide</a>
         </div>
       </div>
     </section>
 
-    <section class="section" id="sponsorship">
+    <section class="section section-alt" id="sponsorship">
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 class="section-title" data-i18n="sponsorSectionTitle">License, Author &amp; Sponsorship</h2>
-            <p class="section-desc" data-i18n="sponsorSectionDesc">
-              Free for noncommercial use with mandatory attribution; commercial use requires a paid license from the author. Voluntary sponsorship supports ongoing maintenance.
-            </p>
+            <span class="sec-index">06 / LICENSE &amp; SUPPORT</span>
+            <h2 class="section-title" data-i18n="sponsorSectionTitle">License, author &amp; voluntary support</h2>
+            <p class="section-desc" data-i18n="sponsorSectionDesc">Published artifacts are free for any purpose, including commercial use. A paid license is needed only for commercial use of the source code. Voluntary sponsorship funds ongoing maintenance.</p>
           </div>
         </div>
 
         <div class="sponsor-grid">
           <div class="sponsor-card">
-            <h3 data-i18n="licenseCardTitle">DSH Plugin Pack Community License v1.0</h3>
-            <p data-i18n="licenseCardDesc">
-              Built on PolyForm Noncommercial License 1.0.0 plus attribution and commercial licensing terms. Free to use, study, fork, and modify for noncommercial purposes; credit the author &amp; upstream repository; contact the author for commercial licensing.
-            </p>
-            <div class="tag-row" style="margin-bottom:4px;">
-              <span class="meta-tag accent" data-i18n="licTagFree">Noncommercial Free</span>
-              <span class="meta-tag" data-i18n="licTagDerive">Derivatives Allowed</span>
-              <span class="meta-tag" data-i18n="licTagCredit">Attribution Required</span>
-              <span class="meta-tag" data-i18n="licTagComm">Commercial: Paid License</span>
+            <div class="license-head">
+              <span class="license-badge mono" data-i18n="licBadge">LICENSE · v2.0</span>
+              <h3 data-i18n="licenseCardTitle">DSH Plugin Pack Community License v2.0</h3>
             </div>
+            <div class="license-split">
+              <div class="license-block license-free">
+                <span class="license-block-tag mono" data-i18n="licFreeTag">FREE · NO APPLICATION</span>
+                <p data-i18n="licFreeBody">Use the published artifacts — npm packages, GitHub Release bundles, plugin bundles — for anything, commercially or not. Company production use, paid client work, and commercial products built on top: all free, no application, no fee.</p>
+              </div>
+              <div class="license-block license-paid">
+                <span class="license-block-tag mono" data-i18n="licPaidTag">PAID · SOURCE ONLY</span>
+                <p data-i18n="licPaidBody">Commercial use of the Source Code: forking or modifying it for a commercial purpose, redistributing a modified source, shipping a closed-source fork as your own product, or offering a paid hosted service built on the source.</p>
+              </div>
+            </div>
+            <p class="license-note" data-i18n="licNote">Attribution is required either way; you may not sell a product whose main purpose is to replace DSH Plugin Pack.</p>
+            <pre class="code-block code-block-sm"><code data-i18n="licAttribution">This project is a derivative of DSH Plugin Pack (@hongmaple0820/dsh-*)
+Original author: 鸿枫 (hongmaple)
+Upstream repository: https://github.com/hongmaple0820/dsh-plugin-pack
+Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE file</code></pre>
             <div class="contact-list">
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactAuthorLabel">Author</div>
-                <div class="contact-value">鸿枫 / hongmaple</div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactEmailLabel">Email (Commercial License)</div>
-                <div class="contact-value"><a href="mailto:2496155694@qq.com">2496155694@qq.com</a></div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactWebsiteLabel">Author Website</div>
-                <div class="contact-value"><a href="https://scale-os.hongmaple.top/" target="_blank" rel="noreferrer noopener">scale-os.hongmaple.top ↗</a></div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactWechatLabel">WeChat</div>
-                <div class="contact-value">mapleCx330</div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactAuthorQqLabel">Author QQ</div>
-                <div class="contact-value">2496155694</div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactQqLabel">QQ Group (Tech Discussion)</div>
-                <div class="contact-value">628043364</div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactGithubLabel">GitHub Upstream</div>
-                <div class="contact-value"><a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">hongmaple0820/dsh-plugin-pack ↗</a></div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactGiteeLabel">Gitee Mirror</div>
-                <div class="contact-value"><a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">gitee.com/hongmaple/dsh-plugin-pack ↗</a></div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactTwitterLabel">X (Twitter)</div>
-                <div class="contact-value"><a href="https://x.com/hongmaple0820" target="_blank" rel="noreferrer noopener">@hongmaple0820 ↗</a></div>
-              </div>
-              <div class="contact-item">
-                <div class="contact-label" data-i18n="contactBilibiliLabel">Bilibili</div>
-                <div class="contact-value"><a href="https://space.bilibili.com/435181713" target="_blank" rel="noreferrer noopener">space.bilibili.com/435181713 ↗</a></div>
-              </div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactAuthorLabel">Author</div><div class="contact-value">鸿枫 / hongmaple</div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactEmailLabel">Email (commercial source license)</div><div class="contact-value"><a href="mailto:2496155694@qq.com">2496155694@qq.com</a></div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactWebsiteLabel">Author website (more products)</div><div class="contact-value"><a href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener">scale-os.hongmaple.top ↗</a></div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactKbLabel">Public knowledge base</div><div class="contact-value"><a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noopener">my.feishu.cn/wiki/CtlXw9… ↗</a></div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactWechatLabel">WeChat</div><div class="contact-value">mapleCx330</div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactQqLabel">QQ group (technical only)</div><div class="contact-value">628043364</div></div>
+              <div class="contact-item"><div class="contact-label" data-i18n="contactGithubLabel">GitHub upstream</div><div class="contact-value"><a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">hongmaple0820/dsh-plugin-pack ↗</a></div></div>
+              <div class="contact-item"><div class="contact-label">X / Bilibili</div><div class="contact-value"><a href="https://x.com/hongmaple0820" target="_blank" rel="noopener">@hongmaple0820</a> · <a href="https://space.bilibili.com/435181713" target="_blank" rel="noopener">B站 ↗</a></div></div>
             </div>
             <div class="contrib-links">
-              <a class="btn btn-primary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noreferrer noopener" data-i18n="readLicenseBtn">Read Full License ↗</a>
-              <a class="btn btn-secondary btn-sm" href="mailto:2496155694@qq.com?subject=DSH%20Plugin%20Pack%20Commercial%20License" data-i18n="commercialInquiryBtn">Commercial Licensing Inquiry</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="readLicenseBtn">Read full license ↗</a>
+              <a class="btn btn-secondary btn-sm" href="mailto:2496155694@qq.com?subject=DSH%20Plugin%20Pack%20Commercial%20Source%20License" data-i18n="commercialInquiryBtn">Commercial source license inquiry</a>
             </div>
           </div>
 
           <div class="sponsor-card">
-            <h3 data-i18n="sponsorCardTitle">Voluntary Sponsorship</h3>
-            <p data-i18n="sponsorCardDesc">
-              If these 6 zero-dependency DSH plugins saved you time, voluntary sponsorship helps fund ongoing maintenance, new plugins, and community support. Sponsorship is completely optional and does not affect noncommercial license rights.
-            </p>
+            <span class="res-tag mono" data-i18n="sponsorCardTag">[ VOLUNTARY ]</span>
+            <h3 data-i18n="sponsorCardTitle">Voluntary sponsorship</h3>
+            <p data-i18n="sponsorCardDesc">If these zero-dependency plugins saved you time, a voluntary sponsorship helps fund maintenance, new plugins and community support. Sponsorship is optional and never changes the license terms.</p>
             <div class="qr-grid">
               <div class="qr-box">
-                <img class="qr-zoomable" src="./assets/wxPay.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/wxPay.jpg" alt="WeChat Pay Sponsorship" />
-                <div class="qr-caption" data-i18n="qrWechat">WeChat Pay</div>
+                <img class="qr-zoomable" src="./assets/wxPay.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/wxPay.jpg" alt="WeChat Pay sponsorship" />
+                <div class="qr-caption" data-i18n="qrWechat">WeChat Pay · click to zoom</div>
               </div>
               <div class="qr-box">
-                <img class="qr-zoomable" src="./assets/zfb.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/zfb.jpg" alt="Alipay Sponsorship" />
-                <div class="qr-caption" data-i18n="qrAlipay">Alipay</div>
+                <img class="qr-zoomable" src="./assets/zfb.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/zfb.jpg" alt="Alipay sponsorship" />
+                <div class="qr-caption" data-i18n="qrAlipay">Alipay · click to zoom</div>
               </div>
               <div class="qr-box">
                 <img class="qr-zoomable" src="./assets/wxmp.png" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" />
-                <div class="qr-caption" data-i18n="qrWxmp">WeChat Official: 鸿枫技术栈</div>
+                <div class="qr-caption" data-i18n="qrWxmp">WeChat: 鸿枫技术栈 · click to zoom</div>
               </div>
             </div>
-          </div>
-        </div>
 
-        <div class="sponsor-card zsxq-card">
-          <div class="zsxq-grid">
-            <div class="zsxq-info">
-              <h3 data-i18n="zsxqTitle">Knowledge Planet · 枫琳agent社群</h3>
-              <div class="tag-row">
-                <span class="meta-tag accent" data-i18n="zsxqHostTag">Host: 夏韵鸿枫 / 鸿枫</span>
-                <span class="meta-tag" data-i18n="zsxqFeeTag">¥99/year</span>
-              </div>
-              <p data-i18n="zsxqLead">
-                A dedicated learning community for developers building AI agents and DSH extensions:
-              </p>
-              <ul class="zsxq-benefits">
-                <li data-i18n="zsxqBenefit1">Exclusive skill packs &amp; config templates</li>
-                <li data-i18n="zsxqBenefit2">Deep real-world case study breakdowns</li>
-                <li data-i18n="zsxqBenefit3">1v1 Q&amp;A with community experts</li>
-                <li data-i18n="zsxqBenefit4">Early access to new features</li>
-              </ul>
-              <p class="zsxq-boundary" data-i18n="zsxqBoundary">
-                Note: Knowledge Planet is a personal/developer learning community and does not grant a commercial license. Commercial licensing must be contracted separately via email or the author's website.
-              </p>
-              <div class="contrib-links">
-                <a class="btn btn-primary btn-sm" href="https://t.zsxq.com/6T5Eq" target="_blank" rel="noreferrer noopener" data-i18n="zsxqJoinBtn">Join 枫琳agent社群 ↗</a>
-              </div>
-            </div>
-            <div class="zsxq-qr-panel">
-              <div class="zsxq-qr-frame">
-                <img class="qr-zoomable" src="./assets/zsxq.jpg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/zsxq.jpg" alt="Knowledge Planet: 枫琳agent社群" />
-              </div>
-              <div class="qr-caption" data-i18n="zsxqQrCaption">枫琳agent社群 · Click QR to zoom</div>
+            <div class="zsxq-inline">
+              <span class="res-tag mono" data-i18n="zsxqHostTag">HOST: 夏韵鸿枫 / 鸿枫 · ¥99/YEAR</span>
+              <h4 data-i18n="zsxqTitle">Knowledge Planet · 枫琳agent社群</h4>
+              <p data-i18n="zsxqBoundary">A learning community for AI-agent developers — not a commercial license. Commercial licensing goes through email or the author's website.</p>
+              <a class="btn btn-secondary btn-sm" href="https://t.zsxq.com/6T5Eq" target="_blank" rel="noopener" data-i18n="zsxqJoinBtn">Join 枫琳agent社群 ↗</a>
             </div>
           </div>
         </div>
@@ -323,19 +308,19 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>DSH Plugin Pack</strong> · <span data-i18n="footerText">Community License v1.0 (Noncommercial Free) · By 鸿枫 (hongmaple)</span>
+        <strong>DSH Plugin Pack</strong> · <span data-i18n="footerText">Community License v2.0 (artifacts free, commercial use included) · by 鸿枫 (hongmaple)</span>
       </div>
       <div class="footer-links">
-        <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noreferrer noopener">Website</a>
-        <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub</a>
-        <a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noreferrer noopener">Gitee</a>
-        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noreferrer noopener">LICENSE</a>
-        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer noopener">CONTRIBUTING</a>
+        <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener" data-i18n="footerMore">More products ↗</a>
+        <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noopener" data-i18n="footerKb">Knowledge base ↗</a>
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noopener">Gitee</a>
+        <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
       </div>
     </div>
   </footer>
 
-  <!-- Slide-over Plugin Docs Drawer -->
+  <!-- Slide-over plugin docs drawer -->
   <div id="docsModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
     <div class="docs-drawer">
       <div class="drawer-header">
@@ -346,13 +331,13 @@
             <div id="drawerPkg" class="plugin-pkg"></div>
           </div>
         </div>
-        <button id="drawerClose" type="button" class="icon-btn" data-i18n="closeLabel">关闭</button>
+        <button id="drawerClose" type="button" class="icon-btn" data-i18n="closeLabel">Close</button>
       </div>
       <div id="drawerBody" class="drawer-body"></div>
     </div>
   </div>
 
-  <!-- QR Lightbox Modal -->
+  <!-- QR lightbox -->
   <div id="qrLightbox" class="lightbox-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lightboxCaption">
     <div class="lightbox-dialog">
       <button id="lightboxClose" type="button" class="icon-btn lightbox-close" data-i18n="closeLabel">Close</button>
@@ -361,6 +346,6 @@
     </div>
   </div>
 
-  <script src="./site.js?v=20261208"></script>
+  <script src="./site.js?v=20261212"></script>
 </body>
 </html>
