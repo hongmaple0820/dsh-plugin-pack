@@ -16,7 +16,7 @@ const _packPkg = (() => {
     return {}
   }
 })()
-export const PACK_VERSION = typeof _packPkg.version === 'string' ? _packPkg.version : '0.1.0'
+export const PACK_VERSION = typeof _packPkg.version === 'string' ? _packPkg.version : '0.2.0'
 
 export function resolveHomeDir(override) {
   const dir = override || process.env.DSH_AGENT_PACK_HOME || join(homedir(), '.dsh-agent-pack')
@@ -27,6 +27,7 @@ export function ensureRuntimeDirs(homeDir) {
   const dirs = {
     home: homeDir,
     data: join(homeDir, 'data'),
+    pluginsData: join(homeDir, 'data', 'plugins'),
     profile: join(homeDir, 'profiles', 'default'),
     storage: join(homeDir, 'data', 'storage'),
     adapters: join(homeDir, 'adapters'),
@@ -35,6 +36,11 @@ export function ensureRuntimeDirs(homeDir) {
     mkdirSync(dir, { recursive: true })
   }
   return dirs
+}
+
+export function pluginDataDir(homeDir, pluginId) {
+  const safeId = String(pluginId || 'plugin').replace(/[^a-zA-Z0-9._-]/g, '_') || 'plugin'
+  return resolve(homeDir, 'data', 'plugins', safeId)
 }
 
 export function lockFilePath(homeDir) {

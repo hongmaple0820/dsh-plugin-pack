@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-cicd",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "type": "module",
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
   "repository": {
@@ -13,7 +13,7 @@
     "dsh-cicd": "bin/mcp.mjs"
   },
   "dependencies": {
-    "@hongmaple0820/dsh-agent-pack": "^0.1.0"
+    "@hongmaple0820/dsh-agent-pack": "^0.2.0"
   },
   "icon": "./icon.svg",
   "keywords": [

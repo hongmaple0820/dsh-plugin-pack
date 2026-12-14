@@ -158,3 +158,27 @@ test('openStore：storage 为不可解析对象 / domain form 未挂载的 hub �
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('openStore（preferNodeSqlite=true）：无 storage 时使用 Node 22 原生 node:sqlite 持久化跨重启不丢数据', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxmp-nodesqlite-'))
+  try {
+    const s1 = openStore(dir, { preferNodeSqlite: true })
+    assert.equal(s1.backend, 'sqlite')
+    s1.addSubscription({ fakeid: 'NS1', nickname: '原生库号', category: 'tech' })
+    assert.equal(s1.saveArticles('NS1', [art('ns-link-1', 1700000100), art('ns-link-2', 1700000200)]), 2)
+    assert.equal(s1.saveArticles('NS1', [art('ns-link-1', 1700000100)]), 0)
+    s1.close()
+
+    const s2 = openStore(dir, { preferNodeSqlite: true })
+    assert.equal(s2.backend, 'sqlite')
+    const subs = s2.listSubscriptions()
+    assert.equal(subs.length, 1)
+    assert.equal(subs[0].fakeid, 'NS1')
+    assert.equal(subs[0].category, 'tech')
+    const listed = s2.listArticles('NS1')
+    assert.equal(listed.articles.length, 2)
+    s2.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

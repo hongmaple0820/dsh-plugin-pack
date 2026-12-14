@@ -1,4 +1,4 @@
-# WeChat MP Radar (`dsh-wxmp` v1.1.0)
+# WeChat MP Radar (`dsh-wxmp` v1.1.1)
 
 WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.
 

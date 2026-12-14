@@ -30,10 +30,40 @@ function tryLoadSqlite() {
   }
 }
 
+/** 使用 Node 22+ 原生 node:sqlite 打开持久化数据库，包装为 better-sqlite3 兼容子集。 */
+function tryOpenNodeSqlite(dbPath) {
+  try {
+    const { DatabaseSync } = require('node:sqlite')
+    const raw = new DatabaseSync(dbPath)
+    raw.exec('PRAGMA busy_timeout = 5000;')
+    return {
+      pragma(stmt) { raw.exec(`PRAGMA ${stmt};`) },
+      exec(sql) { raw.exec(sql) },
+      prepare(sql) { return raw.prepare(sql) },
+      transaction(fn) {
+        return (...args) => {
+          raw.exec('BEGIN')
+          try {
+            const out = fn(...args)
+            raw.exec('COMMIT')
+            return out
+          } catch (err) {
+            try { raw.exec('ROLLBACK') } catch { /* ignore */ }
+            throw err
+          }
+        }
+      },
+      close() { raw.close() },
+    }
+  } catch {
+    return null
+  }
+}
+
 /**
- * 打开一个存储实例。优先级：DSH storage 域 > better-sqlite3 > 内存。
+ * 打开一个存储实例。优先级：DSH storage 域 > better-sqlite3 > 原生 node:sqlite（当 preferNodeSqlite=true）> 内存。
  * @param {string} dataDir 数据目录（不存在则创建；仅 sqlite 路径使用）
- * @param {{storage?: object}} [opts] 可注入 DSH storage（ctx.storage hub 或
+ * @param {{storage?: object, preferNodeSqlite?: boolean}} [opts] 可注入 DSH storage（ctx.storage hub 或
  *   ctx.storageDomain facility）；提供且能解析出 domain facility 时走 storage 域后端。
  * @returns {{backend:'storage'|'sqlite'|'memory', ...}}
  */
@@ -43,9 +73,16 @@ export function openStore(dataDir, opts = {}) {
   const facility = storage ? resolveDomainFacility(storage) : null
   if (facility) return openKvStore(facility)
   mkdirSync(dataDir, { recursive: true })
+  const dbPath = join(resolve(dataDir), 'wxmp.sqlite3')
   const Sqlite = tryLoadSqlite()
   if (Sqlite) {
-    try { return openSqliteStore(new Sqlite(join(resolve(dataDir), 'wxmp.sqlite3'))) } catch { /* 退回内存 */ }
+    try { return openSqliteStore(new Sqlite(dbPath)) } catch { /* 退回内置或内存 */ }
+  }
+  if (opts && typeof opts === 'object' && opts.preferNodeSqlite) {
+    const nativeDb = tryOpenNodeSqlite(dbPath)
+    if (nativeDb) {
+      try { return openSqliteStore(nativeDb) } catch { try { nativeDb.close() } catch { /* ignore */ } }
+    }
   }
   return openKvStore(null)
 }

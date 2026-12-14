@@ -521,12 +521,18 @@ function codedError(code, message) {
   return error
 }
 
-/** Throw the 403-shaped error when the file or its directory cannot be written. */
+/** Throw the 403-shaped error when the file or its nearest existing parent directory cannot be written. */
 export function assertWritableHostFile(filePath) {
   const path = String(filePath || '')
   if (!path) throw codedError('HOST_FILE_NOT_WRITABLE', '主机文件不可写：（路径为空）')
+  let probe = existsSync(path) ? path : dirname(path)
+  while (!existsSync(probe)) {
+    const parent = dirname(probe)
+    if (parent === probe) break
+    probe = parent
+  }
   try {
-    accessSync(existsSync(path) ? path : dirname(path), constants.W_OK)
+    accessSync(probe, constants.W_OK)
   } catch {
     throw codedError('HOST_FILE_NOT_WRITABLE', `主机文件不可写：${path}`)
   }

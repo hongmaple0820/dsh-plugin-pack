@@ -12,11 +12,13 @@
 import net from 'node:net'
 import { readFile } from 'node:fs/promises'
 import { appendFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   CONFIG_HOSTS_EDIT_HINT,
   HOST_ALIAS_PATTERN,
   HOST_LABEL_PATTERN,
   MAX_HOST_TAGS,
+  PACKAGE_HOSTS_PATH,
   deleteHostFromFile,
   hostGroups,
   loadHosts,
@@ -81,7 +83,8 @@ import {
   windowsProbeCommand,
   windowsWaitScript,
 } from './lib/vnc.js'
-import { WebSocketPeer, encodeFrame, performHandshake, refuseUpgrade } from './lib/wsbridge.js'
+import { WebSocketPeer, OPCODE, encodeFrame, performHandshake, refuseUpgrade } from './lib/wsbridge.js'
+import { importSshConfigFile, parseSshConfig } from './lib/ssh-config.js'
 import { LIMITS, clipUtf8 } from './lib/truncate.js'
 
 export const name = '@hongmaple0820/dsh-remote'
@@ -128,22 +131,28 @@ export function wrapBracketedPaste(text) {
 const ROUTE_PREFIX = '/api/plugins/remote'
 
 /** Coerce the user patch's config object into the runtime options this plugin understands. */
-export function normalizeConfig(config = {}) {
+export function normalizeConfig(config = {}, ctx = null) {
   const source = config && typeof config === 'object' ? config : {}
   const positiveInt = (value, fallback, min, max) => {
     const number = Number(value)
     if (!Number.isFinite(number)) return fallback
     return Math.min(max, Math.max(min, Math.floor(number)))
   }
+  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
+    ? ctx.dataDir.trim()
+    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
+      ? ctx.get('dataDir').trim()
+      : null)
+  const explicitHostsPath = typeof source.packageHostsPath === 'string' && source.packageHostsPath.trim()
+    ? source.packageHostsPath.trim()
+    : null
   return {
     defaultTimeoutSec: positiveInt(source.defaultTimeoutSec, CONFIG_DEFAULTS.defaultTimeoutSec, MIN_TIMEOUT_SEC, MAX_TIMEOUT_SEC),
     connectTimeoutMs: positiveInt(source.connectTimeoutMs, CONFIG_DEFAULTS.connectTimeoutMs, 1000, 120000),
     clusterMaxHosts: positiveInt(source.clusterMaxHosts, CONFIG_DEFAULTS.clusterMaxHosts, 2, 10),
     clusterStdoutBytes: positiveInt(source.clusterStdoutBytes, CONFIG_DEFAULTS.clusterStdoutBytes, 1024, LIMITS.stdoutBytes),
     clusterStderrBytes: positiveInt(source.clusterStderrBytes, CONFIG_DEFAULTS.clusterStderrBytes, 1024, LIMITS.stderrBytes),
-    packageHostsPath: typeof source.packageHostsPath === 'string' && source.packageHostsPath.trim()
-      ? source.packageHostsPath.trim()
-      : null,
+    packageHostsPath: explicitHostsPath || (ctxDataDir ? join(ctxDataDir, 'hosts.json') : null),
   }
 }
 
@@ -152,8 +161,8 @@ function delay(ms) {
 }
 
 /** All mutable state for one plugin instance; disposed as a unit. */
-function createRuntime(config = {}) {
-  const options = normalizeConfig(config)
+function createRuntime(config = {}, ctx = null) {
+  const options = normalizeConfig(config, ctx)
   const pool = createConnectionPool({ connectTimeoutMs: options.connectTimeoutMs })
   const tunnels = new TunnelRegistry()
   const shells = new ShellRegistry()
@@ -228,15 +237,22 @@ function createRuntime(config = {}) {
     return hostGroups(hostSource().hosts)
   }
 
-  /** Refuse panel writes when hosts come from inline config or no writable file exists. */
+  /** Refuse panel writes when hosts come from inline config; allow creating the first hosts.json when source is 'none'. */
   function hostWriteTarget() {
     const info = hostSource()
-    if (info.source === 'config' || !info.path) {
+    if (info.source === 'config') {
       const error = new Error(CONFIG_HOSTS_EDIT_HINT)
       error.code = 'HOST_SOURCE_FIXED'
       throw error
     }
-    return info
+    if (info.path) return info
+    const defaultPath = options.packageHostsPath || PACKAGE_HOSTS_PATH
+    if (!defaultPath) {
+      const error = new Error(CONFIG_HOSTS_EDIT_HINT)
+      error.code = 'HOST_SOURCE_FIXED'
+      throw error
+    }
+    return { ...info, path: defaultPath }
   }
 
   function dropConnection(alias) {
@@ -264,6 +280,96 @@ function createRuntime(config = {}) {
     const snapshot = hostListSnapshot()
     if (result.empty) snapshot.warning = '现在没有任何主机了'
     return snapshot
+  }
+
+  /** Probe reachability and auth readiness for a host alias or inline user@host[:port]. */
+  async function testHost(ref, { timeoutSec = 10 } = {}) {
+    const startedAt = Date.now()
+    let spec
+    try {
+      spec = resolve(ref)
+    } catch (error) {
+      return {
+        ok: false,
+        host: String(ref || ''),
+        protocol: 'unknown',
+        address: '',
+        port: 0,
+        latencyMs: Date.now() - startedAt,
+        detail: error?.message || String(error),
+      }
+    }
+
+    const probeTimeoutMs = normalizeTimeoutSec(timeoutSec, { fallback: 10 }) * 1000
+    if (spec.protocol !== DEFAULT_PROTOCOL_ID) {
+      return await new Promise((resolveProbe) => {
+        let settled = false
+        const done = (ok, detail) => {
+          if (settled) return
+          settled = true
+          try { sock.destroy() } catch { /* ignore */ }
+          resolveProbe({
+            ok,
+            host: String(ref),
+            protocol: spec.protocol,
+            address: spec.host,
+            port: spec.port,
+            latencyMs: Date.now() - startedAt,
+            detail,
+          })
+        }
+        const sock = net.connect({ host: spec.host, port: spec.port })
+        sock.setTimeout(probeTimeoutMs)
+        sock.once('connect', () => done(true, `${spec.protocol.toUpperCase()} TCP ${spec.host}:${spec.port} 连通正常`))
+        sock.once('timeout', () => done(false, `TCP 连接 ${spec.host}:${spec.port} 超时（${probeTimeoutMs}ms）`))
+        sock.once('error', (err) => done(false, `TCP 连接 ${spec.host}:${spec.port} 失败：${err?.message || err}`))
+      })
+    }
+
+    try {
+      const res = await execCommand(ref, 'echo __dsh_remote_ok__', Math.max(1, Math.min(30, Math.round(probeTimeoutMs / 1000))))
+      const ok = res.exitCode === 0 && String(res.stdout || '').includes('__dsh_remote_ok__')
+      return {
+        ok,
+        host: String(ref),
+        protocol: spec.protocol,
+        address: spec.host,
+        port: spec.port,
+        latencyMs: Date.now() - startedAt,
+        detail: ok
+          ? `SSH 认证与命令执行正常（${spec.user}@${spec.host}:${spec.port}）`
+          : `SSH 已连接但探针退出码 ${res.exitCode}：${(res.stderr || res.stdout || '').slice(0, 200)}`,
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        host: String(ref),
+        protocol: spec.protocol,
+        address: spec.host,
+        port: spec.port,
+        latencyMs: Date.now() - startedAt,
+        detail: error?.message || String(error),
+      }
+    }
+  }
+
+  /** Import concrete Host blocks from ~/.ssh/config into the active writable hosts.json. */
+  function importSshConfig({ path: sshConfigPath, overwrite = false, dryRun = false } = {}) {
+    const target = hostWriteTarget()
+    const report = importSshConfigFile({
+      sshConfigPath,
+      hostsFilePath: target.path,
+      overwrite: Boolean(overwrite),
+      dryRun: Boolean(dryRun),
+      env: process.env,
+    })
+    if (!dryRun) {
+      for (const item of report.imported) dropConnection(item.alias)
+    }
+    return {
+      ...report,
+      hosts: hostListSnapshot().hosts,
+    }
   }
 
   async function execCommand(ref, command, timeoutSec, { abortSignal = null } = {}) {
@@ -897,6 +1003,136 @@ function createRuntime(config = {}) {
     socket.on('close', () => { try { upstream.destroy() } catch { /* already closed */ } })
   }
 
+  /**
+   * Bidirectional WebSocket PTY bridge (`/api/plugins/remote/shell-ws?sessionId=...` or `?host=...&cols=...&rows=...`).
+   * Reuses the existing ShellRegistry & RFC 6455 WebSocketPeer for zero-polling interactive terminals.
+   */
+  async function bridgeShell(request, socket, head) {
+    const origin = request?.headers?.origin
+    const hostHeader = request?.headers?.host
+    if (origin && hostHeader) {
+      try {
+        const source = new URL(origin)
+        if (source.host !== hostHeader && !(LOOPBACK_HOSTS.has(source.hostname) && LOOPBACK_HOSTS.has(String(hostHeader).split(':')[0]))) {
+          refuseUpgrade(socket, 403, '只接受本地同源请求')
+          return
+        }
+      } catch {
+        refuseUpgrade(socket, 403, '来源地址无法解析')
+        return
+      }
+    }
+
+    let params
+    try {
+      params = new URL(request.url || '/', 'http://localhost').searchParams
+    } catch {
+      refuseUpgrade(socket, 400, '请求地址无法解析')
+      return
+    }
+
+    const sessionIdParam = (params.get('sessionId') || '').trim()
+    const hostParam = (params.get('host') || '').trim()
+    let session = null
+    if (sessionIdParam) {
+      session = shells.get(sessionIdParam)
+      if (!session) {
+        refuseUpgrade(socket, 404, `shell 会话 ${sessionIdParam} 不存在`)
+        return
+      }
+    } else if (hostParam) {
+      const cols = Math.min(SHELL_COLS_MAX, Math.max(SHELL_COLS_MIN, Number(params.get('cols')) || SHELL_COLS_DEFAULT))
+      const rows = Math.min(SHELL_ROWS_MAX, Math.max(SHELL_ROWS_MIN, Number(params.get('rows')) || SHELL_ROWS_DEFAULT))
+      try {
+        const opened = await shellPanelOpen(hostParam, { cols, rows })
+        session = shells.get(opened.sessionId)
+      } catch (error) {
+        refuseUpgrade(socket, 502, error?.message || String(error))
+        return
+      }
+    } else {
+      refuseUpgrade(socket, 400, '缺少 sessionId 或 host 参数')
+      return
+    }
+
+    if (!session) {
+      refuseUpgrade(socket, 404, 'shell 会话未就绪')
+      return
+    }
+    if (!performHandshake(request, socket, head)) return
+
+    const sendJsonFrame = (obj) => {
+      try {
+        if (!socket.destroyed) socket.write(encodeFrame(Buffer.from(JSON.stringify(obj), 'utf8'), OPCODE.TEXT))
+      } catch {
+        /* socket gone */
+      }
+    }
+
+    const backlog = shells.logTail(session.id, SHELL_BACKLOG_BYTES)
+    sendJsonFrame({
+      type: 'ready',
+      sessionId: session.id,
+      host: session.host,
+      cols: session.cols,
+      rows: session.rows,
+      closed: session.closed,
+      backlog: backlog?.output || '',
+    })
+
+    const unsubscribe = shells.subscribe(session.id, (ev) => {
+      if (ev.type === 'data') {
+        sendJsonFrame({ type: 'data', sessionId: session.id, data: ev.data, seq: ev.seq })
+      } else if (ev.type === 'exit') {
+        sendJsonFrame({ type: 'exit', sessionId: session.id, closed: true })
+      }
+    })
+
+    const peer = new WebSocketPeer(socket, {
+      write: (chunk) => {
+        const text = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk ?? '')
+        if (!text) return
+        try {
+          const msg = JSON.parse(text)
+          if (msg && typeof msg === 'object' && typeof msg.type === 'string') {
+            if (msg.type === 'input' && typeof msg.data === 'string') {
+              shells.write(session.id, msg.data, { clearBuffer: false })
+              return
+            }
+            if (msg.type === 'resize') {
+              const nextCols = Math.min(SHELL_COLS_MAX, Math.max(SHELL_COLS_MIN, Math.floor(Number(msg.cols) || session.cols)))
+              const nextRows = Math.min(SHELL_ROWS_MAX, Math.max(SHELL_ROWS_MIN, Math.floor(Number(msg.rows) || session.rows)))
+              shells.resize(session.id, nextCols, nextRows)
+              return
+            }
+            if (msg.type === 'ping') {
+              sendJsonFrame({ type: 'pong', ts: Date.now() })
+              return
+            }
+          }
+        } catch {
+          /* raw terminal keystrokes */
+        }
+        try {
+          shells.write(session.id, text, { clearBuffer: false })
+        } catch (err) {
+          sendJsonFrame({ type: 'error', error: err?.message || String(err) })
+        }
+      },
+      onClose: () => { unsubscribe() },
+      onError: () => { unsubscribe() },
+    })
+    socket.once('end', () => {
+      unsubscribe()
+      peer.finish('socket-end')
+      try { socket.destroy() } catch { /* ignore */ }
+    })
+    socket.once('close', () => {
+      unsubscribe()
+      peer.finish('socket-close')
+    })
+  }
+
   function dispose() {
     for (const record of tunnels.drain()) {
       try { record.handle?.close?.() } catch { /* listener already gone */ }
@@ -951,8 +1187,11 @@ function createRuntime(config = {}) {
     desktopStop,
     desktopConnect,
     bridgeDesktop,
+    bridgeShell,
     saveHost,
     deleteHost,
+    testHost,
+    importSshConfig,
     dispose,
   }
 }
@@ -1467,6 +1706,171 @@ function registerTools(ctx, runtime) {
     },
     async execute(args) {
       return runtime.shellClose(args.sessionId)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_host_save',
+    description:
+      '新增或更新一台远程主机别名并持久化保存到 hosts.json（绝不在返回中回显密码）。' +
+      '支持 SSH/Telnet/RDP/VNC、密钥路径、密码环境变量（推荐 passwordEnv）、跳板链 jump 与 env/group/tags 元数据。',
+    parameters: {
+      type: 'object',
+      properties: {
+        alias: { type: 'string', description: '主机别名（1-64 位字母、数字、点、下划线、连字符）' },
+        host: { type: 'string', description: '主机地址或域名' },
+        port: { type: 'integer', minimum: 1, maximum: 65535, description: '端口，默认按协议（SSH=22）' },
+        user: { type: 'string', description: '登录用户名，默认 root' },
+        protocol: { type: 'string', enum: ['ssh', 'telnet', 'rdp', 'vnc'], description: '协议类型，默认 ssh' },
+        auth: { type: 'string', enum: ['none', 'key', 'password-env', 'password'], description: '认证方式（默认 none=使用本机默认私钥；推荐 key 或 password-env）' },
+        secret: { type: 'string', description: '当 auth=password-env 时填环境变量名；auth=password 时填密码' },
+        privateKeyPath: { type: 'string', description: '当 auth=key 时填私钥文件路径' },
+        jump: { type: 'array', items: { type: 'string' }, description: 'SSH 跳板主机别名链（最多 3 跳）' },
+        env: { type: 'string', description: '环境标签（如 dev/staging/prod）' },
+        group: { type: 'string', description: '业务分组（如 web/db）' },
+        tags: { type: 'array', items: { type: 'string' }, description: '主机标签数组（最多 8 个）' },
+        note: { type: 'string', description: '备注说明' },
+        disabled: { type: 'boolean', description: '是否禁用该主机' },
+      },
+      required: ['alias', 'host'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          source: { type: 'string' },
+          path: { type: ['string', 'null'] },
+          hosts: { type: 'array' },
+        },
+        additionalProperties: true,
+      },
+      render: renderJson,
+    },
+    async execute(args) {
+      const alias = String(args.alias || '').trim()
+      if (!HOST_ALIAS_PATTERN.test(alias)) {
+        throw new Error('alias 只能包含 1-64 位字母、数字、点、下划线或连字符')
+      }
+      const host = String(args.host || '').trim()
+      if (!host) throw new Error('host 必须是非空字符串')
+      const protocol = normalizeProtocol(args.protocol, alias)
+      const port = args.port !== undefined ? Number(args.port) : protocolPort(protocol)
+      const auth = protocol === DEFAULT_PROTOCOL_ID ? (args.auth || 'none') : 'none'
+      return runtime.saveHost({
+        alias,
+        host,
+        protocol,
+        port,
+        user: args.user ? String(args.user).trim() : undefined,
+        auth,
+        secret: args.secret !== undefined ? String(args.secret) : undefined,
+        privateKeyPath: args.privateKeyPath ? String(args.privateKeyPath).trim() : undefined,
+        jump: args.jump,
+        env: args.env,
+        group: args.group,
+        tags: args.tags,
+        note: args.note,
+        disabled: Boolean(args.disabled),
+      })
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_host_delete',
+    description: '从持久化 hosts.json 中删除一台远程主机别名并关闭其连接池会话。',
+    parameters: {
+      type: 'object',
+      properties: {
+        alias: { type: 'string', description: '要删除的主机别名' },
+      },
+      required: ['alias'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          source: { type: 'string' },
+          hosts: { type: 'array' },
+        },
+        additionalProperties: true,
+      },
+      render: renderJson,
+    },
+    async execute(args) {
+      const alias = String(args.alias || '').trim()
+      if (!HOST_ALIAS_PATTERN.test(alias)) {
+        throw new Error('alias 只能包含 1-64 位字母、数字、点、下划线或连字符')
+      }
+      return runtime.deleteHost(alias)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_host_test',
+    description: '测试指定远程主机的网络连通性、认证凭据就绪度与往返延迟（SSH 执行轻量探针，非 SSH 测试 TCP 端口）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: { type: 'string', description: '主机别名或 user@host[:port]' },
+        timeoutSec: { type: 'integer', minimum: 1, maximum: 30, description: '探活超时秒数，默认 10' },
+      },
+      required: ['host'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          ok: { type: 'boolean' },
+          host: { type: 'string' },
+          protocol: { type: 'string' },
+          latencyMs: { type: 'integer' },
+          detail: { type: 'string' },
+        },
+        additionalProperties: true,
+      },
+      render: renderJson,
+    },
+    async execute(args) {
+      return runtime.testHost(args.host, { timeoutSec: args.timeoutSec })
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_import_ssh_config',
+    description: '解析本机 ~/.ssh/config（或指定 SSH config 文件）并一键批量导入具体 Host 条目到持久化 hosts.json（自动跳过通配符）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '可选：自定义 SSH config 路径，默认 ~/.ssh/config' },
+        overwrite: { type: 'boolean', description: '是否覆盖已存在的同名别名，默认 false' },
+        dryRun: { type: 'boolean', description: '仅预览将导入哪些主机而不写盘，默认 false' },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          sourcePath: { type: 'string' },
+          totalFound: { type: 'integer' },
+          importedCount: { type: 'integer' },
+          skippedCount: { type: 'integer' },
+          imported: { type: 'array' },
+          skipped: { type: 'array' },
+        },
+        additionalProperties: true,
+      },
+      render: renderJson,
+    },
+    async execute(args = {}) {
+      return runtime.importSshConfig({
+        path: args.path,
+        overwrite: Boolean(args.overwrite),
+        dryRun: Boolean(args.dryRun),
+      })
     },
   })
 }
@@ -2944,24 +3348,26 @@ function registerHttpRoutes(ctx, runtime) {
     }
   }
 
-  // One socket, one protocol owner: the VNC bridge is an upgrade route, not a GET resource.
+  // One socket, one protocol owner: VNC and interactive PTY WebSocket bridges are upgrade routes.
   if (typeof web.registerUpgrade === 'function') {
-    try {
-      const handle = web.registerUpgrade({
-        path: `${ROUTE_PREFIX}/vnc-ws`,
-        handler: (request, socket, head) => runtime.bridgeDesktop(request, socket, head),
-      })
-      const dispose = normalizeDisposer(handle)
-      if (dispose) ctx.effect(() => dispose)
-    } catch {
-      // Older hosts without upgrade support simply keep the desktop column unavailable.
+    for (const upgrade of [
+      { path: `${ROUTE_PREFIX}/vnc-ws`, handler: (request, socket, head) => runtime.bridgeDesktop(request, socket, head) },
+      { path: `${ROUTE_PREFIX}/shell-ws`, handler: (request, socket, head) => runtime.bridgeShell(request, socket, head) },
+    ]) {
+      try {
+        const handle = web.registerUpgrade(upgrade)
+        const dispose = normalizeDisposer(handle)
+        if (dispose) ctx.effect(() => dispose)
+      } catch {
+        // Older hosts without upgrade support simply keep WS upgrades unavailable.
+      }
     }
   }
 }
 
 /** Host plugin entry. */
 export function apply(ctx, config = {}) {
-  const runtime = createRuntime(config)
+  const runtime = createRuntime(config, ctx)
   ctx.effect(() => () => runtime.dispose())
   registerTools(ctx, runtime)
   // 冷启动时 webServer 往往晚于本插件 apply：同步 ctx.get 拿不到服务会静默跳过，结果是页面能渲染、
@@ -2983,6 +3389,8 @@ export const internals = {
   ROUTE_PREFIX,
   clipUtf8,
   wrapBracketedPaste,
+  parseSshConfig,
+  importSshConfigFile,
   performHandshake,
   encodeFrame,
   WebSocketPeer,

@@ -929,6 +929,78 @@ await test('Host 路由：webServer 迟到时由 ctx.inject 补注册 12 条（�
   assert.ok(routes.has('/api/plugins/aihot/period'), 'period 路由应注册')
 })
 
+await test('磁盘级 SWR 缓存：内存清空后跨重启命中，上游 503 降级返回陈旧缓存，404 不误用旧缓存', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const cacheDir = mkdtempSync(join(tmpdir(), 'dsh-aihot-swr-'))
+  try {
+    let clock = 1_700_000_000_000
+    let staleNotice = null
+    const targetUrl = 'https://aihot.news/api/v1/agent/hot?limit=10'
+
+    // 1. 首次成功拉取并落盘
+    clearCache()
+    const okFetch = scripted([() => status(200, {}, '# 今日热点\n1. 测试条目')])
+    const first = await requestMarkdown(targetUrl, {
+      fetchImpl: okFetch.fetchImpl,
+      cacheTtlMs: 60_000,
+      cacheDir,
+      now: () => clock,
+      sleep: async () => {},
+    })
+    assert.match(first, /测试条目/)
+    assert.equal(okFetch.calls.length, 1)
+
+    // 2. 清空内存缓存模拟进程重启：TTL 内直接命中磁盘缓存（0 上游请求）
+    clearCache()
+    clock += 10_000
+    const noCall = scripted([() => status(500, {}, 'should not be called')])
+    const fromDisk = await requestMarkdown(targetUrl, {
+      fetchImpl: noCall.fetchImpl,
+      cacheTtlMs: 60_000,
+      cacheDir,
+      now: () => clock,
+      sleep: async () => {},
+    })
+    assert.equal(fromDisk, first)
+    assert.equal(noCall.calls.length, 0)
+
+    // 3. TTL 过期后上游持续 503：降级返回磁盘陈旧缓存并触发 onStaleFallback
+    clearCache()
+    clock += 120_000
+    const downFetch = scripted([() => status(503, {}, 'unavailable'), () => status(503, {}, 'unavailable')])
+    const degraded = await requestMarkdown(targetUrl, {
+      fetchImpl: downFetch.fetchImpl,
+      cacheTtlMs: 60_000,
+      cacheDir,
+      staleMaxAgeMs: 24 * 60 * 60 * 1000,
+      now: () => clock,
+      sleep: async () => {},
+      onStaleFallback: (meta) => { staleNotice = meta },
+    })
+    assert.equal(degraded, first)
+    assert.ok(staleNotice && staleNotice.cachedAt, '降级时应报告缓存时间戳')
+
+    // 4. 上游明确返回 404 时不应被陈旧缓存掩盖
+    clearCache()
+    const notFoundFetch = scripted([() => status(404, {}, 'not found')])
+    await assert.rejects(
+      requestMarkdown(targetUrl, {
+        fetchImpl: notFoundFetch.fetchImpl,
+        cacheTtlMs: 60_000,
+        cacheDir,
+        now: () => clock,
+        sleep: async () => {},
+      }),
+      /HTTP 404/,
+    )
+  } finally {
+    clearCache()
+    rmSync(cacheDir, { recursive: true, force: true })
+  }
+})
+
 /* ------------------------------------------------------------ 汇总 */
 
 console.log(`\n${passed} passed, ${failures.length} failed`)

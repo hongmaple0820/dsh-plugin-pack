@@ -26,6 +26,7 @@ runStdioBridge({
   homeDir: typeof flags.home === 'string' ? flags.home : undefined,
   plugins: typeof flags.plugins === 'string' ? flags.plugins : undefined,
   profile: typeof flags.profile === 'string' ? flags.profile : undefined,
+  bootstrap: Boolean(flags.bootstrap),
 }).catch((err) => {
   console.error('[dsh-agent-pack-mcp] fatal:', err?.message || err)
   process.exitCode = 1

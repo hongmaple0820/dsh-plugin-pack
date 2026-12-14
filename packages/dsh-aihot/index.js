@@ -10,6 +10,7 @@
  * 内容为第三方信源，只作资料。
  */
 
+import { join } from 'node:path'
 import {
   AGENT_MODE_IDS,
   BASE_URL,
@@ -67,17 +68,39 @@ export const inject = ['tools']
 export function apply(ctx, config = {}) {
   const timeoutMs = Number.isFinite(config.timeoutMs) && config.timeoutMs > 0 ? config.timeoutMs : 8000
   const cacheTtlMs = Number.isFinite(config.cacheTtlMs) && config.cacheTtlMs >= 0 ? config.cacheTtlMs : 120000
+  const staleMaxAgeMs = Number.isFinite(config.staleMaxAgeMs) && config.staleMaxAgeMs >= 0 ? config.staleMaxAgeMs : 24 * 60 * 60 * 1000
   const fetchImpl = typeof config.fetch === 'function' ? config.fetch : globalThis.fetch
+  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
+    ? ctx.dataDir.trim()
+    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
+      ? ctx.get('dataDir').trim()
+      : null)
+  const cacheDir = typeof config.cacheDir === 'string' && config.cacheDir.trim()
+    ? config.cacheDir.trim()
+    : (ctxDataDir ? join(ctxDataDir, 'cache') : null)
 
-  const requestOptions = (exec) => ({
+  const requestOptions = (exec, extra = {}) => ({
     fetchImpl,
     timeoutMs,
     cacheTtlMs,
+    cacheDir,
+    staleMaxAgeMs,
     signal: exec?.signal,
+    ...extra,
   })
 
-  /** 调 Markdown 端点，返回 AIHOT 原文。 */
-  const readMarkdown = (kind, params, exec) => requestMarkdown(buildUrl(kind, params), requestOptions(exec))
+  /** 调 Markdown 端点，返回 AIHOT 原文（上游异常降级时顶部附带缓存时效标注）。 */
+  const readMarkdown = async (kind, params, exec) => {
+    let staleMeta = null
+    const text = await requestMarkdown(
+      buildUrl(kind, params),
+      requestOptions(exec, { onStaleFallback: (meta) => { staleMeta = meta } }),
+    )
+    if (staleMeta) {
+      return `> ⚠️ AIHOT 上游暂时不可用，当前展示本地缓存副本（更新于 ${staleMeta.cachedAt}）。\n\n${text}`
+    }
+    return text
+  }
 
   /**
    * 注册一个工具：execute 返回 AIHOT 的 Markdown 字符串，render 成一个 text block。
@@ -537,13 +560,16 @@ export function apply(ctx, config = {}) {
 
     /* ----------------------------------------- 站点页（SSR HTML）→ JSON */
 
-    /** 抓 SSR 页面；上游 404 原样透出，其余包成「抓取 XX 失败：…」（路由按 502 返回）。 */
-    const fetchPage = async (path, label) => {
+    /** 抓 SSR 页面；上游 404 原样透出，其余包成「抓取 XX 失败：…」（路由按 502 返回）。支持磁盘 SWR 降级。 */
+    const fetchPage = async (path, label, onStale) => {
       try {
         return await requestText(`${BASE_URL}${path}`, {
           fetchImpl,
           timeoutMs,
           cacheTtlMs,
+          cacheDir,
+          staleMaxAgeMs,
+          onStaleFallback: onStale,
           ua: 'aihot-api/2.0.0',
           accept: 'text/html',
         })

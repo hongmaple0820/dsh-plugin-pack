@@ -90,16 +90,30 @@ export class ShellRegistry {
       closed: false,
       openedAt: this.now(),
       lastActiveAt: this.clock(),
+      subscribers: new Set(),
     }
     stream.on('data', (chunk) => this.append(session.id, chunk))
     stream.on('close', () => {
       session.closed = true
+      for (const fn of [...session.subscribers]) {
+        try { fn({ type: 'exit', sessionId: session.id, closed: true }) } catch { /* ignore */ }
+      }
+      session.subscribers.clear()
       // Panel sessions keep a tombstone so a poll can report `exited: true` with the last bytes;
       // tool sessions disappear at once, as their callers expect.
       if (!session.panel) this.sessions.delete(session.id)
     })
     this.sessions.set(session.id, session)
     return session
+  }
+
+  subscribe(id, listener) {
+    const session = this.get(id)
+    if (!session || typeof listener !== 'function') return () => {}
+    session.subscribers.add(listener)
+    return () => {
+      session.subscribers.delete(listener)
+    }
   }
 
   get(id) {
@@ -116,6 +130,12 @@ export class ShellRegistry {
     if (session.panel) this.appendLog(session, text)
     session.seq += 1
     session.lastActiveAt = this.clock()
+    if (session.subscribers && session.subscribers.size > 0) {
+      const event = { type: 'data', sessionId: session.id, data: text, seq: session.seq }
+      for (const fn of [...session.subscribers]) {
+        try { fn(event) } catch { /* ignore subscriber errors */ }
+      }
+    }
     return session.buffer
   }
 

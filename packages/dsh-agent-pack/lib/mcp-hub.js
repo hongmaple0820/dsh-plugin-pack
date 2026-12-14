@@ -38,8 +38,106 @@ function normalizeToolOutput(definition, args, value) {
  *  - Built-in meta tools (`agent_pack_status`, `agent_pack_toggle_plugin`, `agent_pack_open_panel`)
  *  - MCP Apps `ui://` resources with Antigravity `com.google.antigravity/ui` metadata
  */
-export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonInfo, mintPanelUrl }) {
+export function createMcpHub({
+  pluginManager,
+  lifecycle,
+  httpGateway,
+  getDaemonInfo,
+  mintPanelUrl,
+  circuitThreshold = 5,
+  circuitCooldownMs = 30_000,
+}) {
   const sessions = new Map() // sessionId -> { createdAt, lastSeen }
+  const sseClients = new Set() // { res, keepalive, pluginFilter }
+  const circuitStates = new Map() // pluginId -> { consecutiveFailures, openUntil, lastError, trips }
+
+  function getCircuitState(pluginId) {
+    const now = Date.now()
+    if (pluginId) {
+      const st = circuitStates.get(pluginId)
+      return st
+        ? {
+          pluginId,
+          open: st.openUntil > now,
+          consecutiveFailures: st.consecutiveFailures,
+          openUntil: st.openUntil > now ? new Date(st.openUntil).toISOString() : null,
+          lastError: st.lastError || null,
+          trips: st.trips || 0,
+        }
+        : { pluginId, open: false, consecutiveFailures: 0, openUntil: null, lastError: null, trips: 0 }
+    }
+    const out = {}
+    for (const [pid, st] of circuitStates.entries()) {
+      out[pid] = {
+        open: st.openUntil > now,
+        consecutiveFailures: st.consecutiveFailures,
+        openUntil: st.openUntil > now ? new Date(st.openUntil).toISOString() : null,
+        lastError: st.lastError || null,
+        trips: st.trips || 0,
+      }
+    }
+    return out
+  }
+
+  function resetCircuit(pluginId) {
+    if (pluginId) circuitStates.delete(pluginId)
+    else circuitStates.clear()
+  }
+
+  function recordToolSuccess(pluginId) {
+    if (!pluginId || pluginId === '_meta') return
+    const st = circuitStates.get(pluginId)
+    if (st) {
+      st.consecutiveFailures = 0
+      st.openUntil = 0
+      st.lastError = null
+    }
+  }
+
+  function recordToolFailure(pluginId, errMsg) {
+    if (!pluginId || pluginId === '_meta' || circuitThreshold <= 0) return
+    const st = circuitStates.get(pluginId) || { consecutiveFailures: 0, openUntil: 0, lastError: null, trips: 0 }
+    st.consecutiveFailures += 1
+    st.lastError = String(errMsg || 'Unknown tool error')
+    if (st.consecutiveFailures >= circuitThreshold) {
+      st.openUntil = Date.now() + circuitCooldownMs
+      st.trips = (st.trips || 0) + 1
+    }
+    circuitStates.set(pluginId, st)
+  }
+
+  function notifyListChanged({ pluginId = null } = {}) {
+    if (pluginId) resetCircuit(pluginId)
+    if (sseClients.size === 0) return 0
+    const notifications = [
+      { jsonrpc: '2.0', method: 'notifications/tools/list_changed' },
+      { jsonrpc: '2.0', method: 'notifications/resources/list_changed' },
+    ]
+    let delivered = 0
+    for (const client of [...sseClients]) {
+      if (pluginId && Array.isArray(client.pluginFilter) && client.pluginFilter.length > 0 && !client.pluginFilter.includes(pluginId)) {
+        continue
+      }
+      try {
+        for (const payload of notifications) {
+          client.res.write(`event: message\ndata: ${JSON.stringify(payload)}\n\n`)
+        }
+        delivered++
+      } catch {
+        clearInterval(client.keepalive)
+        sseClients.delete(client)
+      }
+    }
+    return delivered
+  }
+
+  function closeAllStreams() {
+    for (const client of [...sseClients]) {
+      clearInterval(client.keepalive)
+      try { client.res.end() } catch { /* ignore */ }
+      sseClients.delete(client)
+    }
+  }
 
   function pruneSessions() {
     const now = Date.now()
@@ -297,7 +395,7 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
             protocolVersion,
             capabilities: {
               tools: { listChanged: true },
-              resources: { listChanged: false },
+              resources: { listChanged: true },
             },
             serverInfo: SERVER_INFO,
             instructions:
@@ -356,9 +454,25 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
               },
             }
           }
+          const circuit = circuitStates.get(target.pluginId)
+          if (circuit && circuit.openUntil > Date.now()) {
+            const retrySec = Math.max(1, Math.ceil((circuit.openUntil - Date.now()) / 1000))
+            return isNotification ? null : {
+              jsonrpc: '2.0',
+              id,
+              result: {
+                isError: true,
+                content: [{
+                  type: 'text',
+                  text: `Circuit breaker open for plugin "${target.pluginId}" after ${circuit.consecutiveFailures} consecutive failures (retry in ${retrySec}s, or reload/reset plugin). Last error: ${circuit.lastError || 'unknown'}`,
+                }],
+              },
+            }
+          }
           const value = await target.definition.execute(toolArgs, {
             signal: AbortSignal.timeout(120_000),
           })
+          recordToolSuccess(target.pluginId)
           const content = normalizeToolOutput(target.definition, toolArgs, value)
           return isNotification ? null : {
             jsonrpc: '2.0',
@@ -366,6 +480,7 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
             result: { content },
           }
         } catch (execError) {
+          if (!target.isMeta) recordToolFailure(target.pluginId, execError?.message || String(execError))
           return isNotification ? null : {
             jsonrpc: '2.0',
             id,
@@ -436,6 +551,39 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
     }
 
     if (req.method === 'GET') {
+      const accept = String(req.headers.accept || '').toLowerCase()
+      if (accept.includes('text/event-stream')) {
+        const incomingSid = req.headers['mcp-session-id'] ? String(req.headers['mcp-session-id']) : null
+        if (incomingSid && !touchSession(incomingSid)) {
+          return sendJson(res, 404, {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32000, message: 'Unknown or expired MCP session' },
+          })
+        }
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+          ...(incomingSid ? { 'mcp-session-id': incomingSid } : {}),
+        })
+        res.write(': connected\n\n')
+        const keepalive = setInterval(() => {
+          try { res.write(': keepalive\n\n') } catch { /* ignore */ }
+        }, 25_000)
+        if (typeof keepalive.unref === 'function') keepalive.unref()
+        const client = { res, keepalive, pluginFilter }
+        sseClients.add(client)
+        const cleanup = () => {
+          clearInterval(keepalive)
+          sseClients.delete(client)
+        }
+        req.on('close', cleanup)
+        res.on('close', cleanup)
+        res.on('error', cleanup)
+        return
+      }
       return sendJson(res, 200, {
         ok: true,
         server: SERVER_INFO,
@@ -444,6 +592,7 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
         profileOverride,
         workbenchUrl: httpGateway.getOrigin(),
         transport: 'streamable-http',
+        sseClients: sseClients.size,
       })
     }
 
@@ -528,5 +677,9 @@ export function createMcpHub({ pluginManager, lifecycle, httpGateway, getDaemonI
     handleHttpRequest,
     resolveVisibleTools,
     listResources,
+    notifyListChanged,
+    closeAllStreams,
+    getCircuitState,
+    resetCircuit,
   }
 }

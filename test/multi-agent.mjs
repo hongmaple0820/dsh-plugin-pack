@@ -26,6 +26,8 @@ import { startDaemon } from '../packages/dsh-agent-pack/lib/daemon.js'
 import { exportHostBundles, exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.js'
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
+import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
+import { runDoctor } from '../packages/dsh-agent-pack/lib/doctor.js'
 import {
   classifyUpdateKind,
   compareSemver,
@@ -189,7 +191,7 @@ try {
     autoUpdateScheduler: false,
   })
 
-  await check('Daemon mounts all 4 plugins unmodified (79 tools, >=130 routes + 2 WS upgrades)', async () => {
+  await check('Daemon mounts all 4 plugins unmodified (83 tools, >=130 routes + 3 WS upgrades)', async () => {
     const list = daemon.pluginManager.listPlugins()
     assert.equal(list.length, 4)
     for (const p of list) {
@@ -197,15 +199,16 @@ try {
       assert.equal(p.hasClient, true, `Plugin ${p.id} missing client.js`)
     }
     const totalTools = list.reduce((sum, p) => sum + p.totalTools, 0)
-    assert.equal(totalTools, 79, `Expected 79 total tools, got ${totalTools}`)
+    assert.equal(totalTools, 83, `Expected 83 total tools, got ${totalTools}`)
     const routes = daemon.httpGateway.listRoutes()
     const upgrades = routes.filter((r) => r.kind === 'upgrade')
     assert.ok(routes.length >= 130, `Expected >= 130 routes, got ${routes.length}`)
     assert.ok(upgrades.some((u) => u.path === '/api/plugins/remote/vnc-ws'), 'Missing remote vnc-ws upgrade')
+    assert.ok(upgrades.some((u) => u.path === '/api/plugins/remote/shell-ws'), 'Missing remote shell-ws upgrade')
     assert.ok(upgrades.some((u) => u.path === '/api/plugins/cicd/log-ws'), 'Missing cicd log-ws upgrade')
   })
 
-  await check('MCP Streamable HTTP initialize + session validation + core tool budget (21 core + 4 meta = 25)', async () => {
+  await check('MCP Streamable HTTP initialize + session validation + core tool budget (24 core + 4 meta = 28)', async () => {
     const initRes = await mcpPost(daemon.origin, '/mcp', daemon.token, {
       jsonrpc: '2.0',
       id: 1,
@@ -223,7 +226,7 @@ try {
       method: 'tools/list',
     }, { 'mcp-session-id': sid })
     const tools = listRes.body.result.tools
-    assert.equal(tools.length, 25, `Expected 25 tools in core profile, got ${tools.length}`)
+    assert.equal(tools.length, 28, `Expected 28 tools in core profile, got ${tools.length}`)
 
     const remoteExec = tools.find((t) => t.name === 'remote_exec')
     assert.ok(remoteExec, 'remote_exec should be in core profile')
@@ -268,7 +271,7 @@ try {
       id: 5,
       method: 'tools/list',
     })
-    assert.equal(remoteFull.body.result.tools.length, 17, 'Expected 13 full remote + 4 meta = 17')
+    assert.equal(remoteFull.body.result.tools.length, 21, 'Expected 17 full remote + 4 meta = 21')
 
     await mcpPost(daemon.origin, '/mcp', daemon.token, {
       jsonrpc: '2.0',
@@ -656,7 +659,7 @@ try {
     assert.equal(result.replies.length, 3, `Expected 3 JSON-RPC replies, got ${result.replies.length}`)
     assert.equal(result.replies[0].result.serverInfo.name, '@hongmaple0820/dsh-agent-pack')
     const tools = result.replies[1].result.tools
-    assert.equal(tools.length, 14, `Expected 5 aihot + 5 remote + 4 meta = 14, got ${tools.length}`)
+    assert.equal(tools.length, 17, `Expected 5 aihot + 8 remote + 4 meta = 17, got ${tools.length}`)
     assert.equal(result.replies[2].result.isError, undefined)
   })
 
@@ -677,7 +680,7 @@ try {
       const catalog = standalone.lifecycle.getCatalog()
       assert.equal(catalog.length, 4)
       assert.ok(catalog.every((item) => item.installed === false && item.workspaceAvailable === false))
-      assert.equal(standalone.getDaemonInfo().version, '0.1.0')
+      assert.equal(standalone.getDaemonInfo().version, '0.2.0')
     } finally {
       if (standalone) await standalone.stop()
       rmSync(emptyPkgRoot, { recursive: true, force: true })
@@ -723,7 +726,511 @@ try {
     assert.equal(result.code, 0, `dsh-remote bin exited ${result.code}; stderr: ${result.stderr}`)
     assert.equal(result.replies.length, 2)
     const tools = result.replies[1].result.tools
-    assert.equal(tools.length, 9, `Expected 5 remote core + 4 meta = 9 tools, got ${tools.length}`)
+    assert.equal(tools.length, 12, `Expected 8 remote core + 4 meta = 12 tools, got ${tools.length}`)
+  })
+
+  await check('Offline React 18 vendor assets served locally with matching SRI + Workbench ErrorBoundary & heartbeat', async () => {
+    const { createHash } = await import('node:crypto')
+    const htmlRes = await fetch(`${daemon.origin}/`)
+    assert.equal(htmlRes.status, 200)
+    const html = await htmlRes.text()
+    const reactSriMatch = /REACT_SRI\s*=\s*'([^']+)'/.exec(html)
+    const domSriMatch = /REACT_DOM_SRI\s*=\s*'([^']+)'/.exec(html)
+    assert.ok(reactSriMatch && domSriMatch, 'index.html must declare REACT_SRI and REACT_DOM_SRI')
+
+    for (const [path, expectedSri] of [
+      ['/shell/vendor/react.production.min.js', reactSriMatch[1]],
+      ['/shell/vendor/react-dom.production.min.js', domSriMatch[1]],
+    ]) {
+      const res = await fetch(`${daemon.origin}${path}`)
+      assert.equal(res.status, 200, `Offline vendor ${path} must return 200`)
+      const buf = Buffer.from(await res.arrayBuffer())
+      assert.ok(buf.length > 5000, `Vendor ${path} unexpectedly small (${buf.length} bytes)`)
+      const actualSri = 'sha384-' + createHash('sha384').update(buf).digest('base64')
+      assert.equal(actualSri, expectedSri, `SRI mismatch for ${path}: index.html=${expectedSri}, disk=${actualSri}`)
+    }
+
+    const shellRes = await fetch(`${daemon.origin}/shell/shell.js`)
+    assert.equal(shellRes.status, 200)
+    const shellCode = await shellRes.text()
+    assert.doesNotThrow(() => new Function(shellCode), 'shell.js must be syntactically valid JS')
+    assert.ok(shellCode.includes('class PluginErrorBoundary'), 'shell.js must wrap plugin panels in PluginErrorBoundary')
+    assert.ok(shellCode.includes('function CommandPalette'), 'shell.js must provide Cmd/Ctrl+K CommandPalette')
+    assert.ok(shellCode.includes('/api/agent-pack/doctor'), 'shell.js must integrate Health & Doctor center')
+    assert.ok(shellCode.includes('/api/agent-pack/hosts/connect'), 'shell.js must integrate 1-click 10-host connector')
+    assert.ok(shellCode.includes('/api/agent-pack/bootstrap'), 'shell.js must integrate core plugin onboarding bootstrap')
+    assert.ok(shellCode.includes('/api/agent-pack/circuit/reset'), 'shell.js must integrate circuit breaker reset')
+    assert.ok(shellCode.includes('missingDependencies'), 'shell.js must render missing dependency banner')
+    assert.ok(shellCode.includes('npx -y @hongmaple0820/dsh-agent-pack open'), 'shell.js auth hint must use portable npx command')
+    assert.ok(!shellCode.includes('node packages/dsh-agent-pack/bin/daemon.mjs open'), 'shell.js must not hardcode monorepo path')
+
+    // Verify 100% zh/en I18N key parity in shell.js
+    const i18nStart = shellCode.indexOf('const I18N = {')
+    const i18nEnd = shellCode.indexOf('function parsePanelFromHash', i18nStart)
+    assert.ok(i18nStart > 0 && i18nEnd > i18nStart, 'Expected I18N block in shell.js')
+    const I18N = new Function(`${shellCode.slice(i18nStart, i18nEnd)}; return I18N;`)()
+    assert.deepEqual(Object.keys(I18N.zh).sort(), Object.keys(I18N.en).sort(), 'shell.js I18N.zh and I18N.en keys must match 100%')
+
+    const cssRes = await fetch(`${daemon.origin}/shell/shell.css`)
+    assert.equal(cssRes.status, 200)
+    const cssText = await cssRes.text()
+    for (const cls of ['.ap-cmdk', '.ap-dep-banner', '.ap-onboarding', '.ap-host-grid', '.ap-doctor-row']) {
+      assert.ok(cssText.includes(cls), `shell.css missing ${cls}`)
+    }
+  })
+
+  await check('Persistent plugin dataDir survives remote host creation & reload, and purgeData cleans it cleanly', async () => {
+    const prevEnv = process.env.DSH_REMOTE_HOSTS
+    delete process.env.DSH_REMOTE_HOSTS
+    try {
+      const remoteDataDir = join(tempHome, 'data', 'plugins', 'remote')
+      const saveRes = await fetch(
+        `${daemon.origin}/api/plugins/remote/host-save?alias=phase0-box&host=10.99.0.1&port=22&user=ops&auth=none`,
+        {
+          headers: {
+            authorization: `Bearer ${daemon.token}`,
+            'x-dsh-remote-exec': '1',
+          },
+        },
+      )
+      assert.equal(saveRes.status, 200, `First-time host-save must succeed (not 409), got ${saveRes.status}`)
+      const savedBody = await saveRes.json()
+      assert.equal(savedBody.path, join(remoteDataDir, 'hosts.json'))
+      assert.ok(existsSync(join(remoteDataDir, 'hosts.json')), 'hosts.json must be stored in persistent plugin dataDir')
+
+      // Reload plugin and verify hosts survive cleanly outside package dir
+      await daemon.pluginManager.reloadPlugin('remote')
+      const listRes = await fetch(`${daemon.origin}/api/plugins/remote/hosts`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
+      assert.equal(listRes.status, 200)
+      const listBody = await listRes.json()
+      assert.ok(listBody.hosts.some((h) => h.alias === 'phase0-box'), 'Saved host must persist across plugin reload')
+
+      // Verify cicd and wxmp also received isolated dataDir under tempHome/data/plugins/<id>
+      const plugins = daemon.pluginManager.listPlugins()
+      for (const pid of ['remote', 'wxmp', 'cicd']) {
+        const meta = plugins.find((p) => p.id === pid)
+        assert.equal(meta?.dataDir, join(tempHome, 'data', 'plugins', pid))
+      }
+
+      // Verify uninstall --purge-data removes data/plugins/<id> for an isolated test plugin
+      const purgeSrc = join(tempHome, 'purge-data-plugin')
+      writeFakePlugin(purgeSrc, { name: 'purge-data-test', version: '1.0.0', toolName: 'purge_data_ping' })
+      await daemon.lifecycle.installPlugin({ source: 'local', id: 'purge-data-test', path: purgeSrc })
+      const purgeDir = join(tempHome, 'data', 'plugins', 'purge-data-test')
+      writeFileSync(join(purgeDir, 'state.json'), '{"ok":true}', 'utf8')
+      assert.ok(existsSync(join(purgeDir, 'state.json')))
+      const unRes = await daemon.lifecycle.uninstallPlugin('purge-data-test', { purgeData: true })
+      assert.equal(unRes.purgedData, true)
+      assert.equal(existsSync(purgeDir), false, 'uninstall --purge-data must remove persistent plugin dataDir')
+    } finally {
+      if (prevEnv === undefined) delete process.env.DSH_REMOTE_HOSTS
+      else process.env.DSH_REMOTE_HOSTS = prevEnv
+    }
+  })
+
+  await check('MCP Streamable HTTP SSE pushes live list_changed notifications + plugin circuit breaker trips & resets', async () => {
+    const received = []
+    let sseReq = null
+    await new Promise((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => rejectReady(new Error('SSE stream connect timed out')), 5000)
+      sseReq = http.request(
+        {
+          host: '127.0.0.1',
+          port: daemon.port,
+          path: '/mcp',
+          method: 'GET',
+          headers: {
+            accept: 'text/event-stream',
+            authorization: `Bearer ${daemon.token}`,
+          },
+          agent: false,
+        },
+        (res) => {
+          if (res.statusCode !== 200) {
+            clearTimeout(timer)
+            rejectReady(new Error(`SSE GET /mcp returned ${res.statusCode}`))
+            return
+          }
+          let buf = ''
+          res.on('data', (chunk) => {
+            buf += chunk.toString('utf8')
+            if (buf.includes(': connected')) {
+              clearTimeout(timer)
+              resolveReady()
+            }
+            let idx
+            while ((idx = buf.indexOf('\n\n')) >= 0) {
+              const block = buf.slice(0, idx)
+              buf = buf.slice(idx + 2)
+              for (const line of block.split(/\r?\n/)) {
+                if (line.startsWith('data:')) {
+                  try { received.push(JSON.parse(line.slice(5).trim())) } catch { /* ignore */ }
+                }
+              }
+            }
+          })
+        },
+      )
+      sseReq.on('error', (err) => {
+        clearTimeout(timer)
+        rejectReady(err)
+      })
+      sseReq.end()
+    })
+
+    try {
+      await daemon.pluginManager.setToolProfile('aihot', 'full')
+      await daemon.pluginManager.setToolProfile('aihot', 'core')
+      const deadline = Date.now() + 3000
+      while (Date.now() < deadline && !received.some((m) => m.method === 'notifications/tools/list_changed')) {
+        await new Promise((r) => setTimeout(r, 30))
+      }
+      assert.ok(received.some((m) => m.method === 'notifications/tools/list_changed'), 'Expected live tools/list_changed over SSE')
+      assert.ok(received.some((m) => m.method === 'notifications/resources/list_changed'), 'Expected live resources/list_changed over SSE')
+    } finally {
+      if (sseReq) sseReq.destroy()
+    }
+
+    // Circuit breaker test: 5 consecutive failures open the circuit, reset endpoint clears it.
+    const flakyDir = join(tempHome, 'flaky-circuit-plugin')
+    mkdirSync(flakyDir, { recursive: true })
+    writeFileSync(join(flakyDir, 'package.json'), JSON.stringify({ name: 'flaky-circuit-plugin', version: '1.0.0', type: 'module' }))
+    writeFileSync(
+      join(flakyDir, 'index.js'),
+      `export function apply(ctx) {
+  ctx.tools.register({
+    name: 'flaky_boom',
+    description: 'Always fails to test circuit breaker isolation',
+    parameters: { type: 'object', properties: {} },
+    output: { schema: { type: 'string' }, render: (_a, v) => [{ type: 'text', text: String(v) }] },
+    async execute() { throw new Error('simulated upstream meltdown') },
+  })
+}\n`,
+    )
+    await daemon.lifecycle.installPlugin({ source: 'local', id: 'flaky-test', path: flakyDir })
+    try {
+      for (let i = 0; i < 5; i++) {
+        const failCall = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+          jsonrpc: '2.0',
+          id: 500 + i,
+          method: 'tools/call',
+          params: { name: 'flaky_boom', arguments: {} },
+        })
+        assert.equal(failCall.body.result.isError, true)
+        assert.match(failCall.body.result.content[0].text, /simulated upstream meltdown/)
+      }
+      const tripped = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+        jsonrpc: '2.0',
+        id: 506,
+        method: 'tools/call',
+        params: { name: 'flaky_boom', arguments: {} },
+      })
+      assert.equal(tripped.body.result.isError, true)
+      assert.match(tripped.body.result.content[0].text, /Circuit breaker open/)
+      assert.equal(daemon.mcpHub.getCircuitState('flaky-test').open, true)
+
+      const resetRes = await fetch(`${daemon.origin}/api/agent-pack/circuit/reset`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ pluginId: 'flaky-test' }),
+      })
+      assert.equal(resetRes.status, 200)
+      assert.equal(daemon.mcpHub.getCircuitState('flaky-test').open, false)
+    } finally {
+      await daemon.lifecycle.uninstallPlugin('flaky-test')
+    }
+  })
+
+  await check('stdio-bridge forwards live SSE notifications and self-heals session across daemon restarts', async () => {
+    const healHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-heal-'))
+    let d1 = null
+    let d2 = null
+    let child = null
+    try {
+      d1 = await startDaemon({
+        homeDir: healHome,
+        port: 0,
+        writeLock: true,
+        autoUpdateScheduler: false,
+        plugins: ['aihot'],
+      })
+
+      child = spawn(process.execPath, [BRIDGE_BIN, `--home=${healHome}`, '--plugins=aihot', '--profile=core'], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+      const messages = []
+      let stdoutBuf = ''
+      let stderr = ''
+      child.stdout.on('data', (chunk) => {
+        stdoutBuf += chunk.toString('utf8')
+        let nl
+        while ((nl = stdoutBuf.indexOf('\n')) >= 0) {
+          const line = stdoutBuf.slice(0, nl).trim()
+          stdoutBuf = stdoutBuf.slice(nl + 1)
+          if (line) messages.push(JSON.parse(line))
+        }
+      })
+      child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8') })
+
+      const waitFor = async (pred, label, ms = 8000) => {
+        const end = Date.now() + ms
+        while (Date.now() < end) {
+          const hit = messages.find(pred)
+          if (hit) return hit
+          await new Promise((r) => setTimeout(r, 30))
+        }
+        throw new Error(`Timed out waiting for ${label}; got=${JSON.stringify(messages)}; stderr=${stderr}`)
+      }
+
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }) + '\n')
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+      await waitFor((m) => m.id === 1, 'initial initialize reply')
+
+      // Allow SSE stream to attach, then toggle toolProfile and assert live list_changed arrives on bridge stdout
+      await new Promise((r) => setTimeout(r, 150))
+      await d1.pluginManager.setToolProfile('aihot', 'full')
+      await waitFor((m) => m.method === 'notifications/tools/list_changed', 'SSE tools/list_changed over stdio')
+
+      // Stop daemon 1 and start daemon 2 (new port, new token, empty session map) in same homeDir
+      await d1.stop()
+      d1 = null
+      d2 = await startDaemon({
+        homeDir: healHome,
+        port: 0,
+        writeLock: true,
+        autoUpdateScheduler: false,
+        plugins: ['aihot'],
+      })
+
+      // Same stdio-bridge process must transparently re-probe lock, replay initialize, and serve tools/list
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n')
+      const listAfterRestart = await waitFor((m) => m.id === 2, 'post-restart tools/list reply')
+      assert.ok(Array.isArray(listAfterRestart.result?.tools) && listAfterRestart.result.tools.length >= 9)
+
+      child.stdin.end()
+      await new Promise((r) => child.once('close', r))
+      child = null
+    } finally {
+      if (child) { try { child.kill() } catch { /* ignore */ } }
+      if (d1) await d1.stop()
+      if (d2) await d2.stop()
+      rmSync(healHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('npx source lifecycle upgrades into npm version slots + bootstrapCorePlugins installs all 4 core plugins standalone', async () => {
+    const emptyPkgRoot = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-boot-pkgs-'))
+    const bootHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-boot-home-'))
+    const npxCacheDir = join(bootHome, '_npx', 'ephemeral-sample')
+    writeFakePlugin(npxCacheDir, { name: '@test/dsh-npxdemo', version: '1.0.0', toolName: 'npxdemo_ping' })
+
+    const fakeNpmRunner = async ({ cwd, args }) => {
+      const spec = args[args.length - 1]
+      const atIdx = spec.lastIndexOf('@')
+      const pkgName = atIdx > 0 ? spec.slice(0, atIdx) : spec
+      const verRaw = atIdx > 0 ? spec.slice(atIdx + 1) : 'latest'
+      const ver = verRaw === 'latest' ? '1.1.0' : verRaw
+      const targetDir = join(cwd, 'node_modules', ...pkgName.split('/'))
+      const slug = pkgName.split('/').pop().replace(/^dsh-/, '')
+      writeFakePlugin(targetDir, { name: pkgName, version: ver, toolName: `${slug}_boot_ping` })
+      return { code: 0, stdout: 'installed', stderr: '' }
+    }
+    const fakeFetch = async (url) => {
+      if (String(url).includes('dsh-npxdemo')) {
+        return new Response(JSON.stringify({ version: '1.1.0' }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ version: '1.1.0' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+
+    let bootDaemon = null
+    try {
+      bootDaemon = await startDaemon({
+        homeDir: bootHome,
+        packagesRoot: emptyPkgRoot,
+        port: 0,
+        writeLock: false,
+        autoUpdateScheduler: false,
+        npmRunner: fakeNpmRunner,
+        fetchImpl: fakeFetch,
+      })
+      assert.equal(bootDaemon.pluginManager.listPlugins().length, 0)
+
+      // 1. Bootstrap all 4 core plugins via HTTP endpoint
+      const bootRes = await fetch(`${bootDaemon.origin}/api/agent-pack/bootstrap`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${bootDaemon.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ toolProfile: 'core' }),
+      })
+      assert.equal(bootRes.status, 200)
+      const bootBody = await bootRes.json()
+      assert.equal(bootBody.ok, true)
+      assert.equal(bootBody.installed.length, 4)
+      assert.equal(bootDaemon.pluginManager.listPlugins().length, 4)
+
+      // 2. Mount an npx package -> checkUpdates sees 1.1.0 -> updatePlugin migrates it into isolated npm slot
+      const installedNpx = await bootDaemon.lifecycle.installPlugin({
+        source: 'npx',
+        id: 'npxdemo',
+        path: npxCacheDir,
+        packageName: '@test/dsh-npxdemo',
+      })
+      assert.equal(installedNpx.sourceType, 'npx')
+      assert.equal(installedNpx.version, '1.0.0')
+
+      const checked = await bootDaemon.lifecycle.checkUpdates()
+      assert.equal(checked.updates.npxdemo?.hasUpdate, true, 'npx-mounted plugin must participate in checkUpdates')
+      assert.equal(checked.updates.npxdemo?.latestVersion, '1.1.0')
+
+      const upgraded = await bootDaemon.lifecycle.updatePlugin('npxdemo', { targetVersion: '1.1.0' })
+      assert.equal(upgraded.updated, true)
+      assert.equal(upgraded.toVersion, '1.1.0')
+      assert.equal(upgraded.plugin.sourceType, 'npm', 'Upgraded npx plugin must transition to persistent npm version slot')
+    } finally {
+      if (bootDaemon) await bootDaemon.stop()
+      rmSync(emptyPkgRoot, { recursive: true, force: true })
+      rmSync(bootHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('Multi-Agent host-connector (10 hosts: JSON/TOML/OpenCode) + doctor --fix self-healing', async () => {
+    const fakeUserHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-hosts-'))
+    const xdgDir = join(fakeUserHome, '.config')
+    const docHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-doc-'))
+    try {
+      // Seed detected host directories & pre-existing configs to verify preservation + backup
+      writeFileSync(join(fakeUserHome, '.claude.json'), JSON.stringify({ theme: 'dark', mcpServers: { existing: { command: 'echo' } } }, null, 2))
+      mkdirSync(join(fakeUserHome, '.cursor'), { recursive: true })
+      mkdirSync(join(fakeUserHome, '.codex'), { recursive: true })
+      writeFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'model = "o3"\n\n[mcp_servers.other]\ncommand = "node"\nargs = ["x.js"]\n', 'utf8')
+      mkdirSync(join(xdgDir, 'opencode'), { recursive: true })
+      writeFileSync(join(xdgDir, 'opencode', 'opencode.json'), JSON.stringify({ theme: 'system' }, null, 2))
+
+      const env = { XDG_CONFIG_HOME: xdgDir }
+      const detected = detectAgentHosts({ userHome: fakeUserHome, platform: 'linux', env })
+      assert.equal(detected.length, 10)
+      assert.ok(detected.filter((h) => h.detected).length >= 4)
+
+      const conn = connectAgentHosts({ targets: ['auto'], userHome: fakeUserHome, platform: 'linux', env })
+      assert.equal(conn.ok, true)
+      assert.ok(conn.connected.length >= 4)
+
+      const claudeCfg = JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8'))
+      assert.equal(claudeCfg.theme, 'dark')
+      assert.ok(claudeCfg.mcpServers.existing)
+      assert.equal(claudeCfg.mcpServers['dsh-pack-all'].command, 'npx')
+      assert.ok(claudeCfg.mcpServers['dsh-pack-all'].args.includes('--bootstrap'))
+
+      const codexToml = readFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'utf8')
+      assert.ok(codexToml.includes('model = "o3"'))
+      assert.ok(codexToml.includes('[mcp_servers.other]'))
+      assert.ok(codexToml.includes('[mcp_servers.dsh-pack-all]'))
+
+      const opencodeCfg = JSON.parse(readFileSync(join(xdgDir, 'opencode', 'opencode.json'), 'utf8'))
+      assert.equal(opencodeCfg.mcp['dsh-pack-all'].type, 'local')
+      assert.equal(opencodeCfg.mcp['dsh-pack-all'].command[0], 'npx')
+
+      // Disconnect all and confirm pre-existing settings remain untouched
+      const disc = disconnectAgentHosts({ targets: ['all'], userHome: fakeUserHome, platform: 'linux', env })
+      assert.equal(disc.ok, true)
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8')).mcpServers['dsh-pack-all'], undefined)
+      assert.ok(JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8')).mcpServers.existing)
+      const codexAfter = readFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'utf8')
+      assert.ok(!codexAfter.includes('[mcp_servers.dsh-pack-all]'))
+      assert.ok(codexAfter.includes('[mcp_servers.other]'))
+
+      // Doctor --fix: plant stale locks, dead plugin path, and unmigrated legacy hosts.json
+      const legacyRemoteDir = join(docHome, 'legacy-remote-dir')
+      mkdirSync(legacyRemoteDir, { recursive: true })
+      writeFileSync(join(legacyRemoteDir, 'hosts.json'), JSON.stringify({ hosts: { legacy1: { host: '10.0.0.8' } } }))
+      writeFileSync(join(docHome, 'daemon.lock'), JSON.stringify({ pid: 999999, port: 47320, token: 'dead' }))
+      writeFileSync(join(docHome, 'daemon.starting'), JSON.stringify({ pid: 999999, ts: 0 }))
+      writeFileSync(join(docHome, 'plugins.json'), JSON.stringify({
+        plugins: [
+          { id: 'remote', path: legacyRemoteDir, sourceType: 'local', enabled: true },
+          { id: 'ghost', path: join(docHome, 'missing-dir-gone'), sourceType: 'npx', enabled: true },
+        ],
+      }))
+
+      const fixedReport = await runDoctor({ homeDir: docHome, fix: true, userHome: fakeUserHome, platform: 'linux', env })
+      assert.equal(fixedReport.ok, true)
+      assert.ok(fixedReport.summary.fixed >= 2, `Expected doctor --fix to repair stale locks & legacy data, got ${JSON.stringify(fixedReport.summary)}`)
+      assert.equal(existsSync(join(docHome, 'daemon.lock')), false)
+      assert.equal(existsSync(join(docHome, 'daemon.starting')), false)
+      assert.ok(existsSync(join(docHome, 'data', 'plugins', 'remote', 'hosts.json')), 'doctor --fix must migrate legacy hosts.json')
+      const cleanedCfg = JSON.parse(readFileSync(join(docHome, 'plugins.json'), 'utf8'))
+      assert.equal(cleanedCfg.plugins.some((p) => p.id === 'ghost'), false, 'doctor --fix must prune dead plugin paths')
+
+      // HTTP /api/agent-pack/doctor endpoint also works
+      const apiDoc = await fetch(`${daemon.origin}/api/agent-pack/doctor`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
+      assert.equal(apiDoc.status, 200)
+      const apiDocBody = await apiDoc.json()
+      assert.equal(apiDocBody.ok, true)
+      assert.ok(Array.isArray(apiDocBody.checks) && apiDocBody.checks.length >= 6)
+    } finally {
+      rmSync(fakeUserHome, { recursive: true, force: true })
+      rmSync(docHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('Phase 2 closure: MCP remote_host_save/test/delete + cicd dependsOn/missingDependencies synergy', async () => {
+    const prevEnv = process.env.DSH_REMOTE_HOSTS
+    delete process.env.DSH_REMOTE_HOSTS
+    try {
+      // 1. Save a host via MCP tool (core profile) and probe it via remote_host_test
+      const saveCall = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+        jsonrpc: '2.0',
+        id: 801,
+        method: 'tools/call',
+        params: {
+          name: 'remote_host_save',
+          arguments: { alias: 'mcp-box', host: '127.0.0.1', port: 1, protocol: 'telnet', env: 'dev', group: 'app' },
+        },
+      })
+      assert.equal(saveCall.body.result.isError, undefined)
+      assert.match(saveCall.body.result.content[0].text, /mcp-box/)
+
+      const testCall = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+        jsonrpc: '2.0',
+        id: 802,
+        method: 'tools/call',
+        params: { name: 'remote_host_test', arguments: { host: 'mcp-box', timeoutSec: 2 } },
+      })
+      assert.equal(testCall.body.result.isError, undefined)
+      const probeJson = JSON.parse(testCall.body.result.content[0].text)
+      assert.equal(probeJson.host, 'mcp-box')
+      assert.equal(typeof probeJson.latencyMs, 'number')
+
+      // Delete host via full profile
+      await daemon.pluginManager.setToolProfile('remote', 'full')
+      const delCall = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+        jsonrpc: '2.0',
+        id: 803,
+        method: 'tools/call',
+        params: { name: 'remote_host_delete', arguments: { alias: 'mcp-box' } },
+      })
+      assert.equal(delCall.body.result.isError, undefined)
+      await daemon.pluginManager.setToolProfile('remote', 'core')
+
+      // 2. Verify cicd declares dependsOn=['remote'] and dynamically reports missingDependencies when remote is disabled
+      const cicdBefore = daemon.pluginManager.listPlugins().find((p) => p.id === 'cicd')
+      assert.deepEqual(cicdBefore.dependsOn, ['remote'])
+      assert.deepEqual(cicdBefore.missingDependencies, [])
+
+      await daemon.pluginManager.setEnabled('remote', false)
+      const cicdMissing = daemon.pluginManager.listPlugins().find((p) => p.id === 'cicd')
+      assert.deepEqual(cicdMissing.missingDependencies, ['remote'])
+
+      await daemon.pluginManager.setEnabled('remote', true)
+      const cicdRestored = daemon.pluginManager.listPlugins().find((p) => p.id === 'cicd')
+      assert.deepEqual(cicdRestored.missingDependencies, [])
+    } finally {
+      if (prevEnv === undefined) delete process.env.DSH_REMOTE_HOSTS
+      else process.env.DSH_REMOTE_HOSTS = prevEnv
+    }
   })
 
   await check('Export 4 hosts x 5 bundles (portable npx + local dev) and validate committed repo-root native marketplaces', async () => {

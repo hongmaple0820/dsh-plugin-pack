@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { resolveHomeDir } from './paths.js'
 import { ensureDaemon, httpRequest, runStdioBridge } from './stdio-bridge.js'
@@ -68,7 +69,12 @@ async function daemonPost(daemon, path, body) {
   return data
 }
 
-async function ensurePluginMounted(daemon, { id, dir, toolProfile }) {
+function isEphemeralNpmDir(dir) {
+  const norm = resolve(dir).replace(/\\/g, '/').toLowerCase()
+  return norm.includes('/_npx/') || norm.includes('/node_modules/')
+}
+
+async function ensurePluginMounted(daemon, { id, dir, packageName, toolProfile }) {
   const statusRes = await httpRequest({
     port: daemon.port,
     path: '/api/agent-pack/status',
@@ -80,11 +86,15 @@ async function ensurePluginMounted(daemon, { id, dir, toolProfile }) {
   }
   const status = JSON.parse(statusRes.text)
   const existing = (status.plugins || []).find((p) => p.id === id)
-  if (!existing) {
+  const resolvedDir = resolve(dir)
+  const brokenPath = existing && (!existing.dir || !existsSync(existing.dir) || existing.status === 'error')
+  if (!existing || brokenPath) {
+    const source = isEphemeralNpmDir(resolvedDir) ? 'npx' : 'local'
     await daemonPost(daemon, '/api/agent-pack/plugins/install', {
-      source: 'local',
+      source,
       id,
-      path: resolve(dir),
+      packageName,
+      path: resolvedDir,
       toolProfile: toolProfile || 'core',
     })
   } else if (!existing.enabled) {
@@ -124,7 +134,7 @@ export async function runStandalonePluginCli({ id, dir, argv = process.argv.slic
   const profile = typeof flags.profile === 'string' ? flags.profile : 'core'
   const daemon = await ensureDaemon(homeDir)
 
-  await ensurePluginMounted(daemon, { id, dir, toolProfile: profile })
+  await ensurePluginMounted(daemon, { id, dir, packageName: pkgLabel, toolProfile: profile })
 
   if (cmd === 'open' || flags.open) {
     const minted = await daemonPost(daemon, '/api/agent-pack/auth/mint-code', { panel: id })

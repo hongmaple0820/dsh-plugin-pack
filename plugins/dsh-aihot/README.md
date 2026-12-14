@@ -1,4 +1,4 @@
-# AIHot News Radar (`dsh-aihot` v2.2.0)
+# AIHot News Radar (`dsh-aihot` v2.3.0)
 
 AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.
 

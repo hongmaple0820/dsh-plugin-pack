@@ -112,6 +112,23 @@ await check('packOfflineRelease builds all 7 .tgz + .zip + .tar.gz + SHA256SUMS.
           `Offline bundle plugin ${name} must point at its own bundled stdio-bridge.mjs, got ${srv.args[0]}`,
         )
       }
+      // Verify Phase 0 tarball contracts: offline React vendor bundled in dsh-agent-pack & ssh2 declared in dsh-remote
+      const agentTgz = res.tarballs.find((t) => t.name === '@hongmaple0820/dsh-agent-pack')
+      const remoteTgz = res.tarballs.find((t) => t.name === '@hongmaple0820/dsh-remote')
+      assert.ok(agentTgz && remoteTgz, 'Expected agent-pack and remote tarballs')
+      const agentEntries = execFileSync('tar', ['-tzf', agentTgz.path], { encoding: 'utf8', windowsHide: true })
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+      assert.ok(agentEntries.includes('package/web/vendor/react.production.min.js'), 'dsh-agent-pack tarball missing offline react.production.min.js')
+      assert.ok(agentEntries.includes('package/web/vendor/react-dom.production.min.js'), 'dsh-agent-pack tarball missing offline react-dom.production.min.js')
+
+      const remoteUnpack = join(unpackDir, 'remote-pkg')
+      const { mkdirSync } = await import('node:fs')
+      mkdirSync(remoteUnpack, { recursive: true })
+      execFileSync('tar', ['-xzf', remoteTgz.path, '-C', remoteUnpack, 'package/package.json'], { stdio: 'pipe', windowsHide: true })
+      const remotePkg = JSON.parse(readFileSync(join(remoteUnpack, 'package', 'package.json'), 'utf8'))
+      assert.ok(remotePkg.dependencies?.ssh2, 'dsh-remote tarball package.json must declare ssh2 dependency')
     } finally {
       rmSync(unpackDir, { recursive: true, force: true })
     }

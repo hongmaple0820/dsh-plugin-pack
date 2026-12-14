@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-agent-pack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Multi-Agent universal plugin daemon, MCP Hub, stdio bridge, lifecycle manager (install/uninstall/update/auto-update), and visual Web Workbench for Antigravity, Claude Code, Codex, ZCode and DSH plugins (zero runtime dependencies).",
   "license": "SEE LICENSE IN LICENSE",
@@ -42,7 +42,9 @@
     "./mcp-apps": "./lib/mcp-apps.js",
     "./lifecycle": "./lib/lifecycle.js",
     "./adapters": "./lib/adapters.js",
-    "./standalone": "./lib/standalone.js"
+    "./standalone": "./lib/standalone.js",
+    "./host-connector": "./lib/host-connector.js",
+    "./doctor": "./lib/doctor.js"
   },
   "files": [
     "bin/*.mjs",
@@ -50,6 +52,7 @@
     "web/*.html",
     "web/*.css",
     "web/*.js",
+    "web/vendor/*.js",
     "README.md",
     "LICENSE"
   ],

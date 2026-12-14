@@ -470,7 +470,7 @@ check('面板提供「流水线」跳转入口（v2.6）', () => {
 
 check('package.json 清单完整', () => {
   assert.equal(manifest.name, '@hongmaple0820/dsh-remote')
-  assert.equal(manifest.version, '2.9.0')
+  assert.equal(manifest.version, '2.10.0')
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.publishConfig?.access, 'public')
@@ -500,14 +500,18 @@ check('locale 与 icon 齐全', () => {
   assert.ok(Buffer.byteLength(icon, 'utf8') < 256 * 1024)
 })
 
-check('index.js 导出 inject/apply 并注册 13 个 remote_* 工具', () => {
+check('index.js 导出 inject/apply 并注册 17 个 remote_* 工具', () => {
   assert.deepEqual(indexModule.inject, ['tools'])
   assert.equal(typeof indexModule.apply, 'function')
   const names = [...indexSource.matchAll(/name:\s*'(remote_[a-z_]+)'/g)].map((match) => match[1])
-  assert.equal(names.length, 13, `工具数不是 13：${names.join(', ')}`)
+  assert.equal(names.length, 17, `工具数不是 17：${names.join(', ')}`)
   assert.equal(new Set(names).size, names.length, '工具名重复')
   for (const expected of [
     'remote_hosts',
+    'remote_host_save',
+    'remote_host_delete',
+    'remote_host_test',
+    'remote_import_ssh_config',
     'remote_exec',
     'remote_cluster_exec',
     'remote_ls',
@@ -524,9 +528,9 @@ check('index.js 导出 inject/apply 并注册 13 个 remote_* 工具', () => {
     assert.ok(names.includes(expected), `缺少工具 ${expected}`)
   }
   const outputBlocks = [...indexSource.matchAll(/output:\s*\{\s*schema:/g)].length
-  assert.equal(outputBlocks, 13, `output.schema 数量不是 13：${outputBlocks}`)
+  assert.equal(outputBlocks, 17, `output.schema 数量不是 17：${outputBlocks}`)
   const renderBlocks = [...indexSource.matchAll(/\brender[:(]/g)].length
-  assert.ok(renderBlocks >= 13, 'render 数量不足')
+  assert.ok(renderBlocks >= 17, 'render 数量不足')
 })
 
 check('client.js 语法可解析，只注册左侧栏面板 + keyed main（不注册会话内 View）', () => {
@@ -651,13 +655,13 @@ const fakeCtx = {
   },
 }
 
-await checkAsync('apply() 注册 13 个工具与 36 条 exact 路由、1 条 upgrade 路由', async () => {
+await checkAsync('apply() 注册 17 个工具与 36 条 exact 路由、2 条 upgrade 路由', async () => {
   indexModule.apply(fakeCtx, {
     hosts: { sandbox: { host: '192.0.2.1', port: 22, user: 'tester', password: 'super-secret-value' } },
     defaultTimeoutSec: 30,
   })
-  assert.equal(registeredTools.length, 13)
-  assert.equal(new Set(registeredTools.map((tool) => tool.name)).size, 13)
+  assert.equal(registeredTools.length, 17)
+  assert.equal(new Set(registeredTools.map((tool) => tool.name)).size, 17)
   for (const tool of registeredTools) {
     assert.equal(tool.parameters.type, 'object', `${tool.name} parameters 不是 object`)
     assert.equal(typeof tool.execute, 'function', `${tool.name} 缺 execute`)
@@ -732,7 +736,7 @@ await checkAsync('冷启动回归：webServer 未就绪时 0 路由，inject 就
   // 模拟 webServer 就绪：cordis 以一个能 get 到服务的 scope 触发回调（真实环境由服务就绪事件驱动）。
   scopeFn({ get: (key) => (key === 'webServer' ? coldWeb : undefined), effect() {} })
   assert.equal(coldRoutes.length, 36, '就绪后应补注册 36 条 exact 路由')
-  assert.equal(coldUpgrades.length, 1, '就绪后应补注册 1 条 upgrade 路由')
+  assert.equal(coldUpgrades.length, 2, '就绪后应补注册 2 条 upgrade 路由（vnc-ws + shell-ws）')
 })
 
 await checkAsync('GET /groups：免执行头、同源校验、未知参数 400、桶按 name 升序', async () => {
@@ -2418,9 +2422,11 @@ await checkAsync('v2.0 文件写操作：假 runtime 参数与响应形状、目
 })
 
 await checkAsync('v2.2 desktop 五条路由：守卫、错误码、novnc 资产与 upgrade 契约', async () => {
-  assert.equal(registeredUpgrades.length, 1)
-  assert.equal(registeredUpgrades[0].path, '/api/plugins/remote/vnc-ws')
-  assert.equal(typeof registeredUpgrades[0].handler, 'function')
+  assert.equal(registeredUpgrades.length, 2)
+  const vncUpgrade = registeredUpgrades.find((u) => u.path === '/api/plugins/remote/vnc-ws')
+  const shellUpgrade = registeredUpgrades.find((u) => u.path === '/api/plugins/remote/shell-ws')
+  assert.ok(vncUpgrade && typeof vncUpgrade.handler === 'function', '应注册 vnc-ws upgrade 路由')
+  assert.ok(shellUpgrade && typeof shellUpgrade.handler === 'function', '应注册 shell-ws upgrade 路由')
 
   const base = 'http://127.0.0.1:1/api/plugins/remote'
   const res = indexModule.internals.resources
@@ -2734,6 +2740,168 @@ await checkAsync('跳板链（jump）解析：形状、循环、协议与凭据�
     stored = JSON.parse(readFileSync(file, 'utf8'))
     assert.ok(!('jump' in (stored.hosts || stored)['a-jump']))
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+await checkAsync('首次建主机闭环：无 hosts.json 且父目录未建时，经 ctx.dataDir 可直接保存首台主机（不报 409）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-remote-first-host-'))
+  const nestedDataDir = join(dir, 'plugins', 'remote')
+  const prevEnv = process.env.DSH_REMOTE_HOSTS
+  delete process.env.DSH_REMOTE_HOSTS
+  try {
+    const rt = indexModule.internals.createRuntime({}, { dataDir: nestedDataDir })
+    const targetUrl = new URL('/api/plugins/remote/host-save?alias=first&host=10.1.2.3&port=22&user=ops&auth=none', 'http://localhost')
+    const res = await indexModule.internals.resources.hostSaveResource(
+      new Request(targetUrl, {
+        headers: { 'x-dsh-remote-exec': '1' },
+      }),
+      rt,
+    )
+    assert.equal(res.status, 200, '首次新建主机应返回 200 而非 409')
+    const body = await res.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.path, join(nestedDataDir, 'hosts.json'))
+    assert.equal(body.hosts.length, 1)
+    assert.equal(body.hosts[0].alias, 'first')
+    const disk = JSON.parse(readFileSync(join(nestedDataDir, 'hosts.json'), 'utf8'))
+    assert.equal(disk.hosts.first.host, '10.1.2.3')
+    rt.dispose()
+  } finally {
+    if (prevEnv === undefined) delete process.env.DSH_REMOTE_HOSTS
+    else process.env.DSH_REMOTE_HOSTS = prevEnv
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+await checkAsync('Phase 2：~/.ssh/config 解析导入 + remote_host_save/test/delete + WebSocket PTY 实时双向流', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-remote-phase2-'))
+  const sshCfg = join(dir, 'ssh_config')
+  const hostsFile = join(dir, 'hosts.json')
+  writeFileSync(sshCfg, [
+    '# comment',
+    'Host *',
+    '  ServerAliveInterval 60',
+    '',
+    'Host prod-web',
+    '  HostName 10.20.30.40',
+    '  User deploy',
+    '  Port 2222',
+    '  IdentityFile ~/.ssh/id_prod',
+    '',
+    'Host db-inner',
+    '  HostName 10.20.30.99',
+    '  ProxyJump deploy@prod-web:2222',
+  ].join('\n'), 'utf8')
+
+  const parsed = indexModule.internals.parseSshConfig(readFileSync(sshCfg, 'utf8'), { homeDir: dir })
+  assert.equal(parsed.length, 2)
+  assert.equal(parsed[0].alias, 'prod-web')
+  assert.equal(parsed[0].port, 2222)
+  assert.equal(parsed[0].auth, 'key')
+  assert.deepEqual(parsed[1].jump, ['prod-web'])
+
+  const prevEnv = process.env.DSH_REMOTE_HOSTS
+  delete process.env.DSH_REMOTE_HOSTS
+  try {
+    const rt = indexModule.internals.createRuntime({ packageHostsPath: hostsFile })
+    const preview = rt.importSshConfig({ path: sshCfg, dryRun: true })
+    assert.equal(preview.importedCount, 2)
+    assert.equal(readFileSync(sshCfg, 'utf8').includes('prod-web'), true)
+
+    const imported = rt.importSshConfig({ path: sshCfg })
+    assert.equal(imported.importedCount, 2)
+    assert.equal(imported.hosts.length, 2)
+
+    const dupSkip = rt.importSshConfig({ path: sshCfg })
+    assert.equal(dupSkip.importedCount, 0)
+    assert.equal(dupSkip.skippedCount, 2)
+
+    // Test real TCP probe via testHost on an ephemeral local listener (telnet protocol)
+    const { default: netMod } = await import('node:net')
+    const srv = netMod.createServer((s) => s.end())
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+    const tcpPort = srv.address().port
+    try {
+      rt.saveHost({ alias: 'local-tcp', host: '127.0.0.1', port: tcpPort, protocol: 'telnet', auth: 'none' })
+      const probe = await rt.testHost('local-tcp', { timeoutSec: 3 })
+      assert.equal(probe.ok, true)
+      assert.equal(probe.port, tcpPort)
+    } finally {
+      await new Promise((r) => srv.close(r))
+    }
+
+    // Verify ShellRegistry subscribe + WebSocket bridgeShell bidirectional push
+    const fakeStream = new EventEmitter()
+    fakeStream.writes = []
+    fakeStream.resized = null
+    fakeStream.write = (v) => { fakeStream.writes.push(v); return true }
+    fakeStream.setWindow = (r, c) => { fakeStream.resized = { rows: r, cols: c } }
+    fakeStream.end = () => { fakeStream.emit('close') }
+    const sess = rt.shells.attach({ host: 'prod-web', stream: fakeStream, cols: 100, rows: 30, panel: true })
+
+    const wsServer = http.createServer()
+    wsServer.on('upgrade', (req, sock, head) => rt.bridgeShell(req, sock, head))
+    await new Promise((r) => wsServer.listen(0, '127.0.0.1', r))
+    const wsPort = wsServer.address().port
+    try {
+      await new Promise((resolveWs, rejectWs) => {
+        const sock = netMod.connect(wsPort, '127.0.0.1', () => {
+          sock.write(
+            `GET /api/plugins/remote/shell-ws?sessionId=${sess.id} HTTP/1.1\r\n` +
+            `Host: 127.0.0.1:${wsPort}\r\n` +
+            `Origin: http://127.0.0.1:${wsPort}\r\n` +
+            `Upgrade: websocket\r\n` +
+            `Connection: Upgrade\r\n` +
+            `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n` +
+            `Sec-WebSocket-Version: 13\r\n\r\n`,
+          )
+        })
+        let headerDone = false
+        let raw = Buffer.alloc(0)
+        const frames = []
+        const timer = setTimeout(() => { sock.destroy(); rejectWs(new Error('shell-ws timed out')) }, 5000)
+        sock.on('data', (chunk) => {
+          raw = Buffer.concat([raw, chunk])
+          if (!headerDone) {
+            const sep = raw.indexOf('\r\n\r\n')
+            if (sep < 0) return
+            const headStr = raw.subarray(0, sep).toString('latin1')
+            assert.match(headStr, /^HTTP\/1\.1 101/)
+            headerDone = true
+            raw = raw.subarray(sep + 4)
+          }
+          while (raw.length >= 2) {
+            let len = raw[1] & 0x7f
+            let off = 2
+            if (len === 126) { if (raw.length < 4) break; len = raw.readUInt16BE(2); off = 4 }
+            if (raw.length < off + len) break
+            const body = raw.subarray(off, off + len).toString('utf8')
+            raw = raw.subarray(off + len)
+            const msg = JSON.parse(body)
+            frames.push(msg)
+            if (msg.type === 'ready') {
+              // Emit PTY output and assert it pushes over WS without polling
+              fakeStream.emit('data', 'hello-pty\r\n')
+            } else if (msg.type === 'data' && msg.data.includes('hello-pty')) {
+              clearTimeout(timer)
+              sock.destroy()
+              resolveWs()
+            }
+          }
+        })
+        sock.on('error', (err) => { clearTimeout(timer); rejectWs(err) })
+      })
+    } finally {
+      wsServer.closeAllConnections?.()
+      await new Promise((r) => wsServer.close(r))
+    }
+
+    rt.deleteHost('local-tcp')
+    rt.dispose()
+  } finally {
+    if (prevEnv === undefined) delete process.env.DSH_REMOTE_HOSTS
+    else process.env.DSH_REMOTE_HOSTS = prevEnv
     rmSync(dir, { recursive: true, force: true })
   }
 })

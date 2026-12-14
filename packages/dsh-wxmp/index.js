@@ -171,7 +171,16 @@ export function apply(ctx, config = {}) {
   const webhookUrls = new Set((Array.isArray(config.webhooks) ? config.webhooks : []).filter((u) => typeof u === 'string' && u))
   const listWebhooks = () => [...webhookUrls]
 
-  const dataDir = config.dataDir || '.data/dsh-wxmp'
+  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
+    ? ctx.dataDir.trim()
+    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
+      ? ctx.get('dataDir').trim()
+      : null)
+  const profileCtx = typeof ctx?.get === 'function' ? ctx.get('profileContext') : undefined
+  const profileDir = typeof profileCtx?.dir === 'string' && profileCtx.dir.trim() ? profileCtx.dir.trim() : null
+  const dataDir = (typeof config.dataDir === 'string' && config.dataDir.trim())
+    || ctxDataDir
+    || (profileDir ? join(profileDir, 'data', 'dsh-wxmp') : join(homedir(), '.dsh-wxmp'))
   const wereadCookieFile = join(dataDir, '.weread-cookie.json')
   const readWereadCookie = () => {
     try {
@@ -221,9 +230,15 @@ export function apply(ctx, config = {}) {
     return notifyWebhooks(ctx, { webhooks: urls, payload: { event: 'watch_radar_alert', alerts }, fetchImpl })
   }
   const auth = createAuth({ dataDir, fetchImpl, timeoutMs })
-  // 优先 DSH storage 域持久化；取不到时 openStore 内部退回 sqlite/内存。
+  // 优先 DSH storage 域持久化；取不到时 openStore 内部退回 sqlite/内存（独立无 inject 宿主具备 dataDir/profileContext 或显式配置时启用内置 node:sqlite）。
   const storage = (typeof ctx.get === 'function' ? ctx.get('storage') : undefined) ?? ctx.storage ?? undefined
-  const store = openStore(dataDir, { storage })
+  const preferNodeSqlite = typeof config.preferNodeSqlite === 'boolean'
+    ? config.preferNodeSqlite
+    : (!storage && typeof ctx.inject !== 'function' && Boolean(ctxDataDir || profileDir))
+  const store = openStore(dataDir, { storage, preferNodeSqlite })
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => { try { store.close() } catch { /* ignore */ } })
+  }
   // 冷启动时 storage 服务可能晚于 apply 可用：到货后把内存后端升级为 storage 域后端。
   if (typeof ctx.inject === 'function' && store.backend === 'memory') {
     ctx.inject(['storage'], (scope) => {

@@ -1,4 +1,4 @@
-# Local-First CI/CD (`dsh-cicd` v3.1.0)
+# Local-First CI/CD (`dsh-cicd` v3.1.1)
 
 Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.
 

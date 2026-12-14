@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   WORKSPACE_PACKAGES_DIR,
   configFilePath,
+  pluginDataDir,
   readJsonSafe,
   writeJsonAtomic,
 } from './paths.js'
@@ -30,9 +31,9 @@ export const BUILTIN_PLUGINS = Object.freeze([
     defaultProfile: 'core',
     order: 60,
     routePrefix: '/api/plugins/remote',
-    coreTools: ['remote_hosts', 'remote_exec', 'remote_ls', 'remote_download', 'remote_upload'],
-    readOnlyTools: ['remote_hosts', 'remote_ls', 'remote_download', 'remote_tunnel_list'],
-    destructiveTools: ['remote_exec', 'remote_cluster_exec', 'remote_upload', 'remote_mkdir', 'remote_shell_send'],
+    coreTools: ['remote_hosts', 'remote_host_save', 'remote_host_test', 'remote_import_ssh_config', 'remote_exec', 'remote_ls', 'remote_download', 'remote_upload'],
+    readOnlyTools: ['remote_hosts', 'remote_host_test', 'remote_ls', 'remote_download', 'remote_tunnel_list'],
+    destructiveTools: ['remote_host_save', 'remote_host_delete', 'remote_import_ssh_config', 'remote_exec', 'remote_cluster_exec', 'remote_upload', 'remote_mkdir', 'remote_shell_send'],
   },
   {
     id: 'wxmp',
@@ -58,6 +59,7 @@ export const BUILTIN_PLUGINS = Object.freeze([
     defaultProfile: 'core',
     order: 70,
     routePrefix: '/api/plugins/cicd',
+    dependsOn: ['remote'],
     coreTools: ['cicd_projects', 'cicd_plan', 'cicd_run', 'cicd_status', 'cicd_logs', 'cicd_releases'],
     readOnlyTools: [
       'cicd_projects', 'cicd_project_meta', 'cicd_templates', 'cicd_validate', 'cicd_plan',
@@ -71,7 +73,7 @@ export const BUILTIN_PLUGINS = Object.freeze([
 const BUILTIN_MAP = new Map(BUILTIN_PLUGINS.map((b) => [b.id, b]))
 const VALID_PROFILES = new Set(['core', 'full', 'workbench-only'])
 const VALID_AUTO_POLICIES = new Set(['inherit', 'on', 'off'])
-const VALID_SOURCE_TYPES = new Set(['workspace', 'npm', 'local'])
+const VALID_SOURCE_TYPES = new Set(['workspace', 'npm', 'local', 'npx'])
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -230,6 +232,7 @@ export function createPluginManager({
         config: isPlainObject(savedEntry?.config) ? savedEntry.config : (def.config || {}),
         order: def.order ?? 100,
         routePrefix: def.routePrefix || `/api/plugins/${def.id}`,
+        dependsOn: Array.isArray(def.dependsOn) ? [...def.dependsOn] : [],
         coreTools: def.coreTools || [],
         readOnlyTools: def.readOnlyTools || [],
         destructiveTools: def.destructiveTools || [],
@@ -252,6 +255,7 @@ export function createPluginManager({
         config: isPlainObject(savedEntry.config) ? savedEntry.config : {},
         order: savedEntry.order ?? builtinDef?.order ?? 120,
         routePrefix: savedEntry.routePrefix || builtinDef?.routePrefix || `/api/plugins/${id}`,
+        dependsOn: Array.isArray(builtinDef?.dependsOn) ? [...builtinDef.dependsOn] : [],
         coreTools: Array.isArray(savedEntry.coreTools) ? savedEntry.coreTools : (builtinDef?.coreTools || []),
         readOnlyTools: Array.isArray(savedEntry.readOnlyTools) ? savedEntry.readOnlyTools : (builtinDef?.readOnlyTools || []),
         destructiveTools: Array.isArray(savedEntry.destructiveTools) ? savedEntry.destructiveTools : (builtinDef?.destructiveTools || []),
@@ -317,8 +321,26 @@ export function createPluginManager({
       rec.error = `Plugin entry index.js not found in ${rec.dir || '(unresolved)'}`
       return rec
     }
+    const dataDir = pluginDataDir(homeDir, rec.id)
+    try { mkdirSync(dataDir, { recursive: true }) } catch { /* ignore */ }
+    // One-time migration: preserve legacy in-package hosts.json before upgrades replace the slot dir.
+    if (rec.id === 'remote' && rec.dir) {
+      const targetHosts = join(dataDir, 'hosts.json')
+      const legacyHosts = join(rec.dir, 'hosts.json')
+      if (!existsSync(targetHosts) && existsSync(legacyHosts)) {
+        try {
+          copyFileSync(legacyHosts, targetHosts)
+          try { chmodSync(targetHosts, 0o600) } catch { /* best effort on Windows */ }
+          appendLog({ pluginId: rec.id, level: 'info', message: `Migrated legacy hosts.json to ${targetHosts}`, ts: Date.now() })
+        } catch (err) {
+          appendLog({ pluginId: rec.id, level: 'warn', message: `Legacy hosts.json migration skipped: ${err?.message || err}`, ts: Date.now() })
+        }
+      }
+    }
+    rec.dataDir = dataDir
     const { ctx, dispose } = createPluginContext({
       pluginId: rec.id,
+      dataDir,
       services,
       toolRegistry,
       httpGateway,
@@ -383,6 +405,7 @@ export function createPluginManager({
         config: spec.config || {},
         order: spec.order,
         routePrefix: meta?.agentPack?.routePrefix || spec.routePrefix,
+        dependsOn: Array.isArray(meta?.agentPack?.dependsOn) ? meta.agentPack.dependsOn : (spec.dependsOn || []),
         coreTools: meta?.agentPack?.toolProfiles?.core || spec.coreTools,
         readOnlyTools: spec.readOnlyTools || [],
         destructiveTools: spec.destructiveTools || [],
@@ -416,17 +439,25 @@ export function createPluginManager({
     const activeNames = new Set(activeTools.map((t) => t.definition.name))
     const coreSet = new Set(rec.coreTools || [])
     const routes = httpGateway.listRoutes(rec.id)
+    const dependsOn = Array.isArray(rec.dependsOn) ? rec.dependsOn : []
+    const missingDependencies = dependsOn.filter((depId) => {
+      const dep = entries.get(depId)
+      return !dep || !dep.enabled || dep.status !== 'active'
+    })
     return {
       id: rec.id,
       packageName: rec.packageName,
       version: rec.version,
       sourceType: rec.sourceType,
       dir: rec.dir,
+      dataDir: rec.dataDir || pluginDataDir(homeDir, rec.id),
       title: rec.title,
       description: rec.description,
       enabled: rec.enabled,
       status: rec.status,
       error: rec.error,
+      dependsOn,
+      missingDependencies,
       toolProfile: rec.toolProfile,
       autoUpdate: rec.autoUpdate,
       totalTools: allTools.length,
@@ -465,7 +496,7 @@ export function createPluginManager({
       if (rec.enabled) await mountEntry(rec)
       else await unmountEntry(rec)
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'enabled' })
       return summarize(rec)
     })
   }
@@ -479,7 +510,7 @@ export function createPluginManager({
       }
       rec.toolProfile = toolProfile
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'toolProfile' })
       return summarize(rec)
     })
   }
@@ -493,7 +524,7 @@ export function createPluginManager({
       }
       rec.autoUpdate = policy
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'autoUpdate' })
       return summarize(rec)
     })
   }
@@ -508,7 +539,7 @@ export function createPluginManager({
       rec.config = config
       if (rec.enabled) await mountEntry(rec)
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'config' })
       return summarize(rec)
     })
   }
@@ -528,7 +559,7 @@ export function createPluginManager({
       }
       if (rec.enabled) await mountEntry(rec, { bustCache: true })
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'reload' })
       return summarize(rec)
     })
   }
@@ -588,7 +619,7 @@ export function createPluginManager({
         customPath: resolvedPath,
         sourceType,
         dir: meta.dir,
-        packageName: (sourceType === 'npm' && packageName) ? packageName : meta.packageName,
+        packageName: ((sourceType === 'npm' || sourceType === 'npx') && packageName) ? packageName : meta.packageName,
         version: meta.version,
         indexPath: meta.indexPath,
         clientPath: meta.clientPath,
@@ -612,7 +643,7 @@ export function createPluginManager({
       entries.set(id, rec)
       if (rec.enabled) await mountEntry(rec, { bustCache: true })
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'register' })
       return summarize(rec)
     })
   }
@@ -641,7 +672,7 @@ export function createPluginManager({
         await mountEntry(rec, { bustCache: true })
       }
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'upgrade' })
       return summarize(rec)
     })
   }
@@ -654,7 +685,7 @@ export function createPluginManager({
       entries.delete(id)
       if (BUILTIN_MAP.has(id)) removedBuiltins.add(id)
       saveConfig()
-      if (typeof onChange === 'function') onChange()
+      if (typeof onChange === 'function') onChange({ pluginId: id, reason: 'unregister' })
       return { removed: true, id }
     })
   }

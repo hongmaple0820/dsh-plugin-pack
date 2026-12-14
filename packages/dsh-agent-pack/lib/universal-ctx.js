@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs'
 import { format } from 'node:util'
 
 function normalizeDisposer(handle) {
@@ -35,11 +36,15 @@ function createLogger(pluginId, onLog) {
  */
 export function createPluginContext({
   pluginId,
+  dataDir,
   services,
   toolRegistry,
   httpGateway,
   onLog,
 }) {
+  if (typeof dataDir === 'string' && dataDir.trim()) {
+    try { mkdirSync(dataDir, { recursive: true }) } catch { /* ignore */ }
+  }
   const disposers = []
   let disposed = false
 
@@ -144,6 +149,7 @@ export function createPluginContext({
     storage: trackedStorage,
     profileContext: services.profileContext,
     timer: timerService,
+    ...(typeof dataDir === 'string' && dataDir.trim() ? { dataDir } : {}),
   }
 
   const settingsStore = new Map()
@@ -153,6 +159,7 @@ export function createPluginContext({
     webServer: webServerService,
     storage: trackedStorage,
     timer: timerService,
+    ...(typeof dataDir === 'string' && dataDir.trim() ? { dataDir } : {}),
     connection: {
       fetch: { register: () => () => {} },
     },

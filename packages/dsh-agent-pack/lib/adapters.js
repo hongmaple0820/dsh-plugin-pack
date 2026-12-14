@@ -15,7 +15,7 @@ const PACK_SKILLS = [
     id: 'aihot',
     packageSlug: 'dsh-aihot',
     npmPackage: '@hongmaple0820/dsh-aihot',
-    fallbackVersion: '2.2.0',
+    fallbackVersion: '2.3.0',
     displayName: 'AIHot News Radar',
     titleZh: 'AI 热点资讯雷达',
     titleEn: 'AIHot News & Reset Calendar',
@@ -33,7 +33,7 @@ const PACK_SKILLS = [
     id: 'remote',
     packageSlug: 'dsh-remote',
     npmPackage: '@hongmaple0820/dsh-remote',
-    fallbackVersion: '2.9.0',
+    fallbackVersion: '2.10.0',
     displayName: 'Remote SSH, SFTP & noVNC',
     titleZh: '远程运维与 SSH/SFTP/noVNC',
     titleEn: 'Remote SSH, SFTP, Tunnels & Desktop',
@@ -45,13 +45,13 @@ const PACK_SKILLS = [
     keywords: ['ssh', 'sftp', 'novnc', 'remote-ops', 'terminal', 'mcp'],
     defaultPrompt: 'List my configured SSH hosts and check server health.',
     mcpArgs: ['--plugins=remote'],
-    coreHint: 'remote_hosts, remote_exec, remote_ls, remote_download, remote_upload',
+    coreHint: 'remote_hosts, remote_host_save, remote_host_test, remote_import_ssh_config, remote_exec, remote_ls, remote_download, remote_upload',
   },
   {
     id: 'wxmp',
     packageSlug: 'dsh-wxmp',
     npmPackage: '@hongmaple0820/dsh-wxmp',
-    fallbackVersion: '1.1.0',
+    fallbackVersion: '1.1.1',
     displayName: 'WeChat MP Radar',
     titleZh: '微信公众号追踪与热点雷达',
     titleEn: 'WeChat MP Tracker & Hot Radar',
@@ -69,7 +69,7 @@ const PACK_SKILLS = [
     id: 'cicd',
     packageSlug: 'dsh-cicd',
     npmPackage: '@hongmaple0820/dsh-cicd',
-    fallbackVersion: '3.1.0',
+    fallbackVersion: '3.1.1',
     displayName: 'Local-First CI/CD',
     titleZh: '本地优先轻量 CI/CD 流水线',
     titleEn: 'Local-First CI/CD Pipelines',
@@ -158,7 +158,7 @@ function makeMcpEntry({ bundle, mode = 'portable', bridgeScript, homeDir }) {
   if (bundle.isAll) {
     return {
       command: 'npx',
-      args: ['-y', '-p', '@hongmaple0820/dsh-agent-pack', 'dsh-agent-pack-mcp', '--profile=core'],
+      args: ['-y', '-p', '@hongmaple0820/dsh-agent-pack', 'dsh-agent-pack-mcp', '--profile=core', '--bootstrap'],
     }
   }
   return {

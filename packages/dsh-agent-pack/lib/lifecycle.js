@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { dirname, join, resolve, sep } from 'node:path'
-import { WORKSPACE_PACKAGES_DIR, readJsonSafe, writeJsonAtomic } from './paths.js'
+import { WORKSPACE_PACKAGES_DIR, pluginDataDir, readJsonSafe, writeJsonAtomic } from './paths.js'
 
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 export const NPMMIRROR_REGISTRY = 'https://registry.npmmirror.com'
@@ -484,7 +484,7 @@ export function createLifecycleManager({
     return slotName ? resolve(versionsDir, slotName) : null
   }
 
-  async function installPluginInner({ source = 'npm', spec, id, path: localPath, toolProfile = 'core', registry }) {
+  async function installPluginInner({ source = 'npm', spec, id, path: localPath, packageName: explicitPkgName, toolProfile = 'core', registry }) {
     // 1. Restore a built-in workspace plugin directly from local repo packages/
     if (source === 'workspace') {
       const cat = CATALOG_PLUGINS.find((c) => c.id === id)
@@ -544,6 +544,40 @@ export function createLifecycleManager({
         toVersion: plugin.version,
         ok: true,
         message: `Mounted local plugin from ${resolvedDir}`,
+      })
+      return plugin
+    }
+
+    // 2b. Mount an npx-executed standalone package so it participates in checkUpdates & seamless npm-slot upgrades.
+    if (source === 'npx') {
+      if (!localPath) throw new Error('npx plugin path is required')
+      const resolvedDir = resolve(localPath)
+      const pkg = readJsonSafe(join(resolvedDir, 'package.json')) || {}
+      const resolvedPkgName = explicitPkgName || pkg.name || (id ? `@hongmaple0820/dsh-${id}` : null)
+      const parsedPkg = resolvedPkgName ? parseNpmSpec(resolvedPkgName) : null
+      const pluginId = (id && String(id).trim()) || derivePluginIdFromPackage(parsedPkg?.name || resolvedDir.split(/[\\/]/).pop())
+      const plugin = await pluginManager.registerPlugin({
+        id: pluginId,
+        path: resolvedDir,
+        packageName: parsedPkg?.name || pkg.name || pluginId,
+        sourceType: 'npx',
+        enabled: true,
+        toolProfile,
+        allowReplaceBuiltin: true,
+      })
+      if (plugin.status === 'error') {
+        await pluginManager.unregisterPlugin(plugin.id).catch(() => {})
+        throw new Error(plugin.error || `Failed to mount npx plugin from ${resolvedDir}`)
+      }
+      delete state.availableUpdates[plugin.id]
+      recordHistory({
+        action: 'install',
+        sourceType: 'npx',
+        pluginId: plugin.id,
+        packageName: plugin.packageName,
+        toVersion: plugin.version,
+        ok: true,
+        message: `Mounted standalone npx package ${plugin.packageName}@${plugin.version}`,
       })
       return plugin
     }
@@ -646,17 +680,22 @@ export function createLifecycleManager({
 
     let purgedData = false
     if (purgeData) {
+      let allRemoved = true
       const safeFile = `${String(snapshot.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.sqlite3`
       const dbPath = resolve(storageRoot, safeFile)
       if (dbPath.startsWith(storageRoot + sep)) {
-        let allRemoved = true
         for (const f of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
           if (existsSync(f)) {
             try { rmSync(f, { force: true }) } catch { allRemoved = false }
           }
         }
-        purgedData = allRemoved
       }
+      const pluginsDataRoot = resolve(homeDir, 'data', 'plugins')
+      const pDataDir = pluginDataDir(homeDir, snapshot.id)
+      if (pDataDir.startsWith(pluginsDataRoot + sep) && existsSync(pDataDir)) {
+        try { rmSync(pDataDir, { recursive: true, force: true }) } catch { allRemoved = false }
+      }
+      purgedData = allRemoved
     }
 
     recordHistory({
@@ -916,12 +955,47 @@ export function createLifecycleManager({
     return { skipped: false, checkedAt: checkRes.checkedAt, applied, failed }
   }
 
+  async function bootstrapCorePluginsInner({ ids, registry, toolProfile = 'core' } = {}) {
+    const requested = Array.isArray(ids) && ids.length > 0
+      ? new Set(ids.map((s) => String(s).trim()).filter(Boolean))
+      : null
+    const targets = CATALOG_PLUGINS.filter((item) => !requested || requested.has(item.id))
+    const installed = []
+    const skipped = []
+    const failed = []
+
+    for (const item of targets) {
+      const existing = pluginManager.getPlugin(item.id)
+      if (existing && existing.status === 'active') {
+        skipped.push({ pluginId: item.id, version: existing.version, sourceType: existing.sourceType })
+        continue
+      }
+      const wsIndex = join(packagesRoot, item.dirName, 'index.js')
+      try {
+        const plugin = existsSync(wsIndex)
+          ? await installPluginInner({ source: 'workspace', id: item.id, toolProfile })
+          : await installPluginInner({ source: 'npm', spec: item.packageName, id: item.id, toolProfile, registry })
+        installed.push({ pluginId: plugin.id, version: plugin.version, sourceType: plugin.sourceType })
+      } catch (err) {
+        failed.push({ pluginId: item.id, packageName: item.packageName, error: err?.message || String(err) })
+      }
+    }
+
+    return {
+      ok: failed.length === 0,
+      installed,
+      skipped,
+      failed,
+    }
+  }
+
   // Serialized public lifecycle APIs
   const installPlugin = (opts) => serializeMutation(() => installPluginInner(opts))
   const uninstallPlugin = (pluginId, opts) => serializeMutation(() => uninstallPluginInner(pluginId, opts))
   const checkUpdates = (opts) => serializeMutation(() => checkUpdatesInner(opts))
   const updatePlugin = (pluginId, opts) => serializeMutation(() => updatePluginInner(pluginId, opts))
   const updateAll = (opts) => serializeMutation(() => updateAllInner(opts))
+  const bootstrapCorePlugins = (opts) => serializeMutation(() => bootstrapCorePluginsInner(opts))
 
   async function runScheduledTick() {
     if (!state.autoUpdate.enabled) return
@@ -997,6 +1071,7 @@ export function createLifecycleManager({
     checkUpdates,
     updatePlugin,
     updateAll,
+    bootstrapCorePlugins,
     startScheduler,
     stopScheduler,
   }

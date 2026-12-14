@@ -8,7 +8,7 @@ description: Manage remote SSH hosts, run single/cluster commands, browse/edit S
 This skill connects to the shared `@hongmaple0820/dsh-agent-pack` local daemon via MCP (single daemon shared across Antigravity, Claude Code, Codex, and ZCode).
 
 ## Core Tools
-`remote_hosts, remote_exec, remote_ls, remote_download, remote_upload`
+`remote_hosts, remote_host_save, remote_host_test, remote_import_ssh_config, remote_exec, remote_ls, remote_download, remote_upload`
 
 ## Interactive Visual Panels
 - **In-Host Side Panel (MCP Apps `ui://dsh-agent-pack/remote`)**: Supported natively in Antigravity (`aux_pane`), ZCode UI Plugins, and Codex Desktop.

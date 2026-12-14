@@ -1,13 +1,17 @@
 /**
  * AIHOT 公共 API 的纯逻辑层。
  *
- * 只做四件事：拼 URL、发请求（含重试与限流处理）、解析 JSON、截断文本。
+ * 只做四件事：拼 URL、发请求（含重试、限流处理与可选磁盘级 SWR 缓存）、解析 JSON、截断文本。
  * 不依赖 Cordis、不读全局状态，所有副作用都通过参数注入，便于 `test/smoke.mjs` 用假 fetch 单测。
  *
  * 端点依据 `aihot-openapi.json`（AIHOT Public API 2.0.0，openapi 3.1.0）：
  * - 给模型：/api/v1/agent/{latest,search,hot,daily,weekly,monthly,codex-resets,...,stories/{id}}，返回 text/markdown
  * - 给页面：/api/v1/{items,hot-topics,dailies/latest,stories/{id}}，返回 application/json
  */
+
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 export const BASE_URL = 'https://aihot.news'
 
@@ -209,11 +213,49 @@ export function leaderboardLimit(value) {
 }
 
 const CACHE_MAX_ENTRIES = 64
+const DEFAULT_STALE_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const cache = new Map()
 
 /** 清空内存缓存（单测与手动重试用）。 */
 export function clearCache() {
   cache.clear()
+}
+
+function diskCachePath(cacheDir, url) {
+  const digest = createHash('sha256').update(String(url)).digest('hex').slice(0, 32)
+  return join(cacheDir, `${digest}.json`)
+}
+
+function readDiskCache(cacheDir, url) {
+  if (!cacheDir) return null
+  const file = diskCachePath(cacheDir, url)
+  if (!existsSync(file)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    if (parsed && typeof parsed.text === 'string' && Number.isFinite(parsed.at)) {
+      return { at: parsed.at, text: parsed.text }
+    }
+  } catch {
+    /* ignore corrupted cache file */
+  }
+  return null
+}
+
+function writeDiskCache(cacheDir, url, text, at) {
+  if (!cacheDir) return
+  try {
+    mkdirSync(cacheDir, { recursive: true })
+    const file = diskCachePath(cacheDir, url)
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+    writeFileSync(tmp, JSON.stringify({ url, at, text }), 'utf8')
+    try {
+      renameSync(tmp, file)
+    } catch {
+      try { unlinkSync(tmp) } catch { /* ignore */ }
+    }
+  } catch {
+    /* disk cache is best-effort and must never fail a successful upstream fetch */
+  }
 }
 
 function cacheLookup(url, ttlMs, now) {
@@ -317,13 +359,36 @@ export async function requestText(url, options = {}) {
     sleep = sleepReal,
     now = Date.now,
     cacheTtlMs = 0,
+    cacheDir = null,
+    staleMaxAgeMs = DEFAULT_STALE_MAX_AGE_MS,
+    onStaleFallback = null,
   } = options
 
   if (typeof fetchImpl !== 'function') throw new Error('当前环境没有可用的 fetch，无法访问 AIHOT')
   if (typeof url !== 'string' || url === '') throw new RangeError('AIHOT 请求 URL 为空')
 
-  const cached = cacheTtlMs > 0 ? cacheLookup(url, cacheTtlMs, now()) : undefined
+  const tsNow = now()
+  const cached = cacheTtlMs > 0 ? cacheLookup(url, cacheTtlMs, tsNow) : undefined
   if (cached !== undefined) return cached
+
+  const diskEntry = cacheDir ? readDiskCache(cacheDir, url) : null
+  if (diskEntry && cacheTtlMs > 0 && tsNow - diskEntry.at <= cacheTtlMs) {
+    cacheStore(url, diskEntry.text, diskEntry.at)
+    return diskEntry.text
+  }
+
+  const canServeStale = Boolean(diskEntry && staleMaxAgeMs > 0 && tsNow - diskEntry.at <= staleMaxAgeMs)
+  const fallbackStale = (error) => {
+    if (!canServeStale || signal?.aborted) throw error
+    // Never mask explicit 400/404 client errors with stale data; only degrade on transient upstream/network failures.
+    if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 && error.status !== 429) {
+      throw error
+    }
+    if (typeof onStaleFallback === 'function') {
+      try { onStaleFallback({ url, cachedAt: new Date(diskEntry.at).toISOString(), ageMs: tsNow - diskEntry.at, reason: error?.message || String(error) }) } catch { /* ignore */ }
+    }
+    return diskEntry.text
+  }
 
   const headers = { 'user-agent': ua, accept }
   let lastError
@@ -340,14 +405,16 @@ export async function requestText(url, options = {}) {
         await sleep(200)
         continue
       }
-      throw lastError
+      return fallbackStale(lastError)
     }
 
     const status = response?.status ?? 0
     if (status >= 200 && status < 300) {
       const text = await response.text()
       if (typeof text !== 'string' || text.trim() === '') throw new Error('AIHOT 返回了空响应')
-      if (cacheTtlMs > 0) cacheStore(url, text, now())
+      const storedAt = now()
+      if (cacheTtlMs > 0) cacheStore(url, text, storedAt)
+      if (cacheDir) writeDiskCache(cacheDir, url, text, storedAt)
       return text
     }
 
@@ -357,7 +424,7 @@ export async function requestText(url, options = {}) {
         await sleep(wait)
         continue
       }
-      throw httpError(status, `AIHOT 限流（429），已按 Retry-After 等待 ${Math.round(wait / 100) / 10}s 后仍被限流，请稍后再试`)
+      return fallbackStale(httpError(status, `AIHOT 限流（429），已按 Retry-After 等待 ${Math.round(wait / 100) / 10}s 后仍被限流，请稍后再试`))
     }
 
     if (status >= 500) {
@@ -365,7 +432,7 @@ export async function requestText(url, options = {}) {
         await sleep(300)
         continue
       }
-      throw httpError(status, `AIHOT 服务暂时不可用（HTTP ${status}），请稍后重试`)
+      return fallbackStale(httpError(status, `AIHOT 服务暂时不可用（HTTP ${status}），请稍后重试`))
     }
 
     // 4xx：上游返回 application/problem+json，优先取 detail / title 给可读原因。
@@ -373,7 +440,7 @@ export async function requestText(url, options = {}) {
     throw httpError(status, `AIHOT 拒绝了请求（HTTP ${status}）${detail ? `：${detail}` : ''}`)
   }
 
-  throw lastError ?? new Error('AIHOT 请求未完成')
+  return fallbackStale(lastError ?? new Error('AIHOT 请求未完成'))
 }
 
 /**

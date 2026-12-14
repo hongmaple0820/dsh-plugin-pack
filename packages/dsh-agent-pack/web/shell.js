@@ -211,6 +211,7 @@
       tabStore: '商店与安装',
       tabUpdates: '更新与自动更新',
       tabAgents: '多 Agent 接入',
+      tabHealth: '健康与诊断',
       kpiRunning: '运行中插件',
       kpiTools: 'MCP 暴露工具',
       kpiUpdates: '可用更新',
@@ -300,6 +301,50 @@
       panelNotFoundHint: '未找到该插件，可能已被卸载。',
       backToHub: '返回插件中心',
       refreshBtn: '刷新',
+      pluginCrashTitle: '插件面板渲染异常',
+      pluginCrashBody: '该插件的前端视图遇到未捕获错误，已隔离保护主工作台。你可以尝试重新加载此面板或返回管理中心。',
+      reloadPanelBtn: '重载面板',
+      daemonOfflineBanner: '与本地 Daemon 的连接已断开，正在自动重连…',
+      reconnectBtn: '立即重连',
+      daemonReconnected: '已重新连接到本地 Daemon',
+      authCliOr: '若已全局安装也可直接运行：dsh-agent-pack open',
+      srcNpx: 'npx 独立包',
+      depMissingPrefix: '缺少协同依赖：',
+      depEnableBtn: '一键启用',
+      depInstallBtn: '一键安装',
+      circuitOpenTag: '已熔断隔离',
+      circuitResetBtn: '重置熔断',
+      circuitTitle: '插件异常熔断保护',
+      circuitAllHealthy: '所有插件运行健康，当前无触发熔断的插件。',
+      doctorTitle: '环境与自愈体检 (Doctor)',
+      doctorRunBtn: '重新体检',
+      doctorFixBtn: '一键自愈 (--fix)',
+      doctorNetBtn: '含源站连通性探测',
+      doctorRunning: '体检中…',
+      logsTitle: 'Daemon 运行日志',
+      logsEmpty: '暂无运行时日志。',
+      hostsAutoTitle: '多 Agent 宿主自动探测与一键接入（10 宿主）',
+      hostsAutoSub: '自动备份原有配置文件后原子写入 MCP 配置，支持一键无损断开。',
+      connectAllBtn: '一键接入已检测宿主',
+      disconnectAllBtn: '一键断开全部',
+      connectBtn: '接入',
+      disconnectBtn: '断开',
+      hostConnectedTag: '已接入',
+      hostDetectedTag: '已检测到',
+      hostNotFoundTag: '未安装',
+      snippetsTitle: '手动配置片段与离线插件包导出',
+      onboardingTitle: '30 秒快速上手向导',
+      onboardingSub: '按顺序完成核心插件安装、Agent 宿主接入与环境体检即可全链路开箱使用。',
+      onboardingStep1: '1. 准备核心插件',
+      onboardingStep2: '2. 接入本地 Agent 宿主',
+      onboardingStep3: '3. 环境体检与自愈',
+      bootstrapCoreBtn: '一键补齐 4 大核心插件',
+      bootstrapping: '引导安装中…',
+      dismissBtn: '收起向导',
+      cmdkBtn: '命令面板…',
+      cmdkPlaceholder: '搜索插件面板、操作、宿主接入或体检命令…',
+      cmdkEmpty: '没有匹配的快捷命令。',
+      cmdkHint: '↑↓ 选择 · Enter 执行 · Esc 关闭',
     },
     en: {
       brandSub: 'Multi-Agent Plugin Workbench',
@@ -310,6 +355,7 @@
       tabStore: 'Store & Install',
       tabUpdates: 'Updates & Auto-Update',
       tabAgents: 'Agent Setup',
+      tabHealth: 'Health & Doctor',
       kpiRunning: 'Active Plugins',
       kpiTools: 'Exposed MCP Tools',
       kpiUpdates: 'Updates Available',
@@ -399,6 +445,50 @@
       panelNotFoundHint: 'Plugin not found (it may have been uninstalled).',
       backToHub: 'Back to Plugins Hub',
       refreshBtn: 'Refresh',
+      pluginCrashTitle: 'Plugin Panel Crashed',
+      pluginCrashBody: 'This plugin view encountered an uncaught render error and was isolated to protect the Workbench. You can reload this panel or return to the Hub.',
+      reloadPanelBtn: 'Reload Panel',
+      daemonOfflineBanner: 'Disconnected from local Daemon. Reconnecting automatically…',
+      reconnectBtn: 'Reconnect Now',
+      daemonReconnected: 'Reconnected to local Daemon',
+      authCliOr: 'If installed globally, you can also run: dsh-agent-pack open',
+      srcNpx: 'npx Standalone',
+      depMissingPrefix: 'Missing companion plugin: ',
+      depEnableBtn: 'Enable Now',
+      depInstallBtn: 'Install Now',
+      circuitOpenTag: 'Circuit Open',
+      circuitResetBtn: 'Reset Circuit',
+      circuitTitle: 'Plugin Circuit Breakers',
+      circuitAllHealthy: 'All plugins are healthy; no open circuit breakers.',
+      doctorTitle: 'Environment Doctor & Self-Healing',
+      doctorRunBtn: 'Run Doctor',
+      doctorFixBtn: 'Auto-Fix (--fix)',
+      doctorNetBtn: 'Probe npm Network',
+      doctorRunning: 'Checking…',
+      logsTitle: 'Daemon Runtime Logs',
+      logsEmpty: 'No runtime logs recorded yet.',
+      hostsAutoTitle: 'Multi-Agent Host Auto-Discovery & 1-Click Connect (10 Hosts)',
+      hostsAutoSub: 'Automatically backs up existing config before atomic MCP write; reversible in 1 click.',
+      connectAllBtn: 'Connect All Detected',
+      disconnectAllBtn: 'Disconnect All',
+      connectBtn: 'Connect',
+      disconnectBtn: 'Disconnect',
+      hostConnectedTag: 'Connected',
+      hostDetectedTag: 'Detected',
+      hostNotFoundTag: 'Not Found',
+      snippetsTitle: 'Manual Snippets & Offline Bundle Export',
+      onboardingTitle: '30-Second Quick Start',
+      onboardingSub: 'Complete these 3 steps to mount core plugins, connect your AI hosts, and verify health.',
+      onboardingStep1: '1. Core Plugins Ready',
+      onboardingStep2: '2. Connect AI Agent Hosts',
+      onboardingStep3: '3. Verify Health (Doctor)',
+      bootstrapCoreBtn: 'Bootstrap 4 Core Plugins',
+      bootstrapping: 'Bootstrapping…',
+      dismissBtn: 'Dismiss',
+      cmdkBtn: 'Command Palette…',
+      cmdkPlaceholder: 'Jump to plugin panel, run doctor, connect hosts, or toggle settings…',
+      cmdkEmpty: 'No matching commands.',
+      cmdkHint: '↑↓ Navigate · Enter Run · Esc Close',
     },
   }
 
@@ -413,6 +503,54 @@
   }
 
   // ---- 4. Reusable UI Primitives ----
+  class PluginErrorBoundary extends React.Component {
+    constructor(props) {
+      super(props)
+      this.state = { error: null }
+    }
+
+    static getDerivedStateFromError(error) {
+      return { error: error || new Error('Unknown render error') }
+    }
+
+    componentDidCatch(error, info) {
+      console.error('[dsh-agent-pack shell] plugin panel render error:', this.props.pluginId, error, info)
+    }
+
+    render() {
+      if (this.state.error) {
+        const t = I18N[this.props.lang] || I18N.zh
+        const msg = this.state.error?.message || String(this.state.error)
+        return h('div', { className: 'ap-hub' },
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-card-title', style: { color: 'var(--dsw-alias-state-error-primary)' } }, t.pluginCrashTitle),
+            h('p', { className: 'ap-card-desc' }, t.pluginCrashBody),
+            h('pre', { className: 'ap-code', style: { whiteSpace: 'pre-wrap' } }, msg),
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              h('button', {
+                type: 'button',
+                className: 'ap-btn ap-btn-primary',
+                onClick: () => {
+                  this.setState({ error: null })
+                  if (typeof this.props.onReload === 'function') this.props.onReload()
+                },
+              }, t.reloadPanelBtn),
+              h('button', {
+                type: 'button',
+                className: 'ap-btn',
+                onClick: () => {
+                  this.setState({ error: null })
+                  if (typeof this.props.onBack === 'function') this.props.onBack()
+                },
+              }, t.backToHub),
+            ),
+          ),
+        )
+      }
+      return this.props.children
+    }
+  }
+
   function PluginAvatar({ plugin, size = 'md' }) {
     const [imgErr, setImgErr] = useState(false)
     useEffect(() => { setImgErr(false) }, [plugin.id, plugin.enabled])
@@ -589,17 +727,112 @@
     )
   }
 
-  // ---- 5. Control Center (4 Sub-tabs) ----
-  function ControlCenter({ status, lang, onRefresh, onOpenPanel, showToast }) {
+  function CommandPalette({ open, onClose, items, lang }) {
     const t = I18N[lang] || I18N.zh
-    const [tab, setTab] = useState('installed')
+    const [query, setQuery] = useState('')
+    const [activeIdx, setActiveIdx] = useState(0)
+    const inputRef = useRef(null)
+
+    useEffect(() => {
+      if (open) {
+        setQuery('')
+        setActiveIdx(0)
+        setTimeout(() => { inputRef.current?.focus() }, 10)
+      }
+    }, [open])
+
+    const filtered = useMemo(() => {
+      const q = query.trim().toLowerCase()
+      if (!q) return items
+      return items.filter((item) =>
+        `${item.label} ${item.group || ''} ${item.keywords || ''}`.toLowerCase().includes(q),
+      )
+    }, [items, query])
+
+    useEffect(() => {
+      if (activeIdx >= filtered.length) setActiveIdx(0)
+    }, [filtered.length, activeIdx])
+
+    if (!open) return null
+
+    const runItem = (item) => {
+      if (!item) return
+      onClose()
+      item.run()
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        if (filtered.length > 0) setActiveIdx((i) => (i + 1) % filtered.length)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        if (filtered.length > 0) setActiveIdx((i) => (i - 1 + filtered.length) % filtered.length)
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        runItem(filtered[activeIdx])
+      }
+    }
+
+    return h('div', {
+      className: 'ap-cmdk-backdrop',
+      onClick: (e) => { if (e.target === e.currentTarget) onClose() },
+    },
+      h('div', { className: 'ap-cmdk', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.cmdkBtn, onKeyDown },
+        h('input', {
+          ref: inputRef,
+          className: 'ap-cmdk-input',
+          placeholder: t.cmdkPlaceholder,
+          value: query,
+          onChange: (e) => { setQuery(e.target.value); setActiveIdx(0) },
+        }),
+        h('div', { className: 'ap-cmdk-list', role: 'listbox' },
+          filtered.length === 0
+            ? h('div', { className: 'ap-empty', style: { padding: '20px' } }, t.cmdkEmpty)
+            : filtered.map((item, idx) =>
+              h('button', {
+                key: item.id,
+                type: 'button',
+                role: 'option',
+                'aria-selected': idx === activeIdx ? 'true' : 'false',
+                className: 'ap-cmdk-item' + (idx === activeIdx ? ' is-active' : ''),
+                onMouseEnter: () => setActiveIdx(idx),
+                onClick: () => runItem(item),
+              },
+                h('span', null, item.label),
+                item.group ? h('span', { className: 'ap-badge' }, item.group) : null,
+              ),
+            ),
+        ),
+        h('div', { className: 'ap-cmdk-foot' },
+          h('span', null, t.cmdkHint),
+          h('span', { className: 'ap-kbd' }, 'Ctrl/⌘ K'),
+        ),
+      ),
+    )
+  }
+
+  // ---- 5. Control Center (5 Sub-tabs: Installed / Store / Updates / Agents / Health) ----
+  function ControlCenter({ status, lang, hubTab, onHubTabChange, onRefresh, onOpenPanel, showToast }) {
+    const t = I18N[lang] || I18N.zh
+    const tab = hubTab || 'installed'
+    const setTab = (next) => { if (typeof onHubTabChange === 'function') onHubTabChange(next) }
     const [search, setSearch] = useState('')
     const [filter, setFilter] = useState('all')
     const [busyIds, setBusyIds] = useState(() => new Set())
     const [checkingUpdates, setCheckingUpdates] = useState(false)
     const [updatingAll, setUpdatingAll] = useState(false)
+    const [bootstrapping, setBootstrapping] = useState(false)
     const [detailPluginId, setDetailPluginId] = useState(null)
     const [uninstallTarget, setUninstallTarget] = useState(null)
+    const [onboardingDismissed, setOnboardingDismissed] = useState(() => localStorage.getItem('dsh.agentPack.onboardingDismissed') === '1')
+    const [hostsList, setHostsList] = useState([])
+    const [hostsBusy, setHostsBusy] = useState(false)
+    const [doctorReport, setDoctorReport] = useState(null)
+    const [doctorBusy, setDoctorBusy] = useState(false)
 
     const [installMode, setInstallMode] = useState('npm')
     const [npmSpec, setNpmSpec] = useState('')
@@ -633,6 +866,97 @@
     const updatesMap = lc.availableUpdates || {}
     const history = lc.history || []
     const snippets = status?.snippets || {}
+    const circuits = status?.circuits || {}
+    const logs = status?.logs || []
+    const openCircuitCount = Object.values(circuits).filter((c) => c && c.open).length
+
+    const loadHosts = useCallback(async () => {
+      try {
+        const res = await apiGet('/api/agent-pack/hosts')
+        setHostsList(res.hosts || [])
+      } catch {
+        /* ignore background hosts fetch error */
+      }
+    }, [])
+
+    const runDoctorCheck = useCallback(async ({ fix = false, probeNetwork = false } = {}) => {
+      setDoctorBusy(true)
+      try {
+        const res = (fix || probeNetwork)
+          ? await apiPost('/api/agent-pack/doctor', { fix, probeNetwork })
+          : await apiGet('/api/agent-pack/doctor')
+        setDoctorReport(res)
+        if (fix) {
+          await onRefresh()
+          await loadHosts()
+          showToast(`Doctor fixed ${res.summary?.fixed || 0} issue(s)`)
+        }
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setDoctorBusy(false)
+      }
+    }, [onRefresh, loadHosts, showToast])
+
+    useEffect(() => { loadHosts() }, [loadHosts])
+    useEffect(() => {
+      if (tab === 'health' && !doctorReport && !doctorBusy) runDoctorCheck()
+    }, [tab, doctorReport, doctorBusy, runDoctorCheck])
+
+    const handleHostAction = async (action, targets) => {
+      setHostsBusy(true)
+      try {
+        const path = action === 'connect' ? '/api/agent-pack/hosts/connect' : '/api/agent-pack/hosts/disconnect'
+        const body = action === 'connect'
+          ? { targets, mode: 'portable', plugins: hostMode === 'single' ? singlePluginId : '' }
+          : { targets, plugins: hostMode === 'single' ? singlePluginId : '' }
+        const res = await apiPost(path, body)
+        await loadHosts()
+        const count = action === 'connect' ? (res.connected?.length || 0) : (res.disconnected?.length || 0)
+        showToast(action === 'connect' ? `Connected ${count} host(s)` : `Disconnected ${count} host(s)`)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handleBootstrapCore = async () => {
+      setBootstrapping(true)
+      try {
+        const res = await apiPost('/api/agent-pack/bootstrap', { registry: autoCfg.registry, toolProfile: 'core' })
+        await onRefresh()
+        showToast(`Bootstrapped ${res.installed?.length || 0} plugin(s)`)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setBootstrapping(false)
+      }
+    }
+
+    const handleResetCircuit = async (pluginId) => {
+      try {
+        await apiPost('/api/agent-pack/circuit/reset', pluginId ? { pluginId } : {})
+        await onRefresh()
+        showToast(pluginId ? `Circuit reset for ${pluginId}` : 'All circuits reset')
+      } catch (err) {
+        showToast(err.message, true)
+      }
+    }
+
+    const handleFixMissingDep = async (depId) => {
+      const existing = plugins.find((p) => p.id === depId)
+      if (existing) {
+        await handleToggle(depId, { enabled: true })
+        return
+      }
+      const cat = catalog.find((c) => c.id === depId)
+      if (cat?.workspaceAvailable) {
+        await handleInstall({ source: 'workspace', id: depId, key: `ws:${depId}` })
+      } else if (cat?.packageName) {
+        await handleInstall({ source: 'npm', spec: cat.packageName, id: depId, key: depId })
+      }
+    }
 
     const markBusy = (id, busy) => {
       setBusyIds((prev) => {
@@ -928,7 +1252,8 @@
               ['installed', t.tabInstalled, plugins.length],
               ['store', t.tabStore, null],
               ['updates', t.tabUpdates, updatableList.length || null],
-              ['agents', t.tabAgents, null],
+              ['agents', t.tabAgents, hostsList.filter((x) => x.connected).length || null],
+              ['health', t.tabHealth, openCircuitCount || null],
             ].map(([key, label, badge]) =>
               h('button', {
                 key,
@@ -940,7 +1265,7 @@
               },
                 h('span', null, label),
                 badge !== null
-                  ? h('span', { className: key === 'updates' ? 'ap-pill-count' : 'ap-nav-badge', style: { marginLeft: 0 } }, String(badge))
+                  ? h('span', { className: (key === 'updates' || key === 'health') ? 'ap-pill-count' : 'ap-nav-badge', style: { marginLeft: 0 } }, String(badge))
                   : null,
               ),
             ),
@@ -956,6 +1281,68 @@
       h('div', { className: 'ap-hub' },
         // ---- TAB 1: INSTALLED ----
         tab === 'installed' ? h(React.Fragment, null,
+          (!onboardingDismissed && (plugins.length === 0 || hostsList.filter((x) => x.connected).length === 0))
+            ? h('div', { className: 'ap-card ap-onboarding' },
+              h('div', { className: 'ap-card-head' },
+                h('div', null,
+                  h('div', { className: 'ap-card-title' }, t.onboardingTitle),
+                  h('p', { className: 'ap-card-desc', style: { marginTop: '3px' } }, t.onboardingSub),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: 'ap-btn ap-btn-ghost ap-btn-sm',
+                  onClick: () => {
+                    localStorage.setItem('dsh.agentPack.onboardingDismissed', '1')
+                    setOnboardingDismissed(true)
+                  },
+                }, t.dismissBtn),
+              ),
+              h('div', { className: 'ap-onboarding-steps' },
+                h('div', { className: 'ap-onboarding-step' + (activeCount > 0 ? ' is-done' : '') },
+                  h('div', { className: 'ap-card-title' },
+                    h('span', { className: 'ap-dot ' + (activeCount > 0 ? 'ok' : 'off') }),
+                    h('span', null, t.onboardingStep1),
+                  ),
+                  h('div', { className: 'ap-kpi-sub' }, `${activeCount}/${plugins.length} active`),
+                  activeCount === 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'ap-btn ap-btn-primary ap-btn-sm',
+                      disabled: bootstrapping,
+                      onClick: handleBootstrapCore,
+                    }, bootstrapping ? t.bootstrapping : t.bootstrapCoreBtn)
+                    : null,
+                ),
+                h('div', { className: 'ap-onboarding-step' + (hostsList.some((x) => x.connected) ? ' is-done' : '') },
+                  h('div', { className: 'ap-card-title' },
+                    h('span', { className: 'ap-dot ' + (hostsList.some((x) => x.connected) ? 'ok' : 'off') }),
+                    h('span', null, t.onboardingStep2),
+                  ),
+                  h('div', { className: 'ap-kpi-sub' },
+                    `${hostsList.filter((x) => x.connected).length} / ${hostsList.filter((x) => x.detected).length} detected`),
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-sm',
+                    onClick: () => setTab('agents'),
+                  }, t.tabAgents),
+                ),
+                h('div', { className: 'ap-onboarding-step' + (doctorReport?.ok ? ' is-done' : '') },
+                  h('div', { className: 'ap-card-title' },
+                    h('span', { className: 'ap-dot ' + (doctorReport?.ok ? 'ok' : 'off') }),
+                    h('span', null, t.onboardingStep3),
+                  ),
+                  h('div', { className: 'ap-kpi-sub' },
+                    doctorReport ? `${doctorReport.summary?.ok || 0} ok · ${doctorReport.summary?.warn || 0} warn` : 'Doctor ready'),
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-sm',
+                    onClick: () => { setTab('health'); runDoctorCheck() },
+                  }, t.doctorRunBtn),
+                ),
+              ),
+            )
+            : null,
+
           h('div', { className: 'ap-kpi-row' },
             h('div', { className: 'ap-kpi' },
               h('div', { className: 'ap-kpi-label' }, t.kpiRunning),
@@ -1024,7 +1411,9 @@
               filteredPlugins.map((p) => {
                 const upd = updatesMap[p.id]
                 const isBusy = busyIds.has(p.id)
-                const srcLabel = p.sourceType === 'npm' ? t.srcNpm : p.sourceType === 'local' ? t.srcLocal : t.srcWorkspace
+                const circuit = circuits[p.id]
+                const missingDeps = Array.isArray(p.missingDependencies) ? p.missingDependencies : []
+                const srcLabel = p.sourceType === 'npm' ? t.srcNpm : p.sourceType === 'npx' ? t.srcNpx : p.sourceType === 'local' ? t.srcLocal : t.srcWorkspace
                 return h('div', { key: p.id, className: 'ap-card' },
                   h('div', { className: 'ap-card-head' },
                     h('div', { className: 'ap-card-ident' },
@@ -1058,7 +1447,37 @@
                     p.autoUpdate === 'off' ? h('span', { className: 'ap-badge ap-badge-warn' }, 'Pinned') : null,
                     p.autoUpdate === 'on' ? h('span', { className: 'ap-badge ap-badge-brand' }, 'Auto-Update') : null,
                     p.error ? h('span', { className: 'ap-badge ap-badge-err', title: p.error }, 'Mount Error') : null,
+                    circuit?.open ? h('span', { className: 'ap-badge ap-badge-err', title: circuit.lastError || '' }, t.circuitOpenTag) : null,
                   ),
+
+                  missingDeps.length > 0
+                    ? h('div', { className: 'ap-dep-banner', role: 'alert' },
+                      h('span', null, `${t.depMissingPrefix}${missingDeps.join(', ')}`),
+                      h('div', { style: { display: 'flex', gap: '6px' } },
+                        missingDeps.map((depId) => {
+                          const exists = plugins.some((item) => item.id === depId)
+                          return h('button', {
+                            key: depId,
+                            type: 'button',
+                            className: 'ap-btn ap-btn-sm',
+                            disabled: isBusy || busyIds.has(depId) || Boolean(installingKey),
+                            onClick: () => handleFixMissingDep(depId),
+                          }, `${exists ? t.depEnableBtn : t.depInstallBtn} ${depId}`)
+                        }),
+                      ),
+                    )
+                    : null,
+
+                  circuit?.open
+                    ? h('div', { className: 'ap-dep-banner', role: 'alert' },
+                      h('span', null, `${t.circuitOpenTag}: ${circuit.lastError || ''}`),
+                      h('button', {
+                        type: 'button',
+                        className: 'ap-btn ap-btn-sm',
+                        onClick: () => handleResetCircuit(p.id),
+                      }, t.circuitResetBtn),
+                    )
+                    : null,
 
                   upd?.hasUpdate
                     ? h('div', { className: 'ap-update-banner' + (upd.updateKind === 'major' ? ' is-major' : '') },
@@ -1392,51 +1811,198 @@
         ) : null,
 
         // ---- TAB 4: MULTI-AGENT SETUP ----
-        tab === 'agents' ? h('div', { className: 'ap-card' },
-          h('div', { className: 'ap-card-head' },
-            h('div', { className: 'ap-seg', role: 'tablist' },
-              [
-                ['antigravity', 'Antigravity (agy)'],
-                ['claudeCode', 'Claude Code'],
-                ['codex', 'Codex'],
-                ['zcode', 'ZCode'],
-              ].map(([key, label]) =>
+        tab === 'agents' ? h(React.Fragment, null,
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-card-head' },
+              h('div', null,
+                h('div', { className: 'ap-card-title' }, t.hostsAutoTitle),
+                h('p', { className: 'ap-card-desc', style: { marginTop: '3px' } }, t.hostsAutoSub),
+              ),
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
                 h('button', {
-                  key,
                   type: 'button',
-                  role: 'tab',
-                  className: 'ap-seg-btn',
-                  'aria-selected': hostTab === key ? 'true' : 'false',
-                  onClick: () => setHostTab(key),
-                }, label),
+                  className: 'ap-btn ap-btn-primary',
+                  disabled: hostsBusy,
+                  onClick: () => handleHostAction('connect', ['auto']),
+                }, hostsBusy ? '…' : t.connectAllBtn),
+                h('button', {
+                  type: 'button',
+                  className: 'ap-btn ap-btn-danger',
+                  disabled: hostsBusy || !hostsList.some((x) => x.connected),
+                  onClick: () => handleHostAction('disconnect', ['all']),
+                }, t.disconnectAllBtn),
               ),
             ),
-            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-              h('button', { type: 'button', className: 'ap-btn', onClick: () => copyText(activeHostSnippet) }, t.copyBtn),
-              h('button', { type: 'button', className: 'ap-btn ap-btn-primary', disabled: exporting, onClick: handleExportBundles },
-                exporting ? '…' : t.exportBtn),
+            h('div', { className: 'ap-host-grid' },
+              hostsList.map((host) =>
+                h('div', { key: host.id, className: 'ap-host-row' + (host.connected ? ' is-connected' : '') },
+                  h('div', { style: { minWidth: 0, flex: 1 } },
+                    h('div', { className: 'ap-card-title', style: { fontSize: '13px' } },
+                      h('span', { className: 'ap-dot ' + (host.connected ? 'ok' : host.detected ? 'off' : 'off') }),
+                      h('span', null, host.name),
+                    ),
+                    h('div', { className: 'ap-card-pkg', title: host.configPath, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                      host.configPath),
+                    h('div', { className: 'ap-badges', style: { marginTop: '4px' } },
+                      host.connected
+                        ? h('span', { className: 'ap-badge ap-badge-ok' }, t.hostConnectedTag)
+                        : host.detected
+                          ? h('span', { className: 'ap-badge ap-badge-brand' }, t.hostDetectedTag)
+                          : h('span', { className: 'ap-badge' }, t.hostNotFoundTag),
+                    ),
+                  ),
+                  host.connected
+                    ? h('button', {
+                      type: 'button',
+                      className: 'ap-btn ap-btn-danger ap-btn-sm',
+                      disabled: hostsBusy,
+                      onClick: () => handleHostAction('disconnect', [host.id]),
+                    }, t.disconnectBtn)
+                    : h('button', {
+                      type: 'button',
+                      className: 'ap-btn ap-btn-sm',
+                      disabled: hostsBusy,
+                      onClick: () => handleHostAction('connect', [host.id]),
+                    }, t.connectBtn),
+                ),
+              ),
             ),
           ),
 
-          h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
-            h('div', { className: 'ap-filters' },
-              h('button', { type: 'button', className: 'ap-chip', 'aria-pressed': hostMode === 'all' ? 'true' : 'false', onClick: () => setHostMode('all') }, t.hostModeAll),
-              h('button', { type: 'button', className: 'ap-chip', 'aria-pressed': hostMode === 'single' ? 'true' : 'false', onClick: () => setHostMode('single') }, t.hostModeSingle),
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-section-title' }, t.snippetsTitle),
+            h('div', { className: 'ap-card-head' },
+              h('div', { className: 'ap-seg', role: 'tablist' },
+                [
+                  ['antigravity', 'Antigravity (agy)'],
+                  ['claudeCode', 'Claude Code'],
+                  ['codex', 'Codex'],
+                  ['zcode', 'ZCode'],
+                ].map(([key, label]) =>
+                  h('button', {
+                    key,
+                    type: 'button',
+                    role: 'tab',
+                    className: 'ap-seg-btn',
+                    'aria-selected': hostTab === key ? 'true' : 'false',
+                    onClick: () => setHostTab(key),
+                  }, label),
+                ),
+              ),
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                h('button', { type: 'button', className: 'ap-btn', onClick: () => copyText(activeHostSnippet) }, t.copyBtn),
+                h('button', { type: 'button', className: 'ap-btn ap-btn-primary', disabled: exporting, onClick: handleExportBundles },
+                  exporting ? '…' : t.exportBtn),
+              ),
             ),
-            hostMode === 'single' && plugins.length > 0
-              ? h('select', {
-                className: 'ap-select ap-select-sm',
-                'aria-label': 'Select plugin for single-plugin setup',
-                value: singlePluginId,
-                onChange: (e) => setSinglePluginId(e.target.value),
-              },
-                plugins.map((p) => h('option', { key: p.id, value: p.id }, `${p.id} (${p.packageName})`)),
-              )
-              : null,
+
+            h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
+              h('div', { className: 'ap-filters' },
+                h('button', { type: 'button', className: 'ap-chip', 'aria-pressed': hostMode === 'all' ? 'true' : 'false', onClick: () => setHostMode('all') }, t.hostModeAll),
+                h('button', { type: 'button', className: 'ap-chip', 'aria-pressed': hostMode === 'single' ? 'true' : 'false', onClick: () => setHostMode('single') }, t.hostModeSingle),
+              ),
+              hostMode === 'single' && plugins.length > 0
+                ? h('select', {
+                  className: 'ap-select ap-select-sm',
+                  'aria-label': 'Select plugin for single-plugin setup',
+                  value: singlePluginId,
+                  onChange: (e) => setSinglePluginId(e.target.value),
+                },
+                  plugins.map((p) => h('option', { key: p.id, value: p.id }, `${p.id} (${p.packageName})`)),
+                )
+                : null,
+            ),
+
+            h('p', { className: 'ap-card-desc' }, snippets[hostTab]?.notes || ''),
+            h('pre', { className: 'ap-code' }, activeHostSnippet),
+          ),
+        ) : null,
+
+        // ---- TAB 5: HEALTH, DOCTOR & DIAGNOSTICS ----
+        tab === 'health' ? h(React.Fragment, null,
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-card-head' },
+              h('div', null,
+                h('div', { className: 'ap-card-title' }, t.doctorTitle),
+                doctorReport
+                  ? h('div', { className: 'ap-kpi-sub', style: { marginTop: '3px' } },
+                    `${doctorReport.summary?.ok || 0} ok · ${doctorReport.summary?.warn || 0} warn · ${doctorReport.summary?.error || 0} error`)
+                  : null,
+              ),
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                h('button', { type: 'button', className: 'ap-btn', disabled: doctorBusy, onClick: () => runDoctorCheck() },
+                  doctorBusy ? t.doctorRunning : t.doctorRunBtn),
+                h('button', { type: 'button', className: 'ap-btn', disabled: doctorBusy, onClick: () => runDoctorCheck({ probeNetwork: true }) },
+                  t.doctorNetBtn),
+                h('button', { type: 'button', className: 'ap-btn ap-btn-primary', disabled: doctorBusy, onClick: () => runDoctorCheck({ fix: true }) },
+                  t.doctorFixBtn),
+              ),
+            ),
+            !doctorReport
+              ? h('div', { className: 'ap-empty', style: { padding: '20px' } }, t.doctorRunning)
+              : h('div', { className: 'ap-list' },
+                (doctorReport.checks || []).map((c) =>
+                  h('div', { key: c.id, className: 'ap-doctor-row' + (c.status === 'warn' ? ' is-warn' : c.status === 'error' ? ' is-err' : '') },
+                    h('div', { style: { minWidth: 0, flex: 1 } },
+                      h('div', { className: 'ap-card-title', style: { fontSize: '13px' } },
+                        h('span', { className: 'ap-dot ' + (c.status === 'ok' ? 'ok' : c.status === 'error' ? 'err' : 'off') }),
+                        h('span', null, c.title),
+                      ),
+                      h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', marginTop: '3px' } }, c.detail),
+                      c.hint && c.status !== 'ok'
+                        ? h('div', { style: { fontSize: '11.5px', color: 'var(--dsw-alias-label-tertiary)', marginTop: '2px' } }, c.hint)
+                        : null,
+                    ),
+                    h('span', {
+                      className: 'ap-badge ' + (c.status === 'ok' ? 'ap-badge-ok' : c.status === 'error' ? 'ap-badge-err' : 'ap-badge-warn'),
+                    }, c.fixed ? 'FIXED' : String(c.status || '').toUpperCase()),
+                  ),
+                ),
+              ),
           ),
 
-          h('p', { className: 'ap-card-desc' }, snippets[hostTab]?.notes || ''),
-          h('pre', { className: 'ap-code' }, activeHostSnippet),
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-card-head' },
+              h('div', { className: 'ap-card-title' }, t.circuitTitle),
+              openCircuitCount > 0
+                ? h('button', { type: 'button', className: 'ap-btn ap-btn-sm', onClick: () => handleResetCircuit(null) }, t.circuitResetBtn)
+                : null,
+            ),
+            Object.keys(circuits).length === 0
+              ? h('p', { className: 'ap-card-desc' }, t.circuitAllHealthy)
+              : h('div', { className: 'ap-list' },
+                Object.entries(circuits).map(([pid, st]) =>
+                  h('div', { key: pid, className: 'ap-list-row' },
+                    h('div', null,
+                      h('strong', null, pid),
+                      ' ',
+                      h('span', { className: 'ap-badge ' + (st.open ? 'ap-badge-err' : 'ap-badge-ok') },
+                        st.open ? t.circuitOpenTag : 'OK'),
+                      st.lastError ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', marginTop: '3px' } }, st.lastError) : null,
+                    ),
+                    st.open
+                      ? h('button', { type: 'button', className: 'ap-btn ap-btn-sm', onClick: () => handleResetCircuit(pid) }, t.circuitResetBtn)
+                      : null,
+                  ),
+                ),
+              ),
+          ),
+
+          h('div', { className: 'ap-card' },
+            h('div', { className: 'ap-card-title' }, t.logsTitle),
+            logs.length === 0
+              ? h('p', { className: 'ap-card-desc' }, t.logsEmpty)
+              : h('div', { className: 'ap-list' },
+                logs.slice(-25).reverse().map((entry, idx) =>
+                  h('div', { key: `${entry.ts || idx}-${idx}`, className: 'ap-list-row', style: { padding: '6px 10px' } },
+                    h('div', { style: { fontSize: '12px', fontFamily: 'var(--ds-font-family-code)', wordBreak: 'break-word' } },
+                      `[${entry.pluginId || 'daemon'}] ${entry.message || ''}`),
+                    h('span', { className: 'ap-badge ' + (entry.level === 'error' ? 'ap-badge-err' : entry.level === 'warn' ? 'ap-badge-warn' : '') },
+                      String(entry.level || 'info').toUpperCase()),
+                  ),
+                ),
+              ),
+          ),
         ) : null,
       ),
 
@@ -1466,9 +2032,14 @@
   function App() {
     const [status, setStatus] = useState(null)
     const [authError, setAuthError] = useState(false)
+    const [daemonOnline, setDaemonOnline] = useState(true)
+    const daemonOnlineRef = useRef(true)
     const [activePanel, setActivePanel] = useState(() => parsePanelFromHash(window.location.hash))
+    const [hubTab, setHubTab] = useState('installed')
+    const [cmdkOpen, setCmdkOpen] = useState(false)
     const [loadingPanel, setLoadingPanel] = useState(false)
     const [panelError, setPanelError] = useState(null)
+    const [panelRetryKey, setPanelRetryKey] = useState(0)
     const [slotVersion, setSlotVersion] = useState(0)
     const [theme, setTheme] = useState(() => localStorage.getItem('dsh.agentPack.theme') || 'dark')
     const [lang, setLang] = useState(() => localStorage.getItem('dsh.agentPack.lang') || 'zh')
@@ -1510,20 +2081,73 @@
     const refreshStatus = useCallback(async () => {
       try {
         const data = await apiGet('/api/agent-pack/status')
+        const wasOffline = !daemonOnlineRef.current
+        daemonOnlineRef.current = true
+        setDaemonOnline(true)
         setAuthError(false)
         setStatus(data)
+        if (wasOffline) showToast((I18N[document.documentElement.lang] || I18N.zh).daemonReconnected)
       } catch (err) {
         if (err?.status === 401) {
+          daemonOnlineRef.current = true
+          setDaemonOnline(true)
           setAuthError(true)
           return
         }
+        if (!err?.status) {
+          daemonOnlineRef.current = false
+          setDaemonOnline(false)
+        }
         throw err
       }
-    }, [])
+    }, [showToast])
 
     useEffect(() => {
       refreshStatus().catch((err) => showToast(err.message, true))
     }, [refreshStatus, showToast])
+
+    // Periodic loopback heartbeat so Workbench detects daemon restarts and auto-recovers.
+    useEffect(() => {
+      let stopped = false
+      let timer = null
+      const schedule = (ms) => {
+        if (stopped) return
+        timer = setTimeout(async () => {
+          if (stopped) return
+          try {
+            const res = await fetch('/healthz', { cache: 'no-store' })
+            if (res.ok) {
+              if (!daemonOnlineRef.current) {
+                await refreshStatus().catch(() => {})
+              }
+              schedule(15000)
+              return
+            }
+          } catch {
+            /* daemon temporarily unreachable */
+          }
+          daemonOnlineRef.current = false
+          setDaemonOnline(false)
+          schedule(4000)
+        }, ms)
+      }
+      schedule(15000)
+      return () => {
+        stopped = true
+        if (timer) clearTimeout(timer)
+      }
+    }, [refreshStatus])
+
+    useEffect(() => {
+      const onKey = (e) => {
+        if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'k') {
+          e.preventDefault()
+          setCmdkOpen((cur) => !cur)
+        }
+      }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [])
 
     const selectPanel = useCallback((id) => {
       setActivePanel(id)
@@ -1551,7 +2175,8 @@
         h('div', { className: 'ap-card' },
           h('div', { className: 'ap-card-title' }, t.authRequiredTitle),
           h('p', { className: 'ap-card-desc' }, t.authRequiredBody),
-          h('pre', { className: 'ap-code' }, 'node packages/dsh-agent-pack/bin/daemon.mjs open'),
+          h('pre', { className: 'ap-code' }, 'npx -y @hongmaple0820/dsh-agent-pack open'),
+          h('p', { className: 'ap-card-desc', style: { marginTop: '8px', fontSize: '12px' } }, t.authCliOr),
         ),
       )
     }
@@ -1565,7 +2190,7 @@
     let mainContent
     if (activePanel === 'plugins') {
       mainContent = status
-        ? h(ControlCenter, { status, lang, onRefresh: refreshStatus, onOpenPanel: selectPanel, showToast })
+        ? h(ControlCenter, { status, lang, hubTab, onHubTabChange: setHubTab, onRefresh: refreshStatus, onOpenPanel: selectPanel, showToast })
         : h('div', { className: 'ap-hub' }, h('div', { className: 'ap-empty' }, t.loadingWorkbench))
     } else if (!status) {
       mainContent = h('div', { className: 'ap-hub' }, h('div', { className: 'ap-empty' }, t.loadingWorkbench))
@@ -1600,8 +2225,44 @@
     } else if (loadingPanel || !ActivePluginComponent) {
       mainContent = h('div', { className: 'ap-hub' }, h('div', { className: 'ap-empty' }, t.loadingPanel))
     } else {
-      mainContent = h('div', { className: 'ap-plugin-host', key: activePanel }, h(ActivePluginComponent))
+      mainContent = h('div', { className: 'ap-plugin-host', key: `${activePanel}:${panelRetryKey}` },
+        h(PluginErrorBoundary, {
+          pluginId: activePanel,
+          lang,
+          onReload: () => {
+            unloadPluginClient(activePanel)
+            setPanelRetryKey((k) => k + 1)
+          },
+          onBack: () => selectPanel('plugins'),
+        }, h(ActivePluginComponent)),
+      )
     }
+
+    const commandItems = useMemo(() => {
+      const list = [
+        { id: 'go-installed', label: `${t.navHub} · ${t.tabInstalled}`, group: 'Hub', keywords: 'plugins installed', run: () => { selectPanel('plugins'); setHubTab('installed') } },
+        { id: 'go-store', label: `${t.navHub} · ${t.tabStore}`, group: 'Hub', keywords: 'store install npm local', run: () => { selectPanel('plugins'); setHubTab('store') } },
+        { id: 'go-updates', label: `${t.navHub} · ${t.tabUpdates}`, group: 'Hub', keywords: 'update upgrade auto', run: () => { selectPanel('plugins'); setHubTab('updates') } },
+        { id: 'go-agents', label: `${t.navHub} · ${t.tabAgents}`, group: 'Hub', keywords: 'connect host claude codex cursor antigravity zcode', run: () => { selectPanel('plugins'); setHubTab('agents') } },
+        { id: 'go-health', label: `${t.navHub} · ${t.tabHealth}`, group: 'Hub', keywords: 'doctor health fix circuit logs', run: () => { selectPanel('plugins'); setHubTab('health') } },
+      ]
+      for (const p of visualPlugins) {
+        if (!p.enabled) continue
+        list.push({
+          id: `panel-${p.id}`,
+          label: `${t.openPanel} ${p.title?.[lang] || p.title?.zh || p.id}`,
+          group: 'Panel',
+          keywords: `${p.id} ${p.packageName}`,
+          run: () => selectPanel(p.id),
+        })
+      }
+      list.push(
+        { id: 'toggle-theme', label: theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme', group: 'UI', keywords: 'theme dark light', run: () => setTheme((cur) => (cur === 'dark' ? 'light' : 'dark')) },
+        { id: 'toggle-lang', label: lang === 'zh' ? 'Switch Language to English' : '切换界面语言为中文', group: 'UI', keywords: 'lang language zh en', run: () => setLang((cur) => (cur === 'zh' ? 'en' : 'zh')) },
+        { id: 'refresh-now', label: t.refreshBtn, group: 'Daemon', keywords: 'refresh reload status', run: () => { refreshStatus().catch((err) => showToast(err.message, true)) } },
+      )
+      return list
+    }, [visualPlugins, t, lang, theme, selectPanel, refreshStatus, showToast])
 
     return h('div', { className: 'ap-shell' },
       h('aside', { className: 'ap-sidebar' },
@@ -1610,6 +2271,16 @@
           h('div', null,
             h('div', { className: 'ap-brand-title' }, 'DSH Agent Pack'),
             h('div', { className: 'ap-brand-sub' }, t.brandSub),
+          ),
+        ),
+        h('div', { style: { padding: '0 10px 8px' } },
+          h('button', {
+            type: 'button',
+            className: 'ap-cmdk-trigger',
+            onClick: () => setCmdkOpen(true),
+          },
+            h('span', null, `⌕ ${t.cmdkBtn}`),
+            h('span', { className: 'ap-kbd' }, '⌘K'),
           ),
         ),
         h('div', { className: 'ap-nav' },
@@ -1642,7 +2313,7 @@
         ),
         h('div', { className: 'ap-sidebar-foot' },
           h('div', { className: 'ap-daemon-pill' },
-            h('span', { className: 'ap-dot ok' }),
+            h('span', { className: `ap-dot ${daemonOnline ? 'ok' : 'err'}` }),
             h('span', null, `127.0.0.1:${status?.daemon?.port || '…'}`),
             h('span', { style: { marginLeft: 'auto' } }, `v${status?.daemon?.version || ''}`),
           ),
@@ -1663,7 +2334,26 @@
         ),
       ),
 
-      h('main', { className: 'ap-main' }, mainContent),
+      h('main', { className: 'ap-main' },
+        !daemonOnline
+          ? h('div', { className: 'ap-offline-banner', role: 'alert' },
+            h('span', null, t.daemonOfflineBanner),
+            h('button', {
+              type: 'button',
+              className: 'ap-btn',
+              onClick: () => refreshStatus().catch((err) => showToast(err.message, true)),
+            }, t.reconnectBtn),
+          )
+          : null,
+        mainContent,
+      ),
+
+      h(CommandPalette, {
+        open: cmdkOpen,
+        onClose: () => setCmdkOpen(false),
+        items: commandItems,
+        lang,
+      }),
 
       toast ? h('div', { className: 'ap-toast' + (toast.isError ? ' is-err' : ''), role: 'status' }, toast.msg) : null,
     )

@@ -1,4 +1,4 @@
-# Remote SSH, SFTP & noVNC (`dsh-remote` v2.9.0)
+# Remote SSH, SFTP & noVNC (`dsh-remote` v2.10.0)
 
 Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.
 

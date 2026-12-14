@@ -69,11 +69,11 @@ function loadClientModule() {
   return { mod, sandboxDoc, storage }
 }
 
-test('dsh-remote package manifest v2.9.0 and files exist', () => {
+test('dsh-remote package manifest v2.10.0 and files exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-remote')
-  assert.equal(pkg.version, '2.9.0')
-  assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@hongmaple0820/dsh-agent-pack'])
+  assert.equal(pkg.version, '2.10.0')
+  assert.deepEqual(Object.keys(pkg.dependencies || {}).sort(), ['@hongmaple0820/dsh-agent-pack', 'ssh2'])
   assert.equal(pkg.bin?.['dsh-remote'], 'bin/mcp.mjs')
   for (const entry of ['index.js', 'client.js', 'locale/', 'lib/', 'vendor/', 'README.md']) {
     assert.ok(pkg.files.some((f) => f === entry || f.startsWith(entry.replace(/\/$/, ''))), `package.json files missing ${entry}`)

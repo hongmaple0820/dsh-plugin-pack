@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-remote",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "type": "module",
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
   "repository": {
@@ -13,7 +13,8 @@
     "dsh-remote": "bin/mcp.mjs"
   },
   "dependencies": {
-    "@hongmaple0820/dsh-agent-pack": "^0.1.0"
+    "@hongmaple0820/dsh-agent-pack": "^0.2.0",
+    "ssh2": "^1.17.0"
   },
   "icon": "./icon.svg",
   "keywords": [

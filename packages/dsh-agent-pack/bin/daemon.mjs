@@ -10,8 +10,10 @@ import {
   resolveHomeDir,
 } from '../lib/paths.js'
 import { exportHostBundles, exportRepoMarketplace } from '../lib/adapters.js'
+import { connectAgentHosts, disconnectAgentHosts } from '../lib/host-connector.js'
+import { runDoctor } from '../lib/doctor.js'
 
-const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'id', 'profile', 'registry', 'version', 'mode'])
+const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'id', 'profile', 'registry', 'version', 'mode', 'hosts'])
 
 function parseArgs(argv) {
   const args = { cmd: 'start', target: undefined, flags: {} }
@@ -130,6 +132,76 @@ async function callDaemonAdmin(live, path, body = {}) {
 async function main() {
   const { cmd, target, flags } = parseArgs(process.argv.slice(2))
   const homeDir = resolveHomeDir(typeof flags.home === 'string' ? flags.home : undefined)
+
+  if (cmd === 'doctor') {
+    const report = await runDoctor({
+      homeDir,
+      fix: Boolean(flags.fix),
+      probeNetwork: Boolean(flags.network),
+      registry: stringFlag(flags, 'registry'),
+    })
+    if (flags.json) {
+      console.log(JSON.stringify(report, null, 2))
+    } else {
+      console.log(`DSH Agent Pack Doctor v${report.version} (${report.homeDir})`)
+      for (const c of report.checks) {
+        const icon = c.status === 'ok' ? '✓' : c.status === 'warn' ? '!' : '✗'
+        console.log(`  ${icon} [${c.id}] ${c.title}: ${c.detail}${c.fixed ? ' (fixed)' : ''}`)
+        if (c.hint && c.status !== 'ok') console.log(`      -> ${c.hint}`)
+      }
+      console.log(`Summary: ${report.summary.ok} ok, ${report.summary.warn} warn, ${report.summary.error} error, ${report.summary.fixed} fixed`)
+    }
+    if (!report.ok) process.exitCode = 1
+    return
+  }
+
+  if (cmd === 'connect') {
+    const rawTargets = target || stringFlag(flags, 'hosts') || 'auto'
+    const targets = rawTargets.split(',').map((s) => s.trim()).filter(Boolean)
+    const mode = flags.mode === 'local' ? 'local' : 'portable'
+    const result = connectAgentHosts({
+      targets,
+      mode,
+      plugins: stringFlag(flags, 'plugins') || '',
+      profile: stringFlag(flags, 'profile') || 'core',
+      homeDir: mode === 'local' || typeof flags.home === 'string' ? homeDir : undefined,
+      dryRun: Boolean(flags['dry-run']),
+    })
+    console.log(JSON.stringify(result, null, 2))
+    if (!result.ok) process.exitCode = 1
+    return
+  }
+
+  if (cmd === 'disconnect') {
+    const rawTargets = target || stringFlag(flags, 'hosts') || 'all'
+    const targets = rawTargets.split(',').map((s) => s.trim()).filter(Boolean)
+    const result = disconnectAgentHosts({
+      targets,
+      plugins: stringFlag(flags, 'plugins') || '',
+      dryRun: Boolean(flags['dry-run']),
+    })
+    console.log(JSON.stringify(result, null, 2))
+    if (!result.ok) process.exitCode = 1
+    return
+  }
+
+  if (cmd === 'bootstrap') {
+    const live = await probeLock(homeDir)
+    if (!live) {
+      console.error('[dsh-agent-pack] daemon is not running. Run `dsh-agent-pack start` first.')
+      process.exitCode = 1
+      return
+    }
+    const ids = stringFlag(flags, 'plugins')?.split(',').map((s) => s.trim()).filter(Boolean)
+    const data = await callDaemonAdmin(live, '/api/agent-pack/bootstrap', {
+      ids,
+      registry: stringFlag(flags, 'registry'),
+      toolProfile: stringFlag(flags, 'profile') || 'core',
+    })
+    console.log(JSON.stringify(data, null, 2))
+    if (!data.ok) process.exitCode = 1
+    return
+  }
 
   if (cmd === 'install') {
     const live = await probeLock(homeDir)
@@ -321,7 +393,7 @@ async function main() {
       openBrowser(url)
       console.error(`[dsh-agent-pack] opened authenticated Workbench in browser`)
     } else {
-      console.error(`[dsh-agent-pack] run \`node packages/dsh-agent-pack/bin/daemon.mjs open\` to launch authenticated Workbench`)
+      console.error(`[dsh-agent-pack] run \`npx -y @hongmaple0820/dsh-agent-pack open\` (or \`dsh-agent-pack open\`) to launch authenticated Workbench`)
     }
 
     const shutdown = async () => {
@@ -333,7 +405,7 @@ async function main() {
     return
   }
 
-  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
+  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | doctor | connect | disconnect | bootstrap | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
   process.exitCode = 1
 }
 

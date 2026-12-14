@@ -12,8 +12,11 @@ const CHUNK_BYTES = 8192
 const UPLOAD_MAX_BYTES = 64 * 1024 * 1024
 
 export function remoteUnavailable(detail = '') {
-  const error = new Error(`dsh-remote 插件没有就绪：请先启用并重载它${detail ? `（${detail}）` : ''}`)
+  const error = new Error(
+    `dsh-remote 插件没有就绪：请先启用并重载它（多 Agent 模式下可调用 agent_pack_toggle_plugin 启用 remote 或运行 dsh-agent-pack install @hongmaple0820/dsh-remote）${detail ? `（${detail}）` : ''}`,
+  )
   error.code = 'REMOTE_UNAVAILABLE'
+  error.remediation = 'Enable or install @hongmaple0820/dsh-remote on the shared daemon.'
   return error
 }
 
@@ -86,6 +89,22 @@ export function createRemote({ base = '', fetch: fetchImpl = globalThis.fetch, h
     async hosts() {
       const data = await call('hosts', {})
       return Array.isArray(data?.hosts) ? data.hosts : []
+    },
+    /** Phase 2：轻探测 dsh-remote 协同状态，供诊断与一键引导使用。 */
+    async health() {
+      try {
+        const data = await call('hosts', {})
+        const list = Array.isArray(data?.hosts) ? data.hosts : []
+        return { available: true, hostCount: list.length, source: data?.source || 'unknown', error: '', hint: '' }
+      } catch (error) {
+        return {
+          available: false,
+          hostCount: 0,
+          source: 'unavailable',
+          error: error?.message || String(error),
+          hint: error?.remediation || 'Enable or install @hongmaple0820/dsh-remote.',
+        }
+      }
     },
     name(localPath) { return basename(localPath) },
   }

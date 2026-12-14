@@ -161,9 +161,14 @@ function intParam(params, name, { fallback, min, max }) {
 
 function normalizeConfig(config = {}, ctx) {
   const baseConfig = config && typeof config === 'object' ? config : {}
+  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
+    ? ctx.dataDir.trim()
+    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
+      ? ctx.get('dataDir').trim()
+      : null)
   const workDir = typeof baseConfig.workDir === 'string' && baseConfig.workDir.trim()
     ? baseConfig.workDir.trim()
-    : DEFAULT_WORK_DIR
+    : (ctxDataDir || DEFAULT_WORK_DIR)
   let remoteBase = baseConfig.remoteBase || ''
   if (typeof remoteBase === 'number') remoteBase = `http://127.0.0.1:${remoteBase}`
   else if (/^\d+$/.test(String(remoteBase))) remoteBase = `http://127.0.0.1:${remoteBase}`

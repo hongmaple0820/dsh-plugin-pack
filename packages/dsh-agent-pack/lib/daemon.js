@@ -17,6 +17,8 @@ import { createPluginManager, createToolRegistry } from './plugin-manager.js'
 import { createLifecycleManager } from './lifecycle.js'
 import { createMcpHub } from './mcp-hub.js'
 import { buildHostSnippets, exportHostBundles } from './adapters.js'
+import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from './host-connector.js'
+import { runDoctor } from './doctor.js'
 
 const WEB_DIR = resolve(PACK_DIR, 'web')
 const DAEMON_VERSION = PACK_VERSION
@@ -225,6 +227,7 @@ export async function startDaemon(options = {}) {
           plugins: pluginManager.listPlugins(),
           catalog: lifecycle.getCatalog(),
           lifecycle: lc,
+          circuits: mcpHub ? mcpHub.getCircuitState() : {},
           snippets: buildHostSnippets({ origin: httpGateway.getOrigin(), homeDir }),
           logs: pluginManager.getLogs().slice(-50),
         })
@@ -265,6 +268,7 @@ export async function startDaemon(options = {}) {
             spec: body.spec,
             id: body.id,
             path: body.path,
+            packageName: body.packageName,
             toolProfile: body.toolProfile || 'core',
             registry: body.registry,
           })
@@ -365,6 +369,88 @@ export async function startDaemon(options = {}) {
         return true
       }
 
+      if (pathname === '/api/agent-pack/doctor' && (req.method === 'GET' || req.method === 'POST')) {
+        try {
+          const body = req.method === 'POST' ? await readJsonBody(req) : {}
+          const report = await runDoctor({
+            homeDir,
+            packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+            fix: req.method === 'POST' && Boolean(body.fix),
+            probeNetwork: req.method === 'POST' ? Boolean(body.probeNetwork) : url.searchParams.get('network') === '1',
+            registry: body.registry,
+            fetchImpl: options.fetchImpl || globalThis.fetch,
+          })
+          sendJson(res, 200, report)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/hosts' && req.method === 'GET') {
+        sendJson(res, 200, { ok: true, hosts: detectAgentHosts() })
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/hosts/connect' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const result = connectAgentHosts({
+            targets: Array.isArray(body.targets) ? body.targets : undefined,
+            mode: body.mode === 'local' ? 'local' : 'portable',
+            plugins: body.plugins || '',
+            profile: body.profile || 'core',
+            homeDir: body.mode === 'local' ? homeDir : undefined,
+            dryRun: Boolean(body.dryRun),
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/hosts/disconnect' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const result = disconnectAgentHosts({
+            targets: Array.isArray(body.targets) ? body.targets : undefined,
+            plugins: body.plugins || '',
+            dryRun: Boolean(body.dryRun),
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/bootstrap' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const result = await lifecycle.bootstrapCorePlugins({
+            ids: Array.isArray(body.ids) ? body.ids : undefined,
+            registry: body.registry,
+            toolProfile: body.toolProfile || 'core',
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/circuit/reset' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          mcpHub.resetCircuit(body.pluginId || undefined)
+          sendJson(res, 200, { ok: true, circuits: mcpHub.getCircuitState() })
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
       if (pathname === '/api/agent-pack/shutdown' && req.method === 'POST') {
         if (!isBearerAuthorized()) {
           sendJson(res, 403, { ok: false, error: 'Bearer token required to shut down daemon' })
@@ -439,6 +525,7 @@ export async function startDaemon(options = {}) {
     stopped = true
     try {
       if (lifecycle) lifecycle.stopScheduler()
+      if (mcpHub) mcpHub.closeAllStreams()
       if (pluginManager) await pluginManager.disposeAll()
     } finally {
       await httpGateway.stop()
@@ -477,6 +564,9 @@ export async function startDaemon(options = {}) {
       internalToken: token,
       initialPlugins: options.plugins,
       persistConfig: options.persistConfig !== false,
+      onChange: (ev) => {
+        if (mcpHub) mcpHub.notifyListChanged(ev || {})
+      },
     })
 
     lifecycle = createLifecycleManager({
@@ -494,6 +584,8 @@ export async function startDaemon(options = {}) {
       httpGateway,
       getDaemonInfo,
       mintPanelUrl,
+      circuitThreshold: options.circuitThreshold,
+      circuitCooldownMs: options.circuitCooldownMs,
     })
 
     await pluginManager.init()
