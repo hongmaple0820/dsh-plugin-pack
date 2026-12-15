@@ -70,15 +70,30 @@ dsh-agent-pack start [--port=47320] [--open]
 dsh-agent-pack status
 dsh-agent-pack open [--panel=remote]
 dsh-agent-pack doctor [--fix] [--network] [--json]
-dsh-agent-pack connect [auto|all|<host1,host2>] [--bundle=dsh-pack-all|dsh-remote|dsh-aihot|dsh-wxmp|dsh-cicd] [--mode=auto|local|portable] [--repo-dir=<dir>] [--path=<dir>] [--dry-run]
+dsh-agent-pack                         # TTY: branded interactive menu; non-TTY: start daemon
+dsh-agent-pack setup                   # Interactive wizard: hosts → bundle → mode → open workbench
+dsh-agent-pack connect [auto|all|<host1,host2>] [--bundle=dsh-pack-all|dsh-remote|dsh-aihot|dsh-wxmp|dsh-cicd] [--mode=auto|local|portable] [--repo-dir=<dir>] [--path=<dir>] [--dry-run] [--json] [--yes]
 dsh-agent-pack disconnect [all|<host1,host2>] [--bundle=dsh-pack-all|...] [--dry-run]
+dsh-agent-pack platform-status [--json]
+dsh-agent-pack update-platforms [all|<host1,host2>] [--force] [--dry-run] [--json] [--yes]
 dsh-agent-pack bootstrap [--plugins=aihot,remote,wxmp,cicd] [--registry=https://registry.npmmirror.com]
 dsh-agent-pack install @hongmaple0820/dsh-aihot [--registry=https://registry.npmmirror.com]
 dsh-agent-pack install /path/to/my-plugin --local
-dsh-agent-pack uninstall <pluginId> [--purge-data]
+dsh-agent-pack uninstall <pluginId> [--purge-data] [--dry-run] [--json] [--yes]
+dsh-agent-pack uninstall-all [--purge-data] [--dry-run] [--json] [--yes]
 dsh-agent-pack check-updates
-dsh-agent-pack update [<pluginId> | --all]
+dsh-agent-pack update [<pluginId> | --all] [--check-only] [--auto] [--json] [--yes]
 dsh-agent-pack stop
 dsh-agent-pack export-adapters [--out=dist/adapters] [--mode=portable|local]
 dsh-agent-pack sync-marketplace [--out=.] [--mode=portable|local]
 ```
+
+### Interactive contract
+
+Every interactive flow (`setup`, `connect`, `install`, `update`, `uninstall`, `uninstall-all`, `update-platforms`, the no-arg menu) starts with a branded banner showing the version, author 鸿枫 / hongmaple, author/project websites and the Community License v2.0. Steps are numbered (`[2/4]`), defaults are marked `(默认)` / `[x]`, Enter accepts the default, and a plan summary is confirmed before anything is written. Results list successes, skipped items, warnings and the next commands.
+
+- `--check-only` checks versions without applying updates; `--auto` applies updates without asking.
+- `--dry-run` previews installs/uninstalls without writing to disk.
+- `--yes` / `--json` / non-TTY stdin or stdout: no banner, no prompts, stdout is pure JSON for scripts.
+- Uninstall preserves personal data by default; purging data requires a second interactive confirmation or explicit `--purge-data --yes` in non-interactive mode.
+- `NO_COLOR` and `TERM=dumb` switch to text-only markers (`[x]`, `>`, `✓`, `!`, `✗`); Ctrl+C cancels with exit code 130.

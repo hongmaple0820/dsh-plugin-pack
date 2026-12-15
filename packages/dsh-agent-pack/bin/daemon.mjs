@@ -1112,6 +1112,16 @@ async function main() {
 
   console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | doctor | connect | disconnect | platform-status | update-platforms | uninstall-all | bootstrap | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
   process.exitCode = 1
+  } catch (err) {
+    if (err instanceof CliCancelError) throw err
+    if (ui.interactive) {
+      // Interactive users want a readable failure, not a stack trace with author-less framing.
+      ui.error(`执行失败：${err?.message || String(err)}`)
+      ui.info(`如需排查请加 --json 查看机器可读结果，或执行 dsh-agent-pack doctor。`)
+      process.exitCode = 1
+      return
+    }
+    throw err
   } finally {
     ui.close()
   }
@@ -1121,7 +1131,8 @@ main().catch((err) => {
   if (err instanceof CliCancelError) {
     process.stderr.write(`! ${err.message}\n`)
     process.exitCode = 130
-    return
+    // Ensure the process exits even if stdin/readline still holds the event loop open.
+    process.exit(130)
   }
   console.error('[dsh-agent-pack] fatal:', err?.stack || err)
   process.exitCode = 1
