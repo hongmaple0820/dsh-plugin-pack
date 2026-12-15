@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261215b" />
+  <link rel="stylesheet" href="./site.css?v=20261215c" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -36,7 +36,9 @@
         <a href="#top" data-i18n="navOverview">Overview</a>
         <a href="#plugins" data-i18n="navPlugins">Plugins</a>
         <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="#tutorials" data-i18n="navTutorials">Tutorials</a>
         <a href="#resources" data-i18n="navResources">Knowledge</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
         <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="navChangelog">Changelog</a>
         <a href="#community" data-i18n="navCommunity">Community</a>
@@ -164,11 +166,27 @@
       </div>
     </section>
 
+    <section class="section section-alt" id="tutorials">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="sec-index">03 / TUTORIALS</span>
+            <h2 class="section-title" data-i18n="tutorialsTitle">Step-by-step tutorials</h2>
+            <p class="section-desc" data-i18n="tutorialsDesc">Real workflows, copyable commands and the safety rules behind each step. Full guides live in TUTORIALS.md.</p>
+          </div>
+          <div class="head-actions">
+            <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/TUTORIALS.md" target="_blank" rel="noopener" data-i18n="tutorialsRepoBtn">TUTORIALS.md ↗</a>
+          </div>
+        </div>
+        <div id="tutorialsGrid" class="tutorials-grid"></div>
+      </div>
+    </section>
+
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">03 / PRINCIPLES</span>
+            <span class="sec-index">04 / PRINCIPLES</span>
             <h2 class="section-title" data-i18n="archTitle">Engineering principles &amp; unified i18n</h2>
             <p class="section-desc" data-i18n="archDesc">Every bundle follows the same auditable, zero-dependency spec designed for native DSH integration.</p>
           </div>
@@ -181,7 +199,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">04 / RESOURCES</span>
+            <span class="sec-index">05 / RESOURCES</span>
             <h2 class="section-title" data-i18n="resTitle">Knowledge base &amp; more from the author</h2>
             <p class="section-desc" data-i18n="resDesc">Go deeper into agent engineering, or browse the rest of the open-source catalog on the author's website.</p>
           </div>
@@ -211,11 +229,27 @@
       </div>
     </section>
 
-    <section class="section" id="roadmap">
+    <section class="section" id="faq">
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">05 / ROADMAP</span>
+            <span class="sec-index">06 / FAQ</span>
+            <h2 class="section-title" data-i18n="faqTitle">Frequently asked questions</h2>
+            <p class="section-desc" data-i18n="faqDesc">The questions that come up most: licensing, Node versions, host setup, updates, uninstall safety and offline use.</p>
+          </div>
+          <div class="head-actions">
+            <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/FAQ.md" target="_blank" rel="noopener" data-i18n="faqRepoBtn">FAQ.md ↗</a>
+          </div>
+        </div>
+        <div id="faqList" class="faq-list"></div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="roadmap">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="sec-index">07 / ROADMAP</span>
             <h2 class="section-title" data-i18n="roadmapTitle">Roadmap</h2>
             <p class="section-desc" data-i18n="roadmapDesc">Direction, not a commitment. Shipped work is written back to the changelog; statuses use text markers so they never depend on color alone.</p>
           </div>
@@ -234,7 +268,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">06 / CHANGELOG</span>
+            <span class="sec-index">08 / CHANGELOG</span>
             <h2 class="section-title" data-i18n="changelogTitle">Changelog</h2>
             <p class="section-desc" data-i18n="changelogDesc">Every notable change in reverse chronological order, following Keep a Changelog. Versions align with package.json.</p>
           </div>
@@ -250,7 +284,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">07 / CONTRIBUTE</span>
+            <span class="sec-index">09 / CONTRIBUTE</span>
             <h2 class="section-title" data-i18n="contribTitle">Contribute to the pack</h2>
             <p class="section-desc" data-i18n="contribDesc">Bug fixes, better translations, UX tweaks and brand-new DSH plugins are all welcome via Issues and Pull Requests.</p>
           </div>
@@ -270,7 +304,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">08 / COMMUNITY</span>
+            <span class="sec-index">10 / COMMUNITY</span>
             <h2 class="section-title" data-i18n="communityTitle">Community</h2>
             <p class="section-desc" data-i18n="communityDesc">License, author, knowledge base, voluntary support and the community — every off-code question lives here. Published artifacts are free for any purpose including commercial use; a paid license is needed only for commercial use of the source code.</p>
           </div>
@@ -354,6 +388,8 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
         <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noopener" data-i18n="footerKb">Knowledge base ↗</a>
         <a href="#roadmap" data-i18n="footerRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="footerChangelog">Changelog</a>
+        <a href="#tutorials" data-i18n="footerTutorials">Tutorials</a>
+        <a href="#faq" data-i18n="footerFaq">FAQ</a>
         <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub</a>
         <a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noopener">Gitee</a>
         <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
@@ -387,7 +423,8 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
-  <script src="./releases.js?v=20261215b"></script>
-  <script src="./site.js?v=20261215b"></script>
+  <script src="./guides.js?v=20261215c"></script>
+  <script src="./releases.js?v=20261215c"></script>
+  <script src="./site.js?v=20261215c"></script>
 </body>
 </html>

@@ -1352,6 +1352,76 @@ input {
 .zsxq-inline h4 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .zsxq-inline p { font-size: 12.5px; }
 
+/* Tutorials: numbered field-guide cards with copyable commands. */
+.tutorials-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.tutorial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.tutorial-head { display: flex; align-items: baseline; gap: 12px; }
+.tutorial-num {
+  flex: 0 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 2px;
+}
+.tutorial-head h3 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
+.tutorial-desc { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+.tutorial-section { display: flex; flex-direction: column; gap: 8px; }
+.tutorial-section h4 { margin: 0; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.tutorial-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.tutorial-steps li { font-size: 12.8px; color: var(--text-muted); line-height: 1.6; }
+.tutorial-card .btn { align-self: flex-start; margin-top: auto; }
+
+/* FAQ: text-only open/closed markers, no color dependency. */
+.faq-list { display: flex; flex-direction: column; gap: 10px; }
+.faq-item {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.faq-item summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary:hover { color: var(--accent); }
+.faq-num { font-size: 11px; color: var(--accent); flex: 0 0 auto; }
+.faq-toggle { margin-left: auto; font-size: 14px; color: var(--text-subtle); flex: 0 0 auto; }
+.faq-item[open] .faq-toggle { color: var(--accent); }
+.faq-item[open] .faq-toggle::before { content: '−'; }
+.faq-item:not([open]) .faq-toggle::before { content: '+'; }
+.faq-item p {
+  margin: 0;
+  padding: 0 16px 15px 44px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+/* Ten nav entries stay on one line at desktop widths. */
+@media (min-width: 981px) {
+  .nav-links { gap: 14px; font-size: 13px; }
+}
+
 /* Roadmap: three phase columns with text status markers (never color-only). */
 .roadmap-grid {
   display: grid;
@@ -1448,6 +1518,7 @@ input {
   .resources-grid, .license-split { grid-template-columns: 1fr; }
   .sponsor-grid { grid-template-columns: 1fr; }
   .roadmap-grid { grid-template-columns: 1fr; }
+  .tutorials-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {

@@ -4,7 +4,7 @@
 > **许可证：** [DSH Plugin Pack 社区许可协议 v2.0](LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权）
 > **官网 / 文档：** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **问题反馈：** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **商业授权：** 2496155694@qq.com
 
-**[简体中文](README.md) · [English](.github/README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[更新日志](CHANGELOG.md)** · **[路线图](ROADMAP.md)** · **[参与开源](CONTRIBUTING.zh-CN.md)**
+**[简体中文](README.md) · [English](.github/README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[教程](docs/TUTORIALS.md)** · **[常见问题](docs/FAQ.md)** · **[更新日志](CHANGELOG.md)** · **[路线图](ROADMAP.md)** · **[参与开源](CONTRIBUTING.zh-CN.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(制品免费)-10b981.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
@@ -142,6 +142,8 @@ dsh-agent-pack start --open
 - **更新路线图**：[官网 #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](ROADMAP.md)
 - **更新日志**：[官网 #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](CHANGELOG.md)
 - **数据来源**：版本、路线图与更新日志集中在 [`docs/releases.js`](docs/releases.js)，当前版本通过 `[data-version]` 与 `package.json` 绑定。
+- **教程**：[官网 #tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [`docs/TUTORIALS.md`](docs/TUTORIALS.md)（5 分钟上手 / 12 宿主接入 / 安装更新卸载 / 体检离线）。
+- **常见问题 FAQ**：[官网 #faq](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [`docs/FAQ.md`](docs/FAQ.md)（协议、Node 版本、更新与卸载安全、离线等）。
 - **本地预览**：直接打开 `docs/index.html`，或执行 `npx serve docs`。
 
 ---
@@ -285,6 +287,15 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 | 公开知识库 | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub 上游 | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee 镜像 | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## 📖 教程与常见问题
+
+- **教程（Tutorials）**：[`docs/TUTORIALS.md`](docs/TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
+- **常见问题（FAQ）**：[`docs/FAQ.md`](docs/FAQ.md) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
+
+教程按真实场景给出可复制命令；FAQ 覆盖协议与商用边界、Node 版本、宿主接入、更新、卸载数据保留与离线使用。
 
 ---
 

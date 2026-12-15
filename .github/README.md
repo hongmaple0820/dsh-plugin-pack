@@ -4,7 +4,7 @@
 > **License:** [DSH Plugin Pack Community License v2.0](../LICENSE) (published artifacts free, including commercial use; commercial use of the source code requires a paid license)
 > **Website / Docs:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **Issues:** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **Commercial licensing:** 2496155694@qq.com
 
-**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Changelog](../CHANGELOG.md)** · **[Roadmap](../ROADMAP.md)** · **[Contributing](../CONTRIBUTING.md)**
+**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Tutorials](../docs/TUTORIALS.md)** · **[FAQ](../docs/FAQ.md)** · **[Changelog](../CHANGELOG.md)** · **[Roadmap](../ROADMAP.md)** · **[Contributing](../CONTRIBUTING.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(Artifacts%20free)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
@@ -142,6 +142,8 @@ See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) 
 - **Roadmap**: [Website #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
 - **Changelog**: [Website #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
 - **Data source**: versions, roadmap and changelog entries live in [`docs/releases.js`](../docs/releases.js); the current version binds to `package.json` via `[data-version]`.
+- **Tutorials**: [Website #tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) (5-minute start / 12 hosts / lifecycle / doctor & offline).
+- **FAQ**: [Website #faq](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [`docs/FAQ.md`](../docs/FAQ.md) (license, Node versions, updates, uninstall safety, offline use).
 - **Local Preview**: open `docs/index.html` directly or run `npx serve docs`.
 
 ---
@@ -285,6 +287,15 @@ More open-source products, components and tools — see the author's website: **
 | Public Knowledge Base | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub Upstream | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee Mirror | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## 📖 Tutorials & FAQ
+
+- **Tutorials**: [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [Website tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
+- **FAQ**: [`docs/FAQ.md`](../docs/FAQ.md) · [Website FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
+
+Step-by-step guides carry copyable commands for real workflows; the FAQ covers licensing boundaries, Node versions, host setup, updates, uninstall data safety and offline use.
 
 ---
 

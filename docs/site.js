@@ -261,6 +261,8 @@
       navCommunity: '社区',
       navRoadmap: '路线图',
       navChangelog: '更新日志',
+      navTutorials: '教程',
+      navFaq: '常见问题',
       langLabel: 'EN',
       themeDark: '暗色',
       themeLight: '亮色',
@@ -387,11 +389,22 @@
       changelogAdded: '新增',
       changelogChanged: '变更',
       changelogFixed: '修复',
+      tutorialsTitle: '分步教程',
+      tutorialsDesc: '真实场景、可复制命令，以及每一步背后的安全约束。完整版见 TUTORIALS.md。',
+      tutorialsRepoBtn: 'TUTORIALS.md ↗',
+      tutorialsStepsLabel: '操作步骤',
+      tutorialsCmdLabel: '命令',
+      tutorialsGuideBtn: '查看完整教程 ↗',
+      faqTitle: '常见问题',
+      faqDesc: '最常被问到的问题：协议与商用、Node 版本、宿主接入、更新、卸载安全与离线使用。',
+      faqRepoBtn: 'FAQ.md ↗',
       footerText: '社区许可协议 v2.0（制品免费，含商业使用） · 作者：鸿枫（hongmaple）',
       footerMore: '更多产品 ↗',
       footerKb: '知识库 ↗',
       footerRoadmap: '路线图',
       footerChangelog: '更新日志',
+      footerTutorials: '教程',
+      footerFaq: '常见问题',
       noMatch: '没有匹配的插件，试试清空搜索词。',
     },
     en: {
@@ -404,6 +417,8 @@
       navCommunity: 'Community',
       navRoadmap: 'Roadmap',
       navChangelog: 'Changelog',
+      navTutorials: 'Tutorials',
+      navFaq: 'FAQ',
       langLabel: '中文',
       themeDark: 'Dark',
       themeLight: 'Light',
@@ -530,11 +545,22 @@
       changelogAdded: 'Added',
       changelogChanged: 'Changed',
       changelogFixed: 'Fixed',
+      tutorialsTitle: 'Step-by-step tutorials',
+      tutorialsDesc: 'Real workflows, copyable commands and the safety rules behind each step. Full guides live in TUTORIALS.md.',
+      tutorialsRepoBtn: 'TUTORIALS.md ↗',
+      tutorialsStepsLabel: 'Steps',
+      tutorialsCmdLabel: 'Commands',
+      tutorialsGuideBtn: 'Read the full guide ↗',
+      faqTitle: 'Frequently asked questions',
+      faqDesc: 'The questions that come up most: licensing, Node versions, host setup, updates, uninstall safety and offline use.',
+      faqRepoBtn: 'FAQ.md ↗',
       footerText: 'Community License v2.0 (artifacts free, commercial use included) · by 鸿枫 (hongmaple)',
       footerMore: 'More products ↗',
       footerKb: 'Knowledge base ↗',
       footerRoadmap: 'Roadmap',
       footerChangelog: 'Changelog',
+      footerTutorials: 'Tutorials',
+      footerFaq: 'FAQ',
       noMatch: 'No matching plugins. Try clearing the search filter.',
     },
   }
@@ -878,6 +904,8 @@
     changelog: [],
   }
 
+  const GUIDES = (typeof window !== 'undefined' && window.DSH_GUIDES) || { tutorials: [], faq: [] }
+
   const ROADMAP_STATUS = {
     released: { mark: '[DONE]', key: 'roadmapStatusReleased' },
     'in-progress': { mark: '[WIP]', key: 'roadmapStatusInProgress' },
@@ -949,12 +977,59 @@
     }).join('')
   }
 
+  function renderTutorials() {
+    const grid = document.getElementById('tutorialsGrid')
+    if (!grid) return
+    const t = UI[state.lang]
+    const items = Array.isArray(GUIDES.tutorials) ? GUIDES.tutorials : []
+    grid.innerHTML = items.map((item) => {
+      const loc = item[state.lang] || item.en || {}
+      const steps = Array.isArray(loc.steps) ? loc.steps : []
+      const cmds = Array.isArray(loc.commands) ? loc.commands : []
+      return `<article class="tutorial-card">
+        <div class="tutorial-head">
+          <span class="tutorial-num mono">${esc(item.num || '')}</span>
+          <h3>${esc(loc.title || '')}</h3>
+        </div>
+        <p class="tutorial-desc">${esc(loc.desc || '')}</p>
+        <div class="tutorial-section">
+          <h4 class="mono">${esc(t.tutorialsStepsLabel)}</h4>
+          <ol class="tutorial-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        </div>
+        ${cmds.length > 0 ? `<div class="tutorial-section">
+          <h4 class="mono">${esc(t.tutorialsCmdLabel)}</h4>
+          <pre class="code-block code-block-sm">${esc(cmds.join('\n'))}</pre>
+        </div>` : ''}
+        <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/TUTORIALS.md" target="_blank" rel="noopener">${esc(t.tutorialsGuideBtn)}</a>
+      </article>`
+    }).join('')
+  }
+
+  function renderFaq() {
+    const list = document.getElementById('faqList')
+    if (!list) return
+    const items = Array.isArray(GUIDES.faq) ? GUIDES.faq : []
+    list.innerHTML = items.map((item, idx) => {
+      const loc = item[state.lang] || item.en || {}
+      return `<details class="faq-item"${idx === 0 ? ' open' : ''}>
+        <summary>
+          <span class="faq-num mono">${String(idx + 1).padStart(2, '0')}</span>
+          <span>${esc(loc.q || '')}</span>
+          <span class="faq-toggle mono" aria-hidden="true"></span>
+        </summary>
+        <p>${esc(loc.a || '')}</p>
+      </details>`
+    }).join('')
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderVersion()
     renderPlugins()
     renderInstallBuilder()
     renderPillarsAndSteps()
+    renderTutorials()
+    renderFaq()
     renderRoadmap()
     renderChangelog()
     if (state.activePluginId) openDrawer(state.activePluginId)
