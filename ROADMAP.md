@@ -1,0 +1,46 @@
+# 更新路线图 · Roadmap
+
+> **项目 / Project:** DSH Plugin Pack（`@hongmaple0820/dsh-*`）
+> **当前版本 / Current version:** `1.0.0`（`dsh-agent-pack` `0.2.0`）
+> **最后更新 / Last updated:** 2026-12-15
+> **作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/)
+> **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap>
+
+> 路线图代表**方向**而非承诺：条目可能随反馈调整优先级；已完成的能力一律回写到 [`CHANGELOG.md`](CHANGELOG.md)，不在这里长期保留「已完成」状态。
+> This roadmap expresses **direction, not a commitment**: priorities may shift with feedback. Anything shipped is written back to [`CHANGELOG.md`](CHANGELOG.md) instead of lingering here as "done".
+
+---
+
+## Now · 正在进行（当前版本线）
+
+- [ ] **交互式 CLI 体验升级**：`dsh-agent-pack` 的无参数入口、`setup` / `connect` / `install` / `update` / `uninstall` 统一品牌横幅、分步向导、计划摘要与结果总结；非 TTY / `--yes` / `--json` 保持纯 JSON 契约。
+- [ ] **官网路线图与更新日志**：官网新增 `#roadmap` 与 `#changelog` 章节，版本与路线图数据集中在 `docs/releases.js` 单一数据源，中英双语文案同步。
+- [ ] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息。
+
+## Next · 下一步（下一个小版本）
+
+- [ ] **原生宿主安装可观测性**：`connect` / `update-platforms` 输出更细粒度的漂移原因与可操作修复建议，支持按宿主回滚。
+- [ ] **一键自检与修复**：`doctor` 覆盖 Node 版本、宿主配置备份、Daemon 端口占用、插件数据目录权限与更新源连通性。
+- [ ] **离线安装体验**：离线整包提供带校验和的图形化/交互式引导，断网环境也能完成宿主接入。
+- [ ] **更新日志自动化**：发版脚本从提交记录生成 CHANGELOG 草稿，并在发布前校验版本号与 `package.json` 一致。
+
+## Later · 远期方向
+
+- [ ] **更多原生插件平台适配**：跟进主流 Agent 宿主的插件规范变化，保持单一 Daemon 与共享 SQLite 架构。
+- [ ] **插件权限与安全沙箱**：为第三方插件提供能力声明、最小权限与审计日志。
+- [ ] **可视化路线图**：官网支持按状态筛选路线图条目，并与 GitHub Milestones 建立只读同步。
+- [ ] **社区共创**：插件模板、示例仓库与贡献者指南的持续完善。
+
+---
+
+## 状态标记说明 · Status legend
+
+| 标记 / Marker | 含义 / Meaning |
+|---|---|
+| `[DONE]` | 已发布，详情见 [`CHANGELOG.md`](CHANGELOG.md) / Shipped, see [`CHANGELOG.md`](CHANGELOG.md) |
+| `[WIP]` | 进行中，当前版本线内推进 / In progress on the current line |
+| `[PLAN]` | 计划中，尚未排期 / Planned, not yet scheduled |
+
+---
+
+相关链接 / Links：[更新日志 CHANGELOG](CHANGELOG.md) · [官网路线图](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [官网更新日志](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [参与贡献](CONTRIBUTING.zh-CN.md)

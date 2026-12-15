@@ -4,7 +4,7 @@
 > **许可证：** [DSH Plugin Pack 社区许可协议 v2.0](../LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权）
 > **官网 / 文档：** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **问题反馈：** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **商业授权：** 2496155694@qq.com
 
-**[简体中文](README.zh-CN.md) · [English](README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[参与开源](../CONTRIBUTING.zh-CN.md)**
+**[简体中文](README.zh-CN.md) · [English](README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[更新日志](../CHANGELOG.md)** · **[路线图](../ROADMAP.md)** · **[参与开源](../CONTRIBUTING.zh-CN.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(制品免费)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
@@ -139,6 +139,9 @@ dsh-agent-pack start --open
 
 - **在线官网（GitHub Pages）**：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
 - **源码位置**：[`docs/index.html`](../docs/index.html)、[`docs/site.css`](../docs/site.css)、[`docs/site.js`](../docs/site.js)（零构建、默认英文支持一键切换中文、暗/亮主题、交互式安装配置生成器与页内插件文档抽屉）。
+- **更新路线图**：[官网 #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
+- **更新日志**：[官网 #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **数据来源**：版本、路线图与更新日志集中在 [`docs/releases.js`](../docs/releases.js)，当前版本通过 `[data-version]` 与 `package.json` 绑定。
 - **本地预览**：直接打开 `docs/index.html`，或执行 `npx serve docs`。
 
 ---
@@ -282,6 +285,15 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 | 公开知识库 | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub 上游 | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee 镜像 | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## 🗺️ 更新日志与路线图
+
+- **更新路线图（Roadmap）**：[`ROADMAP.md`](../ROADMAP.md) · [官网路线图](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap)
+- **更新日志（Changelog）**：[`CHANGELOG.md`](../CHANGELOG.md) · [官网更新日志](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog)
+
+路线图按 `Now / Next / Later` 分阶段，代表方向而非承诺；已完成项一律回写 `CHANGELOG.md`（遵循 Keep a Changelog，版本号与 `package.json` 对齐）。
 
 ---
 

@@ -4,7 +4,7 @@
 > **License:** [DSH Plugin Pack Community License v2.0](../LICENSE) (published artifacts free, including commercial use; commercial use of the source code requires a paid license)
 > **Website / Docs:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **Issues:** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **Commercial licensing:** 2496155694@qq.com
 
-**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Contributing](../CONTRIBUTING.md)**
+**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Changelog](../CHANGELOG.md)** · **[Roadmap](../ROADMAP.md)** · **[Contributing](../CONTRIBUTING.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(Artifacts%20free)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
@@ -139,6 +139,9 @@ See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) 
 
 - **Live Website (GitHub Pages)**: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
 - **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English-default with live `中文 / EN` toggle, Dark/Light themes, interactive `cordis.patch.yml` & `npm install` config builder, and in-page plugin documentation drawer).
+- **Roadmap**: [Website #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
+- **Changelog**: [Website #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **Data source**: versions, roadmap and changelog entries live in [`docs/releases.js`](../docs/releases.js); the current version binds to `package.json` via `[data-version]`.
 - **Local Preview**: open `docs/index.html` directly or run `npx serve docs`.
 
 ---
@@ -282,6 +285,15 @@ More open-source products, components and tools — see the author's website: **
 | Public Knowledge Base | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub Upstream | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee Mirror | https://gitee.com/hongmaple/dsh-plugin-pack |
+
+---
+
+## 🗺️ Changelog & Roadmap
+
+- **Roadmap**: [`ROADMAP.md`](../ROADMAP.md) · [Website roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap)
+- **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md) · [Website changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog)
+
+The roadmap is grouped into `Now / Next / Later` and expresses direction, not a commitment; completed items are always written back to `CHANGELOG.md` (Keep a Changelog format, versions aligned with `package.json`).
 
 ---
 

@@ -259,6 +259,8 @@
       navResources: '知识库',
       navContrib: '参与共建',
       navCommunity: '社区',
+      navRoadmap: '路线图',
+      navChangelog: '更新日志',
       langLabel: 'EN',
       themeDark: '暗色',
       themeLight: '亮色',
@@ -366,9 +368,30 @@
       drawerI18n: '国际化与验证命令',
       drawerI18nDesc: '存储键 / 同步方式：',
       closeLabel: '关闭',
+      roadmapTitle: '更新路线图',
+      roadmapDesc: '代表方向而非承诺：已完成的能力会回写到更新日志；状态使用文本标记，不依赖颜色区分。',
+      roadmapCurrentLabel: '当前版本',
+      roadmapUpdatedLabel: '最后更新',
+      roadmapRepoBtn: 'ROADMAP.md ↗',
+      roadmapNow: 'Now · 正在进行',
+      roadmapNext: 'Next · 下一步',
+      roadmapLater: 'Later · 远期方向',
+      roadmapStatusReleased: '已发布',
+      roadmapStatusInProgress: '进行中',
+      roadmapStatusPlanned: '计划中',
+      roadmapNote: '已完成条目一律回写到 CHANGELOG.md。欢迎在仓库跟进实时路线图，或通过 Issue 影响优先级。',
+      changelogTitle: '更新日志',
+      changelogDesc: '按版本倒序记录每一项值得关注的变更，格式遵循 Keep a Changelog，版本号与 package.json 对齐。',
+      changelogRepoBtn: 'CHANGELOG.md ↗',
+      changelogUnreleased: '未发布',
+      changelogAdded: '新增',
+      changelogChanged: '变更',
+      changelogFixed: '修复',
       footerText: '社区许可协议 v2.0（制品免费，含商业使用） · 作者：鸿枫（hongmaple）',
       footerMore: '更多产品 ↗',
       footerKb: '知识库 ↗',
+      footerRoadmap: '路线图',
+      footerChangelog: '更新日志',
       noMatch: '没有匹配的插件，试试清空搜索词。',
     },
     en: {
@@ -379,6 +402,8 @@
       navResources: 'Knowledge',
       navContrib: 'Contribute',
       navCommunity: 'Community',
+      navRoadmap: 'Roadmap',
+      navChangelog: 'Changelog',
       langLabel: '中文',
       themeDark: 'Dark',
       themeLight: 'Light',
@@ -486,9 +511,30 @@
       drawerI18n: 'i18n & Verification',
       drawerI18nDesc: 'Language key / sync: ',
       closeLabel: 'Close',
+      roadmapTitle: 'Roadmap',
+      roadmapDesc: 'Direction, not a commitment. Shipped work is written back to the changelog; statuses use text markers so they never depend on color alone.',
+      roadmapCurrentLabel: 'CURRENT',
+      roadmapUpdatedLabel: 'UPDATED',
+      roadmapRepoBtn: 'ROADMAP.md ↗',
+      roadmapNow: 'Now · In progress',
+      roadmapNext: 'Next · Upcoming',
+      roadmapLater: 'Later · Direction',
+      roadmapStatusReleased: 'Released',
+      roadmapStatusInProgress: 'In progress',
+      roadmapStatusPlanned: 'Planned',
+      roadmapNote: 'Completed items are always written back to CHANGELOG.md. Follow the live roadmap in the repository or open an issue to influence priorities.',
+      changelogTitle: 'Changelog',
+      changelogDesc: 'Every notable change in reverse chronological order, following Keep a Changelog. Versions align with package.json.',
+      changelogRepoBtn: 'CHANGELOG.md ↗',
+      changelogUnreleased: 'Unreleased',
+      changelogAdded: 'Added',
+      changelogChanged: 'Changed',
+      changelogFixed: 'Fixed',
       footerText: 'Community License v2.0 (artifacts free, commercial use included) · by 鸿枫 (hongmaple)',
       footerMore: 'More products ↗',
       footerKb: 'Knowledge base ↗',
+      footerRoadmap: 'Roadmap',
+      footerChangelog: 'Changelog',
       noMatch: 'No matching plugins. Try clearing the search filter.',
     },
   }
@@ -825,11 +871,92 @@
     }
   }
 
+  const RELEASES = (typeof window !== 'undefined' && window.DSH_RELEASES) || {
+    current: '',
+    lastUpdated: '',
+    roadmap: { now: [], next: [], later: [] },
+    changelog: [],
+  }
+
+  const ROADMAP_STATUS = {
+    released: { mark: '[DONE]', key: 'roadmapStatusReleased' },
+    'in-progress': { mark: '[WIP]', key: 'roadmapStatusInProgress' },
+    planned: { mark: '[PLAN]', key: 'roadmapStatusPlanned' },
+  }
+
+  function renderVersion() {
+    document.querySelectorAll('[data-version]').forEach((el) => {
+      el.textContent = RELEASES.current ? `v${RELEASES.current}` : ''
+    })
+    document.querySelectorAll('[data-release-date]').forEach((el) => {
+      el.textContent = RELEASES.lastUpdated || ''
+    })
+  }
+
+  function renderRoadmap() {
+    const grid = document.getElementById('roadmapGrid')
+    if (!grid) return
+    const t = UI[state.lang]
+    const roadmap = RELEASES.roadmap || {}
+    const phases = [
+      { key: 'now', label: t.roadmapNow },
+      { key: 'next', label: t.roadmapNext },
+      { key: 'later', label: t.roadmapLater },
+    ]
+    grid.innerHTML = phases.map((phase) => {
+      const items = Array.isArray(roadmap[phase.key]) ? roadmap[phase.key] : []
+      return `<div class="roadmap-col">
+        <h3 class="roadmap-col-title mono">${esc(phase.label)}</h3>
+        <ul class="roadmap-list">
+          ${items.map((item) => {
+            const status = ROADMAP_STATUS[item.status] || ROADMAP_STATUS.planned
+            const loc = item[state.lang] || item.en || {}
+            return `<li class="roadmap-item is-${esc(item.status || 'planned')}">
+              <span class="roadmap-status mono">${esc(status.mark)} ${esc(t[status.key])}</span>
+              <h4>${esc(loc.title || '')}</h4>
+              <p>${esc(loc.desc || '')}</p>
+            </li>`
+          }).join('')}
+        </ul>
+      </div>`
+    }).join('')
+  }
+
+  function renderChangelog() {
+    const listEl = document.getElementById('changelogList')
+    if (!listEl) return
+    const t = UI[state.lang]
+    const entries = Array.isArray(RELEASES.changelog) ? RELEASES.changelog : []
+    listEl.innerHTML = entries.map((entry) => {
+      const loc = entry[state.lang] || entry.en || {}
+      const versionLabel = entry.version === 'Unreleased' ? t.changelogUnreleased : `v${entry.version}`
+      const groups = [
+        { key: 'added', label: t.changelogAdded },
+        { key: 'changed', label: t.changelogChanged },
+        { key: 'fixed', label: t.changelogFixed },
+      ].filter((g) => Array.isArray(loc[g.key]) && loc[g.key].length > 0)
+      return `<article class="changelog-entry">
+        <div class="changelog-head">
+          <h3 class="changelog-version">${esc(versionLabel)}</h3>
+          <span class="changelog-date mono">${esc(entry.date || '')}</span>
+          ${loc.tag ? `<span class="meta-tag accent">${esc(loc.tag)}</span>` : ''}
+        </div>
+        ${groups.map((g) => `<div class="changelog-group">
+          <h4 class="changelog-group-title mono">${esc(g.label)}</h4>
+          <ul class="changelog-items">${loc[g.key].map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+        </div>`).join('')}
+      </article>`
+    }).join('')
+  }
+
   function renderAll() {
     renderStaticCopy()
+    renderVersion()
     renderPlugins()
     renderInstallBuilder()
     renderPillarsAndSteps()
+    renderRoadmap()
+    renderChangelog()
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 

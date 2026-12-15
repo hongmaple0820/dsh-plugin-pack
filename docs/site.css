@@ -1352,6 +1352,94 @@ input {
 .zsxq-inline h4 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .zsxq-inline p { font-size: 12.5px; }
 
+/* Roadmap: three phase columns with text status markers (never color-only). */
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.roadmap-col {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.roadmap-col-title {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.roadmap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.roadmap-item { padding-left: 12px; border-left: 2px solid var(--border-strong); }
+.roadmap-item.is-released { border-left-style: solid; border-left-color: var(--accent); }
+.roadmap-item.is-in-progress { border-left-style: dashed; border-left-color: var(--accent); }
+.roadmap-item.is-planned { border-left-style: dotted; border-left-color: var(--text-subtle); }
+.roadmap-status {
+  display: inline-block;
+  margin-bottom: 5px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.roadmap-item.is-released .roadmap-status { border-color: var(--accent); color: var(--accent); }
+.roadmap-item.is-in-progress .roadmap-status { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+.roadmap-item h4 { margin: 0 0 4px; font-size: 14.5px; font-weight: 650; color: var(--text); }
+.roadmap-item p { margin: 0; font-size: 12.8px; line-height: 1.6; color: var(--text-muted); }
+.roadmap-note {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  color: var(--text-subtle);
+  border-top: 1px dashed var(--border);
+  padding-top: 12px;
+}
+
+/* Changelog: reverse-chronological entries with mono dates and category labels. */
+.changelog-list { display: flex; flex-direction: column; gap: 18px; }
+.changelog-entry {
+  position: relative;
+  padding: 22px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.changelog-entry::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.changelog-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.changelog-version { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+.changelog-date { font-size: 12px; color: var(--text-subtle); letter-spacing: 0.06em; }
+.changelog-group { display: flex; flex-direction: column; gap: 6px; }
+.changelog-group-title {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.changelog-items { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; }
+.changelog-items li { font-size: 13.2px; line-height: 1.65; color: var(--text-muted); }
+.changelog-items li::marker { color: var(--accent); }
+
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; }
   .plugin-grid, .pillars-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1359,6 +1447,7 @@ input {
   .nav-links { display: none; }
   .resources-grid, .license-split { grid-template-columns: 1fr; }
   .sponsor-grid { grid-template-columns: 1fr; }
+  .roadmap-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
