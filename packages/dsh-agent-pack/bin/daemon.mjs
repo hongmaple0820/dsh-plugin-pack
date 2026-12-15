@@ -13,7 +13,7 @@ import { exportHostBundles, exportRepoMarketplace } from '../lib/adapters.js'
 import { connectAgentHosts, disconnectAgentHosts } from '../lib/host-connector.js'
 import { runDoctor } from '../lib/doctor.js'
 
-const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'id', 'profile', 'registry', 'version', 'mode', 'hosts'])
+const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'bundle', 'id', 'profile', 'registry', 'version', 'mode', 'hosts', 'repo-dir', 'path'])
 
 function parseArgs(argv) {
   const args = { cmd: 'start', target: undefined, flags: {} }
@@ -158,13 +158,16 @@ async function main() {
   if (cmd === 'connect') {
     const rawTargets = target || stringFlag(flags, 'hosts') || 'auto'
     const targets = rawTargets.split(',').map((s) => s.trim()).filter(Boolean)
-    const mode = flags.mode === 'local' ? 'local' : 'portable'
+    const mode = stringFlag(flags, 'mode') || 'auto'
     const result = connectAgentHosts({
       targets,
       mode,
+      bundle: stringFlag(flags, 'bundle') || '',
       plugins: stringFlag(flags, 'plugins') || '',
       profile: stringFlag(flags, 'profile') || 'core',
-      homeDir: mode === 'local' || typeof flags.home === 'string' ? homeDir : undefined,
+      repoDir: stringFlag(flags, 'repo-dir'),
+      path: stringFlag(flags, 'path'),
+      homeDir: typeof flags.home === 'string' ? homeDir : undefined,
       dryRun: Boolean(flags['dry-run']),
     })
     console.log(JSON.stringify(result, null, 2))
@@ -177,7 +180,10 @@ async function main() {
     const targets = rawTargets.split(',').map((s) => s.trim()).filter(Boolean)
     const result = disconnectAgentHosts({
       targets,
+      bundle: stringFlag(flags, 'bundle') || '',
       plugins: stringFlag(flags, 'plugins') || '',
+      repoDir: stringFlag(flags, 'repo-dir'),
+      path: stringFlag(flags, 'path'),
       dryRun: Boolean(flags['dry-run']),
     })
     console.log(JSON.stringify(result, null, 2))

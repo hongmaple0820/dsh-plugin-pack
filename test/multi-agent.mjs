@@ -1094,51 +1094,167 @@ try {
     }
   })
 
-  await check('Multi-Agent host-connector (10 hosts: JSON/TOML/OpenCode) + doctor --fix self-healing', async () => {
+  await check('Multi-Agent host-connector (5 native plugin platforms + WorkBuddy/MCP connectors, local-first) + doctor --fix self-healing', async () => {
     const fakeUserHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-hosts-'))
     const xdgDir = join(fakeUserHome, '.config')
     const docHome = mkdtempSync(join(tmpdir(), 'dsh-agent-pack-doc-'))
     try {
       // Seed detected host directories & pre-existing configs to verify preservation + backup
+      mkdirSync(join(fakeUserHome, '.claude'), { recursive: true })
+      writeFileSync(join(fakeUserHome, '.claude', 'settings.json'), JSON.stringify({ theme: 'dark', enabledPlugins: { 'keep@official': true } }, null, 2))
       writeFileSync(join(fakeUserHome, '.claude.json'), JSON.stringify({ theme: 'dark', mcpServers: { existing: { command: 'echo' } } }, null, 2))
       mkdirSync(join(fakeUserHome, '.cursor'), { recursive: true })
       mkdirSync(join(fakeUserHome, '.codex'), { recursive: true })
       writeFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'model = "o3"\n\n[mcp_servers.other]\ncommand = "node"\nargs = ["x.js"]\n', 'utf8')
+      mkdirSync(join(fakeUserHome, '.zcode'), { recursive: true })
+      writeFileSync(join(fakeUserHome, '.zcode', 'mcp.json'), JSON.stringify({ mcpServers: { memloom: { command: 'node', args: ['m.mjs'] } } }, null, 2))
+      mkdirSync(join(fakeUserHome, '.gemini', 'antigravity'), { recursive: true })
+      mkdirSync(join(fakeUserHome, '.dsh'), { recursive: true })
+      writeFileSync(join(fakeUserHome, '.dsh', 'cordis.patch.yml'), "- insert:\n    - id: rea-mcp\n      name: '@deepseek-ai/dsh-mcp-client'\n", 'utf8')
+      mkdirSync(join(fakeUserHome, '.workbuddy'), { recursive: true })
+      writeFileSync(join(fakeUserHome, '.workbuddy', 'mcp.json'), JSON.stringify({ mcpServers: { existingWb: { type: 'stdio', command: 'echo', args: ['keep'] } } }, null, 2))
       mkdirSync(join(xdgDir, 'opencode'), { recursive: true })
       writeFileSync(join(xdgDir, 'opencode', 'opencode.json'), JSON.stringify({ theme: 'system' }, null, 2))
 
       const env = { XDG_CONFIG_HOME: xdgDir }
       const detected = detectAgentHosts({ userHome: fakeUserHome, platform: 'linux', env })
-      assert.equal(detected.length, 10)
-      assert.ok(detected.filter((h) => h.detected).length >= 4)
+      assert.equal(detected.length, 12)
+      assert.equal(detected.filter((h) => h.kind === 'native-plugin').length, 5)
+      assert.equal(detected.find((h) => h.id === 'workbuddy')?.kind, 'mcp-connector')
+      assert.ok(detected.filter((h) => h.detected).length >= 8)
 
-      const conn = connectAgentHosts({ targets: ['auto'], userHome: fakeUserHome, platform: 'linux', env })
+      // Local-first default (mode omitted -> resolves to 'local' using repo stdio-bridge & local DSH packages)
+      const conn = connectAgentHosts({
+        targets: ['auto'],
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
       assert.equal(conn.ok, true)
-      assert.ok(conn.connected.length >= 4)
+      assert.equal(conn.mode, 'local')
+      assert.ok(conn.connected.length >= 8)
 
-      const claudeCfg = JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8'))
-      assert.equal(claudeCfg.theme, 'dark')
-      assert.ok(claudeCfg.mcpServers.existing)
-      assert.equal(claudeCfg.mcpServers['dsh-pack-all'].command, 'npx')
-      assert.ok(claudeCfg.mcpServers['dsh-pack-all'].args.includes('--bootstrap'))
+      // 1. Claude Code native plugin (cache + installed_plugins.json + known_marketplaces.json + settings.json enabledPlugins)
+      const claudeInstalled = JSON.parse(readFileSync(join(fakeUserHome, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'))
+      const claudeEntry = claudeInstalled.plugins['dsh-pack-all@dsh-plugin-pack'][0]
+      assert.ok(existsSync(join(claudeEntry.installPath, '.claude-plugin', 'plugin.json')))
+      const claudeMcp = JSON.parse(readFileSync(join(claudeEntry.installPath, '.mcp.json'), 'utf8'))
+      assert.equal(claudeMcp.mcpServers['dsh-pack-all'].command, process.execPath)
+      assert.ok(claudeMcp.mcpServers['dsh-pack-all'].args[0].endsWith('stdio-bridge.mjs'))
+      const claudeSettings = JSON.parse(readFileSync(join(fakeUserHome, '.claude', 'settings.json'), 'utf8'))
+      assert.equal(claudeSettings.enabledPlugins['dsh-pack-all@dsh-plugin-pack'], true)
+      assert.equal(claudeSettings.enabledPlugins['keep@official'], true)
 
+      // 2. Codex native plugin + skills + TOML preservation
       const codexToml = readFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'utf8')
       assert.ok(codexToml.includes('model = "o3"'))
       assert.ok(codexToml.includes('[mcp_servers.other]'))
       assert.ok(codexToml.includes('[mcp_servers.dsh-pack-all]'))
+      assert.ok(existsSync(join(fakeUserHome, '.codex', 'plugins', 'dsh-pack-all', '.codex-plugin', 'plugin.json')))
+      assert.ok(existsSync(join(fakeUserHome, '.codex', 'skills', 'dsh-remote', 'SKILL.md')))
 
+      // 3. ZCode native plugin + manifest + mcp.json preservation
+      assert.ok(existsSync(join(fakeUserHome, '.zcode', 'plugins', 'dsh-pack-all', '.zcode-plugin', 'plugin.json')))
+      const zcodeMcp = JSON.parse(readFileSync(join(fakeUserHome, '.zcode', 'mcp.json'), 'utf8'))
+      assert.ok(zcodeMcp.mcpServers.memloom)
+      assert.equal(zcodeMcp.mcpServers['dsh-pack-all'].command, process.execPath)
+
+      // 4. Antigravity native plugin + global_skills + mcp_config.json
+      assert.ok(existsSync(join(fakeUserHome, '.gemini', 'antigravity', 'plugins', 'dsh-pack-all', '.antigravity-plugin', 'plugin.json')))
+      assert.ok(existsSync(join(fakeUserHome, '.gemini', 'antigravity', 'global_skills', 'dsh-aihot', 'SKILL.md')))
+
+      // 5. DSH native Cordis plugin expansion (dsh-pack-all -> 4 local package paths) + existing rea-mcp preserved
+      const dshPatch = readFileSync(join(fakeUserHome, '.dsh', 'cordis.patch.yml'), 'utf8')
+      assert.ok(dshPatch.includes('id: rea-mcp'))
+      assert.ok(dshPatch.includes('id: dsh-remote'))
+      assert.ok(dshPatch.includes('id: dsh-aihot'))
+      assert.ok(dshPatch.includes('packages/dsh-remote'))
+      assert.ok(existsSync(join(fakeUserHome, '.dsh', 'local-bundles', 'dsh-pack-all', 'plugin.json')))
+
+      // 6. WorkBuddy MCP connector (type: 'stdio' + local stdio-bridge + existing server preserved)
+      const wbMcp = JSON.parse(readFileSync(join(fakeUserHome, '.workbuddy', 'mcp.json'), 'utf8'))
+      assert.ok(wbMcp.mcpServers.existingWb)
+      assert.equal(wbMcp.mcpServers['dsh-pack-all'].type, 'stdio')
+      assert.equal(wbMcp.mcpServers['dsh-pack-all'].command, process.execPath)
+
+      // 7. OpenCode MCP connector (local-first)
       const opencodeCfg = JSON.parse(readFileSync(join(xdgDir, 'opencode', 'opencode.json'), 'utf8'))
       assert.equal(opencodeCfg.mcp['dsh-pack-all'].type, 'local')
-      assert.equal(opencodeCfg.mcp['dsh-pack-all'].command[0], 'npx')
+      assert.equal(opencodeCfg.mcp['dsh-pack-all'].command[0], process.execPath)
 
-      // Disconnect all and confirm pre-existing settings remain untouched
-      const disc = disconnectAgentHosts({ targets: ['all'], userHome: fakeUserHome, platform: 'linux', env })
+      // Single-bundle native install & uninstall across Claude Code, Codex, ZCode, Antigravity, DSH + WorkBuddy
+      const singleConn = connectAgentHosts({
+        targets: ['claude-code', 'codex', 'zcode', 'antigravity', 'dsh', 'workbuddy'],
+        bundle: 'dsh-remote',
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(singleConn.ok, true)
+      assert.ok(existsSync(join(fakeUserHome, '.gemini', 'antigravity', 'plugins', 'dsh-remote', 'plugin.json')))
+      assert.ok(existsSync(join(fakeUserHome, '.zcode', 'plugins', 'dsh-remote', 'plugin.json')))
+      assert.ok(existsSync(join(fakeUserHome, '.dsh', 'local-bundles', 'dsh-remote', 'plugin.json')))
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.workbuddy', 'mcp.json'), 'utf8')).mcpServers['dsh-remote'].type, 'stdio')
+
+      // Explicit portable mode uses npx + npm package name
+      const portableConn = connectAgentHosts({
+        targets: ['workbuddy', 'dsh'],
+        bundle: 'dsh-aihot',
+        mode: 'portable',
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(portableConn.ok, true)
+      assert.equal(portableConn.mode, 'portable')
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.workbuddy', 'mcp.json'), 'utf8')).mcpServers['dsh-aihot'].command, 'npx')
+      assert.ok(readFileSync(join(fakeUserHome, '.dsh', 'cordis.patch.yml'), 'utf8').includes("'@hongmaple0820/dsh-aihot'"))
+
+      // Uninstall single bundles while keeping dsh-pack-all intact
+      const singleDisc = disconnectAgentHosts({
+        targets: ['claude-code', 'codex', 'zcode', 'antigravity', 'dsh', 'workbuddy'],
+        bundle: 'dsh-remote',
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(singleDisc.ok, true)
+      assert.equal(existsSync(join(fakeUserHome, '.dsh', 'local-bundles', 'dsh-remote')), false)
+      assert.ok(existsSync(join(fakeUserHome, '.codex', 'skills', 'dsh-remote', 'SKILL.md')), 'Shared skill from remaining dsh-pack-all must stay')
+      disconnectAgentHosts({
+        targets: ['workbuddy', 'dsh'],
+        bundle: 'dsh-aihot',
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+
+      // Disconnect all dsh-pack-all and confirm pre-existing settings remain untouched
+      const disc = disconnectAgentHosts({
+        targets: ['all'],
+        userHome: fakeUserHome,
+        platform: 'linux',
+        env,
+        packagesRoot: join(ROOT, 'packages'),
+      })
       assert.equal(disc.ok, true)
-      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8')).mcpServers['dsh-pack-all'], undefined)
-      assert.ok(JSON.parse(readFileSync(join(fakeUserHome, '.claude.json'), 'utf8')).mcpServers.existing)
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.claude', 'plugins', 'installed_plugins.json'), 'utf8')).plugins['dsh-pack-all@dsh-plugin-pack'], undefined)
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.claude', 'settings.json'), 'utf8')).enabledPlugins['dsh-pack-all@dsh-plugin-pack'], undefined)
+      assert.equal(JSON.parse(readFileSync(join(fakeUserHome, '.claude', 'settings.json'), 'utf8')).enabledPlugins['keep@official'], true)
       const codexAfter = readFileSync(join(fakeUserHome, '.codex', 'config.toml'), 'utf8')
       assert.ok(!codexAfter.includes('[mcp_servers.dsh-pack-all]'))
       assert.ok(codexAfter.includes('[mcp_servers.other]'))
+      const dshAfter = readFileSync(join(fakeUserHome, '.dsh', 'cordis.patch.yml'), 'utf8')
+      assert.ok(dshAfter.includes('id: rea-mcp'))
+      assert.ok(!dshAfter.includes('id: dsh-remote'))
+      const wbAfter = JSON.parse(readFileSync(join(fakeUserHome, '.workbuddy', 'mcp.json'), 'utf8'))
+      assert.ok(wbAfter.mcpServers.existingWb)
+      assert.equal(wbAfter.mcpServers['dsh-pack-all'], undefined)
 
       // Doctor --fix: plant stale locks, dead plugin path, and unmigrated legacy hosts.json
       const legacyRemoteDir = join(docHome, 'legacy-remote-dir')

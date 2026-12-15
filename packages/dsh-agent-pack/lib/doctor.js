@@ -374,15 +374,17 @@ export async function runDoctor({
 
   const hosts = detectAgentHosts({ userHome, platform, env })
   const detectedCount = hosts.filter((h) => h.detected).length
-  const connectedCount = hosts.filter((h) => h.connected).length
+  const connectedCount = hosts.filter((h) => h.anyConnected || h.connected).length
+  const nativeConnected = hosts.filter((h) => h.kind === 'native-plugin' && (h.anyConnected || h.connected)).length
+  const mcpConnected = hosts.filter((h) => h.kind === 'mcp-connector' && (h.anyConnected || h.connected)).length
   checks.push({
     id: 'hosts-detected',
     status: detectedCount === 0 || connectedCount > 0 ? 'ok' : 'warn',
     title: 'Multi-Agent host integrations',
-    detail: `${detectedCount} Agent host(s) detected on this machine, ${connectedCount} connected to dsh-pack-all`,
+    detail: `${detectedCount} Agent host(s) detected on this machine, ${connectedCount} active (${nativeConnected} native plugin, ${mcpConnected} MCP connector)`,
     fixable: detectedCount > connectedCount,
     fixed: false,
-    hint: detectedCount > connectedCount ? 'Run `dsh-agent-pack connect` to auto-connect all detected Agent hosts.' : '',
+    hint: detectedCount > connectedCount ? 'Run `dsh-agent-pack connect` to install native plugins & connect MCP hosts (local-first).' : '',
   })
 
   if (probeNetwork) {

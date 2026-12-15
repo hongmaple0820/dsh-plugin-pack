@@ -17,7 +17,7 @@ import { createPluginManager, createToolRegistry } from './plugin-manager.js'
 import { createLifecycleManager } from './lifecycle.js'
 import { createMcpHub } from './mcp-hub.js'
 import { buildHostSnippets, exportHostBundles } from './adapters.js'
-import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from './host-connector.js'
+import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts, resolveInstallMode } from './host-connector.js'
 import { runDoctor } from './doctor.js'
 
 const WEB_DIR = resolve(PACK_DIR, 'web')
@@ -388,19 +388,33 @@ export async function startDaemon(options = {}) {
       }
 
       if (pathname === '/api/agent-pack/hosts' && req.method === 'GET') {
-        sendJson(res, 200, { ok: true, hosts: detectAgentHosts() })
+        const bundle = url.searchParams.get('bundle') || url.searchParams.get('plugins') || ''
+        const defaultMode = resolveInstallMode({ packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR })
+        sendJson(res, 200, {
+          ok: true,
+          bundle: bundle || 'dsh-pack-all',
+          defaultMode,
+          hosts: detectAgentHosts({ bundle: bundle || undefined }),
+        })
         return true
       }
 
       if (pathname === '/api/agent-pack/hosts/connect' && req.method === 'POST') {
         try {
           const body = await readJsonBody(req)
+          const rawMode = typeof body.mode === 'string' && ['auto', 'local', 'portable'].includes(body.mode)
+            ? body.mode
+            : 'auto'
           const result = connectAgentHosts({
             targets: Array.isArray(body.targets) ? body.targets : undefined,
-            mode: body.mode === 'local' ? 'local' : 'portable',
+            mode: rawMode,
+            bundle: body.bundle || '',
             plugins: body.plugins || '',
             profile: body.profile || 'core',
-            homeDir: body.mode === 'local' ? homeDir : undefined,
+            repoDir: typeof body.repoDir === 'string' && body.repoDir.trim() ? body.repoDir.trim() : undefined,
+            path: typeof body.path === 'string' && body.path.trim() ? body.path.trim() : undefined,
+            homeDir: typeof body.homeDir === 'string' && body.homeDir.trim() ? body.homeDir.trim() : undefined,
+            packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
             dryRun: Boolean(body.dryRun),
           })
           sendJson(res, 200, result)
@@ -415,7 +429,11 @@ export async function startDaemon(options = {}) {
           const body = await readJsonBody(req)
           const result = disconnectAgentHosts({
             targets: Array.isArray(body.targets) ? body.targets : undefined,
+            bundle: body.bundle || '',
             plugins: body.plugins || '',
+            repoDir: typeof body.repoDir === 'string' && body.repoDir.trim() ? body.repoDir.trim() : undefined,
+            path: typeof body.path === 'string' && body.path.trim() ? body.path.trim() : undefined,
+            packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
             dryRun: Boolean(body.dryRun),
           })
           sendJson(res, 200, result)

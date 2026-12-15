@@ -323,12 +323,22 @@
       doctorRunning: '体检中…',
       logsTitle: 'Daemon 运行日志',
       logsEmpty: '暂无运行时日志。',
-      hostsAutoTitle: '多 Agent 宿主自动探测与一键接入（10 宿主）',
-      hostsAutoSub: '自动备份原有配置文件后原子写入 MCP 配置，支持一键无损断开。',
-      connectAllBtn: '一键接入已检测宿主',
-      disconnectAllBtn: '一键断开全部',
-      connectBtn: '接入',
-      disconnectBtn: '断开',
+      hostsAutoTitle: '多 Agent 原生插件安装与 MCP 连接器管理',
+      hostsAutoSub: '5 大插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）安装原生插件包，WorkBuddy 等连接器走 MCP。',
+      connectAllBtn: '一键安装/接入已检测',
+      disconnectAllBtn: '一键卸载/断开全部',
+      connectBtn: '安装插件',
+      disconnectBtn: '卸载/断开',
+      connectorConnectBtn: '接入 MCP',
+      connectorDisconnectBtn: '断开 MCP',
+      bundleLabel: '安装目标包',
+      bundleAllOpt: 'dsh-pack-all（全家桶 · 4 插件合一）',
+      bundleSingleSuffix: '单插件',
+      installModeLabel: '安装模式',
+      modeAutoOpt: '本地/仓库目录优先',
+      modePortableOpt: 'npx 便携模式',
+      kindNativeTag: '原生插件',
+      kindConnectorTag: 'MCP 连接器',
       hostConnectedTag: '已接入',
       hostDetectedTag: '已检测到',
       hostNotFoundTag: '未安装',
@@ -467,12 +477,22 @@
       doctorRunning: 'Checking…',
       logsTitle: 'Daemon Runtime Logs',
       logsEmpty: 'No runtime logs recorded yet.',
-      hostsAutoTitle: 'Multi-Agent Host Auto-Discovery & 1-Click Connect (10 Hosts)',
-      hostsAutoSub: 'Automatically backs up existing config before atomic MCP write; reversible in 1 click.',
-      connectAllBtn: 'Connect All Detected',
-      disconnectAllBtn: 'Disconnect All',
-      connectBtn: 'Connect',
-      disconnectBtn: 'Disconnect',
+      hostsAutoTitle: 'Multi-Agent Native Plugin Installer & MCP Connectors',
+      hostsAutoSub: '5 plugin platforms (Claude Code / Codex / ZCode / Antigravity / DSH) install native bundles; WorkBuddy & others connect via MCP.',
+      connectAllBtn: 'Install/Connect All Detected',
+      disconnectAllBtn: 'Remove/Disconnect All',
+      connectBtn: 'Install Plugin',
+      disconnectBtn: 'Remove',
+      connectorConnectBtn: 'Connect MCP',
+      connectorDisconnectBtn: 'Disconnect',
+      bundleLabel: 'Target Bundle',
+      bundleAllOpt: 'dsh-pack-all (All-in-One · 4 Plugins)',
+      bundleSingleSuffix: 'Single Plugin',
+      installModeLabel: 'Install Mode',
+      modeAutoOpt: 'Local / Repo First',
+      modePortableOpt: 'Portable npx',
+      kindNativeTag: 'Native Plugin',
+      kindConnectorTag: 'MCP Connector',
       hostConnectedTag: 'Connected',
       hostDetectedTag: 'Detected',
       hostNotFoundTag: 'Not Found',
@@ -858,6 +878,8 @@
 
     const [hostTab, setHostTab] = useState('antigravity')
     const [hostMode, setHostMode] = useState('all')
+    const [selectedBundle, setSelectedBundle] = useState('dsh-pack-all')
+    const [hostInstallMode, setHostInstallMode] = useState('auto')
     const [singlePluginId, setSinglePluginId] = useState('remote')
     const [exporting, setExporting] = useState(false)
 
@@ -870,14 +892,15 @@
     const logs = status?.logs || []
     const openCircuitCount = Object.values(circuits).filter((c) => c && c.open).length
 
-    const loadHosts = useCallback(async () => {
+    const loadHosts = useCallback(async (bundleName = selectedBundle) => {
       try {
-        const res = await apiGet('/api/agent-pack/hosts')
+        const qs = bundleName ? `?bundle=${encodeURIComponent(bundleName)}` : ''
+        const res = await apiGet(`/api/agent-pack/hosts${qs}`)
         setHostsList(res.hosts || [])
       } catch {
         /* ignore background hosts fetch error */
       }
-    }, [])
+    }, [selectedBundle])
 
     const runDoctorCheck = useCallback(async ({ fix = false, probeNetwork = false } = {}) => {
       setDoctorBusy(true)
@@ -907,13 +930,18 @@
       setHostsBusy(true)
       try {
         const path = action === 'connect' ? '/api/agent-pack/hosts/connect' : '/api/agent-pack/hosts/disconnect'
-        const body = action === 'connect'
-          ? { targets, mode: 'portable', plugins: hostMode === 'single' ? singlePluginId : '' }
-          : { targets, plugins: hostMode === 'single' ? singlePluginId : '' }
+        const effectiveBundle = selectedBundle
+        const body = {
+          targets,
+          mode: hostInstallMode,
+          bundle: effectiveBundle,
+          profile: 'core',
+        }
         const res = await apiPost(path, body)
-        await loadHosts()
+        await loadHosts(effectiveBundle)
         const count = action === 'connect' ? (res.connected?.length || 0) : (res.disconnected?.length || 0)
-        showToast(action === 'connect' ? `Connected ${count} host(s)` : `Disconnected ${count} host(s)`)
+        const resolvedMode = res.mode ? ` · ${res.mode}` : ''
+        showToast(action === 'connect' ? `Installed/Connected ${count} host(s) (${effectiveBundle}${resolvedMode})` : `Removed/Disconnected ${count} host(s)`)
       } catch (err) {
         showToast(err.message, true)
       } finally {
@@ -1818,7 +1846,32 @@
                 h('div', { className: 'ap-card-title' }, t.hostsAutoTitle),
                 h('p', { className: 'ap-card-desc', style: { marginTop: '3px' } }, t.hostsAutoSub),
               ),
-              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+                h('select', {
+                  className: 'ap-select ap-select-sm',
+                  'aria-label': t.bundleLabel,
+                  value: selectedBundle,
+                  onChange: (e) => {
+                    const nextB = e.target.value
+                    setSelectedBundle(nextB)
+                    loadHosts(nextB)
+                  },
+                },
+                  h('option', { value: 'dsh-pack-all' }, t.bundleAllOpt),
+                  h('option', { value: 'dsh-remote' }, `dsh-remote (${t.bundleSingleSuffix})`),
+                  h('option', { value: 'dsh-aihot' }, `dsh-aihot (${t.bundleSingleSuffix})`),
+                  h('option', { value: 'dsh-wxmp' }, `dsh-wxmp (${t.bundleSingleSuffix})`),
+                  h('option', { value: 'dsh-cicd' }, `dsh-cicd (${t.bundleSingleSuffix})`),
+                ),
+                h('select', {
+                  className: 'ap-select ap-select-sm',
+                  'aria-label': t.installModeLabel,
+                  value: hostInstallMode,
+                  onChange: (e) => setHostInstallMode(e.target.value),
+                },
+                  h('option', { value: 'auto' }, t.modeAutoOpt),
+                  h('option', { value: 'portable' }, t.modePortableOpt),
+                ),
                 h('button', {
                   type: 'button',
                   className: 'ap-btn ap-btn-primary',
@@ -1840,6 +1893,9 @@
                     h('div', { className: 'ap-card-title', style: { fontSize: '13px' } },
                       h('span', { className: 'ap-dot ' + (host.connected ? 'ok' : host.detected ? 'off' : 'off') }),
                       h('span', null, host.name),
+                      h('span', {
+                        className: 'ap-badge ' + (host.kind === 'native-plugin' ? 'ap-badge-brand' : ''),
+                      }, host.kind === 'native-plugin' ? t.kindNativeTag : t.kindConnectorTag),
                     ),
                     h('div', { className: 'ap-card-pkg', title: host.configPath, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                       host.configPath),
@@ -1849,6 +1905,9 @@
                         : host.detected
                           ? h('span', { className: 'ap-badge ap-badge-brand' }, t.hostDetectedTag)
                           : h('span', { className: 'ap-badge' }, t.hostNotFoundTag),
+                      ...(Array.isArray(host.installedBundles) ? host.installedBundles.map((b) =>
+                        h('span', { key: b, className: 'ap-badge' }, b),
+                      ) : []),
                     ),
                   ),
                   host.connected
@@ -1857,13 +1916,13 @@
                       className: 'ap-btn ap-btn-danger ap-btn-sm',
                       disabled: hostsBusy,
                       onClick: () => handleHostAction('disconnect', [host.id]),
-                    }, t.disconnectBtn)
+                    }, host.kind === 'native-plugin' ? t.disconnectBtn : t.connectorDisconnectBtn)
                     : h('button', {
                       type: 'button',
                       className: 'ap-btn ap-btn-sm',
                       disabled: hostsBusy,
                       onClick: () => handleHostAction('connect', [host.id]),
-                    }, t.connectBtn),
+                    }, host.kind === 'native-plugin' ? t.connectBtn : t.connectorConnectBtn),
                 ),
               ),
             ),
