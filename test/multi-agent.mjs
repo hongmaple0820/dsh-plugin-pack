@@ -19,14 +19,15 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import http from 'node:http'
 import net from 'node:net'
 import { startDaemon } from '../packages/dsh-agent-pack/lib/daemon.js'
-import { exportHostBundles, exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
+import { exportExtendedPlatformBundles, exportHostBundles, exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.js'
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
-import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
+import { INSTALL_RECEIPT_FILE, connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
+import { executeFullUninstall, inspectAllPlatforms, planFullUninstall, syncUpdatedPlatforms } from '../packages/dsh-agent-pack/lib/platform-lifecycle.js'
 import { runDoctor } from '../packages/dsh-agent-pack/lib/doctor.js'
 import {
   classifyUpdateKind,
@@ -1118,8 +1119,8 @@ try {
 
       const env = { XDG_CONFIG_HOME: xdgDir }
       const detected = detectAgentHosts({ userHome: fakeUserHome, platform: 'linux', env })
-      assert.equal(detected.length, 12)
-      assert.equal(detected.filter((h) => h.kind === 'native-plugin').length, 5)
+      assert.equal(detected.length, 14)
+      assert.equal(detected.filter((h) => h.kind === 'native-plugin').length, 8)
       assert.equal(detected.find((h) => h.id === 'workbuddy')?.kind, 'mcp-connector')
       assert.ok(detected.filter((h) => h.detected).length >= 8)
 
@@ -1178,10 +1179,12 @@ try {
       assert.equal(wbMcp.mcpServers['dsh-pack-all'].type, 'stdio')
       assert.equal(wbMcp.mcpServers['dsh-pack-all'].command, process.execPath)
 
-      // 7. OpenCode MCP connector (local-first)
+      // 7. OpenCode native ESM plugin + MCP entry (local-first)
       const opencodeCfg = JSON.parse(readFileSync(join(xdgDir, 'opencode', 'opencode.json'), 'utf8'))
       assert.equal(opencodeCfg.mcp['dsh-pack-all'].type, 'local')
       assert.equal(opencodeCfg.mcp['dsh-pack-all'].command[0], process.execPath)
+      assert.ok(Array.isArray(opencodeCfg.plugin) && opencodeCfg.plugin.some((p) => p.includes('dsh-pack-all')))
+      assert.ok(existsSync(join(xdgDir, 'opencode', 'plugins', 'dsh-pack-all', 'index.mjs')))
 
       // Single-bundle native install & uninstall across Claude Code, Codex, ZCode, Antigravity, DSH + WorkBuddy
       const singleConn = connectAgentHosts({
@@ -1289,6 +1292,176 @@ try {
     } finally {
       rmSync(fakeUserHome, { recursive: true, force: true })
       rmSync(docHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('Stage 1 & 2 platform-lifecycle: Magpie/Orca v2/OpenCode/DSH desktop profile + SHA-256 drift healing + safe full-uninstall preserving data', async () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), 'dsh-pack-s12-home-'))
+    const fakeXdg = join(fakeHome, '.config')
+    const fakePackHome = mkdtempSync(join(tmpdir(), 'dsh-pack-s12-data-'))
+    const env = { XDG_CONFIG_HOME: fakeXdg }
+    try {
+      // Seed Magpie, Orca, OpenCode, WorkBuddy, and a real DSH desktop profile with pre-existing third-party bundles
+      mkdirSync(join(fakeHome, '.config', 'magpie'), { recursive: true })
+      writeFileSync(join(fakeHome, '.config', 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: '@magpie-community/tools-calc@latest' }] }, null, 2))
+      writeFileSync(join(fakeHome, '.config', 'magpie', 'library.json'), JSON.stringify({ mcp: [{ name: 'keep-mcp', transport: 'stdio', command: 'echo', args: [] }] }, null, 2))
+      mkdirSync(join(fakeHome, '.orca'), { recursive: true })
+      mkdirSync(join(fakeXdg, 'opencode'), { recursive: true })
+      writeFileSync(join(fakeXdg, 'opencode', 'opencode.json'), JSON.stringify({ plugin: ['existing-opencode-plugin'] }, null, 2))
+      mkdirSync(join(fakeHome, '.workbuddy'), { recursive: true })
+      writeFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), JSON.stringify({ mcpServers: { keepWb: { type: 'stdio', command: 'echo', args: [] } } }, null, 2))
+      mkdirSync(join(fakeHome, '.dsh', 'profiles', 'desktop'), { recursive: true })
+      writeFileSync(join(fakeHome, '.dsh', 'profiles', 'desktop', 'package.json'), JSON.stringify({
+        name: 'dsh-profile-desktop',
+        private: true,
+        dependencies: { '@local/dsh-remote': 'file:C:/keep.tgz', 'dsh-ops': '0.5.5' },
+        dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@local/dsh-remote', 'dsh-ops'] } },
+      }, null, 2))
+
+      // Seed persistent user data sentinel inside fakePackHome/data to prove safe full-uninstall never deletes it
+      mkdirSync(join(fakePackHome, 'data', 'plugins', 'remote'), { recursive: true })
+      const sentinelFile = join(fakePackHome, 'data', 'plugins', 'remote', 'hosts.json')
+      writeFileSync(sentinelFile, JSON.stringify({ hosts: { prod1: { host: '10.0.0.1' } } }), 'utf8')
+      writeFileSync(join(fakePackHome, 'daemon.lock'), JSON.stringify({ pid: 999998, port: 47320, token: 'stale' }), 'utf8')
+
+      // 1. Install dsh-pack-all across Magpie, Orca, OpenCode, DSH, and WorkBuddy (local-first)
+      const res = connectAgentHosts({
+        targets: ['magpie', 'orca', 'opencode', 'dsh', 'workbuddy'],
+        bundle: 'dsh-pack-all',
+        userHome: fakeHome,
+        platform: 'linux',
+        env,
+        homeDir: tempHome,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(res.ok, true, `connectAgentHosts failed: ${JSON.stringify(res.errors)}`)
+      assert.equal(res.mode, 'local')
+
+      // Verify Magpie thin bundle + plugins.json + library.json preservation
+      const magpieDir = join(fakeHome, '.config', 'magpie', 'dsh-plugins', 'dsh-pack-all')
+      const magpiePkg = JSON.parse(readFileSync(join(magpieDir, 'package.json'), 'utf8'))
+      assert.equal(magpiePkg.magpie.page.file, 'page/index.html')
+      assert.equal(magpiePkg.magpie.hooks, './dsh-pack.hooks.mjs')
+      assert.ok(existsSync(join(magpieDir, 'page', 'index.html')))
+      assert.ok(existsSync(join(magpieDir, INSTALL_RECEIPT_FILE)))
+      const magpiePluginsJson = JSON.parse(readFileSync(join(fakeHome, '.config', 'magpie', 'plugins.json'), 'utf8'))
+      assert.ok(magpiePluginsJson.plugins.some((p) => p.spec === '@magpie-community/tools-calc@latest'))
+      assert.ok(magpiePluginsJson.plugins.some((p) => p.spec.includes('dsh-pack-all')))
+      const magpieLibJson = JSON.parse(readFileSync(join(fakeHome, '.config', 'magpie', 'library.json'), 'utf8'))
+      assert.ok(magpieLibJson.mcp.some((m) => m.name === 'keep-mcp'))
+      assert.ok(magpieLibJson.mcp.some((m) => m.name === 'dsh-pack-all'))
+
+      // Verify Orca v2 bundle + live trusted-worker RPC against running test daemon
+      const orcaDir = join(fakeHome, '.orca', 'plugins', 'dsh-pack-all')
+      const orcaManifest = JSON.parse(readFileSync(join(orcaDir, 'orca-plugin.json'), 'utf8'))
+      assert.equal(orcaManifest.manifestVersion, 2)
+      assert.equal(orcaManifest.execution, 'trusted-worker')
+      assert.equal(orcaManifest.contributes.panels[0].entry, 'panel/index.html')
+      assert.equal(orcaManifest.contributes.mcpServers[0].command, process.execPath)
+      assert.ok(existsSync(join(orcaDir, 'panel', 'index.html')))
+      assert.ok(existsSync(join(orcaDir, INSTALL_RECEIPT_FILE)))
+
+      const orcaWorkerMod = await import(`${pathToFileURL(join(orcaDir, 'worker', 'main.mjs')).href}?t=${Date.now()}`)
+      const rpcHandlers = new Map()
+      const orcaRt = orcaWorkerMod.createOrcaBridgeRuntime(
+        { panels: { handle: (m, fn) => { rpcHandlers.set(m, fn); return () => rpcHandlers.delete(m) }, post: () => {} } },
+        { homeDir: tempHome },
+      )
+      const orcaStatus = await rpcHandlers.get('dsh.status')()
+      assert.equal(orcaStatus.ok, true)
+      assert.equal(orcaStatus.running, true)
+      const orcaToolRes = await rpcHandlers.get('dsh.tool')({ name: 'agent_pack_status', arguments: {} })
+      assert.equal(orcaToolRes.ok, true)
+      const orcaWbRes = await rpcHandlers.get('dsh.openWorkbench')({ panel: 'remote' })
+      assert.equal(orcaWbRes.ok, true)
+      assert.ok(orcaWbRes.url.includes('/auth/exchange?code='))
+      await orcaRt.dispose()
+
+      // Verify OpenCode native ESM plugin live execution against running test daemon
+      const ocDir = join(fakeXdg, 'opencode', 'plugins', 'dsh-pack-all')
+      assert.ok(existsSync(join(ocDir, INSTALL_RECEIPT_FILE)))
+      const ocMod = await import(`${pathToFileURL(join(ocDir, 'index.mjs')).href}?t=${Date.now()}`)
+      const ocInst = await ocMod.DshAgentPackPlugin({ homeDir: tempHome })
+      const ocToolOut = await ocInst.tool.agent_pack_status.execute({})
+      assert.match(ocToolOut, /dsh-agent-pack/)
+
+      // Verify DSH desktop profile alignment (preserves @local/dsh-remote & dsh-ops while adding 4 @hongmaple0820/dsh-* local file deps)
+      const dshDesktopPkg = JSON.parse(readFileSync(join(fakeHome, '.dsh', 'profiles', 'desktop', 'package.json'), 'utf8'))
+      assert.equal(dshDesktopPkg.dependencies['@local/dsh-remote'], 'file:C:/keep.tgz')
+      assert.ok(String(dshDesktopPkg.dependencies['@hongmaple0820/dsh-remote']).startsWith('file:'))
+      assert.ok(dshDesktopPkg.dsh.profile.bundles.includes('@hongmaple0820/dsh-remote'))
+      assert.ok(dshDesktopPkg.dsh.profile.bundles.includes('@local/dsh-remote'))
+
+      // 2. SHA-256 drift detection & safe in-place healing (syncUpdatedPlatforms)
+      const beforeDrift = inspectAllPlatforms({ userHome: fakeHome, platform: 'linux', env, packagesRoot: join(ROOT, 'packages'), homeDir: tempHome })
+      assert.equal(beforeDrift.summary.drifted, 0, `Expected 0 drifted right after install, got ${JSON.stringify(beforeDrift.platforms.filter((p) => p.drifted))}`)
+
+      // Tamper a file inside Orca and Magpie bundles to simulate drift
+      writeFileSync(join(orcaDir, 'panel', 'index.html'), '<!-- drifted -->', 'utf8')
+      writeFileSync(join(magpieDir, 'dsh-pack.hooks.mjs'), '// drifted\n', 'utf8')
+      const detectedDrift = inspectAllPlatforms({ userHome: fakeHome, platform: 'linux', env, packagesRoot: join(ROOT, 'packages'), homeDir: tempHome })
+      assert.equal(detectedDrift.summary.drifted, 2)
+      assert.equal(detectedDrift.platforms.find((p) => p.id === 'orca')?.drifted, true)
+      assert.equal(detectedDrift.platforms.find((p) => p.id === 'magpie')?.drifted, true)
+
+      const synced = syncUpdatedPlatforms({ userHome: fakeHome, platform: 'linux', env, packagesRoot: join(ROOT, 'packages'), homeDir: tempHome })
+      assert.equal(synced.ok, true)
+      assert.equal(synced.updated.length, 2)
+      const afterHeal = inspectAllPlatforms({ userHome: fakeHome, platform: 'linux', env, packagesRoot: join(ROOT, 'packages'), homeDir: tempHome })
+      assert.equal(afterHeal.summary.drifted, 0, 'All drifted platforms must be clean after syncUpdatedPlatforms')
+
+      // 3. Safe full-uninstall preview & execution preserving user data
+      const uPlan = planFullUninstall({ userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome, packagesRoot: join(ROOT, 'packages') })
+      assert.ok(uPlan.installedPlatforms.length >= 4)
+      assert.equal(uPlan.connectedConnectors.length, 1)
+      assert.ok(uPlan.preservedDataPaths.includes(join(fakePackHome, 'data')))
+
+      assert.throws(() => executeFullUninstall({
+        userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome, packagesRoot: join(ROOT, 'packages'),
+        dryRun: false, purgeData: true, confirmPurge: false,
+      }), /confirmation/i)
+
+      const uExec = executeFullUninstall({
+        userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome, packagesRoot: join(ROOT, 'packages'),
+        dryRun: false, purgeData: false,
+      })
+      assert.equal(uExec.ok, true)
+      assert.equal(uExec.dataPreserved, true)
+      assert.equal(existsSync(sentinelFile), true, 'User data sentinel MUST be preserved on default full uninstall')
+      assert.equal(existsSync(join(fakePackHome, 'daemon.lock')), false, 'Stale runtime lock must be cleaned')
+      assert.equal(existsSync(orcaDir), false)
+      assert.equal(existsSync(magpieDir), false)
+      const dshAfterPkg = JSON.parse(readFileSync(join(fakeHome, '.dsh', 'profiles', 'desktop', 'package.json'), 'utf8'))
+      assert.equal(dshAfterPkg.dependencies['@hongmaple0820/dsh-remote'], undefined)
+      assert.equal(dshAfterPkg.dependencies['@local/dsh-remote'], 'file:C:/keep.tgz', 'Unrelated DSH desktop bundle must remain untouched')
+      const wbAfter = JSON.parse(readFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), 'utf8'))
+      assert.ok(wbAfter.mcpServers.keepWb)
+      assert.equal(wbAfter.mcpServers['dsh-pack-all'], undefined)
+
+      // 4. Extended platform bundle export (Magpie + Orca + OpenCode x 5 bundles = 15) + Workbench API endpoints
+      const extOut = join(fakePackHome, 'ext-bundles')
+      const extRes = exportExtendedPlatformBundles({ outDir: extOut, mode: 'portable' })
+      assert.equal(extRes.count, 15)
+      assert.ok(existsSync(join(extOut, 'orca', 'dsh-remote', 'orca-plugin.json')))
+      assert.ok(existsSync(join(extOut, 'magpie', 'dsh-pack-all', 'package.json')))
+      assert.ok(existsSync(join(extOut, 'opencode', 'dsh-aihot', 'index.mjs')))
+
+      const apiPlat = await fetch(`${daemon.origin}/api/agent-pack/platforms/status`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
+      assert.equal(apiPlat.status, 200)
+      const apiPlatJson = await apiPlat.json()
+      assert.equal(apiPlatJson.ok, true)
+      assert.equal(apiPlatJson.summary.total, 14)
+
+      const apiPlan = await fetch(`${daemon.origin}/api/agent-pack/platforms/uninstall-plan`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
+      assert.equal(apiPlan.status, 200)
+      assert.equal((await apiPlan.json()).ok, true)
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true })
+      rmSync(fakePackHome, { recursive: true, force: true })
     }
   })
 

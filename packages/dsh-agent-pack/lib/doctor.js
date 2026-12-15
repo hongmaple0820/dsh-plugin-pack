@@ -20,6 +20,7 @@ import {
 } from './paths.js'
 import { DEFAULT_REGISTRY, compareSemver, validateRegistryUrl } from './lifecycle.js'
 import { detectAgentHosts } from './host-connector.js'
+import { inspectAllPlatforms } from './platform-lifecycle.js'
 import { httpRequest } from './stdio-bridge.js'
 
 const WEB_DIR = resolve(PACK_DIR, 'web')
@@ -373,18 +374,23 @@ export async function runDoctor({
   checks.push(checkSsh2Runtime(packagesRoot))
 
   const hosts = detectAgentHosts({ userHome, platform, env })
+  const platformStatus = inspectAllPlatforms({ userHome, platform, env, packagesRoot, homeDir })
   const detectedCount = hosts.filter((h) => h.detected).length
   const connectedCount = hosts.filter((h) => h.anyConnected || h.connected).length
   const nativeConnected = hosts.filter((h) => h.kind === 'native-plugin' && (h.anyConnected || h.connected)).length
   const mcpConnected = hosts.filter((h) => h.kind === 'mcp-connector' && (h.anyConnected || h.connected)).length
+  const driftedCount = platformStatus.summary.drifted
+  const hostStatus = driftedCount > 0 ? 'warn' : (detectedCount === 0 || connectedCount > 0 ? 'ok' : 'warn')
   checks.push({
     id: 'hosts-detected',
-    status: detectedCount === 0 || connectedCount > 0 ? 'ok' : 'warn',
+    status: hostStatus,
     title: 'Multi-Agent host integrations',
-    detail: `${detectedCount} Agent host(s) detected on this machine, ${connectedCount} active (${nativeConnected} native plugin, ${mcpConnected} MCP connector)`,
-    fixable: detectedCount > connectedCount,
+    detail: `${detectedCount} Agent host(s) detected on this machine, ${connectedCount} active (${nativeConnected} native plugin, ${mcpConnected} MCP connector${driftedCount > 0 ? `, ${driftedCount} drifted` : ''})`,
+    fixable: detectedCount > connectedCount || driftedCount > 0,
     fixed: false,
-    hint: detectedCount > connectedCount ? 'Run `dsh-agent-pack connect` to install native plugins & connect MCP hosts (local-first).' : '',
+    hint: driftedCount > 0
+      ? 'Run `dsh-agent-pack update-platforms` to sync drifted native plugin bundles in-place.'
+      : (detectedCount > connectedCount ? 'Run `dsh-agent-pack connect` to install native plugins & connect MCP hosts (local-first).' : ''),
   })
 
   if (probeNetwork) {

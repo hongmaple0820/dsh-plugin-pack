@@ -1,12 +1,20 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { PACK_DIR, PACK_VERSION, WORKSPACE_PACKAGES_DIR, readJsonSafe, writeJsonAtomic } from './paths.js'
 import { exportRepoMarketplace } from './adapters.js'
+import {
+  writeMagpiePlatformBundle,
+  writeOpenCodePlatformBundle,
+  writeOrcaPlatformBundle,
+} from './platform-bridges.js'
 
 const BRIDGE_SCRIPT = resolve(PACK_DIR, 'bin', 'stdio-bridge.mjs')
+const DAEMON_SCRIPT = resolve(PACK_DIR, 'bin', 'daemon.mjs')
 const REPO_ROOT = resolve(PACK_DIR, '..', '..')
+
+export const INSTALL_RECEIPT_FILE = '.dsh-install.json'
 
 const PLUGIN_PACKAGE_MAP = Object.freeze({
   aihot: '@hongmaple0820/dsh-aihot',
@@ -16,20 +24,20 @@ const PLUGIN_PACKAGE_MAP = Object.freeze({
 })
 
 const DSH_BUNDLE_TARGETS = Object.freeze({
-  'dsh-aihot': [{ id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot' }],
-  'dsh-remote': [{ id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote' }],
-  'dsh-wxmp': [{ id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp' }],
-  'dsh-cicd': [{ id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd' }],
+  'dsh-aihot': [{ id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.3.0' }],
+  'dsh-remote': [{ id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.10.0' }],
+  'dsh-wxmp': [{ id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.1.1' }],
+  'dsh-cicd': [{ id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.1.1' }],
   'dsh-pack-all': [
-    { id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot' },
-    { id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote' },
-    { id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp' },
-    { id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd' },
+    { id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.3.0' },
+    { id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.10.0' },
+    { id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.1.1' },
+    { id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.1.1' },
   ],
 })
 
-const VALID_BUNDLE_NAMES = new Set(['dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd', 'dsh-pack-all'])
-const BUNDLE_ORDER = ['dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd', 'dsh-pack-all']
+export const VALID_BUNDLE_NAMES = new Set(['dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd', 'dsh-pack-all'])
+export const BUNDLE_ORDER = ['dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd', 'dsh-pack-all']
 
 const DSH_MANAGED_START = '# --- dsh-agent-pack managed plugins (auto-generated) ---'
 const DSH_MANAGED_END = '# --- end dsh-agent-pack managed plugins ---'
@@ -103,6 +111,17 @@ function resolveBridgeScript({ repoDir, packagesRoot, bridgeScript } = {}) {
   return BRIDGE_SCRIPT
 }
 
+export function resolveDaemonBin({ repoDir, packagesRoot } = {}) {
+  const root = resolveRepoDir({ repoDir, packagesRoot })
+  const fromRepo = join(root, 'packages', 'dsh-agent-pack', 'bin', 'daemon.mjs')
+  if (existsSync(fromRepo)) return fromRepo
+  if (packagesRoot) {
+    const fromPkg = join(resolve(packagesRoot), 'dsh-agent-pack', 'bin', 'daemon.mjs')
+    if (existsSync(fromPkg)) return fromPkg
+  }
+  return DAEMON_SCRIPT
+}
+
 /**
  * Prioritizes local / repository directory installation whenever a local path
  * or local workspace repo is available, unless `mode: 'portable'` is explicitly requested.
@@ -117,9 +136,9 @@ export function resolveInstallMode(options = {}) {
 }
 
 /**
- * Built-in host definitions:
- *  - Native plugin platforms (5): claude-code, codex, zcode, antigravity, dsh
- *  - MCP connector hosts (7): workbuddy, claude-desktop, cursor, windsurf, gemini-cli, cline, opencode
+ * Built-in host definitions (14 hosts):
+ *  - Native plugin platforms (8): claude-code, codex, zcode, antigravity, dsh, magpie, orca, opencode
+ *  - MCP connector hosts (6): workbuddy, claude-desktop, cursor, windsurf, gemini-cli, cline
  */
 export function getHostDefinitions({
   userHome = homedir(),
@@ -130,14 +149,18 @@ export function getHostDefinitions({
   const appData = resolveAppDataDir(home, platform, env)
   const xdgConfig = env?.XDG_CONFIG_HOME || join(home, '.config')
   const workbuddyHome = join(home, '.workbuddy')
+  const magpieConfigDir = join(home, '.config', 'magpie')
+  const opencodeConfigDir = join(xdgConfig, 'opencode')
 
   return [
-    // ---- Native plugin platforms (5) ----
+    // ---- Native plugin platforms (8) ----
     {
       id: 'claude-code',
       name: 'Claude Code',
       kind: 'native-plugin',
       format: 'claude-native-plugin',
+      uiMode: 'browser-workbench',
+      restartRequired: false,
       configPath: join(home, '.claude', 'plugins', 'installed_plugins.json'),
       marketplacesPath: join(home, '.claude', 'plugins', 'known_marketplaces.json'),
       settingsPath: join(home, '.claude', 'settings.json'),
@@ -150,6 +173,8 @@ export function getHostDefinitions({
       name: 'Codex CLI / Desktop',
       kind: 'native-plugin',
       format: 'codex-native-plugin',
+      uiMode: 'mcp-apps',
+      restartRequired: true,
       configPath: join(home, '.codex', 'config.toml'),
       pluginsDir: join(home, '.codex', 'plugins'),
       skillsDir: join(home, '.codex', 'skills'),
@@ -160,6 +185,8 @@ export function getHostDefinitions({
       name: 'ZCode',
       kind: 'native-plugin',
       format: 'zcode-native-plugin',
+      uiMode: 'mcp-apps',
+      restartRequired: true,
       configPath: join(home, '.zcode', 'plugins', 'manifest.json'),
       mcpConfigPath: join(home, '.zcode', 'mcp.json'),
       pluginsDir: join(home, '.zcode', 'plugins'),
@@ -171,6 +198,8 @@ export function getHostDefinitions({
       name: 'Antigravity (agy)',
       kind: 'native-plugin',
       format: 'antigravity-native-plugin',
+      uiMode: 'mcp-apps',
+      restartRequired: false,
       configPath: join(home, '.gemini', 'antigravity', 'mcp_config.json'),
       pluginsDir: join(home, '.gemini', 'antigravity', 'plugins'),
       skillsDir: join(home, '.gemini', 'antigravity', 'global_skills'),
@@ -181,17 +210,58 @@ export function getHostDefinitions({
       name: 'DeepSeek Harness (DSH)',
       kind: 'native-plugin',
       format: 'dsh-native-plugin',
+      uiMode: 'cordis-panel',
+      restartRequired: true,
       configPath: join(home, '.dsh', 'cordis.patch.yml'),
+      desktopProfileDir: join(home, '.dsh', 'profiles', 'desktop'),
+      desktopProfilePkgPath: join(home, '.dsh', 'profiles', 'desktop', 'package.json'),
+      desktopProfilePatchPath: join(home, '.dsh', 'profiles', 'desktop', 'cordis.patch.yml'),
       bundlesDir: join(home, '.dsh', 'local-bundles'),
-      detectPaths: [join(home, '.dsh', 'cordis.patch.yml'), join(home, '.dsh')],
+      detectPaths: [join(home, '.dsh', 'profiles', 'desktop'), join(home, '.dsh', 'cordis.patch.yml'), join(home, '.dsh')],
+    },
+    {
+      id: 'magpie',
+      name: 'Magpie (Page & Tools)',
+      kind: 'native-plugin',
+      format: 'magpie-native-plugin',
+      uiMode: 'magpie-page',
+      restartRequired: false,
+      configPath: join(magpieConfigDir, 'plugins.json'),
+      libraryPath: join(magpieConfigDir, 'library.json'),
+      pluginsDir: join(magpieConfigDir, 'dsh-plugins'),
+      detectPaths: [magpieConfigDir],
+    },
+    {
+      id: 'orca',
+      name: 'Orca (Agent IDE)',
+      kind: 'native-plugin',
+      format: 'orca-native-plugin',
+      uiMode: 'orca-panel',
+      restartRequired: true,
+      configPath: join(home, '.orca', 'plugins'),
+      pluginsDir: join(home, '.orca', 'plugins'),
+      detectPaths: [join(home, '.orca')],
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode (Native Plugin)',
+      kind: 'native-plugin',
+      format: 'opencode-native-plugin',
+      uiMode: 'browser-workbench',
+      restartRequired: true,
+      configPath: join(opencodeConfigDir, 'opencode.json'),
+      pluginsDir: join(opencodeConfigDir, 'plugins'),
+      detectPaths: [opencodeConfigDir],
     },
 
-    // ---- MCP connector hosts (WorkBuddy + MCP clients) ----
+    // ---- MCP connector hosts (6) ----
     {
       id: 'workbuddy',
       name: 'WorkBuddy (MCP)',
       kind: 'mcp-connector',
       format: 'json-workbuddy',
+      uiMode: 'browser-workbench',
+      restartRequired: true,
       configPath: join(workbuddyHome, 'mcp.json'),
       detectPaths: [workbuddyHome, join(appData, 'WorkBuddy')],
     },
@@ -200,6 +270,8 @@ export function getHostDefinitions({
       name: 'Claude Desktop (MCP)',
       kind: 'mcp-connector',
       format: 'json-mcpServers',
+      uiMode: 'browser-workbench',
+      restartRequired: true,
       configPath: join(appData, 'Claude', 'claude_desktop_config.json'),
       detectPaths: [join(appData, 'Claude')],
     },
@@ -208,6 +280,8 @@ export function getHostDefinitions({
       name: 'Cursor (MCP)',
       kind: 'mcp-connector',
       format: 'json-mcpServers',
+      uiMode: 'browser-workbench',
+      restartRequired: false,
       configPath: join(home, '.cursor', 'mcp.json'),
       detectPaths: [join(home, '.cursor')],
     },
@@ -216,6 +290,8 @@ export function getHostDefinitions({
       name: 'Windsurf (MCP)',
       kind: 'mcp-connector',
       format: 'json-mcpServers',
+      uiMode: 'browser-workbench',
+      restartRequired: false,
       configPath: join(home, '.codeium', 'windsurf', 'mcp_config.json'),
       detectPaths: [join(home, '.codeium', 'windsurf')],
     },
@@ -224,6 +300,8 @@ export function getHostDefinitions({
       name: 'Gemini CLI (MCP)',
       kind: 'mcp-connector',
       format: 'json-mcpServers',
+      uiMode: 'browser-workbench',
+      restartRequired: false,
       configPath: join(home, '.gemini', 'settings.json'),
       detectPaths: [join(home, '.gemini', 'settings.json')],
     },
@@ -232,16 +310,10 @@ export function getHostDefinitions({
       name: 'Cline (MCP)',
       kind: 'mcp-connector',
       format: 'json-mcpServers',
+      uiMode: 'browser-workbench',
+      restartRequired: false,
       configPath: join(appData, 'Code', 'User', 'globalStorage', 'saoudrizwan.claude-dev', 'settings', 'cline_mcp_settings.json'),
       detectPaths: [join(appData, 'Code', 'User', 'globalStorage', 'saoudrizwan.claude-dev')],
-    },
-    {
-      id: 'opencode',
-      name: 'OpenCode (MCP)',
-      kind: 'mcp-connector',
-      format: 'json-opencode',
-      configPath: join(xdgConfig, 'opencode', 'opencode.json'),
-      detectPaths: [join(xdgConfig, 'opencode')],
     },
   ]
 }
@@ -301,7 +373,7 @@ export function buildServerSpec(options = {}) {
   }
 }
 
-/* ---------------------------------------------------------------- File & Atomic Helpers */
+/* ---------------------------------------------------------------- File, Hash & Safe Copy Helpers */
 
 function writeTextAtomic(file, content) {
   mkdirSync(dirname(file), { recursive: true })
@@ -364,26 +436,96 @@ function isFileSafe(p) {
   }
 }
 
-function copyWholeTree(fromPath, toPath) {
-  mkdirSync(toPath, { recursive: true })
-  for (const item of readdirSyncSafe(fromPath)) {
-    const srcChild = join(fromPath, item)
-    const dstChild = join(toPath, item)
-    if (isDirSafe(srcChild)) copyWholeTree(srcChild, dstChild)
-    else if (isFileSafe(srcChild)) copyFileSync(srcChild, dstChild)
+export function sha256File(filePath) {
+  if (!isFileSafe(filePath)) return null
+  try {
+    return createHash('sha256').update(readFileSync(filePath)).digest('hex')
+  } catch {
+    return null
+  }
+}
+
+export function computeFilesSha256(baseDir, relPaths = []) {
+  const out = {}
+  for (const rel of relPaths) {
+    const cleanRel = String(rel).replace(/\\/g, '/')
+    const digest = sha256File(join(baseDir, cleanRel))
+    if (digest) out[cleanRel] = digest
+  }
+  return out
+}
+
+export function readInstallReceipt(installDir) {
+  if (!installDir) return null
+  return readJsonSafe(join(installDir, INSTALL_RECEIPT_FILE))
+}
+
+function writeInstallReceipt(installDir, { platform, bundle, version, mode, sourceDir, driftFiles = [] }) {
+  const filesSha256 = computeFilesSha256(installDir, driftFiles)
+  const receipt = {
+    schemaVersion: 1,
+    platform,
+    bundle,
+    version,
+    coreVersion: PACK_VERSION,
+    mode,
+    sourceDir: sourceDir || null,
+    installedAt: new Date().toISOString(),
+    filesSha256,
+  }
+  writeJsonAtomic(join(installDir, INSTALL_RECEIPT_FILE), receipt)
+  return receipt
+}
+
+/**
+ * In-place directory synchronization that avoids removing the root directory itself
+ * (preventing Windows EBUSY when an Agent IDE holds a handle / CWD on the plugin folder).
+ */
+export function copyDirectoryInPlaceSafe(srcDir, dstDir, preserveNames = new Set([INSTALL_RECEIPT_FILE])) {
+  mkdirSync(dstDir, { recursive: true })
+  const srcItems = readdirSyncSafe(srcDir)
+  const srcSet = new Set(srcItems)
+
+  for (const existing of readdirSyncSafe(dstDir)) {
+    if (srcSet.has(existing) || preserveNames.has(existing)) continue
+    try {
+      rmSync(join(dstDir, existing), { recursive: true, force: true })
+    } catch {
+      /* ignore Windows handle lock on non-critical stale entry */
+    }
+  }
+
+  for (const item of srcItems) {
+    const sPath = join(srcDir, item)
+    const dPath = join(dstDir, item)
+    if (isDirSafe(sPath)) {
+      copyDirectoryInPlaceSafe(sPath, dPath, new Set())
+    } else if (isFileSafe(sPath)) {
+      mkdirSync(dirname(dPath), { recursive: true })
+      copyFileSync(sPath, dPath)
+    }
   }
 }
 
 function copyPluginBundleTree(src, dest) {
-  rmSync(dest, { recursive: true, force: true })
   mkdirSync(dest, { recursive: true })
+  const allowedTop = new Set([
+    'plugin.json', '.mcp.json', 'mcp_config.json', 'README.md',
+    '.claude-plugin', '.codex-plugin', '.antigravity-plugin', '.zcode-plugin', 'rules', 'skills',
+    INSTALL_RECEIPT_FILE, 'dsh-install.json',
+  ])
+  for (const existing of readdirSyncSafe(dest)) {
+    if (!allowedTop.has(existing)) {
+      try { rmSync(join(dest, existing), { recursive: true, force: true }) } catch { /* ignore */ }
+    }
+  }
   for (const name of ['plugin.json', '.mcp.json', 'mcp_config.json', 'README.md']) {
     const s = join(src, name)
     if (isFileSafe(s)) copyFileSync(s, join(dest, name))
   }
   for (const sub of ['.claude-plugin', '.codex-plugin', '.antigravity-plugin', '.zcode-plugin', 'rules', 'skills']) {
     const sDir = join(src, sub)
-    if (isDirSafe(sDir)) copyWholeTree(sDir, join(dest, sub))
+    if (isDirSafe(sDir)) copyDirectoryInPlaceSafe(sDir, join(dest, sub), new Set())
   }
 }
 
@@ -409,7 +551,7 @@ function readBundleVersion(bundleDir, bundleName) {
   return PACK_VERSION
 }
 
-function ensureSourcePluginBundle(bundleName, options = {}) {
+export function ensureSourcePluginBundle(bundleName, options = {}) {
   const root = resolveRepoDir(options)
   let srcDir
   if (options.path) {
@@ -516,7 +658,7 @@ function upsertCodexServer(rawToml, serverName, entry) {
   return stripped.trim() ? `${stripped.trim()}\n\n${section}\n` : `${section}\n`
 }
 
-/* ---------------------------------------------------------------- DSH Cordis Patch Helpers */
+/* ---------------------------------------------------------------- DSH Cordis Patch & Desktop Profile Helpers */
 
 function parseDshManagedBlock(raw) {
   const text = String(raw || '')
@@ -555,6 +697,79 @@ function toPosixPath(p) {
   return String(p || '').replace(/\\/g, '/')
 }
 
+function readLocalPackageVersion(pkgDir, fallbackVersion) {
+  const pkg = readJsonSafe(join(pkgDir, 'package.json'))
+  if (typeof pkg?.version === 'string' && pkg.version.trim()) return pkg.version.trim()
+  return fallbackVersion || '1.0.0'
+}
+
+/**
+ * Aligns DSH installation with real DSH desktop profile (`~/.dsh/profiles/desktop/package.json`):
+ * safely patches `dependencies` + `dsh.profile.bundles` without touching any unrelated bundles.
+ */
+function patchDshDesktopProfile(def, action, resolvedTargets, dryRun) {
+  const profileDir = def.desktopProfileDir
+  const pkgPath = def.desktopProfilePkgPath
+  if (!profileDir || !pkgPath) return { patched: false, backupPath: null }
+  if (!existsSync(profileDir) && action === 'disconnect') return { patched: false, backupPath: null }
+  if (!existsSync(pkgPath) && action === 'disconnect') return { patched: false, backupPath: null }
+  // Only auto-create desktop profile if `.dsh/profiles/desktop` exists (or when installing into an existing desktop profile)
+  if (!existsSync(profileDir) && !existsSync(pkgPath)) {
+    return { patched: false, backupPath: null }
+  }
+
+  const existing = readJsonSafe(pkgPath)
+  const root = (existing && typeof existing === 'object' && !Array.isArray(existing))
+    ? existing
+    : { name: 'dsh-profile-desktop', private: true, dependencies: {}, dsh: { profile: { bundles: [] } } }
+  if (!root.dependencies || typeof root.dependencies !== 'object' || Array.isArray(root.dependencies)) {
+    root.dependencies = {}
+  }
+  if (!root.dsh || typeof root.dsh !== 'object' || Array.isArray(root.dsh)) {
+    root.dsh = {}
+  }
+  if (!root.dsh.profile || typeof root.dsh.profile !== 'object' || Array.isArray(root.dsh.profile)) {
+    root.dsh.profile = {}
+  }
+  const bundles = Array.isArray(root.dsh.profile.bundles) ? [...root.dsh.profile.bundles] : []
+  let changed = false
+
+  if (action === 'connect') {
+    for (const item of resolvedTargets) {
+      const prevDep = root.dependencies[item.packageName]
+      if (prevDep !== item.dependencySpec) {
+        root.dependencies[item.packageName] = item.dependencySpec
+        changed = true
+      }
+      if (!bundles.includes(item.packageName)) {
+        bundles.push(item.packageName)
+        changed = true
+      }
+    }
+    root.dsh.profile.bundles = bundles
+  } else {
+    const removePkgNames = new Set(resolvedTargets.map((t) => t.packageName))
+    for (const pkgName of removePkgNames) {
+      if (Object.prototype.hasOwnProperty.call(root.dependencies, pkgName)) {
+        delete root.dependencies[pkgName]
+        changed = true
+      }
+    }
+    const nextBundles = bundles.filter((b) => !removePkgNames.has(b))
+    if (nextBundles.length !== bundles.length) {
+      root.dsh.profile.bundles = nextBundles
+      changed = true
+    }
+  }
+
+  let backupPath = null
+  if (changed && !dryRun) {
+    backupPath = backupFileIfExists(pkgPath)
+    writeJsonAtomic(pkgPath, root)
+  }
+  return { patched: changed, backupPath, pkgPath }
+}
+
 /* ---------------------------------------------------------------- Skills Sync Helpers */
 
 function listBundleSkills(bundleDir) {
@@ -569,8 +784,7 @@ function syncSkillsIntoDir(srcBundleDir, targetSkillsDir, dryRun) {
     const fromSkill = join(srcBundleDir, 'skills', skillName)
     const toSkill = join(targetSkillsDir, skillName)
     if (!dryRun) {
-      rmSync(toSkill, { recursive: true, force: true })
-      copyWholeTree(fromSkill, toSkill)
+      copyDirectoryInPlaceSafe(fromSkill, toSkill, new Set())
     }
     synced.push(toSkill)
   }
@@ -606,12 +820,20 @@ function installClaudeNativePlugin(def, bundleInfo, entry, effectiveMode, dryRun
   const knownPath = def.marketplacesPath
   const settingsPath = def.settingsPath
   let backupPath = null
+  let receipt = null
 
   if (!dryRun) {
     copyPluginBundleTree(bundleInfo.srcDir, installPath)
     writeEffectiveBundleMcpConfigs(installPath, bundleInfo.bundleName, entry)
+    receipt = writeInstallReceipt(installPath, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles: ['.claude-plugin/plugin.json', 'plugin.json', '.mcp.json'],
+    })
 
-    // Stage local marketplace mirror so Claude Code sees the full marketplace cleanly
     mkdirSync(join(marketplacePath, '.claude-plugin'), { recursive: true })
     const rootMkt = join(bundleInfo.repoRoot, '.claude-plugin', 'marketplace.json')
     if (isFileSafe(rootMkt)) {
@@ -672,7 +894,7 @@ function installClaudeNativePlugin(def, bundleInfo, entry, effectiveMode, dryRun
     }
   }
 
-  return { installPath, pluginKey, backupPath }
+  return { installPath, pluginKey, backupPath, receipt }
 }
 
 function uninstallClaudeNativePlugin(def, bundleName, dryRun) {
@@ -707,21 +929,30 @@ function uninstallClaudeNativePlugin(def, bundleName, dryRun) {
   return { removed, backupPath }
 }
 
-function installCodexNativePlugin(def, bundleInfo, entry, dryRun) {
+function installCodexNativePlugin(def, bundleInfo, entry, effectiveMode, dryRun) {
   const destDir = join(def.pluginsDir, bundleInfo.bundleName)
   let backupPath = null
+  let receipt = null
 
   if (!dryRun) {
     copyPluginBundleTree(bundleInfo.srcDir, destDir)
     writeEffectiveBundleMcpConfigs(destDir, bundleInfo.bundleName, entry)
     syncSkillsIntoDir(bundleInfo.srcDir, def.skillsDir, false)
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles: ['.codex-plugin/plugin.json', 'plugin.json', '.mcp.json'],
+    })
 
     const existingToml = existsSync(def.configPath) ? readFileSync(def.configPath, 'utf8') : ''
     const nextToml = upsertCodexServer(existingToml, bundleInfo.bundleName, entry)
     backupPath = backupFileIfExists(def.configPath)
     writeTextAtomic(def.configPath, nextToml)
   }
-  return { installPath: destDir, backupPath }
+  return { installPath: destDir, backupPath, receipt }
 }
 
 function uninstallCodexNativePlugin(def, bundleInfo, dryRun) {
@@ -748,14 +979,23 @@ function uninstallCodexNativePlugin(def, bundleInfo, dryRun) {
   return { removed, backupPath }
 }
 
-function installZcodeNativePlugin(def, bundleInfo, entry, dryRun) {
+function installZcodeNativePlugin(def, bundleInfo, entry, effectiveMode, dryRun) {
   const destDir = join(def.pluginsDir, bundleInfo.bundleName)
   let backupPath = null
+  let receipt = null
 
   if (!dryRun) {
     copyPluginBundleTree(bundleInfo.srcDir, destDir)
     writeEffectiveBundleMcpConfigs(destDir, bundleInfo.bundleName, entry)
     syncSkillsIntoDir(bundleInfo.srcDir, def.skillsDir, false)
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles: ['.zcode-plugin/plugin.json', 'plugin.json', '.mcp.json'],
+    })
 
     const existingMan = readJsonSafe(def.configPath)
     const man = (existingMan && typeof existingMan === 'object' && !Array.isArray(existingMan))
@@ -784,7 +1024,7 @@ function installZcodeNativePlugin(def, bundleInfo, entry, dryRun) {
     writeJsonAtomic(def.mcpConfigPath, mcpDoc)
   }
 
-  return { installPath: destDir, backupPath }
+  return { installPath: destDir, backupPath, receipt }
 }
 
 function uninstallZcodeNativePlugin(def, bundleInfo, dryRun) {
@@ -819,14 +1059,23 @@ function uninstallZcodeNativePlugin(def, bundleInfo, dryRun) {
   return { removed, backupPath }
 }
 
-function installAntigravityNativePlugin(def, bundleInfo, entry, dryRun) {
+function installAntigravityNativePlugin(def, bundleInfo, entry, effectiveMode, dryRun) {
   const destDir = join(def.pluginsDir, bundleInfo.bundleName)
   let backupPath = null
+  let receipt = null
 
   if (!dryRun) {
     copyPluginBundleTree(bundleInfo.srcDir, destDir)
     writeEffectiveBundleMcpConfigs(destDir, bundleInfo.bundleName, entry)
     syncSkillsIntoDir(bundleInfo.srcDir, def.skillsDir, false)
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles: ['.antigravity-plugin/plugin.json', 'plugin.json', 'mcp_config.json'],
+    })
 
     const existingMcp = readJsonSafe(def.configPath)
     const mcpDoc = (existingMcp && typeof existingMcp === 'object' && !Array.isArray(existingMcp)) ? existingMcp : {}
@@ -838,7 +1087,7 @@ function installAntigravityNativePlugin(def, bundleInfo, entry, dryRun) {
     writeJsonAtomic(def.configPath, mcpDoc)
   }
 
-  return { installPath: destDir, backupPath }
+  return { installPath: destDir, backupPath, receipt }
 }
 
 function uninstallAntigravityNativePlugin(def, bundleInfo, dryRun) {
@@ -867,35 +1116,54 @@ function installDshNativePlugin(def, bundleInfo, effectiveMode, options, dryRun)
   const targets = DSH_BUNDLE_TARGETS[bundleInfo.bundleName] || []
   const localBundleDir = join(def.bundlesDir, bundleInfo.bundleName)
   let backupPath = null
+  let receipt = null
 
   const resolvedEntries = targets.map((t) => {
     let targetName = t.packageName
-    if (effectiveMode === 'local') {
-      const localPkgDir = options.path && targets.length === 1 && existsSync(join(resolve(options.path), 'index.js'))
-        ? resolve(options.path)
-        : join(bundleInfo.packagesRoot, t.packageSlug)
-      if (existsSync(join(localPkgDir, 'index.js'))) {
-        targetName = toPosixPath(localPkgDir)
-      }
+    const localPkgDir = options.path && targets.length === 1 && existsSync(join(resolve(options.path), 'index.js'))
+      ? resolve(options.path)
+      : join(bundleInfo.packagesRoot, t.packageSlug)
+    const hasLocalPkg = existsSync(join(localPkgDir, 'index.js'))
+    const pkgVer = hasLocalPkg ? readLocalPackageVersion(localPkgDir, t.fallbackVersion) : t.fallbackVersion
+    if (effectiveMode === 'local' && hasLocalPkg) {
+      targetName = toPosixPath(localPkgDir)
     }
-    return { id: t.id, name: targetName }
+    const dependencySpec = effectiveMode === 'local' && hasLocalPkg
+      ? `file:${toPosixPath(localPkgDir)}`
+      : pkgVer
+    return {
+      id: t.id,
+      name: targetName,
+      packageName: t.packageName,
+      dependencySpec,
+    }
   })
 
+  let desktopProfileResult = { patched: false, backupPath: null }
   if (!dryRun) {
     copyPluginBundleTree(bundleInfo.srcDir, localBundleDir)
     writeJsonAtomic(join(localBundleDir, 'dsh-install.json'), {
       bundle: bundleInfo.bundleName,
       version: bundleInfo.version,
       mode: effectiveMode,
-      plugins: resolvedEntries,
+      plugins: resolvedEntries.map(({ id, name, packageName, dependencySpec }) => ({ id, name, packageName, dependencySpec })),
       installedAt: new Date().toISOString(),
     })
+    receipt = writeInstallReceipt(localBundleDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles: ['plugin.json', 'dsh-install.json'],
+    })
 
+    // 1. Update ~/.dsh/cordis.patch.yml
     const existingRaw = existsSync(def.configPath) ? readFileSync(def.configPath, 'utf8') : ''
     const parsed = parseDshManagedBlock(existingRaw)
     const byId = new Map(parsed.entries.map((e) => [e.id, e]))
     for (const item of resolvedEntries) {
-      byId.set(item.id, item)
+      byId.set(item.id, { id: item.id, name: item.name })
     }
     const nextPatch = buildDshPatchContent({
       before: parsed.before,
@@ -904,18 +1172,43 @@ function installDshNativePlugin(def, bundleInfo, effectiveMode, options, dryRun)
     })
     backupPath = backupFileIfExists(def.configPath)
     writeTextAtomic(def.configPath, nextPatch)
+
+    // 2. Align with real DSH desktop profile (~/.dsh/profiles/desktop/package.json + cordis.patch.yml) if present
+    desktopProfileResult = patchDshDesktopProfile(def, 'connect', resolvedEntries, false)
+    if (def.desktopProfileDir && existsSync(def.desktopProfileDir) && def.desktopProfilePatchPath) {
+      const desktopRaw = existsSync(def.desktopProfilePatchPath) ? readFileSync(def.desktopProfilePatchPath, 'utf8') : ''
+      const dParsed = parseDshManagedBlock(desktopRaw)
+      const dById = new Map(dParsed.entries.map((e) => [e.id, e]))
+      for (const item of resolvedEntries) {
+        dById.set(item.id, { id: item.id, name: item.packageName })
+      }
+      const nextDesktopPatch = buildDshPatchContent({
+        before: dParsed.before,
+        entries: [...dById.values()],
+        after: dParsed.after,
+      })
+      backupFileIfExists(def.desktopProfilePatchPath)
+      writeTextAtomic(def.desktopProfilePatchPath, nextDesktopPatch)
+    }
   }
 
-  return { installPath: localBundleDir, backupPath, plugins: resolvedEntries }
+  return {
+    installPath: localBundleDir,
+    backupPath,
+    desktopProfilePatched: desktopProfileResult.patched,
+    desktopProfilePkgPath: def.desktopProfilePkgPath,
+    plugins: resolvedEntries.map(({ id, name, packageName, dependencySpec }) => ({ id, name, packageName, dependencySpec })),
+    receipt,
+  }
 }
 
 function uninstallDshNativePlugin(def, bundleName, dryRun) {
+  const targets = DSH_BUNDLE_TARGETS[bundleName] || []
   const localBundleDir = join(def.bundlesDir, bundleName)
-  const removeIds = new Set((DSH_BUNDLE_TARGETS[bundleName] || []).map((t) => t.id))
+  const removeIds = new Set(targets.map((t) => t.id))
   let removed = existsSync(localBundleDir)
   let backupPath = null
 
-  // Preserve plugin IDs still referenced by other installed DSH bundles
   const retainedIds = new Set()
   if (existsSync(def.bundlesDir)) {
     for (const other of readdirSyncSafe(def.bundlesDir)) {
@@ -926,6 +1219,8 @@ function uninstallDshNativePlugin(def, bundleName, dryRun) {
       }
     }
   }
+
+  const targetsToActuallyRemove = targets.filter((t) => !retainedIds.has(t.id))
 
   if (!dryRun) {
     if (existsSync(localBundleDir)) {
@@ -947,11 +1242,306 @@ function uninstallDshNativePlugin(def, bundleName, dryRun) {
         writeTextAtomic(def.configPath, nextText)
       }
     }
+    if (targetsToActuallyRemove.length > 0) {
+      const dpRes = patchDshDesktopProfile(def, 'disconnect', targetsToActuallyRemove, false)
+      if (dpRes.patched) removed = true
+      if (def.desktopProfilePatchPath && existsSync(def.desktopProfilePatchPath)) {
+        const dRaw = readFileSync(def.desktopProfilePatchPath, 'utf8')
+        const dParsed = parseDshManagedBlock(dRaw)
+        const dRemaining = dParsed.entries.filter((e) => !removeIds.has(e.id) || retainedIds.has(e.id))
+        if (dRemaining.length !== dParsed.entries.length) {
+          removed = true
+          backupFileIfExists(def.desktopProfilePatchPath)
+          writeTextAtomic(
+            def.desktopProfilePatchPath,
+            buildDshPatchContent({ before: dParsed.before, entries: dRemaining, after: dParsed.after }),
+          )
+        }
+      }
+    }
+  }
+  return { removed, backupPath }
+}
+
+/* ---------------------------------------------------------------- Stage 2: Magpie / Orca / OpenCode Native Installers */
+
+function isMatchingMagpiePluginEntry(entry, destDir, bundleName, pkgName) {
+  if (!entry || typeof entry !== 'object') return false
+  const rawSpec = typeof entry.spec === 'string' ? entry.spec.trim() : ''
+  if (!rawSpec) return false
+  const norm = rawSpec.replace(/\\/g, '/').toLowerCase()
+  const destNorm = resolve(destDir).replace(/\\/g, '/').toLowerCase()
+  const pkgNorm = String(pkgName || '').toLowerCase()
+  return (
+    norm === destNorm ||
+    (pkgNorm && (norm === pkgNorm || norm.startsWith(`${pkgNorm}@`))) ||
+    norm.endsWith(`/dsh-plugins/${bundleName}`)
+  )
+}
+
+function installMagpieNativePlugin(def, bundleInfo, entry, effectiveMode, options, dryRun) {
+  const destDir = join(def.pluginsDir, bundleInfo.bundleName)
+  const daemonBin = resolveDaemonBin(options)
+  let backupPath = null
+  let receipt = null
+
+  if (!dryRun) {
+    mkdirSync(destDir, { recursive: true })
+    const skillsSrc = join(bundleInfo.srcDir, 'skills')
+    if (isDirSafe(skillsSrc)) {
+      copyDirectoryInPlaceSafe(skillsSrc, join(destDir, 'skills'), new Set())
+    }
+    const { pkgName, driftFiles } = writeMagpiePlatformBundle({
+      destDir,
+      bundleName: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      daemonBin: effectiveMode === 'local' ? daemonBin : '',
+      homeDir: options.homeDir || '',
+      entry,
+    })
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles,
+    })
+
+    // 1. Patch ~/.config/magpie/plugins.json
+    const existingPluginsDoc = readJsonSafe(def.configPath)
+    const pluginsDoc = (existingPluginsDoc && typeof existingPluginsDoc === 'object' && !Array.isArray(existingPluginsDoc))
+      ? existingPluginsDoc
+      : {}
+    const existingList = Array.isArray(pluginsDoc.plugins) ? pluginsDoc.plugins : []
+    const filtered = existingList.filter((item) => !isMatchingMagpiePluginEntry(item, destDir, bundleInfo.bundleName, pkgName))
+    const specValue = effectiveMode === 'local' ? destDir : `${pkgName}@latest`
+    filtered.push({ spec: specValue })
+    pluginsDoc.plugins = filtered
+    backupPath = backupFileIfExists(def.configPath)
+    writeJsonAtomic(def.configPath, pluginsDoc)
+
+    // 2. Patch ~/.config/magpie/library.json (MCP entry sharing the same local daemon)
+    const existingLib = readJsonSafe(def.libraryPath)
+    const libDoc = (existingLib && typeof existingLib === 'object' && !Array.isArray(existingLib)) ? existingLib : {}
+    const existingMcp = Array.isArray(libDoc.mcp) ? libDoc.mcp : []
+    const nextMcp = existingMcp.filter((item) => item && item.name !== bundleInfo.bundleName)
+    nextMcp.push({
+      name: bundleInfo.bundleName,
+      transport: 'stdio',
+      command: entry.command,
+      args: entry.args || [],
+      ...(entry.env && Object.keys(entry.env).length > 0 ? { env: entry.env } : {}),
+      agents: [],
+    })
+    libDoc.mcp = nextMcp
+    backupFileIfExists(def.libraryPath)
+    writeJsonAtomic(def.libraryPath, libDoc)
+  }
+
+  return { installPath: destDir, backupPath, receipt }
+}
+
+function uninstallMagpieNativePlugin(def, bundleName, dryRun) {
+  const destDir = join(def.pluginsDir, bundleName)
+  const pkgName = bundleName === 'dsh-pack-all' ? '@hongmaple0820/magpie-dsh-pack' : `@hongmaple0820/magpie-${bundleName}`
+  let removed = existsSync(destDir)
+  let backupPath = null
+
+  if (!dryRun) {
+    if (existsSync(destDir)) {
+      rmSync(destDir, { recursive: true, force: true })
+      removed = true
+    }
+    if (existsSync(def.configPath)) {
+      const doc = readJsonSafe(def.configPath)
+      if (doc && Array.isArray(doc.plugins)) {
+        const next = doc.plugins.filter((item) => !isMatchingMagpiePluginEntry(item, destDir, bundleName, pkgName))
+        if (next.length !== doc.plugins.length) {
+          removed = true
+          doc.plugins = next
+          backupPath = backupFileIfExists(def.configPath)
+          writeJsonAtomic(def.configPath, doc)
+        }
+      }
+    }
+    if (def.libraryPath && existsSync(def.libraryPath)) {
+      const lib = readJsonSafe(def.libraryPath)
+      if (lib && Array.isArray(lib.mcp)) {
+        const nextMcp = lib.mcp.filter((item) => item && item.name !== bundleName)
+        if (nextMcp.length !== lib.mcp.length) {
+          removed = true
+          lib.mcp = nextMcp
+          backupFileIfExists(def.libraryPath)
+          writeJsonAtomic(def.libraryPath, lib)
+        }
+      }
+    }
+  }
+  return { removed, backupPath }
+}
+
+function installOrcaNativePlugin(def, bundleInfo, entry, effectiveMode, options, dryRun) {
+  const destDir = join(def.pluginsDir, bundleInfo.bundleName)
+  const daemonBin = resolveDaemonBin(options)
+  let backupPath = null
+  let receipt = null
+
+  if (!dryRun) {
+    mkdirSync(destDir, { recursive: true })
+    const manifestPath = join(destDir, 'orca-plugin.json')
+    if (existsSync(manifestPath)) {
+      backupPath = backupFileIfExists(manifestPath)
+    }
+    const skillsSrc = join(bundleInfo.srcDir, 'skills')
+    if (isDirSafe(skillsSrc)) {
+      copyDirectoryInPlaceSafe(skillsSrc, join(destDir, 'skills'), new Set())
+    }
+    const { driftFiles } = writeOrcaPlatformBundle({
+      destDir,
+      bundleName: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      daemonBin: effectiveMode === 'local' ? daemonBin : '',
+      homeDir: options.homeDir || '',
+      entry,
+    })
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles,
+    })
+  }
+
+  return { installPath: destDir, backupPath, receipt }
+}
+
+function uninstallOrcaNativePlugin(def, bundleName, dryRun) {
+  const destDir = join(def.pluginsDir, bundleName)
+  const existed = existsSync(destDir)
+  if (!dryRun && existed) {
+    rmSync(destDir, { recursive: true, force: true })
+  }
+  return { removed: existed, backupPath: null }
+}
+
+function isMatchingOpenCodePluginEntry(item, destDir, bundleName, pkgName) {
+  if (typeof item !== 'string') return false
+  const norm = item.trim().replace(/\\/g, '/').toLowerCase()
+  const destNorm = resolve(destDir).replace(/\\/g, '/').toLowerCase()
+  const pkgNorm = String(pkgName || '').toLowerCase()
+  return (
+    norm === destNorm ||
+    (pkgNorm && (norm === pkgNorm || norm.startsWith(`${pkgNorm}@`))) ||
+    norm.endsWith(`/opencode/plugins/${bundleName}`)
+  )
+}
+
+function installOpenCodeNativePlugin(def, bundleInfo, entry, effectiveMode, options, dryRun) {
+  const destDir = join(def.pluginsDir, bundleInfo.bundleName)
+  const daemonBin = resolveDaemonBin(options)
+  let backupPath = null
+  let receipt = null
+
+  if (!dryRun) {
+    mkdirSync(destDir, { recursive: true })
+    const skillsSrc = join(bundleInfo.srcDir, 'skills')
+    if (isDirSafe(skillsSrc)) {
+      copyDirectoryInPlaceSafe(skillsSrc, join(destDir, 'skills'), new Set())
+    }
+    const { pkgName, driftFiles } = writeOpenCodePlatformBundle({
+      destDir,
+      bundleName: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      daemonBin: effectiveMode === 'local' ? daemonBin : '',
+      homeDir: options.homeDir || '',
+      entry,
+    })
+    receipt = writeInstallReceipt(destDir, {
+      platform: def.id,
+      bundle: bundleInfo.bundleName,
+      version: bundleInfo.version,
+      mode: effectiveMode,
+      sourceDir: bundleInfo.srcDir,
+      driftFiles,
+    })
+
+    const existing = readJsonSafe(def.configPath)
+    const doc = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? existing : {}
+    if (!doc.mcp || typeof doc.mcp !== 'object' || Array.isArray(doc.mcp)) doc.mcp = {}
+    doc.mcp[bundleInfo.bundleName] = {
+      type: 'local',
+      command: [entry.command, ...(entry.args || [])],
+      enabled: true,
+      ...(entry.env ? { environment: entry.env } : {}),
+    }
+    const existingPlugins = Array.isArray(doc.plugin) ? doc.plugin : []
+    const nextPlugins = existingPlugins.filter((item) => !isMatchingOpenCodePluginEntry(item, destDir, bundleInfo.bundleName, pkgName))
+    nextPlugins.push(effectiveMode === 'local' ? destDir : `${pkgName}@latest`)
+    doc.plugin = nextPlugins
+
+    backupPath = backupFileIfExists(def.configPath)
+    writeJsonAtomic(def.configPath, doc)
+  }
+
+  return { installPath: destDir, backupPath, receipt }
+}
+
+function uninstallOpenCodeNativePlugin(def, bundleName, dryRun) {
+  const destDir = join(def.pluginsDir, bundleName)
+  const pkgName = bundleName === 'dsh-pack-all' ? '@hongmaple0820/opencode-dsh-pack' : `@hongmaple0820/opencode-${bundleName}`
+  let removed = existsSync(destDir)
+  let backupPath = null
+
+  if (!dryRun) {
+    if (existsSync(destDir)) {
+      rmSync(destDir, { recursive: true, force: true })
+      removed = true
+    }
+    if (existsSync(def.configPath)) {
+      const doc = readJsonSafe(def.configPath)
+      if (doc && typeof doc === 'object' && !Array.isArray(doc)) {
+        let changed = false
+        if (doc.mcp && typeof doc.mcp === 'object' && Object.prototype.hasOwnProperty.call(doc.mcp, bundleName)) {
+          delete doc.mcp[bundleName]
+          changed = true
+        }
+        if (Array.isArray(doc.plugin)) {
+          const next = doc.plugin.filter((item) => !isMatchingOpenCodePluginEntry(item, destDir, bundleName, pkgName))
+          if (next.length !== doc.plugin.length) {
+            doc.plugin = next
+            changed = true
+          }
+        }
+        if (changed) {
+          removed = true
+          backupPath = backupFileIfExists(def.configPath)
+          writeJsonAtomic(def.configPath, doc)
+        }
+      }
+    }
   }
   return { removed, backupPath }
 }
 
 /* ---------------------------------------------------------------- Detection & Connect / Disconnect */
+
+export function getInstalledBundleInstallDir(def, bundleName) {
+  if (def.format === 'claude-native-plugin') {
+    const doc = readJsonSafe(def.configPath)
+    const entry = doc?.plugins?.[`${bundleName}@dsh-plugin-pack`]?.[0]
+    return entry?.installPath || null
+  }
+  if (def.format === 'codex-native-plugin' || def.format === 'zcode-native-plugin' || def.format === 'antigravity-native-plugin' || def.format === 'magpie-native-plugin' || def.format === 'orca-native-plugin' || def.format === 'opencode-native-plugin') {
+    return join(def.pluginsDir, bundleName)
+  }
+  if (def.format === 'dsh-native-plugin') {
+    return join(def.bundlesDir, bundleName)
+  }
+  return null
+}
 
 function getInstalledBundleKeysInHost(def) {
   if (def.format === 'claude-native-plugin') {
@@ -1006,6 +1596,38 @@ function getInstalledBundleKeysInHost(def) {
     return BUNDLE_ORDER.filter((b) => found.has(b))
   }
 
+  if (def.format === 'magpie-native-plugin') {
+    if (!existsSync(def.pluginsDir)) return []
+    return readdirSyncSafe(def.pluginsDir).filter((name) =>
+      VALID_BUNDLE_NAMES.has(name) && existsSync(join(def.pluginsDir, name, 'package.json')),
+    )
+  }
+
+  if (def.format === 'orca-native-plugin') {
+    if (!existsSync(def.pluginsDir)) return []
+    return readdirSyncSafe(def.pluginsDir).filter((name) =>
+      VALID_BUNDLE_NAMES.has(name) && existsSync(join(def.pluginsDir, name, 'orca-plugin.json')),
+    )
+  }
+
+  if (def.format === 'opencode-native-plugin') {
+    const found = new Set()
+    if (existsSync(def.pluginsDir)) {
+      for (const name of readdirSyncSafe(def.pluginsDir)) {
+        if (VALID_BUNDLE_NAMES.has(name) && existsSync(join(def.pluginsDir, name, 'package.json'))) {
+          found.add(name)
+        }
+      }
+    }
+    const doc = readJsonSafe(def.configPath)
+    if (doc?.mcp && typeof doc.mcp === 'object') {
+      for (const b of BUNDLE_ORDER) {
+        if (Object.prototype.hasOwnProperty.call(doc.mcp, b)) found.add(b)
+      }
+    }
+    return BUNDLE_ORDER.filter((b) => found.has(b))
+  }
+
   // MCP connector hosts
   if (!existsSync(def.configPath)) return []
   if (def.format === 'toml-codex') {
@@ -1045,6 +1667,8 @@ export function detectAgentHosts({
       name: def.name,
       kind: def.kind,
       format: def.format,
+      uiMode: def.uiMode,
+      restartRequired: Boolean(def.restartRequired),
       configPath: def.configPath,
       detected,
       configExists,
@@ -1073,37 +1697,37 @@ export function connectHost(hostId, options = {}) {
     return {
       ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
       serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
-      backupPath: r.backupPath, dryRun, entry,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
     }
   }
 
   if (def.format === 'codex-native-plugin') {
     const bInfo = ensureSourcePluginBundle(serverName, options)
-    const r = installCodexNativePlugin(def, bInfo, entry, dryRun)
+    const r = installCodexNativePlugin(def, bInfo, entry, effectiveMode, dryRun)
     return {
       ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
       serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
-      backupPath: r.backupPath, dryRun, entry,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
     }
   }
 
   if (def.format === 'zcode-native-plugin') {
     const bInfo = ensureSourcePluginBundle(serverName, options)
-    const r = installZcodeNativePlugin(def, bInfo, entry, dryRun)
+    const r = installZcodeNativePlugin(def, bInfo, entry, effectiveMode, dryRun)
     return {
       ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
       serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
-      backupPath: r.backupPath, dryRun, entry,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
     }
   }
 
   if (def.format === 'antigravity-native-plugin') {
     const bInfo = ensureSourcePluginBundle(serverName, options)
-    const r = installAntigravityNativePlugin(def, bInfo, entry, dryRun)
+    const r = installAntigravityNativePlugin(def, bInfo, entry, effectiveMode, dryRun)
     return {
       ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
       serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
-      backupPath: r.backupPath, dryRun, entry,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
     }
   }
 
@@ -1113,11 +1737,42 @@ export function connectHost(hostId, options = {}) {
     return {
       ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
       serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
-      backupPath: r.backupPath, plugins: r.plugins, dryRun, entry,
+      backupPath: r.backupPath, desktopProfilePatched: r.desktopProfilePatched,
+      plugins: r.plugins, receipt: r.receipt, dryRun, entry,
     }
   }
 
-  // MCP connector hosts (WorkBuddy / Claude Desktop / Cursor / Windsurf / Gemini CLI / Cline / OpenCode)
+  if (def.format === 'magpie-native-plugin') {
+    const bInfo = ensureSourcePluginBundle(serverName, options)
+    const r = installMagpieNativePlugin(def, bInfo, entry, effectiveMode, options, dryRun)
+    return {
+      ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
+      serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
+    }
+  }
+
+  if (def.format === 'orca-native-plugin') {
+    const bInfo = ensureSourcePluginBundle(serverName, options)
+    const r = installOrcaNativePlugin(def, bInfo, entry, effectiveMode, options, dryRun)
+    return {
+      ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
+      serverName, bundle: serverName, installPath: r.installPath, configPath: join(r.installPath, 'orca-plugin.json'),
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
+    }
+  }
+
+  if (def.format === 'opencode-native-plugin') {
+    const bInfo = ensureSourcePluginBundle(serverName, options)
+    const r = installOpenCodeNativePlugin(def, bInfo, entry, effectiveMode, options, dryRun)
+    return {
+      ok: true, hostId: def.id, name: def.name, kind: def.kind, mode: effectiveMode,
+      serverName, bundle: serverName, installPath: r.installPath, configPath: def.configPath,
+      backupPath: r.backupPath, receipt: r.receipt, dryRun, entry,
+    }
+  }
+
+  // MCP connector hosts (WorkBuddy / Claude Desktop / Cursor / Windsurf / Gemini CLI / Cline)
   if (def.format === 'toml-codex') {
     const existingRaw = existsSync(def.configPath) ? readFileSync(def.configPath, 'utf8') : ''
     const nextContent = upsertCodexServer(existingRaw, serverName, entry)
@@ -1146,15 +1801,7 @@ export function connectHost(hostId, options = {}) {
     }
   }
 
-  if (def.format === 'json-opencode') {
-    if (!doc.mcp || typeof doc.mcp !== 'object' || Array.isArray(doc.mcp)) doc.mcp = {}
-    doc.mcp[serverName] = {
-      type: 'local',
-      command: [entry.command, ...(entry.args || [])],
-      enabled: true,
-      ...(entry.env ? { environment: entry.env } : {}),
-    }
-  } else if (def.format === 'json-workbuddy') {
+  if (def.format === 'json-workbuddy') {
     if (!doc.mcpServers || typeof doc.mcpServers !== 'object' || Array.isArray(doc.mcpServers)) doc.mcpServers = {}
     doc.mcpServers[serverName] = {
       type: 'stdio',
@@ -1215,6 +1862,21 @@ export function disconnectHost(hostId, options = {}) {
 
   if (def.format === 'dsh-native-plugin') {
     const r = uninstallDshNativePlugin(def, serverName, dryRun)
+    return { ok: true, hostId: def.id, name: def.name, kind: def.kind, serverName, configPath: def.configPath, removed: r.removed, backupPath: r.backupPath, dryRun }
+  }
+
+  if (def.format === 'magpie-native-plugin') {
+    const r = uninstallMagpieNativePlugin(def, serverName, dryRun)
+    return { ok: true, hostId: def.id, name: def.name, kind: def.kind, serverName, configPath: def.configPath, removed: r.removed, backupPath: r.backupPath, dryRun }
+  }
+
+  if (def.format === 'orca-native-plugin') {
+    const r = uninstallOrcaNativePlugin(def, serverName, dryRun)
+    return { ok: true, hostId: def.id, name: def.name, kind: def.kind, serverName, configPath: def.configPath, removed: r.removed, backupPath: r.backupPath, dryRun }
+  }
+
+  if (def.format === 'opencode-native-plugin') {
+    const r = uninstallOpenCodeNativePlugin(def, serverName, dryRun)
     return { ok: true, hostId: def.id, name: def.name, kind: def.kind, serverName, configPath: def.configPath, removed: r.removed, backupPath: r.backupPath, dryRun }
   }
 

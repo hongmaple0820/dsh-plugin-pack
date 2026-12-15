@@ -18,6 +18,7 @@ import { createLifecycleManager } from './lifecycle.js'
 import { createMcpHub } from './mcp-hub.js'
 import { buildHostSnippets, exportHostBundles } from './adapters.js'
 import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts, resolveInstallMode } from './host-connector.js'
+import { executeFullUninstall, inspectAllPlatforms, planFullUninstall, syncUpdatedPlatforms } from './platform-lifecycle.js'
 import { runDoctor } from './doctor.js'
 
 const WEB_DIR = resolve(PACK_DIR, 'web')
@@ -390,12 +391,81 @@ export async function startDaemon(options = {}) {
       if (pathname === '/api/agent-pack/hosts' && req.method === 'GET') {
         const bundle = url.searchParams.get('bundle') || url.searchParams.get('plugins') || ''
         const defaultMode = resolveInstallMode({ packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR })
+        const platformStatus = inspectAllPlatforms({
+          packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+          homeDir,
+        })
+        const statusById = new Map(platformStatus.platforms.map((p) => [p.id, p]))
+        const hosts = detectAgentHosts({ bundle: bundle || undefined }).map((h) => {
+          const st = statusById.get(h.id)
+          return {
+            ...h,
+            drifted: Boolean(st?.drifted),
+            driftedFiles: st?.driftedFiles || [],
+            driftedReasons: st?.driftedReasons || [],
+            installedVersion: st?.installedVersion || null,
+            availableVersion: st?.availableVersion || null,
+            installMode: st?.installMode || null,
+          }
+        })
         sendJson(res, 200, {
           ok: true,
           bundle: bundle || 'dsh-pack-all',
           defaultMode,
-          hosts: detectAgentHosts({ bundle: bundle || undefined }),
+          summary: platformStatus.summary,
+          hosts,
         })
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/status' && req.method === 'GET') {
+        sendJson(res, 200, inspectAllPlatforms({
+          packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+          homeDir,
+        }))
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/sync' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const result = syncUpdatedPlatforms({
+            targets: Array.isArray(body.targets) ? body.targets : undefined,
+            mode: typeof body.mode === 'string' && ['auto', 'local', 'portable'].includes(body.mode) ? body.mode : 'auto',
+            force: Boolean(body.force),
+            dryRun: Boolean(body.dryRun),
+            packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+            homeDir,
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/uninstall-plan' && req.method === 'GET') {
+        sendJson(res, 200, planFullUninstall({
+          packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+          homeDir,
+        }))
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/uninstall-all' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const result = executeFullUninstall({
+            packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+            homeDir,
+            dryRun: body.dryRun !== false,
+            purgeData: Boolean(body.purgeData),
+            confirmPurge: Boolean(body.confirmPurge),
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
         return true
       }
 

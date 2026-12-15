@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { PACK_DIR, PACK_VERSION, WORKSPACE_PACKAGES_DIR } from './paths.js'
+import {
+  writeMagpiePlatformBundle,
+  writeOpenCodePlatformBundle,
+  writeOrcaPlatformBundle,
+} from './platform-bridges.js'
 
 const REPO_URL = 'https://github.com/hongmaple0820/dsh-plugin-pack'
 const HOMEPAGE_URL = 'https://hongmaple0820.github.io/dsh-plugin-pack/'
@@ -494,6 +499,70 @@ export function buildHostSnippets({ origin, homeDir, mode = 'portable' } = {}) {
       },
       singlePluginConfigs: stdioSingles,
     },
+    dsh: {
+      name: 'DeepSeek Harness (DSH)',
+      notes: 'Native Cordis bundles aligned with `~/.dsh/profiles/desktop/package.json` (`dsh.profile.bundles`) and `~/.dsh/cordis.patch.yml`.',
+      cliCommand: 'node packages/dsh-agent-pack/bin/daemon.mjs connect dsh --bundle=dsh-pack-all',
+      mcpConfig: {
+        mcpServers: {
+          'dsh-pack-all': stdioAll,
+        },
+      },
+      singlePluginConfigs: stdioSingles,
+    },
+    magpie: {
+      name: 'Magpie (Page & Tools)',
+      notes: 'Thin native Magpie Page + Hooks + Tools plugin (`~/.config/magpie/dsh-plugins/<bundle>`) delegating to the shared local daemon.',
+      cliCommand: 'node packages/dsh-agent-pack/bin/daemon.mjs connect magpie --bundle=dsh-pack-all',
+      mcpConfig: {
+        mcpServers: {
+          'dsh-pack-all': stdioAll,
+        },
+      },
+      singlePluginConfigs: stdioSingles,
+    },
+    orca: {
+      name: 'Orca (Agent IDE)',
+      notes: 'Native Orca v2 `trusted-worker` + sidebar panel plugin (`~/.orca/plugins/<bundle>/orca-plugin.json`) proxying to the shared local daemon.',
+      cliCommand: 'node packages/dsh-agent-pack/bin/daemon.mjs connect orca --bundle=dsh-pack-all',
+      mcpConfig: {
+        mcpServers: {
+          'dsh-pack-all': stdioAll,
+        },
+      },
+      singlePluginConfigs: stdioSingles,
+    },
+    opencode: {
+      name: 'OpenCode (Native Plugin)',
+      notes: 'Native ESM plugin (`~/.config/opencode/plugins/<bundle>`) + local MCP entry in `opencode.json`.',
+      cliCommand: 'node packages/dsh-agent-pack/bin/daemon.mjs connect opencode --bundle=dsh-pack-all',
+      mcpConfig: {
+        mcp: {
+          'dsh-pack-all': {
+            type: 'local',
+            command: [stdioAll.command, ...stdioAll.args],
+            enabled: true,
+          },
+        },
+      },
+      singlePluginConfigs: stdioSingles,
+    },
+    workbuddy: {
+      name: 'WorkBuddy (MCP)',
+      notes: 'Stdio MCP connector written atomically to `~/.workbuddy/mcp.json` sharing the single local daemon.',
+      cliCommand: 'node packages/dsh-agent-pack/bin/daemon.mjs connect workbuddy --bundle=dsh-pack-all',
+      mcpConfig: {
+        mcpServers: {
+          'dsh-pack-all': {
+            type: 'stdio',
+            command: stdioAll.command,
+            args: stdioAll.args,
+            env: stdioAll.env || {},
+          },
+        },
+      },
+      singlePluginConfigs: stdioSingles,
+    },
   }
 }
 
@@ -920,6 +989,45 @@ export function exportHostBundles({ outDir, origin, homeDir, mode = 'portable' }
       '',
     ].join('\n'),
   )
+
+  return { outDir: targetRoot, mode, count: exported.length, exported }
+}
+
+/**
+ * Exports thin native platform packages for Magpie, Orca v2, and OpenCode into `outDir`
+ * (`magpie/`, `orca/`, `opencode/`), all delegating to the single shared local daemon.
+ */
+export function exportExtendedPlatformBundles({ outDir, homeDir, mode = 'portable' }) {
+  const targetRoot = resolve(outDir)
+  const bridgeScript = join(PACK_DIR, 'bin', 'stdio-bridge.mjs')
+  const daemonBin = mode === 'local' ? join(PACK_DIR, 'bin', 'daemon.mjs') : ''
+  const bundles = resolveBundles()
+  const exported = []
+
+  for (const b of bundles) {
+    const entry = makeMcpEntry({ bundle: b, mode, bridgeScript, homeDir })
+
+    const magpieDir = join(targetRoot, 'magpie', b.name)
+    writeMagpiePlatformBundle({ destDir: magpieDir, bundleName: b.name, version: b.version, daemonBin, homeDir, entry })
+    for (const s of b.skills) {
+      writeFileEnsure(join(magpieDir, 'skills', s.packageSlug, 'SKILL.md'), buildSkillMarkdown(s, formatBridgeCmd(entry)))
+    }
+    exported.push({ host: 'magpie', bundle: b.name, dir: magpieDir })
+
+    const orcaDir = join(targetRoot, 'orca', b.name)
+    writeOrcaPlatformBundle({ destDir: orcaDir, bundleName: b.name, version: b.version, daemonBin, homeDir, entry })
+    for (const s of b.skills) {
+      writeFileEnsure(join(orcaDir, 'skills', s.packageSlug, 'SKILL.md'), buildSkillMarkdown(s, formatBridgeCmd(entry)))
+    }
+    exported.push({ host: 'orca', bundle: b.name, dir: orcaDir })
+
+    const opencodeDir = join(targetRoot, 'opencode', b.name)
+    writeOpenCodePlatformBundle({ destDir: opencodeDir, bundleName: b.name, version: b.version, daemonBin, homeDir, entry })
+    for (const s of b.skills) {
+      writeFileEnsure(join(opencodeDir, 'skills', s.packageSlug, 'SKILL.md'), buildSkillMarkdown(s, formatBridgeCmd(entry)))
+    }
+    exported.push({ host: 'opencode', bundle: b.name, dir: opencodeDir })
+  }
 
   return { outDir: targetRoot, mode, count: exported.length, exported }
 }

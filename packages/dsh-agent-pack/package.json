@@ -23,6 +23,10 @@
     "codex",
     "zcode",
     "dsh",
+    "magpie",
+    "orca",
+    "opencode",
+    "workbuddy",
     "deepseek-harness",
     "plugin-manager",
     "workbench"
@@ -44,6 +48,8 @@
     "./adapters": "./lib/adapters.js",
     "./standalone": "./lib/standalone.js",
     "./host-connector": "./lib/host-connector.js",
+    "./platform-lifecycle": "./lib/platform-lifecycle.js",
+    "./platform-bridges": "./lib/platform-bridges.js",
     "./doctor": "./lib/doctor.js"
   },
   "files": [

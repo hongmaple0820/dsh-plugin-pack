@@ -323,9 +323,15 @@
       doctorRunning: '体检中…',
       logsTitle: 'Daemon 运行日志',
       logsEmpty: '暂无运行时日志。',
-      hostsAutoTitle: '多 Agent 原生插件安装与 MCP 连接器管理',
-      hostsAutoSub: '5 大插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）安装原生插件包，WorkBuddy 等连接器走 MCP。',
+      hostsAutoTitle: '多 Agent 原生插件分包与 MCP 连接器管理（14 宿主）',
+      hostsAutoSub: '8 大插件平台（Claude Code / Codex / ZCode / Antigravity / DSH / Magpie / Orca / OpenCode）安装共用单内核的薄壳插件，WorkBuddy 等走 MCP；支持 SHA-256 漂移检测、安全原地更新与保数据卸载预览。',
       connectAllBtn: '一键安装/接入已检测',
+      syncDriftedBtn: '同步更新漂移平台',
+      uninstallPlanBtn: '全量卸载预览',
+      uninstallConfirmBtn: '执行全量卸载（保留数据）',
+      uninstallPlanTitle: '全量卸载安全预览（默认 100% 保留用户数据）',
+      driftedTag: '检测到漂移',
+      syncedTag: '已同步',
       disconnectAllBtn: '一键卸载/断开全部',
       connectBtn: '安装插件',
       disconnectBtn: '卸载/断开',
@@ -477,9 +483,15 @@
       doctorRunning: 'Checking…',
       logsTitle: 'Daemon Runtime Logs',
       logsEmpty: 'No runtime logs recorded yet.',
-      hostsAutoTitle: 'Multi-Agent Native Plugin Installer & MCP Connectors',
-      hostsAutoSub: '5 plugin platforms (Claude Code / Codex / ZCode / Antigravity / DSH) install native bundles; WorkBuddy & others connect via MCP.',
+      hostsAutoTitle: 'Multi-Agent Native Plugin Bundles & MCP Connectors (14 Hosts)',
+      hostsAutoSub: '8 plugin platforms (Claude Code / Codex / ZCode / Antigravity / DSH / Magpie / Orca / OpenCode) install thin bundles sharing one local daemon; WorkBuddy & others connect via MCP with SHA-256 drift detection & safe uninstall.',
       connectAllBtn: 'Install/Connect All Detected',
+      syncDriftedBtn: 'Sync Drifted Platforms',
+      uninstallPlanBtn: 'Uninstall Preview',
+      uninstallConfirmBtn: 'Run Full Uninstall (Keep Data)',
+      uninstallPlanTitle: 'Safe Full-Uninstall Preview (User Data 100% Preserved)',
+      driftedTag: 'Drifted',
+      syncedTag: 'Synced',
       disconnectAllBtn: 'Remove/Disconnect All',
       connectBtn: 'Install Plugin',
       disconnectBtn: 'Remove',
@@ -882,6 +894,7 @@
     const [hostInstallMode, setHostInstallMode] = useState('auto')
     const [singlePluginId, setSinglePluginId] = useState('remote')
     const [exporting, setExporting] = useState(false)
+    const [uninstallPlan, setUninstallPlan] = useState(null)
 
     const plugins = status?.plugins || []
     const catalog = status?.catalog || []
@@ -942,6 +955,45 @@
         const count = action === 'connect' ? (res.connected?.length || 0) : (res.disconnected?.length || 0)
         const resolvedMode = res.mode ? ` · ${res.mode}` : ''
         showToast(action === 'connect' ? `Installed/Connected ${count} host(s) (${effectiveBundle}${resolvedMode})` : `Removed/Disconnected ${count} host(s)`)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handleSyncDriftedPlatforms = async (force = false) => {
+      setHostsBusy(true)
+      try {
+        const res = await apiPost('/api/agent-pack/platforms/sync', { mode: hostInstallMode, force })
+        await loadHosts(selectedBundle)
+        showToast(`Synced ${res.updated?.length || 0} platform bundle(s)`)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handlePreviewUninstallPlan = async () => {
+      setHostsBusy(true)
+      try {
+        const plan = await apiGet('/api/agent-pack/platforms/uninstall-plan')
+        setUninstallPlan(plan)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handleExecuteSafeUninstall = async () => {
+      setHostsBusy(true)
+      try {
+        const res = await apiPost('/api/agent-pack/platforms/uninstall-all', { dryRun: false, purgeData: false })
+        setUninstallPlan(null)
+        await loadHosts(selectedBundle)
+        showToast(`Uninstalled ${(res.removedPlatforms?.length || 0) + (res.disconnectedConnectors?.length || 0)} integration(s); user data preserved`)
       } catch (err) {
         showToast(err.message, true)
       } finally {
@@ -1227,11 +1279,21 @@
           snippets.codex?.configToml || '',
         ].join('\n')
       }
+      if (hostTab === 'zcode') {
+        return [
+          `# Native Plugin Marketplace: ${snippets.zcode?.marketplaceHint || 'Settings -> Plugins -> Add marketplace'}`,
+          '',
+          '# Or MCP config:',
+          JSON.stringify(snippets.zcode?.mcpConfig || {}, null, 2),
+        ].join('\n')
+      }
+      const targetSnippet = snippets[hostTab] || {}
       return [
-        `# Native Plugin Marketplace: ${snippets.zcode?.marketplaceHint || 'Settings -> Plugins -> Add marketplace'}`,
+        `# Local-first 1-click install (${targetSnippet.name || hostTab}):`,
+        targetSnippet.cliCommand || `node packages/dsh-agent-pack/bin/daemon.mjs connect ${hostTab} --bundle=dsh-pack-all`,
         '',
         '# Or MCP config:',
-        JSON.stringify(snippets.zcode?.mcpConfig || {}, null, 2),
+        JSON.stringify(targetSnippet.mcpConfig || {}, null, 2),
       ].join('\n')
     }, [hostTab, hostMode, singlePluginId, snippets])
 
@@ -1880,18 +1942,53 @@
                 }, hostsBusy ? '…' : t.connectAllBtn),
                 h('button', {
                   type: 'button',
+                  className: 'ap-btn',
+                  disabled: hostsBusy || !hostsList.some((x) => x.connected),
+                  onClick: () => handleSyncDriftedPlatforms(false),
+                }, t.syncDriftedBtn),
+                h('button', {
+                  type: 'button',
+                  className: 'ap-btn',
+                  disabled: hostsBusy,
+                  onClick: handlePreviewUninstallPlan,
+                }, t.uninstallPlanBtn),
+                h('button', {
+                  type: 'button',
                   className: 'ap-btn ap-btn-danger',
                   disabled: hostsBusy || !hostsList.some((x) => x.connected),
                   onClick: () => handleHostAction('disconnect', ['all']),
                 }, t.disconnectAllBtn),
               ),
             ),
+            uninstallPlan ? h('div', {
+              className: 'ap-list-row',
+              style: { marginBottom: '12px', padding: '12px', borderRadius: '10px', border: '1px solid var(--dsw-alias-border-subtle)', display: 'block' },
+            },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                h('strong', null, t.uninstallPlanTitle),
+                h('div', { style: { display: 'flex', gap: '8px' } },
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-danger ap-btn-sm',
+                    disabled: hostsBusy,
+                    onClick: handleExecuteSafeUninstall,
+                  }, t.uninstallConfirmBtn),
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-sm',
+                    onClick: () => setUninstallPlan(null),
+                  }, '×'),
+                ),
+              ),
+              h('div', { className: 'ap-card-desc', style: { marginTop: '6px' } },
+                `Native plugins to remove: ${(uninstallPlan.installedPlatforms || []).map((p) => p.id).join(', ') || 'none'} · MCP connectors: ${(uninstallPlan.connectedConnectors || []).map((c) => c.id).join(', ') || 'none'} · Preserved data: ${(uninstallPlan.preservedDataPaths || []).join(', ') || uninstallPlan.homeDir}`),
+            ) : null,
             h('div', { className: 'ap-host-grid' },
               hostsList.map((host) =>
                 h('div', { key: host.id, className: 'ap-host-row' + (host.connected ? ' is-connected' : '') },
                   h('div', { style: { minWidth: 0, flex: 1 } },
                     h('div', { className: 'ap-card-title', style: { fontSize: '13px' } },
-                      h('span', { className: 'ap-dot ' + (host.connected ? 'ok' : host.detected ? 'off' : 'off') }),
+                      h('span', { className: 'ap-dot ' + (host.drifted ? 'warn' : host.connected ? 'ok' : 'off') }),
                       h('span', null, host.name),
                       h('span', {
                         className: 'ap-badge ' + (host.kind === 'native-plugin' ? 'ap-badge-brand' : ''),
@@ -1905,6 +2002,11 @@
                         : host.detected
                           ? h('span', { className: 'ap-badge ap-badge-brand' }, t.hostDetectedTag)
                           : h('span', { className: 'ap-badge' }, t.hostNotFoundTag),
+                      host.drifted
+                        ? h('span', { className: 'ap-badge ap-badge-warn', title: (host.driftedFiles?.length ? host.driftedFiles : (host.driftedReasons || [])).join(', ') }, t.driftedTag)
+                        : (host.connected && host.kind === 'native-plugin'
+                          ? h('span', { className: 'ap-badge' }, host.installedVersion ? `v${host.installedVersion}` : t.syncedTag)
+                          : null),
                       ...(Array.isArray(host.installedBundles) ? host.installedBundles.map((b) =>
                         h('span', { key: b, className: 'ap-badge' }, b),
                       ) : []),
@@ -1937,6 +2039,11 @@
                   ['claudeCode', 'Claude Code'],
                   ['codex', 'Codex'],
                   ['zcode', 'ZCode'],
+                  ['dsh', 'DSH'],
+                  ['magpie', 'Magpie'],
+                  ['orca', 'Orca'],
+                  ['opencode', 'OpenCode'],
+                  ['workbuddy', 'WorkBuddy'],
                 ].map(([key, label]) =>
                   h('button', {
                     key,
