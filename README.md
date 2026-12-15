@@ -26,7 +26,7 @@
 | [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.3.0` | AI 热点与模型动态中心：AIHot 最新/热门/专题/深度/周报月报、正文免跳出阅读、磁盘级 SWR 容灾缓存、免费额度卡册、大模型重置日历与排行榜（支持 `npx` 独立多 Agent 启动） | 8 工具 · 12 路由 | `dsh.aihot.lang` · [zh](packages/dsh-aihot/locale/zh.json) / [en](packages/dsh-aihot/locale/en.json) | [README](packages/dsh-aihot/README.md) |
 | [`@hongmaple0820/dsh-sidebar-layout`](https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout) | `v2.1.0` | 左侧栏调度台与会话雷达：可拖拽分割、面板置顶隐藏、未读/归档/工作区筛选、按日期或工作区分组（显示真实日期）、输入区安全的提醒胶囊（一键审批与快捷回复） | 纯前端扩展 | 自动同步 `<html lang>`（`MutationObserver`） · [zh](packages/dsh-sidebar-layout/locale/zh.json) / [en](packages/dsh-sidebar-layout/locale/en.json) | [README](packages/dsh-sidebar-layout/README.md) |
 | [`@hongmaple0820/dsh-user-data-backup`](https://www.npmjs.com/package/@hongmaple0820/dsh-user-data-backup) | `v1.0.0` | 用户数据备份与云同步管家：profile 快照导出、自动脱敏凭据、SHA-256 校验、WebDAV / S3 / GitHub 云同步与一次性安全恢复 | 2 工具 · 设置页 | `ctx.locale` / 设置页切换 · [zh](packages/dsh-user-data-backup/locale/zh.json) / [en](packages/dsh-user-data-backup/locale/en.json) | [README](packages/dsh-user-data-backup/README.md) |
-| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.2.0` | **多 Agent 统一插件运行时与可视化工作台**：单一常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时刷新 / stdio 自愈桥 / 插件熔断）+ 10 宿主一键接入 + `doctor` 自愈体检 + 离线 Web 工作台，一次挂载服务 **Antigravity、Claude Code、Codex、Cursor、Windsurf、ZCode** 与 DSH | 运行时 · 4 元工具 · Web 工作台 | 顶栏 `EN / 中文` 切换与 `<html lang>` 联动 | [README](packages/dsh-agent-pack/README.md) |
+| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.2.0` | **多 Agent 统一插件运行时与可视化工作台**：单一常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时刷新 / stdio 自愈桥 / 插件熔断）+ 12 宿主一键接入（5 平台原生插件 + 7 宿主 MCP 连接器，本地目录优先）+ `doctor` 自愈体检 + 离线 Web 工作台，一次挂载服务 **Claude Code、Codex、ZCode、Antigravity、DSH** 与 **WorkBuddy、Cursor、Windsurf** 等 | 运行时 · 4 元工具 · Web 工作台 | 顶栏 `EN / 中文` 切换与 `<html lang>` 联动 | [README](packages/dsh-agent-pack/README.md) |
 
 ---
 
@@ -86,9 +86,19 @@ plugins:
     path: '<path-to-repo>/packages/dsh-user-data-backup'
 ```
 
-### 方式 C：以「原生插件」安装到 Antigravity / Claude Code / Codex / ZCode
+### 方式 C：多 Agent 安装（5 平台原生插件 + WorkBuddy MCP，本地目录优先）
 
-无需安装 DSH！本仓库根目录已内建 **4 大 Agent 平台的原生插件市场清单**（`.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`、`.antigravity-plugin/marketplace.json`、`marketplace.json`）及 `plugins/` 下 5 套通用插件包（4 个单插件 + 1 个全家桶 `dsh-pack-all`），同时内嵌 **MCP Apps (`ui://`) 专属交互面板** 与 **共享本地 Web 工作台**：
+无需提前安装 DSH！支持 **5 大原生插件平台**（**Claude Code、Codex、ZCode、Antigravity、DSH**，均支持单插件 `dsh-aihot / dsh-remote / dsh-wxmp / dsh-cicd` 与全家桶 `dsh-pack-all`）及 **WorkBuddy** 等 7 个 MCP 连接器宿主（自动备份原配置后原子写入）；在本地克隆仓库内执行 `connect` 时**默认优先使用本地/仓库目录安装**（也可显式指定 `--mode=portable` 切换 `npx` 便携模式）：
+
+```bash
+# 0. 本地/仓库目录优先一键安装（5 大原生插件平台 + WorkBuddy MCP，建议先 --dry-run 预览）
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all --dry-run
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all
+# 仅装单个插件（可选 dsh-aihot / dsh-remote / dsh-wxmp / dsh-cicd）
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-remote
+```
+
+本仓库根目录同时内建便携版原生插件市场清单（`.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`、`.antigravity-plugin/marketplace.json`、`marketplace.json`）及 `plugins/` 下 5 套通用插件包，内嵌 **MCP Apps (`ui://`) 专属交互面板** 与 **共享本地 Web 工作台**：
 
 ```bash
 # 1. Claude Code 原生插件市场一键安装
@@ -101,6 +111,8 @@ codex plugin marketplace add hongmaple0820/dsh-plugin-pack
 
 # 3. Antigravity (agy)：导入本仓库或 plugins/<name>（含 .antigravity-plugin/plugin.json + mcp_config.json + aux_pane UI）
 # 4. ZCode：Settings -> Plugins -> Add marketplace（读取根目录 marketplace.json + .zcode-plugin/plugin.json）
+# 5. DSH：自动维护 ~/.dsh/cordis.patch.yml 与 ~/.dsh/local-bundles/
+# 6. WorkBuddy：通过 MCP 连接器接入 ~/.workbuddy/mcp.json（支持本地目录优先或 --mode=portable）
 ```
 
 也可直接通过 `npx` 单插件独立运行或打开浏览器完整工作台（所有插件自动共用同一个本地常驻 Daemon 与 SQLite）：
@@ -114,7 +126,7 @@ npx -y @hongmaple0820/dsh-aihot
 npx -y @hongmaple0820/dsh-remote open
 npx -y @hongmaple0820/dsh-aihot open
 
-# 或全局安装统一底座（含插件商店、自动更新、10 宿主一键接入与 doctor 体检）
+# 或全局安装统一底座（含插件商店、自动更新、12 宿主一键接入与 doctor 体检）
 npm install -g @hongmaple0820/dsh-agent-pack@0.2.0
 dsh-agent-pack start --open
 ```

@@ -1,16 +1,38 @@
 # `@hongmaple0820/dsh-agent-pack`
 
-Multi-Agent universal plugin runtime, MCP Hub (`Streamable HTTP` + `stdio` bridge), bespoke **MCP Apps (`ui://`, SEP-1865)** side panels, native marketplace generator, and zero-build visual Web Workbench for **Antigravity (`agy`)**, **Claude Code**, **Codex**, **ZCode**, and **DSH**.
+Multi-Agent universal plugin runtime, MCP Hub (`Streamable HTTP` + `stdio` bridge), bespoke **MCP Apps (`ui://`, SEP-1865)** side panels, native marketplace generator, and zero-build visual Web Workbench for **Claude Code**, **Codex**, **ZCode**, **Antigravity (`agy`)**, **DSH** (native plugins), and **WorkBuddy** / other MCP clients (MCP connectors).
 
 - **Zero external runtime dependencies** (pure Node.js `>= 22`, built-in `node:http` + `node:sqlite`)
 - **Single local daemon** (`127.0.0.1:47320` by default) shared across all Agents — eliminates SQLite lock contention, WeChat rate-limit collisions, and fragmented SSH/noVNC pools
-- **Zero-rewrite plugin compatibility**: mounts existing `@hongmaple0820/dsh-aihot`, `dsh-remote`, `dsh-wxmp`, and `dsh-cicd` unmodified (79 tools, 130+ HTTP/WS routes, 4 full visual panels)
+- **Zero-rewrite plugin compatibility**: mounts existing `@hongmaple0820/dsh-aihot`, `dsh-remote`, `dsh-wxmp`, and `dsh-cicd` unmodified (83 tools, 130+ HTTP/WS routes, 4 full visual panels)
 - **Bespoke MCP Apps (`ui://dsh-agent-pack/<id>`)**: dedicated SEP-1865 interactive views for `aihot`, `remote`, `wxmp`, and `cicd` (with `ui/initialize`, `ui/open-link`, and Antigravity `aux_pane` metadata), plus one-click launch into the full local Web Workbench
-- **Token-lean by default**: `core` tool profile exposes 21 high-frequency tools (+ 4 meta tools) instead of dumping all 79 schemas; switch per plugin to `full` or `workbench-only` at runtime
+- **Token-lean by default**: `core` tool profile exposes 24 high-frequency tools (+ 4 meta tools = 28 total) instead of dumping all 83 schemas; switch per plugin to `full` or `workbench-only` at runtime
+- **12-host installer (local/repo-first)**: installs native plugin bundles (single plugin or `dsh-pack-all`) for **Claude Code, Codex, ZCode, Antigravity, DSH** and configures MCP connectors for **WorkBuddy** (`~/.workbuddy/mcp.json`), Claude Desktop, Cursor, Windsurf, Gemini CLI, Cline, and OpenCode — prioritizing local/repository directories by default with atomic config backups
 
-## Native Multi-Agent Plugin Installation
+## Multi-Agent Installation (5 Native Plugin Platforms + WorkBuddy MCP)
 
-The repository root ships zero-conflict native marketplace indexes for all 4 hosts pointing to portable `npx` plugin bundles in `plugins/`:
+### 1. Local / Repository Directory First (Recommended for Local Dev & Instant Setup)
+
+From a local clone of `dsh-plugin-pack`, `connect` defaults to `mode=auto` (resolves to `local`, wiring the local `stdio-bridge.mjs` and local DSH package directories; pass `--mode=portable` to force `npx`):
+
+```bash
+# Preview exact target files without modifying disk
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all --dry-run
+
+# Install all-in-one bundle (dsh-pack-all) across the 5 native plugin platforms + WorkBuddy MCP
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all
+
+# Or install a single plugin bundle (dsh-aihot | dsh-remote | dsh-wxmp | dsh-cicd)
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-remote
+
+# Auto-detect and connect all hosts present on this machine (or switch to portable npx mode)
+dsh-agent-pack connect auto --bundle=dsh-pack-all
+dsh-agent-pack connect workbuddy --bundle=dsh-pack-all --mode=portable
+```
+
+### 2. Remote / Portable Native Plugin Marketplaces
+
+The repository root ships zero-conflict native marketplace indexes pointing to portable `npx` plugin bundles in `plugins/`:
 
 - **Claude Code** (`.claude-plugin/marketplace.json`):
   ```bash
@@ -24,6 +46,8 @@ The repository root ships zero-conflict native marketplace indexes for all 4 hos
   ```
 - **Antigravity (`agy`)** (`.antigravity-plugin/marketplace.json` + `plugins/<name>/.antigravity-plugin/plugin.json` + `mcp_config.json`): import the repo or any single plugin bundle under `plugins/`.
 - **ZCode** (`marketplace.json` + `plugins/<name>/.zcode-plugin/plugin.json`): **Settings → Plugins → Add marketplace** using this repo URL or local clone path (includes MCP Apps `ui://dsh-agent-pack/<id>` side panels).
+- **DSH** (`~/.dsh/cordis.patch.yml` + `~/.dsh/local-bundles/`): native Cordis plugin entries (local package paths in `local` mode, `@hongmaple0820/dsh-*` in `portable` mode).
+- **WorkBuddy** (`~/.workbuddy/mcp.json`): connected as a `stdio` MCP connector sharing the same local daemon.
 
 ## Standalone `npx` Usage
 
@@ -45,6 +69,10 @@ npx -y @hongmaple0820/dsh-agent-pack start --open
 dsh-agent-pack start [--port=47320] [--open]
 dsh-agent-pack status
 dsh-agent-pack open [--panel=remote]
+dsh-agent-pack doctor [--fix] [--network] [--json]
+dsh-agent-pack connect [auto|all|<host1,host2>] [--bundle=dsh-pack-all|dsh-remote|dsh-aihot|dsh-wxmp|dsh-cicd] [--mode=auto|local|portable] [--repo-dir=<dir>] [--path=<dir>] [--dry-run]
+dsh-agent-pack disconnect [all|<host1,host2>] [--bundle=dsh-pack-all|...] [--dry-run]
+dsh-agent-pack bootstrap [--plugins=aihot,remote,wxmp,cicd] [--registry=https://registry.npmmirror.com]
 dsh-agent-pack install @hongmaple0820/dsh-aihot [--registry=https://registry.npmmirror.com]
 dsh-agent-pack install /path/to/my-plugin --local
 dsh-agent-pack uninstall <pluginId> [--purge-data]

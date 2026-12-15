@@ -26,7 +26,7 @@ Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harne
 | [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.3.0` | AIHot News & Model Tracker: daily AI feed, hot topics, weekly/monthly digests, inline reader, disk-backed SWR cache, free-token directory, model quota reset calendars & leaderboards (standalone `npx` multi-agent ready) | 8 tools · 12 routes | `dsh.aihot.lang` · [en](../packages/dsh-aihot/locale/en.json) / [zh](../packages/dsh-aihot/locale/zh.json) | [README](../packages/dsh-aihot/README.md) |
 | [`@hongmaple0820/dsh-sidebar-layout`](https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout) | `v2.1.0` | Sidebar mission control & session radar: split-drag resizing, panel pin/hide, unread/archive/workspace filters, date & workspace grouping with real dates, composer-safe alert pill with instant approval & quick reply | Client overlay | Auto `<html lang>` (`MutationObserver`) · [en](../packages/dsh-sidebar-layout/locale/en.json) / [zh](../packages/dsh-sidebar-layout/locale/zh.json) | [README](../packages/dsh-sidebar-layout/README.md) |
 | [`@hongmaple0820/dsh-user-data-backup`](https://www.npmjs.com/package/@hongmaple0820/dsh-user-data-backup) | `v1.0.0` | User Data Backup & Cloud Sync: verified profile snapshots, automatic credential redaction, SHA-256 verification, scheduled WebDAV / S3 / GitHub sync & safe one-use restore | 2 tools · Settings UI | `ctx.locale` / Settings toggle · [en](../packages/dsh-user-data-backup/locale/en.json) / [zh](../packages/dsh-user-data-backup/locale/zh.json) | [README](../packages/dsh-user-data-backup/README.md) |
-| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.2.0` | **Multi-Agent Universal Runtime & Visual Workbench**: single local daemon, MCP Hub (Streamable HTTP + SSE live push + self-healing stdio bridge + circuit breaker), 10-host 1-click connect, `doctor` diagnostics & offline Web Workbench for **Antigravity, Claude Code, Codex, Cursor, Windsurf, ZCode** & DSH | Runtime · 4 meta tools · Web UI | `EN / 中文` toggle + `<html lang>` sync | [README](../packages/dsh-agent-pack/README.md) |
+| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.2.0` | **Multi-Agent Universal Runtime & Visual Workbench**: single local daemon, MCP Hub (Streamable HTTP + SSE live push + self-healing stdio bridge + circuit breaker), 12-host 1-click setup (5 native plugin platforms + 7 MCP connectors, local-first), `doctor` diagnostics & offline Web Workbench for **Claude Code, Codex, ZCode, Antigravity, DSH** & **WorkBuddy, Cursor, Windsurf** | Runtime · 4 meta tools · Web UI | `EN / 中文` toggle + `<html lang>` sync | [README](../packages/dsh-agent-pack/README.md) |
 
 ---
 
@@ -86,20 +86,47 @@ plugins:
     path: '<path-to-repo>/packages/dsh-user-data-backup'
 ```
 
-### Option C: Standalone Multi-Agent Runtime (Antigravity / Claude Code / Codex / ZCode)
+### Option C: Multi-Agent Setup (5 Native Plugin Platforms + WorkBuddy MCP, Local-First)
 
-Run any of the 4 core plugins directly via **`npx`** (no DSH required), or install the unified hub **`@hongmaple0820/dsh-agent-pack`** — all invocations automatically share a single local daemon, SQLite store, and visual Web Workbench:
+No prior DSH installation required! Install natively across **5 plugin platforms** (**Claude Code, Codex, ZCode, Antigravity, DSH** — supporting both single plugins `dsh-aihot / dsh-remote / dsh-wxmp / dsh-cicd` and the all-in-one bundle `dsh-pack-all`) plus **WorkBuddy** and 6 other MCP connector hosts (with automatic config backups and atomic writes). Running `connect` from a local clone **prioritizes local/repository directory installation by default** (pass `--mode=portable` to switch to `npx`):
+
+```bash
+# 0. Local / repository-first 1-click install (5 native plugin platforms + WorkBuddy MCP; preview with --dry-run first)
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all --dry-run
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all
+# Or install a single plugin bundle (dsh-aihot | dsh-remote | dsh-wxmp | dsh-cicd)
+node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-remote
+```
+
+The repository root also ships portable native marketplace manifests (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `.antigravity-plugin/marketplace.json`, `marketplace.json`) and 5 universal plugin bundles under `plugins/` with embedded **MCP Apps (`ui://`)** panels and a shared local Web Workbench:
+
+```bash
+# 1. Claude Code native marketplace
+claude plugin marketplace add hongmaple0820/dsh-plugin-pack
+claude plugin install dsh-pack-all@dsh-plugin-pack
+# Or single plugins: dsh-aihot | dsh-remote | dsh-wxmp | dsh-cicd
+
+# 2. Codex native marketplace (.agents/plugins/marketplace.json)
+codex plugin marketplace add hongmaple0820/dsh-plugin-pack
+
+# 3. Antigravity (agy): import this repo or plugins/<name> (.antigravity-plugin/plugin.json + mcp_config.json + aux_pane UI)
+# 4. ZCode: Settings -> Plugins -> Add marketplace (root marketplace.json + .zcode-plugin/plugin.json)
+# 5. DSH: managed native entries in ~/.dsh/cordis.patch.yml + ~/.dsh/local-bundles/
+# 6. WorkBuddy: stdio MCP connector in ~/.workbuddy/mcp.json (local-first or --mode=portable)
+```
+
+You can also run any single plugin directly via **`npx`** or install the unified runtime globally — all invocations automatically share one local daemon, SQLite store, and visual Web Workbench:
 
 ```bash
 # Single-plugin out-of-the-box MCP server
-claude mcp add dsh-remote -- npx -y @hongmaple0820/dsh-remote
-claude mcp add dsh-aihot  -- npx -y @hongmaple0820/dsh-aihot
+npx -y @hongmaple0820/dsh-remote
+npx -y @hongmaple0820/dsh-aihot
 
 # Open the full interactive visual Workbench directly for any plugin
 npx -y @hongmaple0820/dsh-remote open
 npx -y @hongmaple0820/dsh-aihot open
 
-# Or install the unified runtime (Plugin Store, auto-update, 10-host connect, doctor)
+# Or install the unified runtime (Plugin Store, auto-update, 12-host setup, doctor)
 npm install -g @hongmaple0820/dsh-agent-pack@0.2.0
 dsh-agent-pack start --open
 ```
@@ -129,6 +156,7 @@ See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) 
 ```bash
 npm test
 npm run test:multi-agent
+npm run test:release
 node --test packages/dsh-wxmp/test/*.mjs
 node packages/dsh-remote/test/smoke.mjs && node --test packages/dsh-remote/test/i18n.test.mjs
 node packages/dsh-cicd/test/smoke.mjs && node --test packages/dsh-cicd/test/i18n.test.mjs
