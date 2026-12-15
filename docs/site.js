@@ -29,7 +29,7 @@
       testCmd: 'npm run test:multi-agent',
       zh: {
         title: '多 Agent 统一插件运行时与工作台',
-        summary: '单一本地常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时推送 / stdio 自愈桥）+ 12 宿主一键安装：5 大原生插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）与 WorkBuddy 等 MCP 连接器，默认本地/仓库目录优先。',
+        summary: '单一本地常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时推送 / stdio 自愈桥）+ 14 宿主一键安装：8 大原生插件平台（Claude Code / Codex / ZCode / Antigravity / DSH / Magpie / Orca / OpenCode）与 6 个 MCP 连接器宿主，默认本地/仓库目录优先。',
         highlights: [
           '零外部运行依赖（Node 22 内置 node:http + node:sqlite），免改源码直接挂载 4 大核心插件（83 工具、130+ 路由，core 默认 24+4=28 工具）',
           '5 大原生插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）支持单插件与 dsh-pack-all 全家桶安装，WorkBuddy 走 ~/.workbuddy/mcp.json MCP 连接器',
@@ -40,7 +40,7 @@
       },
       en: {
         title: 'Multi-Agent Runtime & Visual Workbench',
-        summary: 'Single local daemon + MCP Hub (Streamable HTTP / live SSE / self-healing stdio bridge) + 12-host installer: 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) & WorkBuddy MCP connector, local/repo-first.',
+        summary: 'Single local daemon + MCP Hub (Streamable HTTP / live SSE / self-healing stdio bridge) + 14-host installer: 8 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH, Magpie, Orca, OpenCode) & 6 MCP connector hosts, local/repo-first.',
         highlights: [
           'Zero extra runtime deps (Node 22 node:http + node:sqlite); mounts all 4 core plugins unmodified (83 tools, 130+ routes; lean 24+4=28 core profile)',
           'Native plugin bundles (single plugin or dsh-pack-all) for Claude Code, Codex, ZCode, Antigravity & DSH; stdio MCP connector for WorkBuddy (~/.workbuddy/mcp.json)',
@@ -405,6 +405,42 @@
       footerChangelog: '更新日志',
       footerTutorials: '教程',
       footerFaq: '常见问题',
+      navDocs: '文档中心',
+      navGuestbook: '留言',
+      tutorialsFigure: '本地优先链路：CLI 只发起动作，Daemon 统一承载通信，个人数据始终留在本机。',
+      docReadBtn: '站内阅读 ↗',
+      docClose: '关闭',
+      docSourceLabel: '源文件',
+      docOpenGithub: '在 GitHub 查看原文 ↗',
+      docTocLabel: '目录',
+      docCopyCode: '复制',
+      docNotFound: '文档未找到，请返回文档中心。',
+      docLoading: '正在读取文档…',
+      docsTitle: '站内文档中心',
+      docsDesc: '完整原文在站内打开，不用来回跳 GitHub。每篇都有可分享的深链与回源链接。',
+      docsRepoBtn: '站内打开 README ↗',
+      footerDocs: '文档中心',
+      footerGuestbook: '留言',
+      guestTitle: '留言板',
+      guestDesc: '留言以公开 GitHub Issue 保存。本页不直接发布，由你在 GitHub 自己的登录会话里提交。',
+      guestNickLabel: '昵称（可空）',
+      guestNickPh: '匿名访客',
+      guestSubjectLabel: '标题',
+      guestSubjectPh: '一句话主题',
+      guestMessageLabel: '留言内容',
+      guestMessagePh: '写点什么…',
+      guestSubmit: '去 GitHub 发布 ↗',
+      guestRefresh: '刷新留言',
+      guestNotice: '提交会打开 GitHub 预填页面；在那边提交后才公开，回来点刷新即可看到。昵称留空则为匿名。',
+      guestLoading: '正在读取 GitHub 留言…',
+      guestEmpty: '还没有留言，欢迎留下第一条。',
+      guestFailed: '读取失败：GitHub API 不可用或触发限流。可直接去 GitHub 查看全部留言。',
+      guestGithubBtn: '在 GitHub 查看全部留言 ↗',
+      guestValidation: '请先填写留言内容。',
+      pulsePage: '本页浏览',
+      pulseSite: '全站访问',
+      pulseVisitors: '访客数',
+      pulseNote: '统计来源：第三方聚合计数，仅展示访问量，不采集留言内容。',
       noMatch: '没有匹配的插件，试试清空搜索词。',
     },
     en: {
@@ -561,6 +597,42 @@
       footerChangelog: 'Changelog',
       footerTutorials: 'Tutorials',
       footerFaq: 'FAQ',
+      navDocs: 'Docs',
+      navGuestbook: 'Guestbook',
+      tutorialsFigure: 'Local-first flow: the CLI only starts actions, one daemon carries traffic, and personal data stays on this machine.',
+      docReadBtn: 'Read in site ↗',
+      docClose: 'Close',
+      docSourceLabel: 'Source file',
+      docOpenGithub: 'View source on GitHub ↗',
+      docTocLabel: 'Contents',
+      docCopyCode: 'Copy',
+      docNotFound: 'Document not found. Return to the docs center.',
+      docLoading: 'Loading document…',
+      docsTitle: 'In-site documentation',
+      docsDesc: "Read the repository's real source files here — no GitHub round-trip. Every page has a shareable deep link and a source link back to GitHub.",
+      docsRepoBtn: 'Open README in site ↗',
+      footerDocs: 'Docs',
+      footerGuestbook: 'Guestbook',
+      guestTitle: 'Guestbook',
+      guestDesc: 'Messages are stored as public GitHub Issues. Nothing is published from this page — you submit on GitHub in your own session.',
+      guestNickLabel: 'Nickname (optional)',
+      guestNickPh: 'Anonymous',
+      guestSubjectLabel: 'Subject',
+      guestSubjectPh: 'Short subject',
+      guestMessageLabel: 'Message',
+      guestMessagePh: 'Write something…',
+      guestSubmit: 'Publish on GitHub ↗',
+      guestRefresh: 'Refresh messages',
+      guestNotice: 'Submitting opens a prefilled GitHub page; nothing is public until you submit there. Come back and refresh to see it. Empty nickname becomes anonymous.',
+      guestLoading: 'Loading messages from GitHub…',
+      guestEmpty: 'No messages yet — leave the first one.',
+      guestFailed: 'Could not load: GitHub API unavailable or rate-limited. Open GitHub to read all messages directly.',
+      guestGithubBtn: 'View all on GitHub ↗',
+      guestValidation: 'Please write a message first.',
+      pulsePage: 'Page views',
+      pulseSite: 'Site views',
+      pulseVisitors: 'Visitors',
+      pulseNote: 'Counts from a third-party aggregate service; guestbook content is never collected.',
       noMatch: 'No matching plugins. Try clearing the search filter.',
     },
   }
@@ -589,6 +661,9 @@
     selectedPkgs: new Set(PLUGINS.map((p) => p.id)),
     installTab: 'multi-agent-local',
     activePluginId: null,
+    docOpen: null,
+    docHash: null,
+    docScroll: 0,
   }
 
   function esc(str) {
@@ -678,6 +753,10 @@
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n')
       if (key && typeof t[key] === 'string') el.textContent = t[key]
+    })
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-ph')
+      if (key && typeof t[key] === 'string') el.setAttribute('placeholder', t[key])
     })
     const searchEl = document.getElementById('pluginSearch')
     if (searchEl) searchEl.placeholder = t.searchPh
@@ -905,6 +984,10 @@
   }
 
   const GUIDES = (typeof window !== 'undefined' && window.DSH_GUIDES) || { tutorials: [], faq: [] }
+  const DOCS_MANIFEST = (typeof window !== 'undefined' && window.DSH_DOCS_MANIFEST) || { docs: [] }
+  const DOC_PAGES = (typeof window !== 'undefined' && window.DSH_DOC_PAGES) || {}
+  const GITHUB_API = `${REPO_URL.replace('github.com', 'api.github.com')}/issues?state=all&per_page=100`
+  const GUEST_PREFIX = '[Guestbook]'
 
   const ROADMAP_STATUS = {
     released: { mark: '[DONE]', key: 'roadmapStatusReleased' },
@@ -1022,6 +1105,225 @@
     }).join('')
   }
 
+  /** 二次清洗预渲染 HTML：只保留文档需要的标签，并去掉事件属性与 javascript:。 */
+  function sanitizeDocHtml(raw) {
+    const template = document.createElement('template')
+    template.innerHTML = String(raw || '')
+    const allowed = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'a', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'br', 'span', 'div'])
+    const clean = (node) => {
+      Array.from(node.children || []).forEach((el) => {
+        if (!allowed.has(el.tagName.toLowerCase())) {
+          el.replaceWith(...Array.from(el.childNodes))
+          return
+        }
+        Array.from(el.attributes || []).forEach((attr) => {
+          const name = attr.name.toLowerCase()
+          const value = String(attr.value || '')
+          if (name.startsWith('on') || ((name === 'href' || name === 'src') && /^\s*javascript:/i.test(value))) {
+            el.removeAttribute(attr.name)
+          }
+        })
+        clean(el)
+      })
+    }
+    clean(template.content)
+    return template.innerHTML
+  }
+
+  function renderDocsGrid() {
+    const grid = document.getElementById('docsGrid')
+    if (!grid) return
+    const docs = Array.isArray(DOCS_MANIFEST.docs) ? DOCS_MANIFEST.docs : []
+    grid.innerHTML = docs.map((doc, idx) => `<button type="button" class="doc-card" data-open-doc="${esc(doc.slug)}">
+      <span class="doc-card-num mono">${String(idx + 1).padStart(2, '0')}</span>
+      <strong>${esc(doc.title)}</strong>
+      <span class="doc-card-path mono">${esc(doc.file)}</span>
+      <span class="doc-card-cta">${esc(UI[state.lang].docReadBtn)}</span>
+    </button>`).join('')
+  }
+
+  function renderDocBody(slug) {
+    const t = UI[state.lang]
+    const reader = document.getElementById('docReader')
+    const body = document.getElementById('docReaderBody')
+    if (!reader || !body) return
+    const page = DOC_PAGES[slug]
+    if (!page) {
+      document.getElementById('docReaderTitle').textContent = t.docNotFound
+      document.getElementById('docReaderSource').textContent = ''
+      document.getElementById('docReaderNav').innerHTML = ''
+      body.textContent = t.docNotFound
+      document.getElementById('docReaderGithub').href = `${REPO_URL}/tree/main/docs`
+      return
+    }
+    document.getElementById('docReaderTitle').textContent = page.title
+    document.getElementById('docReaderSource').textContent = `${t.docSourceLabel}: ${page.source}`
+    document.getElementById('docReaderGithub').href = page.github
+    body.innerHTML = sanitizeDocHtml(page.html)
+
+    const toc = Array.isArray(page.toc) ? page.toc : []
+    document.getElementById('docReaderNav').innerHTML = `<div class="doc-toc-title mono">${esc(t.docTocLabel)}</div>` + toc.map((item) => `<button type="button" class="doc-toc-link is-level-${item.level}" data-doc-target="${esc(item.id)}">${esc(item.text)}</button>`).join('')
+
+    body.querySelectorAll('pre').forEach((pre) => {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'doc-copy'
+      btn.textContent = t.docCopyCode
+      btn.addEventListener('click', () => copyText(pre.textContent || '', btn))
+      pre.appendChild(btn)
+    })
+    body.querySelectorAll('img').forEach((img) => {
+      img.classList.add('doc-img')
+      img.setAttribute('role', 'button')
+      img.setAttribute('tabindex', '0')
+      const zoom = () => openLightbox(img)
+      img.addEventListener('click', zoom)
+      img.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoom() }
+      })
+    })
+  }
+
+  function openDoc(slug, opts = {}) {
+    const reader = document.getElementById('docReader')
+    if (!reader) return
+    if (!state.docOpen) {
+      state.docHash = window.location.hash || '#top'
+      state.docScroll = window.scrollY
+    }
+    state.docOpen = slug
+    renderDocBody(slug)
+    reader.classList.add('is-open')
+    reader.setAttribute('aria-hidden', 'false')
+    document.body.classList.add('modal-open')
+    if (opts.pushHash !== false && window.location.hash !== `#doc/${slug}`) {
+      window.history.pushState(null, '', `#doc/${slug}`)
+    }
+    const scroller = reader.querySelector('.doc-reader-content')
+    if (scroller) scroller.scrollTop = 0
+  }
+
+  function closeDoc(opts = {}) {
+    if (!state.docOpen) return
+    const reader = document.getElementById('docReader')
+    if (reader) {
+      reader.classList.remove('is-open')
+      reader.setAttribute('aria-hidden', 'true')
+    }
+    document.body.classList.remove('modal-open')
+    state.docOpen = null
+    if (opts.restoreHash !== false) {
+      const hash = state.docHash || '#top'
+      if (window.location.hash !== hash) window.history.pushState(null, '', hash)
+      window.scrollTo(0, state.docScroll)
+    }
+  }
+
+  function syncDocFromHash() {
+    const match = /^#doc\/([a-z0-9-]+)$/.exec(window.location.hash || '')
+    if (match) openDoc(match[1], { pushHash: false })
+    else if (state.docOpen) closeDoc({ restoreHash: false })
+  }
+
+  function guestStatus(message) {
+    const el = document.getElementById('guestStatus')
+    if (el) el.textContent = message
+  }
+
+  async function loadGuestbook() {
+    const list = document.getElementById('guestList')
+    if (!list) return
+    const t = UI[state.lang]
+    list.replaceChildren()
+    guestStatus(t.guestLoading)
+    try {
+      const res = await fetch(GITHUB_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      const items = (Array.isArray(data) ? data : []).filter((item) => !item.pull_request && String(item.title || '').startsWith(GUEST_PREFIX))
+      if (!items.length) { guestStatus(t.guestEmpty); return }
+      guestStatus('')
+      const frag = document.createDocumentFragment()
+      items.forEach((item) => {
+        const card = document.createElement('article')
+        card.className = 'guest-item'
+        const head = document.createElement('div')
+        head.className = 'guest-head'
+        const who = document.createElement('strong')
+        who.textContent = item.user?.login || 'anonymous'
+        const when = document.createElement('time')
+        when.dateTime = item.created_at || ''
+        when.textContent = String(item.created_at || '').slice(0, 10)
+        head.append(who, when)
+        const title = document.createElement('h4')
+        title.textContent = String(item.title || '').slice(GUEST_PREFIX.length).trim()
+        const body = document.createElement('p')
+        body.textContent = String(item.body || '').slice(0, 1200)
+        const link = document.createElement('a')
+        link.href = item.html_url
+        link.target = '_blank'
+        link.rel = 'noopener'
+        link.textContent = `#${item.number} ↗`
+        card.append(head, title, body, link)
+        frag.append(card)
+      })
+      list.append(frag)
+    } catch {
+      guestStatus(t.guestFailed)
+    }
+  }
+
+  function publishGuest(event) {
+    event.preventDefault()
+    const t = UI[state.lang]
+    const messageEl = document.getElementById('guestMessage')
+    const errorEl = document.getElementById('guestError')
+    const message = (messageEl?.value || '').trim()
+    errorEl.textContent = ''
+    if (!message) {
+      errorEl.textContent = t.guestValidation
+      messageEl?.focus()
+      return
+    }
+    const nick = (document.getElementById('guestNick')?.value || '').trim() || 'Anonymous'
+    const subject = (document.getElementById('guestSubject')?.value || '').trim() || 'Visitor note'
+    const title = `${GUEST_PREFIX} ${subject}`.slice(0, 180)
+    const body = `${message}\n\n---\nNickname: ${nick}\nFrom: ${window.location.origin}${window.location.pathname}#guestbook`
+    const url = `${REPO_URL}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
+    const opened = window.open(url, '_blank', 'noopener,noreferrer')
+    if (!opened) window.location.href = url
+  }
+
+  function initPulse() {
+    const ids = ['vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv']
+    const endpoints = ['https://events.vercount.one/js', 'https://cn.vercount.one/js']
+    const filled = () => ids.some((id) => {
+      const el = document.getElementById(id)
+      return el && /^\d/.test(String(el.textContent || '').trim())
+    })
+    const unavailable = () => {
+      ids.forEach((id) => {
+        const el = document.getElementById(id)
+        if (el && !/^\d/.test(String(el.textContent || '').trim())) el.textContent = '—'
+      })
+      const status = document.getElementById('pulseStatus')
+      if (status) status.classList.add('is-unavailable')
+    }
+    const load = (index) => {
+      if (index >= endpoints.length) { unavailable(); return }
+      const script = document.createElement('script')
+      script.async = true
+      script.src = `${endpoints[index]}?t=${Date.now()}`
+      script.onerror = () => load(index + 1)
+      script.onload = () => window.setTimeout(() => { if (!filled()) load(index + 1) }, 1800)
+      document.head.appendChild(script)
+    }
+    load(0)
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderVersion()
@@ -1032,6 +1334,8 @@
     renderFaq()
     renderRoadmap()
     renderChangelog()
+    renderDocsGrid()
+    if (state.docOpen) renderDocBody(state.docOpen)
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 
@@ -1106,9 +1410,33 @@
         if (e.target === modal) closeDrawer()
       })
     }
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-doc]')
+      if (trigger) { e.preventDefault(); openDoc(trigger.getAttribute('data-open-doc')); return }
+      const target = e.target.closest('[data-doc-target]')
+      if (target) {
+        const article = document.getElementById(target.getAttribute('data-doc-target'))
+        if (article) article.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    })
+    const reader = document.getElementById('docReader')
+    if (reader) {
+      const close = document.getElementById('docReaderClose')
+      if (close) close.addEventListener('click', () => closeDoc())
+      reader.addEventListener('click', (e) => { if (e.target === reader) closeDoc() })
+    }
+    window.addEventListener('hashchange', syncDocFromHash)
+    window.addEventListener('popstate', syncDocFromHash)
+
+    const guestForm = document.getElementById('guestForm')
+    if (guestForm) guestForm.addEventListener('submit', publishGuest)
+    const guestRefresh = document.getElementById('guestRefresh')
+    if (guestRefresh) guestRefresh.addEventListener('click', loadGuestbook)
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (state.activePluginId) closeDrawer()
+        if (state.docOpen) closeDoc()
+        else if (state.activePluginId) closeDrawer()
         closeLightbox()
       }
     })
@@ -1147,6 +1475,9 @@
     }
 
     renderAll()
+    syncDocFromHash()
+    loadGuestbook()
+    initPulse()
   }
 
   if (document.readyState === 'loading') {

@@ -25,13 +25,13 @@ window.DSH_GUIDES = {
       id: 'hosts',
       num: '02',
       zh: {
-        title: '一次接入 12 个宿主',
+        title: '一次接入 14 个宿主',
         desc: 'setup 向导勾选宿主、插件包与安装模式；写入前显示计划摘要，原配置自动备份。',
         steps: ['运行 setup 进入向导', '选择宿主 / dsh-pack-all / auto', '确认计划摘要', '预览可用 --dry-run'],
         commands: ['npx -y @hongmaple0820/dsh-agent-pack setup', 'npx -y @hongmaple0820/dsh-agent-pack connect auto --bundle=dsh-pack-all --json'],
       },
       en: {
-        title: 'Connect 12 hosts at once',
+        title: 'Connect 14 hosts at once',
         desc: 'The setup wizard picks hosts, bundle and install mode; a plan summary is shown before writes and existing configs are backed up.',
         steps: ['Run setup', 'Pick hosts / dsh-pack-all / auto', 'Confirm the plan summary', 'Use --dry-run to preview'],
         commands: ['npx -y @hongmaple0820/dsh-agent-pack setup', 'npx -y @hongmaple0820/dsh-agent-pack connect auto --bundle=dsh-pack-all --json'],
@@ -130,6 +130,11 @@ window.DSH_GUIDES = {
       id: 'contact',
       zh: { q: '如何反馈问题或申请商业授权？', a: 'Bug 与建议走 GitHub Issue；QQ 群 628043364 仅技术交流。商业源码授权走邮箱 2496155694@qq.com、作者官网或微信 mapleCx330；赞赏与知识星球不是授权通道。' },
       en: { q: 'How do I report issues or request a commercial license?', a: 'Use GitHub Issues for bugs and ideas; QQ group 628043364 is for technical discussion only. Commercial source licensing goes to 2496155694@qq.com, the author website or WeChat mapleCx330; sponsorship is not a license.' },
+    },
+    {
+      id: 'site-features',
+      zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、README、CHANGELOG.md、ROADMAP.md、LICENSE 等原文，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；页脚计数来自 Vercount，失败显示 —，不采集留言内容。' },
+      en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens TUTORIALS.md, README, CHANGELOG.md, ROADMAP.md and LICENSE in-site with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. Footer counters come from Vercount, show — on failure and never collect guestbook content.' },
     },
   ],
 }

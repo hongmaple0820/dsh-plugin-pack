@@ -5,6 +5,16 @@ on:
     branches: ['main']
     paths:
       - 'docs/**'
+      - 'README.md'
+      - '.github/README.md'
+      - '.github/README.zh-CN.md'
+      - 'CHANGELOG.md'
+      - 'ROADMAP.md'
+      - 'LICENSE'
+      - 'CONTRIBUTING.md'
+      - 'CONTRIBUTING.zh-CN.md'
+      - 'package.json'
+      - 'scripts/docs-*.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -26,6 +36,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify docs manifest and release sync
+        run: node scripts/docs-health.mjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload static docs artifact

@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261215c" />
+  <link rel="stylesheet" href="./site.css?v=20261215d" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -37,11 +37,13 @@
         <a href="#plugins" data-i18n="navPlugins">Plugins</a>
         <a href="#install" data-i18n="navInstall">Install</a>
         <a href="#tutorials" data-i18n="navTutorials">Tutorials</a>
+        <a href="#docs" data-i18n="navDocs">Docs</a>
         <a href="#resources" data-i18n="navResources">Knowledge</a>
         <a href="#faq" data-i18n="navFaq">FAQ</a>
         <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="navChangelog">Changelog</a>
         <a href="#community" data-i18n="navCommunity">Community</a>
+        <a href="#guestbook" data-i18n="navGuestbook">Guestbook</a>
         <a href="#contributing" data-i18n="navContrib">Contribute</a>
       </nav>
 
@@ -63,12 +65,12 @@
             <span class="hero-title-sub" data-i18n="heroTitleGrad">seven-package plugin suite.</span>
           </h1>
           <p class="hero-lead" data-i18n="heroLead">
-            Six zero-bloat DSH plugins plus the dsh-agent-pack universal runtime (@hongmaple0820/dsh-*): native plugins for Claude Code, Codex, ZCode, Antigravity &amp; DSH, MCP connector for WorkBuddy, local/repo-first.
+            Six zero-bloat DSH plugins plus the universal runtime (@hongmaple0820/dsh-*): native plugins for Claude Code, Codex, ZCode, Antigravity &amp; DSH, MCP connector for WorkBuddy, local/repo-first.
           </p>
 
           <div class="spec-strip">
             <span><b data-i18n="specRuntime">RUNTIME</b> Node ≥ 22</span>
-            <span><b data-i18n="specHosts">HOSTS</b> 5 native + 7 MCP</span>
+            <span><b data-i18n="specHosts">HOSTS</b> 8 native + 6 MCP</span>
             <span><b>I18N</b> zh / en</span>
             <span><b data-i18n="specLicense">LICENSE</b> Community v2.0</span>
           </div>
@@ -94,7 +96,7 @@
             <span class="terminal-tag mono">VERIFIED</span>
           </div>
           <div class="terminal-body">
-            <div><span class="t-comment"># 1. local/repo-first: 5 native platforms + WorkBuddy MCP</span></div>
+            <div><span class="t-comment"># 1. quickstart subset: 5 native platforms + WorkBuddy MCP (14 hosts supported)</span></div>
             <div><span class="t-cmd">$</span> node packages/dsh-agent-pack/bin/daemon.mjs connect <span class="t-pkg">claude-code,codex,zcode,antigravity,dsh,workbuddy</span> --bundle=<span class="t-pkg">dsh-pack-all</span></div>
             <br />
             <div><span class="t-comment"># 2. run the full verification gate</span></div>
@@ -106,7 +108,7 @@
             <div><span class="t-ok">  ✓ dsh-sidebar-layout</span> <span class="t-dim">overlay</span></div>
             <div><span class="t-ok">  ✓ dsh-user-data-backup</span> <span class="t-dim">2 tools</span></div>
             <div><span class="t-ok">  ✓ dsh-agent-pack</span> <span class="t-dim">v0.2.0 · 24/24 e2e</span></div>
-            <div class="t-pass">PASS · 7 packages · 85 tools · 12 hosts · zh/en</div>
+            <div class="t-pass">PASS · 7 packages · 85 tools · 14 hosts · zh/en</div>
           </div>
         </aside>
       </div>
@@ -175,10 +177,31 @@
             <p class="section-desc" data-i18n="tutorialsDesc">Real workflows, copyable commands and the safety rules behind each step. Full guides live in TUTORIALS.md.</p>
           </div>
           <div class="head-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-open-doc="tutorials" data-i18n="docReadBtn">Read in site ↗</button>
             <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/TUTORIALS.md" target="_blank" rel="noopener" data-i18n="tutorialsRepoBtn">TUTORIALS.md ↗</a>
           </div>
         </div>
         <div id="tutorialsGrid" class="tutorials-grid"></div>
+        <figure class="flow-figure">
+          <img src="./assets/install-flow.svg" data-fallback-src="https://raw.githubusercontent.com/hongmaple0820/dsh-plugin-pack/main/docs/assets/install-flow.svg" alt="Local-first run flow" />
+          <figcaption data-i18n="tutorialsFigure">Local-first flow: CLI starts actions, the daemon carries traffic, data stays local.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="sec-index">04 / DOCS</span>
+            <h2 class="section-title" data-i18n="docsTitle">In-site documentation</h2>
+            <p class="section-desc" data-i18n="docsDesc">Read the repository's real Markdown and license here — no GitHub round-trip. Every page has a shareable deep link and a source link back to GitHub.</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-open-doc="readme" data-i18n="docsRepoBtn">Open README in site ↗</button>
+          </div>
+        </div>
+        <div id="docsGrid" class="docs-grid"></div>
       </div>
     </section>
 
@@ -186,7 +209,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">04 / PRINCIPLES</span>
+            <span class="sec-index">05 / PRINCIPLES</span>
             <h2 class="section-title" data-i18n="archTitle">Engineering principles &amp; unified i18n</h2>
             <p class="section-desc" data-i18n="archDesc">Every bundle follows the same auditable, zero-dependency spec designed for native DSH integration.</p>
           </div>
@@ -199,7 +222,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">05 / RESOURCES</span>
+            <span class="sec-index">06 / RESOURCES</span>
             <h2 class="section-title" data-i18n="resTitle">Knowledge base &amp; more from the author</h2>
             <p class="section-desc" data-i18n="resDesc">Go deeper into agent engineering, or browse the rest of the open-source catalog on the author's website.</p>
           </div>
@@ -233,11 +256,12 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">06 / FAQ</span>
+            <span class="sec-index">07 / FAQ</span>
             <h2 class="section-title" data-i18n="faqTitle">Frequently asked questions</h2>
             <p class="section-desc" data-i18n="faqDesc">The questions that come up most: licensing, Node versions, host setup, updates, uninstall safety and offline use.</p>
           </div>
           <div class="head-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-open-doc="faq" data-i18n="docReadBtn">Read in site ↗</button>
             <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/FAQ.md" target="_blank" rel="noopener" data-i18n="faqRepoBtn">FAQ.md ↗</a>
           </div>
         </div>
@@ -249,13 +273,14 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">07 / ROADMAP</span>
+            <span class="sec-index">08 / ROADMAP</span>
             <h2 class="section-title" data-i18n="roadmapTitle">Roadmap</h2>
             <p class="section-desc" data-i18n="roadmapDesc">Direction, not a commitment. Shipped work is written back to the changelog; statuses use text markers so they never depend on color alone.</p>
           </div>
           <div class="head-actions">
             <span class="meta-tag mono"><span data-i18n="roadmapCurrentLabel">CURRENT</span> <span data-version></span></span>
             <span class="meta-tag mono"><span data-i18n="roadmapUpdatedLabel">UPDATED</span> <span data-release-date></span></span>
+            <button type="button" class="btn btn-primary btn-sm" data-open-doc="roadmap" data-i18n="docReadBtn">Read in site ↗</button>
             <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/ROADMAP.md" target="_blank" rel="noopener" data-i18n="roadmapRepoBtn">ROADMAP.md ↗</a>
           </div>
         </div>
@@ -268,11 +293,12 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">08 / CHANGELOG</span>
+            <span class="sec-index">09 / CHANGELOG</span>
             <h2 class="section-title" data-i18n="changelogTitle">Changelog</h2>
             <p class="section-desc" data-i18n="changelogDesc">Every notable change in reverse chronological order, following Keep a Changelog. Versions align with package.json.</p>
           </div>
           <div class="head-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-open-doc="changelog" data-i18n="docReadBtn">Read in site ↗</button>
             <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="changelogRepoBtn">CHANGELOG.md ↗</a>
           </div>
         </div>
@@ -284,14 +310,15 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">09 / CONTRIBUTE</span>
+            <span class="sec-index">10 / CONTRIBUTE</span>
             <h2 class="section-title" data-i18n="contribTitle">Contribute to the pack</h2>
             <p class="section-desc" data-i18n="contribDesc">Bug fixes, better translations, UX tweaks and brand-new DSH plugins are all welcome via Issues and Pull Requests.</p>
           </div>
         </div>
         <div id="contribGrid" class="contrib-grid"></div>
         <div class="contrib-links">
-          <a class="btn btn-primary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-i18n="contribGuideBtn">Read CONTRIBUTING.md</a>
+          <button type="button" class="btn btn-primary" data-open-doc="contributing" data-i18n="docReadBtn">Read in site ↗</button>
+          <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-i18n="contribGuideBtn">Read CONTRIBUTING.md ↗</a>
           <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/issues" target="_blank" rel="noopener" data-i18n="contribIssueBtn">Open an Issue</a>
           <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/pulls" target="_blank" rel="noopener" data-i18n="contribPrBtn">Submit a PR</a>
           <a class="btn btn-secondary" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="contribLicenseBtn">Community License v2.0</a>
@@ -304,7 +331,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="sec-index">10 / COMMUNITY</span>
+            <span class="sec-index">11 / COMMUNITY</span>
             <h2 class="section-title" data-i18n="communityTitle">Community</h2>
             <p class="section-desc" data-i18n="communityDesc">License, author, knowledge base, voluntary support and the community — every off-code question lives here. Published artifacts are free for any purpose including commercial use; a paid license is needed only for commercial use of the source code.</p>
           </div>
@@ -342,7 +369,8 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
               <div class="contact-item"><div class="contact-label">X / Bilibili</div><div class="contact-value"><a href="https://x.com/hongmaple0820" target="_blank" rel="noopener">@hongmaple0820</a> · <a href="https://space.bilibili.com/435181713" target="_blank" rel="noopener">B站 ↗</a></div></div>
             </div>
             <div class="contrib-links">
-              <a class="btn btn-primary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="readLicenseBtn">Read full license ↗</a>
+              <button type="button" class="btn btn-primary btn-sm" data-open-doc="license" data-i18n="docReadBtn">Read in site ↗</button>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="readLicenseBtn">Read full license ↗</a>
               <a class="btn btn-secondary btn-sm" href="mailto:2496155694@qq.com?subject=DSH%20Plugin%20Pack%20Commercial%20Source%20License" data-i18n="commercialInquiryBtn">Commercial source license inquiry</a>
             </div>
           </div>
@@ -376,6 +404,47 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
         </div>
       </div>
     </section>
+    <section class="section" id="guestbook">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="sec-index">12 / GUESTBOOK</span>
+            <h2 class="section-title" data-i18n="guestTitle">Guestbook</h2>
+            <p class="section-desc" data-i18n="guestDesc">Messages are stored as public GitHub Issues. Nothing is published from this page — you submit on GitHub in your own session.</p>
+          </div>
+          <div class="head-actions">
+            <span class="meta-tag mono">GITHUB ISSUES · [Guestbook]</span>
+          </div>
+        </div>
+        <div class="guestbook-layout">
+          <form id="guestForm" class="guest-form" novalidate>
+            <div class="guest-field">
+              <label for="guestNick" data-i18n="guestNickLabel">Nickname (optional)</label>
+              <input id="guestNick" name="nick" type="text" maxlength="40" data-i18n-ph="guestNickPh" placeholder="Anonymous" autocomplete="nickname" />
+            </div>
+            <div class="guest-field">
+              <label for="guestSubject" data-i18n="guestSubjectLabel">Subject</label>
+              <input id="guestSubject" name="subject" type="text" maxlength="80" data-i18n-ph="guestSubjectPh" placeholder="Short subject" />
+            </div>
+            <div class="guest-field">
+              <label for="guestMessage" data-i18n="guestMessageLabel">Message</label>
+              <textarea id="guestMessage" name="message" rows="6" maxlength="2000" data-i18n-ph="guestMessagePh" placeholder="Write something…"></textarea>
+            </div>
+            <p id="guestError" class="guest-error" role="alert"></p>
+            <p id="guestNotice" class="guest-notice" data-i18n="guestNotice"></p>
+            <button id="guestSubmit" class="btn btn-primary" type="submit" data-i18n="guestSubmit">Publish on GitHub ↗</button>
+          </form>
+          <div class="guest-feed">
+            <div class="guest-toolbar">
+              <button id="guestRefresh" class="btn btn-secondary btn-sm" type="button" data-i18n="guestRefresh">Refresh messages</button>
+              <a class="btn btn-text btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+%5BGuestbook%5D" target="_blank" rel="noopener" data-i18n="guestGithubBtn">View all on GitHub ↗</a>
+            </div>
+            <p id="guestStatus" class="guest-status" role="status" data-i18n="guestLoading">Loading messages from GitHub…</p>
+            <div id="guestList" class="guest-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -389,11 +458,19 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
         <a href="#roadmap" data-i18n="footerRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="footerChangelog">Changelog</a>
         <a href="#tutorials" data-i18n="footerTutorials">Tutorials</a>
+        <a href="#docs" data-i18n="footerDocs">Docs</a>
         <a href="#faq" data-i18n="footerFaq">FAQ</a>
+        <a href="#guestbook" data-i18n="footerGuestbook">Guestbook</a>
         <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub</a>
         <a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noopener">Gitee</a>
         <a href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
       </div>
+    </div>
+    <div id="sitePulse" class="pulse-row" aria-label="Visit counters">
+      <span data-i18n="pulsePage">Page views</span> <span id="vercount_value_page_pv" class="pulse-value">—</span>
+      <span data-i18n="pulseSite">Site views</span> <span id="vercount_value_site_pv" class="pulse-value">—</span>
+      <span data-i18n="pulseVisitors">Visitors</span> <span id="vercount_value_site_uv" class="pulse-value">—</span>
+      <span id="pulseStatus" class="pulse-note"><span data-i18n="pulseNote"></span> <a href="https://vercount.one/" target="_blank" rel="noopener">Vercount ↗</a></span>
     </div>
   </footer>
 
@@ -423,8 +500,31 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
-  <script src="./guides.js?v=20261215c"></script>
-  <script src="./releases.js?v=20261215c"></script>
-  <script src="./site.js?v=20261215c"></script>
+  <!-- In-site Markdown reader -->
+  <div id="docReader" class="modal-backdrop doc-reader" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="docReaderTitle">
+    <div class="doc-reader-shell">
+      <div class="doc-reader-header">
+        <div>
+          <span class="sec-index mono" data-i18n="docsTitle">In-site documentation</span>
+          <h3 id="docReaderTitle" class="plugin-name"></h3>
+        </div>
+        <button id="docReaderClose" type="button" class="icon-btn" data-i18n="docClose">Close</button>
+      </div>
+      <div class="doc-reader-main">
+        <aside id="docReaderNav" class="doc-reader-nav" aria-label="Document contents"></aside>
+        <div class="doc-reader-content">
+          <div id="docReaderSource" class="doc-source mono"></div>
+          <article id="docReaderBody" class="doc-body"></article>
+          <a id="docReaderGithub" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener" data-i18n="docOpenGithub">View source on GitHub ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./guides.js?v=20261215d"></script>
+  <script src="./releases.js?v=20261215d"></script>
+  <script src="./docs-manifest.js?v=20261215d"></script>
+  <script src="./pages.js?v=20261215d"></script>
+  <script src="./site.js?v=20261215d"></script>
 </body>
 </html>

@@ -79,6 +79,12 @@
 
 **English**: File a [GitHub Issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues) for bugs and feature requests. QQ group `628043364` is for technical discussion only; commercial source licensing goes through [2496155694@qq.com](mailto:2496155694@qq.com), the [author website](https://scale-os.hongmaple.top/) or WeChat `mapleCx330`. Sponsorship and the paid learning community are voluntary and are not licensing channels.
 
+### 13. 文档、留言和访问统计是在哪里看到的？ / Where do I read docs, leave a message and see visit stats?
+
+**中文**：官网的「文档中心」可以站内打开本页、`TUTORIALS.md`、`README`、`CHANGELOG.md`、`ROADMAP.md`、`LICENSE` 等仓库原文，支持 `#doc/<slug>` 深链，不用来回跳 GitHub。留言通过 GitHub Issue 发布：点提交会打开预填好的 GitHub 页面，在那边提交后才公开，回来点刷新即可看到；读取走 GitHub 公开 API，加载中 / 空 / 失败都有明确提示。页脚的浏览 / 访问 / 访客数来自第三方 Vercount 聚合计数，脚本异步加载，失败时显示 `—`，不采集留言内容。
+
+**English**: The site's *Docs* center opens this page, `TUTORIALS.md`, `README`, `CHANGELOG.md`, `ROADMAP.md`, `LICENSE` and other repository sources in-site, with `#doc/<slug>` deep links — no GitHub round-trip needed. Messages are published through GitHub Issues: submitting opens a prefilled GitHub page, nothing is public until you submit there, then come back and refresh. Reads use the public GitHub API with explicit loading / empty / failed states. Footer page / site views and visitors come from third-party Vercount aggregate counters, loaded asynchronously; they show `—` on failure and never collect guestbook content.
+
 ---
 
-相关链接 / Links：[教程 Tutorials](TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [发版指南](RELEASE.md) · [协议](../LICENSE)
+相关链接 / Links：[教程 Tutorials](TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [官网站内文档](https://hongmaple0820.github.io/dsh-plugin-pack/#docs) · [官网留言](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook) · [发版指南](RELEASE.md) · [协议](../LICENSE)

@@ -25,7 +25,7 @@ window.DSH_RELEASES = {
       },
       {
         id: 'interactive-cli',
-        status: 'in-progress',
+        status: 'released',
         zh: {
           title: '交互式 CLI 体验升级',
           desc: '无参数入口、setup / connect / install / update / uninstall 统一品牌横幅、分步向导、计划摘要与结果总结；非 TTY 与 --json 保持纯 JSON。',
@@ -37,7 +37,7 @@ window.DSH_RELEASES = {
       },
       {
         id: 'site-roadmap',
-        status: 'in-progress',
+        status: 'released',
         zh: {
           title: '官网路线图与更新日志',
           desc: '官网新增 #roadmap 与 #changelog 章节，版本、路线图与日志数据集中在 docs/releases.js，当前版本与 package.json 绑定。',
@@ -45,6 +45,18 @@ window.DSH_RELEASES = {
         en: {
           title: 'Website roadmap & changelog',
           desc: 'New #roadmap and #changelog sections driven by docs/releases.js as the single data source, with the current version bound to package.json.',
+        },
+      },
+      {
+        id: 'site-docs-hub',
+        status: 'released',
+        zh: {
+          title: '站内文档中心、在线留言与访问统计',
+          desc: '12 篇仓库文档预渲染为 docs/pages/*.js，官网 #docs 章节支持站内阅读、侧栏目录与 #doc/<slug> 深链；#guestbook 基于真实 GitHub Issues 留言；页脚接入 Vercount 访问统计；docs:health 门禁接入发版流程。',
+        },
+        en: {
+          title: 'In-site docs center, guestbook & visit stats',
+          desc: '12 repository documents pre-rendered into docs/pages/*.js and readable inside the #docs section with a sidebar TOC and #doc/<slug> deep links; #guestbook backed by real GitHub Issues; Vercount visit stats in the footer; docs:health wired into the release gate.',
         },
       },
       {
@@ -161,12 +173,21 @@ window.DSH_RELEASES = {
           'dsh-agent-pack 新增 --json 统一契约：非 TTY、--yes 或 --json 下 stdout 仅输出可直接 JSON.parse 的纯 JSON，不输出横幅、动画或提问。',
           '新增 update 交互式确认（展示当前版本 → 最新版本与同步内容）、uninstall / uninstall-all 交互式卸载预览（默认保留个人记忆数据，清除数据需二次确认）。',
           '仓库根新增 ROADMAP.md 与 CHANGELOG.md（中英双语），三份 README 增加路线图、更新日志与官网锚点入口。',
+          '官网新增「站内文档中心（#docs）」：12 篇仓库文档（教程、FAQ、三份 README、更新日志、路线图、协议、发版指南、贡献指南、技术规范）预渲染为 docs/pages/*.js，站内阅读器支持 #doc/<slug> 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。',
+          '官网新增「在线留言（#guestbook）」：读取真实 GitHub Issues（标题前缀 [Guestbook]，自动排除 PR）并支持加载中 / 空 / 失败三态；发布走预填 GitHub new-issue，不使用本地假数据。',
+          '官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 — 并标注，不写死数字。',
+          '新增 scripts/docs-pages.mjs（文档预渲染）与 scripts/docs-health.mjs（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与版本同步、CHANGELOG 标题格式，支持 --self-test 负向验证，并接入 release:check / prerelease / build 与 Pages 工作流。',
+          '教程新增本地优先运行链路 SVG 图（docs/assets/install-flow.svg），并补齐前置条件、命令、预期结果与回滚说明。',
         ],
         changed: [
+          '修正教程、FAQ、官网与三份 README 中的宿主数量为真实值：14 个宿主（8 个原生插件平台 + 6 个 MCP 连接器）。',
+          'CHANGELOG.md 条目标题统一为 ## <version> - YYYY-MM-DD，便于发版脚本与站内更新日志提取。',
           'dsh-agent-pack 交互式流程支持 NO_COLOR、文本状态符号（[x] / > / ✓ / !）与 Ctrl+C 取消提示（退出码 130）。',
         ],
         fixed: [
           '修复官网顶部导航与文档中缺少路线图 / 更新日志入口的问题。',
+          '修复窄屏（<= 980px）下顶部导航锚点被隐藏、无法跳转的问题：改为第二行横向滚动。',
+          '修复站内阅读器 Markdown 链接含行内代码时显示占位符的问题。',
         ],
       },
       en: {
@@ -177,12 +198,21 @@ window.DSH_RELEASES = {
           'dsh-agent-pack adopts a unified --json contract: on non-TTY, --yes or --json, stdout is pure parseable JSON with no banner, animation or prompts.',
           'update now confirms interactively (current version → latest version and what will be synced); uninstall / uninstall-all preview removals and preserved personal data, keeping data by default and requiring double confirmation to purge.',
           'ROADMAP.md and CHANGELOG.md added at the repository root (bilingual); all three READMEs link to the roadmap, changelog and website anchors.',
+          'The website gains an in-site docs center (#docs): 12 repository documents (tutorials, FAQ, all three READMEs, changelog, roadmap, license, release guide, contributing guides, spec) are pre-rendered into docs/pages/*.js, readable in an in-site reader with #doc/<slug> deep links, a sidebar TOC, source path, GitHub source link, code copy buttons and an image lightbox.',
+          'The website gains a guestbook (#guestbook) backed by real GitHub Issues (title prefix [Guestbook], PRs excluded) with loading / empty / failure states; posting opens a prefilled GitHub new-issue form, with no local fake data.',
+          'Vercount visit stats (page PV, site PV, unique visitors) in the footer, injected asynchronously from a primary and fallback endpoint; when unavailable the values stay — and are marked unavailable instead of showing hardcoded numbers.',
+          'Added scripts/docs-pages.mjs (docs pre-render) and scripts/docs-health.mjs (docs health gate): checks syntax, i18n key parity, DOM contract, CLI commands against source, Node version, doc hashes and version sync, CHANGELOG heading format, with --self-test negative checks, wired into release:check / prerelease / build and the Pages workflow.',
+          'The tutorial gains a local-first runtime flow SVG (docs/assets/install-flow.svg) plus prerequisites, commands, expected results and rollback notes.',
         ],
         changed: [
+          'Corrected the host count across the tutorial, FAQ, website and all three READMEs to the real value: 14 hosts (8 native plugin platforms + 6 MCP connectors).',
+          'CHANGELOG.md headings unified to ## <version> - YYYY-MM-DD so the release script and in-site changelog can extract them.',
           'dsh-agent-pack interactive flows respect NO_COLOR, use text status markers ([x] / > / ✓ / !) and print a clear Ctrl+C cancellation notice (exit code 130).',
         ],
         fixed: [
           'Fixed the missing roadmap / changelog entry points in the website navigation and docs.',
+          'Fixed top navigation anchors being hidden on narrow screens (<= 980px) and unreachable: they now wrap to a horizontally scrollable second row.',
+          'Fixed placeholder text appearing for Markdown links containing inline code inside the in-site reader.',
         ],
       },
     },

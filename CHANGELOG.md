@@ -9,7 +9,7 @@
 
 ---
 
-## [Unreleased] - 2026-12-15
+## Unreleased - 2026-12-15
 
 ### 新增 / Added
 - 官网新增「更新路线图（`#roadmap`）」与「更新日志（`#changelog`）」章节并进入顶部导航；版本、路线图与日志数据集中在 `docs/releases.js` 单一数据源，当前版本通过 `[data-version]` 与 `package.json` 绑定。
@@ -17,16 +17,25 @@
 - `dsh-agent-pack` 新增 `--json` 统一契约：非 TTY、`--yes` 或 `--json` 下 stdout 仅输出可直接 `JSON.parse` 的纯 JSON，不输出横幅、动画或提问。
 - 新增 `update` 交互式确认（展示当前版本 → 最新版本与同步内容）、`uninstall` / `uninstall-all` 交互式卸载预览（默认保留个人记忆数据，清除数据需二次确认）。
 - 仓库根新增 `ROADMAP.md` 与 `CHANGELOG.md`（中英双语），三份 README 增加路线图、更新日志与官网锚点入口。
+- 官网新增「站内文档中心（`#docs`）」：把 `docs/TUTORIALS.md`、`docs/FAQ.md`、三份 README、`CHANGELOG.md`、`ROADMAP.md`、`LICENSE`、`docs/RELEASE.md`、`CONTRIBUTING*.md`、`docs/SPEC.md` 共 12 篇文档预渲染为 `docs/pages/*.js`，站内全屏阅读器支持 `#doc/<slug>` 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。
+- 官网新增「在线留言（`#guestbook`）」：读取仓库真实 GitHub Issues（标题前缀 `[Guestbook]`，自动排除 PR）并支持加载中 / 空 / 失败三态；发布走预填 GitHub new-issue，不使用任何本地假数据。
+- 官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
+- 新增 `scripts/docs-pages.mjs`（文档预渲染）与 `scripts/docs-health.mjs`（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与 `releases.current` 同步、`CHANGELOG.md` 标题格式，并支持 `--self-test` 负向验证；已接入 `release:check`、`prerelease`、`build` 与 GitHub Pages 工作流。
+- 教程新增本地优先运行链路 SVG 图（`docs/assets/install-flow.svg`），并补齐前置条件、命令、预期结果与回滚说明。
 
 ### 变更 / Changed
+- 修正教程、FAQ、官网与三份 README 中的宿主数量为真实值：14 个宿主（8 个原生插件平台 + 6 个 MCP 连接器）。
+- `CHANGELOG.md` 条目标题统一为 `## <version> - YYYY-MM-DD`，便于发版脚本与站内更新日志提取。
 - `dsh-agent-pack` 交互式流程支持 `NO_COLOR`、文本状态符号（`[x]` / `>` / `✓` / `!`）与 `Ctrl+C` 取消提示（退出码 130）。
 
 ### 修复 / Fixed
 - 修复官网顶部导航与文档中缺少路线图 / 更新日志入口的问题。
+- 修复窄屏（`<= 980px`）下顶部导航锚点被隐藏、无法跳转的问题：改为第二行横向滚动。
+- 修复站内阅读器 Markdown 链接含行内代码时显示占位符的问题。
 
 ---
 
-## [1.0.0] - 2026-12-02
+## 1.0.0 - 2026-12-02
 
 ### 新增 / Added
 - 发布 6 款零额外第三方运行时依赖的 DeepSeek Harness 原生插件：`@hongmaple0820/dsh-wxmp`、`dsh-remote`、`dsh-cicd`、`dsh-aihot`、`dsh-sidebar-layout`、`dsh-user-data-backup`，内置中英双语（`en` / `zh`）与零构建静态官网。

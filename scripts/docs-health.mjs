@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+/**
+ * 文档健康门禁：命令与版本对齐源码、双语 i18n 完整、DOM 契约齐全、
+ * 预渲染页面与仓库原文同源、发版版本与官网一致。零第三方依赖。
+ */
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const selfTest = process.argv.includes('--self-test')
+const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
+const read = (root, rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : '')
+const matches = (text, re) => Array.from(text.matchAll(re))
+
+const WATCHED = [
+  'package.json', 'CHANGELOG.md', 'ROADMAP.md', 'README.md', 'LICENSE',
+  '.github/README.md', '.github/README.zh-CN.md', 'CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md',
+  'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js',
+  'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
+  'docs/docs-manifest.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
+  ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(ROOT, 'packages', e.name, 'package.json')))
+    .map((e) => `packages/${e.name}/package.json`),
+]
+
+const REQUIRED_IDS = [
+  'docsModal', 'drawerTitle', 'qrLightbox', 'tutorialsGrid', 'faqList', 'roadmapGrid', 'changelogList',
+  'docsGrid', 'docReader', 'docReaderNav', 'docReaderTitle', 'docReaderSource', 'docReaderBody',
+  'docReaderGithub', 'docReaderClose',
+  'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',
+  'guestNotice', 'guestRefresh', 'guestStatus', 'guestList',
+  'sitePulse', 'pulseStatus', 'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
+]
+
+const REQUIRED_ANCHORS = ['#tutorials', '#faq', '#roadmap', '#changelog', '#docs', '#guestbook']
+
+function evalWindow(root, rel) {
+  const sandbox = { window: {} }
+  const file = join(root, rel)
+  if (!existsSync(file)) return {}
+  vm.runInNewContext(readFileSync(file, 'utf8'), sandbox, { filename: file })
+  return sandbox.window
+}
+
+function loadCtx(root) {
+  const files = {}
+  for (const rel of WATCHED) files[rel] = read(root, rel)
+  const manifest = evalWindow(root, 'docs/docs-manifest.js').DSH_DOCS_MANIFEST || { docs: [] }
+  const pages = {}
+  for (const doc of manifest.docs || []) {
+    pages[doc.slug] = evalWindow(root, `docs/pages/${doc.slug}.js`).DSH_DOC_PAGES?.[doc.slug]
+  }
+  return { root, files, manifest, pages }
+}
+
+function dictKeys(src, lang) {
+  const ui = src.indexOf('const UI = {')
+  if (ui < 0) return new Set()
+  const start = src.indexOf(`\n    ${lang}: {`, ui)
+  if (start < 0) return new Set()
+  const open = src.indexOf('{', start)
+  let depth = 0
+  let end = open
+  for (; end < src.length; end += 1) {
+    if (src[end] === '{') depth += 1
+    if (src[end] === '}') { depth -= 1; if (depth === 0) break }
+  }
+  return new Set(matches(src.slice(start, end), /^ {6}([A-Za-z][A-Za-z0-9]*):/gm).map((m) => m[1]))
+}
+
+function cliCommands(daemon) {
+  const cmds = new Set()
+  const help = /const HELP_TEXT = `([\s\S]*?)`\n/.exec(daemon)
+  if (help) {
+    for (const line of help[1].split('\n')) {
+      const m = /^\s{2}dsh-agent-pack ([a-z][a-z-]*)/.exec(line)
+      if (m) cmds.add(m[1])
+    }
+  }
+  for (const m of daemon.matchAll(/cmd === '([a-z][a-z-]+)'/g)) cmds.add(m[1])
+  return cmds
+}
+
+function validate(ctx) {
+  const errors = []
+  const fail = (code, msg) => errors.push({ code, msg })
+  const f = ctx.files
+  const html = f['docs/index.html']
+  const site = f['docs/site.js']
+  const pkg = JSON.parse(f['package.json'] || '{}')
+
+  // 语法：浏览器端与生成物都要能被 Node 直接解析。
+  for (const rel of ['docs/site.js', 'docs/guides.js', 'docs/releases.js', 'docs/docs-manifest.js', ...matches(f['docs/docs-manifest.js'] || '', /"slug": "([a-z-]+)"/g).map((m) => `docs/pages/${m[1]}.js`)]) {
+    if (!existsSync(join(ctx.root, rel))) { fail('SYNTAX', `缺少文件 ${rel}`); continue }
+    const r = spawnSync(process.execPath, ['--check', join(ctx.root, rel)], { encoding: 'utf8' })
+    if (r.status !== 0) fail('SYNTAX', `${rel}: ${(r.stderr || '').split('\n')[0]}`)
+  }
+
+  // i18n：两侧键集合完全相等，HTML 内所有 data-i18n* 引用都能解析。
+  const zh = dictKeys(site, 'zh')
+  const en = dictKeys(site, 'en')
+  const onlyZh = [...zh].filter((k) => !en.has(k))
+  const onlyEn = [...en].filter((k) => !zh.has(k))
+  if (onlyZh.length || onlyEn.length) fail('I18N', `单侧键 onlyZh=${onlyZh.join(',') || '-'} onlyEn=${onlyEn.join(',') || '-'}`)
+  if (zh.size < 100) fail('I18N', `字典过小 zh=${zh.size} en=${en.size}`)
+  const i18nRefs = matches(html, /data-i18n(?:-[a-z-]+)?="([^"]+)"/g).map((m) => m[1])
+  const missing = i18nRefs.filter((k) => !zh.has(k) || !en.has(k))
+  if (missing.length) fail('I18N_REF', `HTML 引用缺键: ${[...new Set(missing)].join(',')}`)
+
+  // DOM：无重复 id，新增阅读器 / 留言 / 统计契约齐全，锚点进导航与页脚。
+  const ids = matches(html, /\sid="([^"]+)"/g).map((m) => m[1])
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i)
+  if (dup.length) fail('DOM_DUP', `重复 id: ${[...new Set(dup)].join(',')}`)
+  const missingIds = REQUIRED_IDS.filter((id) => !ids.includes(id))
+  if (missingIds.length) fail('DOM_ID', `缺少 id: ${missingIds.join(',')}`)
+  const nav = /<nav class="nav-links"[\s\S]*?<\/nav>/.exec(html)?.[0] || ''
+  const footer = /<footer class="site-footer"[\s\S]*?<\/footer>/.exec(html)?.[0] || ''
+  for (const a of REQUIRED_ANCHORS) {
+    if (!html.includes(`id="${a.slice(1)}"`)) fail('DOM_ANCHOR', `缺少章节 ${a}`)
+    if (!nav.includes(`href="${a}"`)) fail('DOM_NAV', `导航缺少 ${a}`)
+    if (!footer.includes(`href="${a}"`)) fail('DOM_FOOTER', `页脚缺少 ${a}`)
+  }
+
+  // 命令与 Node 版本：文档只能写 CLI 真实注册的命令。
+  const known = cliCommands(f['packages/dsh-agent-pack/bin/daemon.mjs'])
+  const docFiles = ['README.md', '.github/README.md', '.github/README.zh-CN.md', 'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/guides.js', 'docs/index.html']
+  const used = new Map()
+  for (const rel of docFiles) {
+    for (const m of matches(f[rel] || '', /(?:@hongmaple0820\/)?dsh-agent-pack\s+([a-z][a-z-]*)/g)) {
+      const cmd = m[1]
+      if (known.has(cmd)) continue
+      used.set(cmd, rel)
+    }
+  }
+  if (used.size) fail('CLI_COMMAND', `未注册命令: ${[...used].map(([c, r]) => `${c} (${r})`).join(', ')}`)
+  const nodeMajors = new Set()
+  for (const rel of Object.keys(f).filter((p) => p.endsWith('package.json'))) {
+    let p = {}
+    try { p = JSON.parse(f[rel]) } catch { continue }
+    const v = /(\d+)/.exec(p.engines?.node || '')
+    if (v) nodeMajors.add(v[1])
+  }
+  const docMajors = new Set()
+  for (const rel of docFiles) {
+    for (const m of matches(f[rel] || '', /Node(?:\.js)?\s*(?:≥|>=)\s*(\d+)/g)) docMajors.add(m[1])
+  }
+  if (nodeMajors.size !== 1 || docMajors.size !== 1 || [...nodeMajors][0] !== [...docMajors][0]) {
+    fail('NODE_VERSION', `engines=${[...nodeMajors].join(',') || '-'} docs=${[...docMajors].join(',') || '-'}`)
+  }
+
+  // 发版同步：版本号单一来源、CHANGELOG 标题格式、清单与页面内容哈希。
+  const current = /current:\s*'([^']+)'/.exec(f['docs/releases.js'] || '')?.[1] || ''
+  if (!current || current !== pkg.version) fail('SITE_VERSION', `releases.current=${current || '-'} package.json=${pkg.version}`)
+  const headings = matches(f['CHANGELOG.md'] || '', /^## (\d+\.\d+\.\d+) - \d{4}-\d{2}-\d{2}$/gm).map((m) => m[1])
+  if (!headings.length) fail('CHANGELOG_FORMAT', '缺少 `## <version> - YYYY-MM-DD` 标题')
+  if (/^## \[/m.test(f['CHANGELOG.md'] || '')) fail('CHANGELOG_FORMAT', 'CHANGELOG 标题不能带方括号，发版脚本按 `## <version> -` 提取')
+  if (!headings.includes(pkg.version)) fail('CHANGELOG_VERSION', `CHANGELOG 缺少当前版本 ${pkg.version}`)
+  if (!/<span[^>]*data-version><\/span>/.test(html)) fail('VERSION_BINDING', 'HTML 缺少 [data-version] 占位符')
+  if (html.includes(`v${pkg.version}`)) fail('VERSION_HARDCODE', `HTML 出现硬编码根版本号 v${pkg.version}`)
+
+  const manifestDocs = Array.isArray(ctx.manifest.docs) ? ctx.manifest.docs : []
+  if (manifestDocs.length < 6) fail('MANIFEST', `清单条目过少: ${manifestDocs.length}`)
+  for (const doc of manifestDocs) {
+    const raw = f[doc.file]
+    if (typeof raw !== 'string' || !raw) { fail('DOC_SOURCE', `清单来源不存在: ${doc.file}`); continue }
+    if (sha256(raw) !== doc.sha256) fail('DOC_STALE', `${doc.file} 已改动但未运行 docs:pages`)
+    const page = ctx.pages[doc.slug]
+    if (!page) fail('PAGE_MISSING', `缺少页面数据 ${doc.slug}`)
+    else if (page.sha256 !== doc.sha256 || page.source !== doc.file) fail('PAGE_STALE', `${doc.slug} 页面数据与清单不一致`)
+  }
+  const slugs = new Set(manifestDocs.map((d) => d.slug))
+  const pageFiles = existsSync(join(ctx.root, 'docs/pages')) ? readdirSync(join(ctx.root, 'docs/pages')).filter((n) => n.endsWith('.js')).map((n) => n.slice(0, -3)) : []
+  const orphans = pageFiles.filter((s) => !slugs.has(s))
+  if (orphans.length) fail('PAGE_ORPHAN', `过期页面残留: ${orphans.join(',')}`)
+  for (const m of matches(html, /data-open-doc="([^"]+)"/g)) {
+    if (!slugs.has(m[1])) fail('DOC_SLUG', `data-open-doc 指向未登记文档: ${m[1]}`)
+  }
+  if (!site.includes('#doc/')) fail('DOC_DEEPLINK', 'site.js 缺少 #doc/<slug> 深链处理')
+
+  // 留言与统计：真实契约存在，计数端点主备齐全且异步注入。
+  if (!site.includes('[Guestbook]')) fail('GUESTBOOK_FILTER', 'site.js 缺少 [Guestbook] 标题前缀筛选')
+  if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
+  if (!site.includes('events.vercount.one/js') || !site.includes('cn.vercount.one/js')) fail('VERCOUNT_ENDPOINT', 'Vercount 主备端点缺失')
+
+  return errors
+}
+
+function report(errors) {
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / docs-manifest'); return }
+  for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
+  console.error(`docs:health FAILED — ${errors.length} error(s)`)
+}
+
+function negativeCheck() {
+  const a = loadCtx(ROOT)
+  const badVersion = loadCtx(ROOT)
+  badVersion.files['docs/releases.js'] = a.files['docs/releases.js'].replace(/current: '[^']+'/, "current: '0.0.1'")
+  const badCommand = loadCtx(ROOT)
+  badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md']
+  badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md'].replace('dsh-agent-pack doctor', 'dsh-agent-pack frobnicate')
+  const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
+  const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'}`)
+  return v && c
+}
+
+const errors = validate(loadCtx(ROOT))
+report(errors)
+if (errors.length) process.exitCode = 1
+if (selfTest && !errors.length && !negativeCheck()) process.exitCode = 1

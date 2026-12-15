@@ -13,9 +13,10 @@
 
 ## Now · 正在进行（当前版本线）
 
-- [ ] **交互式 CLI 体验升级**：`dsh-agent-pack` 的无参数入口、`setup` / `connect` / `install` / `update` / `uninstall` 统一品牌横幅、分步向导、计划摘要与结果总结；非 TTY / `--yes` / `--json` 保持纯 JSON 契约。
-- [ ] **官网路线图与更新日志**：官网新增 `#roadmap` 与 `#changelog` 章节，版本与路线图数据集中在 `docs/releases.js` 单一数据源，中英双语文案同步。
-- [ ] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息。
+- [DONE] **交互式 CLI 体验升级**：`dsh-agent-pack` 的无参数入口、`setup` / `connect` / `install` / `update` / `uninstall` 统一品牌横幅、分步向导、计划摘要与结果总结；非 TTY / `--yes` / `--json` 保持纯 JSON 契约。
+- [DONE] **官网路线图与更新日志**：官网新增 `#roadmap` 与 `#changelog` 章节，版本与路线图数据集中在 `docs/releases.js` 单一数据源，中英双语文案同步。
+- [DONE] **站内文档中心、在线留言与访问统计**：12 篇仓库文档（教程、FAQ、README、更新日志、路线图、协议等）预渲染为 `docs/pages/*.js`，官网 `#docs` 章节站内阅读并支持 `#doc/<slug>` 深链；`#guestbook` 基于真实 GitHub Issues 留言；页脚接入 Vercount 访问统计；`scripts/docs-health.mjs` 接入发版门禁。
+- [WIP] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息。
 
 ## Next · 下一步（下一个小版本）
 
