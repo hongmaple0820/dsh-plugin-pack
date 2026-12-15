@@ -4,7 +4,7 @@ window.DSH_DOC_PAGES["spec"] = {
   "slug": "spec",
   "title": "技术规范 / Specification",
   "source": "docs/SPEC.md",
-  "sha256": "034bc90184b4bc27613b5a3412177e1fa19f25ddd13d36d3bf33dc750e6e44e4",
+  "sha256": "6ca7e9dbb779b20b081c4be30d301feb3c7b305a7d140beba75902cf16bd16d8",
   "github": "https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/SPEC.md",
   "toc": [
     {

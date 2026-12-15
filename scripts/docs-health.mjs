@@ -13,7 +13,9 @@ import vm from 'node:vm'
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const selfTest = process.argv.includes('--self-test')
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
-const read = (root, rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : '')
+// Match docs-pages.mjs: hash and parse LF-normalised content regardless of checkout EOL.
+const normalizeEol = (text) => text.replace(/\r\n/g, '\n')
+const read = (root, rel) => (existsSync(join(root, rel)) ? normalizeEol(readFileSync(join(root, rel), 'utf8')) : '')
 const matches = (text, re) => Array.from(text.matchAll(re))
 
 const WATCHED = [
