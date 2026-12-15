@@ -11,14 +11,51 @@
     'dsh-aihot': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="iconAihotInk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2f6df6"/><stop offset="1" stop-color="#18b6a4"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="16" fill="#101623"/><rect x="3.75" y="3.75" width="56.5" height="56.5" rx="15.25" fill="none" stroke="#2b3550" stroke-width="1.5"/><rect x="14" y="36" width="8" height="16" rx="4" fill="url(#iconAihotInk)" opacity="0.55"/><rect x="28" y="26" width="8" height="26" rx="4" fill="url(#iconAihotInk)" opacity="0.8"/><rect x="42" y="15" width="8" height="37" rx="4" fill="url(#iconAihotInk)"/><circle cx="52" cy="20" r="4.5" fill="#7ef0d0"/></svg>`,
     'dsh-sidebar-layout': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="8" width="56" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="3.2"/><line x1="24" y1="8" x2="24" y2="56" stroke="currentColor" stroke-width="3.2"/><line x1="10" y1="22" x2="20" y2="22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="10" y1="30" x2="20" y2="30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="10" y1="38" x2="20" y2="38" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="30" y1="22" x2="54" y2="22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="30" y1="32" x2="48" y2="32" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="30" y1="42" x2="52" y2="42" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`,
     'dsh-user-data-backup': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M18 46h28.5a10.5 10.5 0 0 0 1.6-20.88A15.5 15.5 0 0 0 18.2 21.5 11.5 11.5 0 0 0 18 46Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 31.5a7.5 7.5 0 0 1 12.2-2.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M38.8 24.4v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 35.5a7.5 7.5 0 0 1-12.2 2.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M25.2 42.6v-5h5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 54h28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" opacity="0.55"/></svg>`,
+    'dsh-agent-pack': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="24" height="24" rx="6"/><circle cx="11" cy="14" r="4.5"/><circle cx="53" cy="14" r="4.5"/><circle cx="11" cy="50" r="4.5"/><circle cx="53" cy="50" r="4.5"/><path d="M15 17l5 5M49 17l-5 5M15 47l5-5M49 47l-5-5"/><path d="M28 32h8M32 28v8"/></svg>`,
   }
 
   const PLUGINS = [
+    {
+      id: 'dsh-agent-pack',
+      pkg: '@hongmaple0820/dsh-agent-pack',
+      version: '0.2.0',
+      category: 'workspace',
+      isRuntime: true,
+      multiAgentBundle: 'dsh-pack-all',
+      toolsCount: 4,
+      routesCount: 0,
+      hostsCount: 12,
+      i18nKey: 'Topbar EN/中文',
+      testCmd: 'npm run test:multi-agent',
+      zh: {
+        title: '多 Agent 统一插件运行时与工作台',
+        summary: '单一本地常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时推送 / stdio 自愈桥）+ 12 宿主一键安装：5 大原生插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）与 WorkBuddy 等 MCP 连接器，默认本地/仓库目录优先。',
+        highlights: [
+          '零外部运行依赖（Node 22 内置 node:http + node:sqlite），免改源码直接挂载 4 大核心插件（83 工具、130+ 路由，core 默认 24+4=28 工具）',
+          '5 大原生插件平台（Claude Code / Codex / ZCode / Antigravity / DSH）支持单插件与 dsh-pack-all 全家桶安装，WorkBuddy 走 ~/.workbuddy/mcp.json MCP 连接器',
+          '本地/仓库目录优先（mode=auto 自动解析本地 stdio-bridge 与包目录，保留 --mode=portable 便携 npx），写入前自动备份并原子落盘',
+          '内嵌 SEP-1865 MCP Apps (ui://) 交互面板、离线 React 18 Web 工作台、插件熔断与 doctor --fix 环境自愈体检',
+        ],
+        configSample: `# 1. 预览 5 原生平台 + WorkBuddy MCP 本地目录优先安装清单\nnode packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all --dry-run\n\n# 2. 执行安装并打开本地鉴权 Web 工作台\nnode packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all\nnode packages/dsh-agent-pack/bin/daemon.mjs start --open`,
+      },
+      en: {
+        title: 'Multi-Agent Runtime & Visual Workbench',
+        summary: 'Single local daemon + MCP Hub (Streamable HTTP / live SSE / self-healing stdio bridge) + 12-host installer: 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) & WorkBuddy MCP connector, local/repo-first.',
+        highlights: [
+          'Zero extra runtime deps (Node 22 node:http + node:sqlite); mounts all 4 core plugins unmodified (83 tools, 130+ routes; lean 24+4=28 core profile)',
+          'Native plugin bundles (single plugin or dsh-pack-all) for Claude Code, Codex, ZCode, Antigravity & DSH; stdio MCP connector for WorkBuddy (~/.workbuddy/mcp.json)',
+          'Local/repository-first mode by default (resolves local stdio-bridge & package dirs, with --mode=portable npx fallback) plus automatic config backups',
+          'Built-in SEP-1865 MCP Apps (ui://) views, offline React 18 Web Workbench, plugin circuit breaker & doctor --fix self-healing',
+        ],
+        configSample: `# 1. Preview local/repo-first install across 5 native platforms + WorkBuddy MCP\nnode packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all --dry-run\n\n# 2. Install and launch the authenticated local Web Workbench\nnode packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=dsh-pack-all\nnode packages/dsh-agent-pack/bin/daemon.mjs start --open`,
+      },
+    },
     {
       id: 'dsh-wxmp',
       pkg: '@hongmaple0820/dsh-wxmp',
       version: '1.1.1',
       category: 'intel',
+      multiAgentBundle: 'dsh-wxmp',
       toolsCount: 21,
       routesCount: 32,
       i18nKey: 'dsh.wxmp.lang',
@@ -51,6 +88,7 @@
       pkg: '@hongmaple0820/dsh-remote',
       version: '2.10.0',
       category: 'devops',
+      multiAgentBundle: 'dsh-remote',
       toolsCount: 17,
       routesCount: 36,
       i18nKey: 'dsh.remote.lang',
@@ -83,6 +121,7 @@
       pkg: '@hongmaple0820/dsh-cicd',
       version: '3.1.1',
       category: 'devops',
+      multiAgentBundle: 'dsh-cicd',
       toolsCount: 37,
       routesCount: 50,
       i18nKey: 'dsh.cicd.lang',
@@ -115,6 +154,7 @@
       pkg: '@hongmaple0820/dsh-aihot',
       version: '2.3.0',
       category: 'intel',
+      multiAgentBundle: 'dsh-aihot',
       toolsCount: 8,
       routesCount: 12,
       i18nKey: 'dsh.aihot.lang',
@@ -222,39 +262,42 @@
       langLabel: 'EN',
       themeDark: '暗色',
       themeLight: '亮色',
-      docStamp: '技术手册 · 修订版 01 · 2026',
-      heroTitlePre: '给 DeepSeek Harness 装上',
-      heroTitleGrad: '六款原生插件。',
-      heroLead: '六款开箱即用的生产级 DSH 插件，已发布至 npm（@hongmaple0820/dsh-*）：公众号热点雷达、远程 SSH/noVNC 运维、轻量 CI/CD、AI 情报聚合、侧栏雷达重构与云端加密备份。',
+      docStamp: '技术手册 · 修订版 02 · 2026',
+      heroTitlePre: '多 Agent 与 DSH',
+      heroTitleGrad: '七件套扩展插件体系。',
+      heroLead: '6 款零额外依赖 DSH 插件 + dsh-agent-pack 统一运行时（@hongmaple0820/dsh-*）：Claude Code / Codex / ZCode / Antigravity / DSH 走原生插件（支持单插件与 dsh-pack-all），WorkBuddy 走 MCP 连接器，默认本地/仓库目录优先。',
       specRuntime: '运行环境',
+      specHosts: '多宿主',
       specDeps: '额外依赖',
       specLicense: '许可证',
-      ctaExplore: '浏览 6 款插件',
+      ctaExplore: '浏览 7 个套件',
       ctaInstall: '生成安装配置',
       ctaKb: '打开知识库 ↗',
-      metricPlugins: '生产级插件',
+      metricPlugins: '扩展套件',
       metricTools: 'Agent 工具',
       metricRoutes: '同源 HTTP 路由',
-      metricDeps: '额外运行依赖',
+      metricDeps: '支持 Agent 宿主',
       pluginsTitle: '插件目录与页内文档',
-      pluginsDesc: '点击任意插件卡片上的「查看文档」，即可在当前页面查阅完整特性、配置片段、国际化方式与验证命令。',
-      filterAll: '全部 (6)',
+      pluginsDesc: '点击任意卡片上的「查看文档」，即可查阅完整特性、多 Agent 本地优先命令、DSH 配置片段与验证命令。',
+      filterAll: '全部 (7)',
       filterIntel: '情报与内容 (2)',
       filterDevops: '运维与交付 (2)',
-      filterWorkspace: '工作台与数据 (2)',
+      filterWorkspace: '运行时与工作台 (3)',
       searchPh: '搜索插件名、功能或包名…',
       readDocs: '查看文档',
       npmLink: 'npm',
       sourceLink: '源码',
       toolsUnit: '工具',
       routesUnit: '路由',
+      hostsUnit: '宿主',
       installTitle: '安装与配置生成器',
-      installDesc: '勾选需要的插件，立即生成可粘贴的 cordis.patch.yml、npm 安装命令或本地开发路径。',
-      selectAll: '全选 6 个',
-      selectMinimal: '仅选常用 3 个',
+      installDesc: '勾选所需包，立即生成 5 平台原生插件 + WorkBuddy MCP 本地目录优先命令、cordis.patch.yml、npm install 或本地开发路径。',
+      selectAll: '全选 7 个',
+      selectMinimal: '多 Agent 4+1',
+      tabMultiAgent: '多 Agent（本地目录优先）',
       tabPatchNpm: 'cordis.patch.yml (npm)',
       tabNpmCli: 'npm install 命令',
-      tabLocalDev: '本地开发路径 (源码)',
+      tabLocalDev: 'DSH 本地开发路径',
       copyBtn: '一键复制',
       copiedBtn: '已复制 ✓',
       resTitle: '知识库与作者的更多产品',
@@ -272,14 +315,14 @@
       pillars: [
         { num: '01 · ZERO DEPS', title: '零额外第三方运行依赖', desc: 'Host 侧充分复用 Node 22 内置能力（node:sqlite、crypto、fetch、zlib），Client 侧纯 JS + 宿主 React，安装极速、供应链风险最小。' },
         { num: '02 · BILINGUAL i18n', title: '开箱即用的中英双语', desc: '全包内置 DSH 标准 locale/zh.json 与 locale/en.json，自动监听 <html lang>（MutationObserver），整页插件顶栏均提供一键 EN/中文 切换。' },
-        { num: '03 · VERIFIED GATE', title: '统一挂载闸门与自测覆盖', desc: '仓库内置 test/mount.mjs 挂载闸门与 480+ 项单测/冒烟/i18n 校验，确保 manifest、路由安全、工具 schema 与双语字典 100% 一致。' },
+        { num: '03 · VERIFIED GATE', title: '全链路挂载、多 Agent 与发版门禁', desc: '仓库内置 npm run test:all（test/mount.mjs 挂载闸门 + 24 项多 Agent 端到端验收 + 发版与离线整包自检），确保跨宿主与双语字典 100% 一致。' },
       ],
       contribTitle: '参与开源共建',
       contribDesc: '无论是修复 Bug、补充英文文案、优化交互体验，还是贡献全新的 DSH 插件，都欢迎提交 Issue 与 Pull Request！',
       steps: [
         { n: '01', title: 'Fork 并克隆仓库', desc: 'Fork 本仓库到本地，确保 Node.js >= 22。' },
-        { n: '02', title: '本地挂载调试', desc: '在 DSH cordis.patch.yml 中指向本地 packages/<pkg> 目录即时验证。' },
-        { n: '03', title: '跑通全量测试门禁', desc: '执行 npm test 与对应插件 smoke / i18n 测试确保全绿。' },
+        { n: '02', title: '本地目录一键验证', desc: '使用 daemon.mjs connect（默认本地优先）或 DSH cordis.patch.yml 本地路径即时验证。' },
+        { n: '03', title: '跑通全量测试门禁', desc: '执行 npm run test:all 与对应插件 smoke / i18n 测试确保全绿。' },
         { n: '04', title: '提交 Pull Request', desc: '按 Conventional Commits 提交，附带改动说明与验证结果。' },
       ],
       contribGuideBtn: '阅读 CONTRIBUTING.md',
@@ -318,7 +361,8 @@
       zsxqJoinBtn: '加入枫琳agent社群 ↗',
       drawerOverview: '核心能力',
       drawerInstall: '快速安装（npm）',
-      drawerConfig: 'cordis.patch.yml 配置示例',
+      drawerMultiAgent: '多 Agent 安装（5 平台原生插件 + WorkBuddy MCP，本地优先）',
+      drawerConfig: '配置 / 使用示例',
       drawerI18n: '国际化与验证命令',
       drawerI18nDesc: '存储键 / 同步方式：',
       closeLabel: '关闭',
@@ -338,39 +382,42 @@
       langLabel: '中文',
       themeDark: 'Dark',
       themeLight: 'Light',
-      docStamp: 'FIELD MANUAL · REV. 01 · 2026',
-      heroTitlePre: 'Extend DeepSeek Harness',
-      heroTitleGrad: 'with six native plugins.',
-      heroLead: 'Six zero-bloat native DSH plugins on npm (@hongmaple0820/dsh-*): WeChat Official Account Radar, Remote SSH/noVNC Ops, Local-First CI/CD, AIHot News Tracker, Sidebar Radar, and Encrypted Profile Backup.',
+      docStamp: 'FIELD MANUAL · REV. 02 · 2026',
+      heroTitlePre: 'Multi-Agent & DSH',
+      heroTitleGrad: 'seven-package plugin suite.',
+      heroLead: 'Six zero-bloat DSH plugins plus the dsh-agent-pack universal runtime (@hongmaple0820/dsh-*): native plugins for Claude Code, Codex, ZCode, Antigravity & DSH (single or dsh-pack-all), MCP connector for WorkBuddy, local/repo-first.',
       specRuntime: 'RUNTIME',
+      specHosts: 'HOSTS',
       specDeps: 'DEPS',
       specLicense: 'LICENSE',
-      ctaExplore: 'Explore the 6 plugins',
+      ctaExplore: 'Explore the 7 packages',
       ctaInstall: 'Generate config',
       ctaKb: 'Open knowledge base ↗',
-      metricPlugins: 'DSH plugins',
+      metricPlugins: 'Packages',
       metricTools: 'Agent tools',
       metricRoutes: 'HTTP routes',
-      metricDeps: 'Extra deps',
+      metricDeps: 'Agent hosts',
       pluginsTitle: 'Plugin catalog & in-page docs',
-      pluginsDesc: 'Open any plugin card to read its full feature set, config snippet, i18n keys and verification commands right here.',
-      filterAll: 'All (6)',
+      pluginsDesc: 'Open any card to read its full feature set, local-first Multi-Agent commands, DSH config snippet, i18n keys and verification commands.',
+      filterAll: 'All (7)',
       filterIntel: 'Intel & feeds (2)',
       filterDevops: 'DevOps (2)',
-      filterWorkspace: 'Workspace (2)',
+      filterWorkspace: 'Runtime & Workspace (3)',
       searchPh: 'Search plugin name, feature, or package…',
       readDocs: 'Read Docs',
       npmLink: 'npm',
       sourceLink: 'Source',
       toolsUnit: 'tools',
       routesUnit: 'routes',
+      hostsUnit: 'hosts',
       installTitle: 'Install & config builder',
-      installDesc: 'Pick the plugins you need and copy a ready-to-paste cordis.patch.yml, npm install command, or local dev path.',
-      selectAll: 'Select all 6',
-      selectMinimal: 'Core 3 only',
+      installDesc: 'Pick packages to generate local-first Multi-Agent commands (5 native plugin platforms + WorkBuddy MCP), cordis.patch.yml, npm install, or local dev paths.',
+      selectAll: 'Select all 7',
+      selectMinimal: 'Multi-Agent 4+1',
+      tabMultiAgent: 'Multi-Agent (Local-First)',
       tabPatchNpm: 'cordis.patch.yml (npm)',
       tabNpmCli: 'npm install',
-      tabLocalDev: 'Local dev path',
+      tabLocalDev: 'DSH Local dev path',
       copyBtn: 'Copy',
       copiedBtn: 'Copied ✓',
       resTitle: 'Knowledge base & more from the author',
@@ -388,14 +435,14 @@
       pillars: [
         { num: '01 · ZERO DEPS', title: 'Zero Extra Runtime Dependencies', desc: 'Built directly on Node 22 built-ins (node:sqlite, crypto, fetch, zlib) and host React — instant installs with minimal supply-chain footprint.' },
         { num: '02 · BILINGUAL i18n', title: 'First-Class zh / en Localization', desc: 'Ships official locale/zh.json & locale/en.json, live <html lang> tracking via MutationObserver, and topbar EN/中文 toggles on full-page plugins.' },
-        { num: '03 · VERIFIED GATE', title: 'Automated Mount Gate & Test Suites', desc: 'Backed by test/mount.mjs and 480+ smoke, unit, and i18n assertions verifying manifests, route guards, tool schemas, and 100% locale parity.' },
+        { num: '03 · VERIFIED GATE', title: 'Mount, Multi-Agent & Release Gates', desc: 'Backed by npm run test:all (test/mount.mjs + 24 multi-agent e2e checks + release/offline pack tests) verifying manifests, host installers, route guards, and 100% locale parity.' },
       ],
       contribTitle: 'Contribute to the pack',
       contribDesc: 'Bug fixes, better translations, UX tweaks and brand-new DSH plugins are all welcome via Issues and Pull Requests.',
       steps: [
         { n: '01', title: 'Fork & Clone', desc: 'Fork the repository and clone locally with Node.js >= 22.' },
-        { n: '02', title: 'Mount Locally', desc: 'Point DSH cordis.patch.yml to your local packages/<pkg> directory.' },
-        { n: '03', title: 'Run Verification Gate', desc: 'Run npm test plus the plugin smoke and i18n test suites.' },
+        { n: '02', title: 'Install Locally', desc: 'Run daemon.mjs connect (local/repo-first) or point DSH cordis.patch.yml to packages/<pkg>.' },
+        { n: '03', title: 'Run Verification Gate', desc: 'Run npm run test:all plus plugin smoke and i18n test suites.' },
         { n: '04', title: 'Open a Pull Request', desc: 'Commit with Conventional Commits and describe your change & test output.' },
       ],
       contribGuideBtn: 'Read CONTRIBUTING.md',
@@ -434,7 +481,8 @@
       zsxqJoinBtn: 'Join 枫琳agent社群 ↗',
       drawerOverview: 'Key Capabilities',
       drawerInstall: 'Quick Install (npm)',
-      drawerConfig: 'cordis.patch.yml Example',
+      drawerMultiAgent: 'Multi-Agent Setup (5 Native Platforms + WorkBuddy MCP, Local-First)',
+      drawerConfig: 'Config / Usage Example',
       drawerI18n: 'i18n & Verification',
       drawerI18nDesc: 'Language key / sync: ',
       closeLabel: 'Close',
@@ -467,7 +515,7 @@
     category: 'all',
     search: '',
     selectedPkgs: new Set(PLUGINS.map((p) => p.id)),
-    installTab: 'patch-npm',
+    installTab: 'multi-agent-local',
     activePluginId: null,
   }
 
@@ -517,13 +565,39 @@
   function buildInstallSnippet() {
     const chosen = PLUGINS.filter((p) => state.selectedPkgs.has(p.id))
     const list = chosen.length ? chosen : [PLUGINS[0]]
+    if (state.installTab === 'multi-agent-local') {
+      const coreSelected = list.filter((p) => p.multiAgentBundle && !p.isRuntime)
+      const useSingle = coreSelected.length === 1 && !list.some((p) => p.isRuntime)
+      const targetBundle = useSingle ? coreSelected[0].multiAgentBundle : 'dsh-pack-all'
+      const hostsArg = 'claude-code,codex,zcode,antigravity,dsh,workbuddy'
+      const header = state.lang === 'zh'
+        ? '# 本地/仓库目录优先（5 大原生插件平台 + WorkBuddy MCP，写入前自动备份）'
+        : '# Local/repo-first (5 native plugin platforms + WorkBuddy MCP, auto-backups)'
+      const previewComment = state.lang === 'zh' ? '# 1. 预览目标路径（不修改磁盘）' : '# 1. Preview target paths (no disk writes)'
+      const applyComment = state.lang === 'zh' ? '# 2. 执行本地安装（支持单插件与 dsh-pack-all）' : '# 2. Install locally (supports single plugin & dsh-pack-all)'
+      const portableComment = state.lang === 'zh' ? '# 可选：显式切换 npx 便携模式或启动可视化工作台' : '# Optional: portable npx mode or open the visual Workbench'
+      return [
+        header,
+        previewComment,
+        `node packages/dsh-agent-pack/bin/daemon.mjs connect ${hostsArg} --bundle=${targetBundle} --dry-run`,
+        '',
+        applyComment,
+        `node packages/dsh-agent-pack/bin/daemon.mjs connect ${hostsArg} --bundle=${targetBundle}`,
+        '',
+        portableComment,
+        `node packages/dsh-agent-pack/bin/daemon.mjs connect ${hostsArg} --bundle=${targetBundle} --mode=portable`,
+        'node packages/dsh-agent-pack/bin/daemon.mjs start --open',
+      ].join('\n')
+    }
     if (state.installTab === 'npm-cli') {
       return `npm install ${list.map((p) => `${p.pkg}@${p.version}`).join(' \\\n  ')}`
     }
+    const dshBundles = list.filter((p) => !p.isRuntime)
+    const effective = dshBundles.length ? dshBundles : PLUGINS.filter((p) => !p.isRuntime)
     if (state.installTab === 'local-dev') {
-      return `# cordis.patch.yml (Local source development)\nplugins:\n${list.map((p) => `  - name: '${p.pkg}'\n    path: '<path-to-repo>/packages/${p.id}'`).join('\n')}`
+      return `# cordis.patch.yml (Local source development)\nplugins:\n${effective.map((p) => `  - name: '${p.pkg}'\n    path: '<path-to-repo>/packages/${p.id}'`).join('\n')}`
     }
-    return `# cordis.patch.yml (Installed from npm)\n- insert:\n${list.map((p) => `    - id: ${p.id === 'dsh-user-data-backup' ? 'local-user-data-backup' : p.id}\n      name: '${p.pkg}'`).join('\n')}`
+    return `# cordis.patch.yml (Installed from npm)\n- insert:\n${effective.map((p) => `    - id: ${p.id === 'dsh-user-data-backup' ? 'local-user-data-backup' : p.id}\n      name: '${p.pkg}'`).join('\n')}`
   }
 
   function renderStaticCopy() {
@@ -573,7 +647,7 @@
           <div class="tag-row">
             <span class="meta-tag accent">zh / en</span>
             <span class="meta-tag">${p.toolsCount} ${esc(t.toolsUnit)}</span>
-            <span class="meta-tag">${p.routesCount} ${esc(t.routesUnit)}</span>
+            <span class="meta-tag">${p.hostsCount ? `${p.hostsCount} ${esc(t.hostsUnit)}` : `${p.routesCount} ${esc(t.routesUnit)}`}</span>
             <span class="meta-tag">${esc(p.i18nKey)}</span>
           </div>
           <div class="plugin-actions">
@@ -656,19 +730,29 @@
     if (pkgEl) pkgEl.textContent = p.pkg
 
     if (bodyEl) {
-      const npmCmd = `npm install ${p.pkg}@${p.version}`
+      const npmCmd = p.isRuntime ? `npm install -g ${p.pkg}@${p.version}` : `npm install ${p.pkg}@${p.version}`
+      const multiAgentCmd = p.multiAgentBundle
+        ? `node packages/dsh-agent-pack/bin/daemon.mjs connect claude-code,codex,zcode,antigravity,dsh,workbuddy --bundle=${p.multiAgentBundle}\n# ${state.lang === 'zh' ? '或独立 npx 打开工作台：' : 'Or standalone npx Workbench:'}\nnpx -y ${p.pkg} ${p.isRuntime ? 'start --open' : 'open'}`
+        : ''
       bodyEl.innerHTML = `
         <p style="margin-top:0;color:var(--text-muted);font-size:14.5px;">${esc(loc.summary)}</p>
         <div class="tag-row">
           <span class="meta-tag accent">v${esc(p.version)}</span>
           <span class="meta-tag">${p.toolsCount} ${esc(t.toolsUnit)}</span>
-          <span class="meta-tag">${p.routesCount} ${esc(t.routesUnit)}</span>
+          <span class="meta-tag">${p.hostsCount ? `${p.hostsCount} ${esc(t.hostsUnit)}` : `${p.routesCount} ${esc(t.routesUnit)}`}</span>
           <span class="meta-tag">0 extra deps</span>
         </div>
         <div class="drawer-section">
           <h4>${esc(t.drawerOverview)}</h4>
           <ul class="drawer-list">${loc.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
         </div>
+        ${multiAgentCmd ? `<div class="drawer-section">
+          <div class="tabs-bar">
+            <h4 style="margin:0;">${esc(t.drawerMultiAgent)}</h4>
+            <button type="button" class="btn btn-secondary btn-sm" id="drawerCopyMa">${esc(t.copyBtn)}</button>
+          </div>
+          <pre class="code-block">${esc(multiAgentCmd)}</pre>
+        </div>` : ''}
         <div class="drawer-section">
           <div class="tabs-bar">
             <h4 style="margin:0;">${esc(t.drawerInstall)}</h4>
@@ -694,6 +778,8 @@
           <a class="btn btn-secondary btn-sm" href="${REPO_URL}/tree/main/packages/${esc(p.id)}" target="_blank" rel="noreferrer noopener">GitHub Source ↗</a>
         </div>`
 
+      const copyMaBtn = document.getElementById('drawerCopyMa')
+      if (copyMaBtn && multiAgentCmd) copyMaBtn.addEventListener('click', () => copyText(multiAgentCmd, copyMaBtn))
       const copyNpmBtn = document.getElementById('drawerCopyNpm')
       if (copyNpmBtn) copyNpmBtn.addEventListener('click', () => copyText(npmCmd, copyNpmBtn))
       const copyCfgBtn = document.getElementById('drawerCopyCfg')
@@ -800,7 +886,7 @@
     const selectMinBtn = document.getElementById('selectCorePkgs')
     if (selectMinBtn) {
       selectMinBtn.addEventListener('click', () => {
-        state.selectedPkgs = new Set(['dsh-wxmp', 'dsh-remote', 'dsh-cicd'])
+        state.selectedPkgs = new Set(['dsh-agent-pack', 'dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd'])
         renderInstallBuilder()
       })
     }

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DSH Plugin Pack — Field Manual for DeepSeek Harness Extensions</title>
-  <meta name="description" content="Six production-ready, zero-dependency bilingual plugin bundles for DeepSeek Harness (DSH): WeChat Official Account Radar, Remote Ops, CI/CD, AIHot, Sidebar Radar & Encrypted Backup." />
+  <title>DSH Plugin Pack — Field Manual for Multi-Agent &amp; DeepSeek Harness Extensions</title>
+  <meta name="description" content="Seven zero-dependency bilingual packages for DeepSeek Harness (DSH) and Multi-Agent hosts (Claude Code, Codex, ZCode, Antigravity, DSH native plugins + WorkBuddy MCP): WeChat Official Account Radar, Remote Ops, CI/CD, AIHot, Sidebar Radar, Encrypted Backup &amp; dsh-agent-pack." />
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
-  <meta property="og:description" content="Six zero-dependency, bilingual DSH plugins — installable from npm, documented in-page." />
+  <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261212" />
+  <link rel="stylesheet" href="./site.css?v=20261215" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -53,33 +53,33 @@
     <section class="hero" id="overview">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="doc-stamp"><span class="doc-stamp-mark">DSH</span> <span data-i18n="docStamp">FIELD MANUAL · REV. 01 · 2026</span></p>
+          <p class="doc-stamp"><span class="doc-stamp-mark">DSH</span> <span data-i18n="docStamp">FIELD MANUAL · REV. 02 · 2026</span></p>
           <h1>
-            <span class="hero-title-main" data-i18n="heroTitlePre">Extend DeepSeek Harness</span>
-            <span class="hero-title-sub" data-i18n="heroTitleGrad">with six native plugins.</span>
+            <span class="hero-title-main" data-i18n="heroTitlePre">Multi-Agent &amp; DSH</span>
+            <span class="hero-title-sub" data-i18n="heroTitleGrad">seven-package plugin suite.</span>
           </h1>
           <p class="hero-lead" data-i18n="heroLead">
-            Six zero-bloat native DSH plugins on npm (@hongmaple0820/dsh-*): WeChat Official Account Radar, Remote SSH/noVNC Ops, Local-First CI/CD, AIHot News Tracker, Sidebar Radar, and Encrypted Profile Backup.
+            Six zero-bloat DSH plugins plus the dsh-agent-pack universal runtime (@hongmaple0820/dsh-*): native plugins for Claude Code, Codex, ZCode, Antigravity &amp; DSH, MCP connector for WorkBuddy, local/repo-first.
           </p>
 
           <div class="spec-strip">
             <span><b data-i18n="specRuntime">RUNTIME</b> Node ≥ 22</span>
-            <span><b data-i18n="specDeps">DEPS</b> 0 extra</span>
+            <span><b data-i18n="specHosts">HOSTS</b> 5 native + 7 MCP</span>
             <span><b>I18N</b> zh / en</span>
             <span><b data-i18n="specLicense">LICENSE</b> Community v2.0</span>
           </div>
 
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">Explore the 6 plugins</a>
+            <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">Explore the 7 packages</a>
             <a class="btn btn-secondary" href="#install" data-i18n="ctaInstall">Generate config</a>
             <a class="btn btn-text" href="#resources" data-i18n="ctaKb">Open knowledge base ↗</a>
           </div>
 
           <div class="metrics-row">
-            <div class="metric-chip"><div class="metric-value">6</div><div class="metric-label" data-i18n="metricPlugins">DSH plugins</div></div>
-            <div class="metric-chip"><div class="metric-value">81</div><div class="metric-label" data-i18n="metricTools">Agent tools</div></div>
+            <div class="metric-chip"><div class="metric-value">7</div><div class="metric-label" data-i18n="metricPlugins">Packages</div></div>
+            <div class="metric-chip"><div class="metric-value">85</div><div class="metric-label" data-i18n="metricTools">Agent tools</div></div>
             <div class="metric-chip"><div class="metric-value">130</div><div class="metric-label" data-i18n="metricRoutes">HTTP routes</div></div>
-            <div class="metric-chip"><div class="metric-value">0</div><div class="metric-label" data-i18n="metricDeps">Extra deps</div></div>
+            <div class="metric-chip"><div class="metric-value">12</div><div class="metric-label" data-i18n="metricDeps">Agent hosts</div></div>
           </div>
         </div>
 
@@ -90,18 +90,19 @@
             <span class="terminal-tag mono">VERIFIED</span>
           </div>
           <div class="terminal-body">
-            <div><span class="t-comment"># 1. install from npm</span></div>
-            <div><span class="t-cmd">$</span> npm i <span class="t-pkg">@hongmaple0820/dsh-wxmp</span> <span class="t-pkg">@hongmaple0820/dsh-remote</span> <span class="t-pkg">@hongmaple0820/dsh-cicd</span></div>
+            <div><span class="t-comment"># 1. local/repo-first: 5 native platforms + WorkBuddy MCP</span></div>
+            <div><span class="t-cmd">$</span> node packages/dsh-agent-pack/bin/daemon.mjs connect <span class="t-pkg">claude-code,codex,zcode,antigravity,dsh,workbuddy</span> --bundle=<span class="t-pkg">dsh-pack-all</span></div>
             <br />
-            <div><span class="t-comment"># 2. run the mount gate</span></div>
-            <div><span class="t-cmd">$</span> npm test</div>
+            <div><span class="t-comment"># 2. run the full verification gate</span></div>
+            <div><span class="t-cmd">$</span> npm run test:all</div>
             <div><span class="t-ok">  ✓ dsh-wxmp</span> <span class="t-dim">21 tools · 32 routes</span></div>
-            <div><span class="t-ok">  ✓ dsh-remote</span> <span class="t-dim">13 tools · 36 routes</span></div>
+            <div><span class="t-ok">  ✓ dsh-remote</span> <span class="t-dim">17 tools · 36 routes</span></div>
             <div><span class="t-ok">  ✓ dsh-cicd</span> <span class="t-dim">37 tools · 50 routes</span></div>
             <div><span class="t-ok">  ✓ dsh-aihot</span> <span class="t-dim">8 tools · 12 routes</span></div>
             <div><span class="t-ok">  ✓ dsh-sidebar-layout</span> <span class="t-dim">overlay</span></div>
             <div><span class="t-ok">  ✓ dsh-user-data-backup</span> <span class="t-dim">2 tools</span></div>
-            <div class="t-pass">PASS · 6 bundles · 81 tools · zh/en</div>
+            <div><span class="t-ok">  ✓ dsh-agent-pack</span> <span class="t-dim">v0.2.0 · 24/24 e2e</span></div>
+            <div class="t-pass">PASS · 7 packages · 85 tools · 12 hosts · zh/en</div>
           </div>
         </aside>
       </div>
@@ -119,10 +120,10 @@
 
         <div class="catalog-controls">
           <div class="filter-pills" role="tablist" aria-label="Plugin Categories">
-            <button type="button" class="pill is-active" data-filter="all" data-i18n="filterAll">All (6)</button>
+            <button type="button" class="pill is-active" data-filter="all" data-i18n="filterAll">All (7)</button>
             <button type="button" class="pill" data-filter="intel" data-i18n="filterIntel">Intel &amp; feeds (2)</button>
             <button type="button" class="pill" data-filter="devops" data-i18n="filterDevops">DevOps (2)</button>
-            <button type="button" class="pill" data-filter="workspace" data-i18n="filterWorkspace">Workspace (2)</button>
+            <button type="button" class="pill" data-filter="workspace" data-i18n="filterWorkspace">Runtime &amp; Workspace (3)</button>
           </div>
           <input id="pluginSearch" class="search-input" type="search" aria-label="Search plugins" />
         </div>
@@ -137,11 +138,11 @@
           <div>
             <span class="sec-index">02 / INSTALL</span>
             <h2 class="section-title" data-i18n="installTitle">Install &amp; config builder</h2>
-            <p class="section-desc" data-i18n="installDesc">Pick the plugins you need and copy a ready-to-paste cordis.patch.yml, npm install command, or local dev path.</p>
+            <p class="section-desc" data-i18n="installDesc">Pick packages to generate local-first Multi-Agent commands (5 native plugin platforms + WorkBuddy MCP), cordis.patch.yml, npm install, or local dev paths.</p>
           </div>
           <div class="head-actions">
-            <button id="selectAllPkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectAll">Select all 6</button>
-            <button id="selectCorePkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectMinimal">Core 3 only</button>
+            <button id="selectAllPkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectAll">Select all 7</button>
+            <button id="selectCorePkgs" type="button" class="btn btn-secondary btn-sm" data-i18n="selectMinimal">Multi-Agent 4+1</button>
           </div>
         </div>
 
@@ -149,7 +150,8 @@
           <div id="pkgSelector" class="selector-row" role="group" aria-label="Select plugins"></div>
           <div class="tabs-bar">
             <div class="tab-group" role="tablist">
-              <button type="button" class="tab-btn is-active" data-install-tab="patch-npm" role="tab" aria-selected="true" data-i18n="tabPatchNpm">cordis.patch.yml (npm)</button>
+              <button type="button" class="tab-btn is-active" data-install-tab="multi-agent-local" role="tab" aria-selected="true" data-i18n="tabMultiAgent">Multi-Agent (Local-First)</button>
+              <button type="button" class="tab-btn" data-install-tab="patch-npm" role="tab" aria-selected="false" data-i18n="tabPatchNpm">cordis.patch.yml (npm)</button>
               <button type="button" class="tab-btn" data-install-tab="npm-cli" role="tab" aria-selected="false" data-i18n="tabNpmCli">npm install</button>
               <button type="button" class="tab-btn" data-install-tab="local-dev" role="tab" aria-selected="false" data-i18n="tabLocalDev">Local dev path</button>
             </div>
@@ -346,6 +348,6 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
-  <script src="./site.js?v=20261212"></script>
+  <script src="./site.js?v=20261215"></script>
 </body>
 </html>

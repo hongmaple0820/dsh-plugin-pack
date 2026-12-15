@@ -61,7 +61,7 @@
 ### 各模式的执行步骤
 
 **`split`（默认）**
-1. 同步 4 大宿主原生插件市场清单（`.antigravity-plugin/`、`.claude-plugin/`、`.agents/plugins/`、`marketplace.json`）
+1. 同步根目录便携原生插件市场清单（`.antigravity-plugin/`、`.claude-plugin/`、`.agents/plugins/`、`marketplace.json`；本机一键安装同时覆盖 Claude Code / Codex / ZCode / Antigravity / DSH 5 平台原生插件与 WorkBuddy MCP 连接器，默认本地/仓库目录优先）
 2. `node test/mount.mjs` → `node test/multi-agent.mjs` → `node test/release.test.mjs`
 3. 若存在 `claude` CLI，额外跑 `claude plugin validate .`
 4. 校验工作区干净
@@ -103,7 +103,7 @@ dsh-agent-pack  dsh-wxmp  dsh-sidebar-layout  dsh-user-data-backup
 dsh-aihot  dsh-remote  dsh-cicd
 ```
 
-> ⚠️ `dsh-wxmp`、`dsh-aihot`、`dsh-remote`、`dsh-cicd` 都依赖 `@hongmaple0820/dsh-agent-pack@^0.1.0`。如果 npm 上还没有 `dsh-agent-pack`，单独发这 4 个包会让用户 `npm install` 解析失败。**首次发版请带上 `dsh-agent-pack`。**
+> ⚠️ `dsh-wxmp`、`dsh-aihot`、`dsh-remote`、`dsh-cicd` 都依赖 `@hongmaple0820/dsh-agent-pack@^0.2.0`。如果 npm 上还没有对应主版本的 `dsh-agent-pack`，单独发这 4 个包会让用户 `npm install` 解析失败。**发版请带上 `dsh-agent-pack`（脚本已自动将其排在首位）。**
 
 ---
 
@@ -154,9 +154,10 @@ node scripts/release.mjs --mode verify
 ```
   package@version                            npm latest  状态
   -----------------------------------------  ----------  ----
-  @scope/dsh-agent-pack@0.1.0                (未发布)     · 待发布
-  @scope/dsh-sidebar-layout@2.1.0            2.0.0        · 待发布
-  @scope/dsh-user-data-backup@1.0.0          1.0.0        ✓ 已发布
+  @hongmaple0820/dsh-agent-pack@0.2.0        0.1.0       · 待发布
+  @hongmaple0820/dsh-remote@2.10.0           2.9.0       · 待发布
+  @hongmaple0820/dsh-sidebar-layout@2.1.0    2.1.0       ✓ 已发布
+  @hongmaple0820/dsh-user-data-backup@1.0.0  1.0.0       ✓ 已发布
 ```
 
 ### 方式二：网页核对
