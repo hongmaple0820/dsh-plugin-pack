@@ -34,7 +34,7 @@ const CORE_EXPECTED_FILES_BY_FORMAT = Object.freeze({
   'zcode-native-plugin': ['.zcode-plugin/plugin.json', 'plugin.json', '.mcp.json'],
   'antigravity-native-plugin': ['.antigravity-plugin/plugin.json', 'plugin.json', 'mcp_config.json'],
   'dsh-native-plugin': ['plugin.json', 'dsh-install.json'],
-  'magpie-native-plugin': ['package.json', 'index.mjs', 'dsh-pack.hooks.mjs', 'lib/daemon-client.mjs', 'page/index.html', '.mcp.json'],
+  'magpie-native-plugin': ['package.json', 'index.mjs', 'dsh-pack.hooks.mjs', 'lib/daemon-client.mjs', 'page/index.html', 'page/loader.js', '.mcp.json'],
   'orca-native-plugin': ['orca-plugin.json', 'worker/main.mjs', 'panel/index.html', 'lib/daemon-client.mjs'],
   'opencode-native-plugin': ['package.json', 'index.mjs', 'lib/daemon-client.mjs', '.mcp.json'],
 })

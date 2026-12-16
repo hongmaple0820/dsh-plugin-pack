@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { PACK_VERSION, writeJsonAtomic } from './paths.js'
+import { buildInteractivePanelHtml } from './mcp-apps.js'
 
 const REPO_URL = 'https://github.com/hongmaple0820/dsh-plugin-pack'
 const HOMEPAGE_URL = 'https://hongmaple0820.github.io/dsh-plugin-pack/'
@@ -136,7 +137,7 @@ function isPidAlive(pid) {
   }
 }
 
-export function daemonHttp({ port, path, method = 'GET', token, body = null, timeoutMs = 15000 }) {
+export function daemonHttp({ port, path, method = 'GET', token, body = null, timeoutMs = 15000, headers: extraHeaders = {} }) {
   return new Promise((resolveReq, rejectReq) => {
     const payload = body !== null && body !== undefined
       ? Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8')
@@ -146,6 +147,7 @@ export function daemonHttp({ port, path, method = 'GET', token, body = null, tim
       connection: 'close',
       ...(token ? { authorization: \`Bearer \${token}\` } : {}),
       ...(payload ? { 'content-type': 'application/json', 'content-length': String(payload.length) } : {}),
+      ...extraHeaders,
     }
     const req = http.request({ host: '127.0.0.1', port, path, method, headers, timeout: timeoutMs }, (res) => {
       const chunks = []
@@ -198,63 +200,121 @@ export async function ensureSharedDaemon(homeOverride) {
   throw new Error(\`Timed out waiting for shared dsh-agent-pack daemon in \${homeDir}\`)
 }
 
-export async function callSharedMcpTool(name, args = {}, options = {}) {
-  const daemon = await ensureSharedDaemon(options.homeDir)
-  const mcpPath = PLUGIN_FILTER ? \`/mcp/\${encodeURIComponent(PLUGIN_FILTER)}?profile=core\` : '/mcp?profile=core'
+const mcpSessionCache = new Map()
+let mcpRpcSeq = 1
+
+function buildMcpPath(options = {}) {
+  const filter = PLUGIN_FILTER || (typeof options.pluginFilter === 'string' ? options.pluginFilter.trim() : '')
+  const base = filter ? \`/mcp/\${encodeURIComponent(filter)}\` : '/mcp'
+  const profile = typeof options.profile === 'string' && options.profile.trim() ? options.profile.trim() : ''
+  return profile ? \`\${base}?profile=\${encodeURIComponent(profile)}\` : base
+}
+
+async function initMcpSession(daemon, mcpPath, clientName) {
+  const cacheKey = \`\${daemon.port}:\${daemon.token}:\${mcpPath}\`
   const initRes = await daemonHttp({
     port: daemon.port,
     path: mcpPath,
     method: 'POST',
     token: daemon.token,
+    timeoutMs: 15000,
     body: {
       jsonrpc: '2.0',
-      id: 1,
+      id: mcpRpcSeq++,
       method: 'initialize',
-      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: options.clientName || 'dsh-platform-bridge', version: ${JSON.stringify(PACK_VERSION)} } },
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: clientName || 'dsh-platform-bridge', version: ${JSON.stringify(PACK_VERSION)} } },
     },
   })
-  const sessionId = initRes.headers['mcp-session-id']
-  const callPayload = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args || {} } }
-  const callHeaders = sessionId ? { 'mcp-session-id': sessionId } : {}
-  const res = await new Promise((resolveReq, rejectReq) => {
-    const buf = Buffer.from(JSON.stringify(callPayload), 'utf8')
-    const req = http.request({
-      host: '127.0.0.1',
-      port: daemon.port,
-      path: mcpPath,
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(buf.length),
-        accept: 'application/json, text/event-stream',
-        authorization: \`Bearer \${daemon.token}\`,
-        connection: 'close',
-        ...callHeaders,
-      },
-      timeout: 60_000,
-    }, (httpRes) => {
-      const chunks = []
-      httpRes.on('data', (c) => chunks.push(c))
-      httpRes.on('error', rejectReq)
-      httpRes.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8')
-        let json = null
-        try { json = JSON.parse(text) } catch { /* ignore */ }
-        resolveReq({ status: httpRes.statusCode || 0, text, json })
-      })
-    })
-    req.on('timeout', () => req.destroy(new Error('MCP tool call timed out')))
-    req.on('error', rejectReq)
-    req.write(buf)
-    req.end()
+  if (initRes.status !== 200) {
+    throw new Error(\`Shared daemon MCP initialize failed (HTTP \${initRes.status}): \${initRes.text.slice(0, 240)}\`)
+  }
+  const sid = initRes.headers['mcp-session-id'] || ''
+  if (sid) mcpSessionCache.set(cacheKey, sid)
+  return sid
+}
+
+async function sendMcpJsonRpc(daemon, mcpPath, method, params, { clientName = 'dsh-platform-bridge', timeoutMs = 60_000 } = {}) {
+  const cacheKey = \`\${daemon.port}:\${daemon.token}:\${mcpPath}\`
+  let sessionId = mcpSessionCache.get(cacheKey) || ''
+  if (!sessionId) {
+    sessionId = await initMcpSession(daemon, mcpPath, clientName)
+  }
+  const invokeOnce = (sid) => daemonHttp({
+    port: daemon.port,
+    path: mcpPath,
+    method: 'POST',
+    token: daemon.token,
+    timeoutMs,
+    headers: sid ? { 'mcp-session-id': sid } : {},
+    body: { jsonrpc: '2.0', id: mcpRpcSeq++, method, params },
   })
+
+  let res = await invokeOnce(sessionId)
+  if (res.status === 404 && sessionId) {
+    mcpSessionCache.delete(cacheKey)
+    sessionId = await initMcpSession(daemon, mcpPath, clientName)
+    res = await invokeOnce(sessionId)
+  }
   if (res.status !== 200 || !res.json) {
-    throw new Error(\`Shared daemon MCP call failed (HTTP \${res.status}): \${res.text.slice(0, 240)}\`)
+    throw new Error(\`Shared daemon MCP \${method} failed (HTTP \${res.status}): \${res.text.slice(0, 240)}\`)
   }
   if (res.json.error) {
     throw new Error(res.json.error.message || 'Shared daemon MCP error')
   }
-  return res.json.result || { content: [{ type: 'text', text: 'OK' }] }
+  return res.json.result
+}
+
+function inferToolPluginId(tool) {
+  const uri = tool?._meta?.['io.modelcontextprotocol/ui']?.resourceUri || tool?._meta?.ui?.resourceUri || ''
+  const m = /^ui:\\/\\/dsh-agent-pack\\/([a-z0-9_-]+)$/i.exec(String(uri))
+  if (m) return m[1]
+  const name = String(tool?.name || '')
+  if (name.startsWith('aihot_')) return 'aihot'
+  if (name.startsWith('remote_')) return 'remote'
+  if (name.startsWith('wxmp_')) return 'wxmp'
+  if (name.startsWith('cicd_')) return 'cicd'
+  if (name.startsWith('agent_pack_')) return '_meta'
+  return PLUGIN_FILTER || '_meta'
+}
+
+export async function listSharedMcpTools(options = {}) {
+  const daemon = options.autoStart === false
+    ? await probeSharedDaemon(options.homeDir)
+    : await ensureSharedDaemon(options.homeDir)
+  if (!daemon) {
+    return { running: false, tools: [], byPlugin: {} }
+  }
+  const mcpPath = buildMcpPath(options)
+  const result = await sendMcpJsonRpc(daemon, mcpPath, 'tools/list', {}, {
+    clientName: options.clientName || 'dsh-platform-bridge',
+    timeoutMs: 15_000,
+  })
+  const rawTools = Array.isArray(result?.tools) ? result.tools : []
+  const byPlugin = {}
+  const tools = rawTools.map((t) => {
+    const pluginId = inferToolPluginId(t)
+    const item = {
+      name: t.name,
+      description: t.description || '',
+      inputSchema: t.inputSchema || { type: 'object', properties: {} },
+      annotations: t.annotations || {},
+      pluginId,
+    }
+    if (!byPlugin[pluginId]) byPlugin[pluginId] = []
+    byPlugin[pluginId].push(item)
+    return item
+  })
+  return { running: true, tools, byPlugin }
+}
+
+export async function callSharedMcpTool(name, args = {}, options = {}) {
+  const daemon = await ensureSharedDaemon(options.homeDir)
+  const mcpPath = buildMcpPath(options)
+  const result = await sendMcpJsonRpc(daemon, mcpPath, 'tools/call', { name, arguments: args || {} }, {
+    clientName: options.clientName || 'dsh-platform-bridge',
+    timeoutMs: options.timeoutMs || 60_000,
+  })
+  return result || { content: [{ type: 'text', text: 'OK' }] }
 }
 
 export async function mintWorkbenchUrl(panel = DEFAULT_PANEL, options = {}) {
@@ -294,7 +354,7 @@ export async function getSharedDaemonStatus(options = {}) {
 
 function buildDualOpenCodeMagpiePluginJs({ bundleName, meta }) {
   const toolSpecs = JSON.stringify(meta.tools, null, 2)
-  return `import { callSharedMcpTool, getSharedDaemonStatus, mintWorkbenchUrl } from './lib/daemon-client.mjs'
+  return `import { callSharedMcpTool, ensureSharedDaemon, getSharedDaemonStatus, mintWorkbenchUrl } from './lib/daemon-client.mjs'
 
 const BUNDLE_NAME = ${JSON.stringify(bundleName)}
 const DEFAULT_PANEL = ${JSON.stringify(meta.defaultPanel)}
@@ -332,9 +392,13 @@ export function createDshPackPlugin(options = {}) {
 }
 
 export async function DshAgentPackPlugin(ctx = {}) {
-  return createDshPackPlugin({
-    homeDir: ctx?.homeDir || process.env.DSH_AGENT_PACK_HOME,
-  })
+  const homeDir = ctx?.homeDir || process.env.DSH_AGENT_PACK_HOME
+  if (ctx?.warmDaemon !== false && process.env.DSH_AGENT_PACK_SKIP_WARM !== '1') {
+    // Non-blocking background daemon warmup so Magpie's page.service (47320) is ready
+    // without consuming the host plugin startup budget.
+    void ensureSharedDaemon(homeDir).catch(() => {})
+  }
+  return createDshPackPlugin({ homeDir })
 }
 
 export default DshAgentPackPlugin
@@ -344,7 +408,7 @@ export default DshAgentPackPlugin
 function buildMagpieHooksJs({ bundleName }) {
   return `import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { getSharedDaemonStatus, mintWorkbenchUrl } from './lib/daemon-client.mjs'
+import { callSharedMcpTool, ensureSharedDaemon, getSharedDaemonStatus, mintWorkbenchUrl } from './lib/daemon-client.mjs'
 
 export async function buildLiveSnapshot(options = {}) {
   const status = await getSharedDaemonStatus(options)
@@ -375,63 +439,165 @@ export async function writeLiveFile(pageDir, options = {}) {
 }
 
 export async function onLoad(ctx = {}) {
+  if (ctx?.warmDaemon !== false && process.env.DSH_AGENT_PACK_SKIP_WARM !== '1') {
+    void ensureSharedDaemon(ctx?.homeDir).catch(() => {})
+  }
   if (ctx?.pageDir) {
     try { await writeLiveFile(ctx.pageDir, { homeDir: ctx.homeDir }) } catch { /* ignore */ }
   }
   return { ok: true, bundle: ${JSON.stringify(bundleName)} }
 }
 
+export async function callTool(name, args = {}, options = {}) {
+  return callSharedMcpTool(name, args, { ...options, clientName: 'magpie-hooks' })
+}
+
 export async function openWorkbench(panel, options = {}) {
   return mintWorkbenchUrl(panel, options)
 }
 
-export default { onLoad, buildLiveSnapshot, writeLiveFile, openWorkbench }
+export default { onLoad, buildLiveSnapshot, writeLiveFile, callTool, openWorkbench }
 `
 }
 
-function buildMagpiePageHtml({ bundleName, meta, version }) {
+export function buildMagpieLoaderJs({ bundleName, version }) {
+  const resolvedVersion = version || PACK_VERSION
+  return `// Thin CSP-safe Magpie page loader:
+// Magpie serves static plugin pages with \`connect-src 'none'\` and exposes \`magpie.service\`
+// pointing to either local http://127.0.0.1:<port>/ (desktop) or /_magpie/plugin/<token>/_magpie/service/ (web).
+// Navigate via location.replace to the daemon's isolated /magpie-panel/ service (never an iframe),
+// and gracefully render the live.js snapshot when opened outside Magpie.
+(async function () {
+  var BUNDLE_NAME = ${JSON.stringify(bundleName)};
+  var PACK_VER = ${JSON.stringify(resolvedVersion)};
+  var live = globalThis.DshAgentPackMagpieLive || null;
+  var st = document.getElementById('status');
+  var list = document.getElementById('plugins');
+  var hint = document.getElementById('hint');
+
+  function ensureTrailingSlash(u) {
+    if (!u.pathname.endsWith('/')) u.pathname += '/';
+    return u;
+  }
+
+  function buildTargetUrl(baseUrl) {
+    var base = ensureTrailingSlash(new URL(baseUrl, location.href));
+    var target = new URL('magpie-panel/?bundle=' + encodeURIComponent(BUNDLE_NAME), base);
+    if (target.hash === '#') target.hash = '';
+    return target;
+  }
+
+  function renderFallback(reasonText, targetHref) {
+    if (st) st.textContent = reasonText;
+    if (hint && targetHref) {
+      hint.textContent = '';
+      var a = document.createElement('a');
+      a.href = targetHref;
+      a.className = 'btn';
+      a.textContent = '打开本地交互面板 ↗';
+      hint.appendChild(a);
+    }
+    if (!list) return;
+    list.textContent = '';
+    var plugins = (live && Array.isArray(live.plugins)) ? live.plugins : [];
+    if (plugins.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'pill muted';
+      empty.textContent = '共享本地 Daemon (127.0.0.1:47320) 待机中 · v' + PACK_VER;
+      list.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < plugins.length; i++) {
+      var p = plugins[i];
+      var card = document.createElement('div');
+      card.className = 'pill';
+      var strong = document.createElement('strong');
+      strong.textContent = String(p.id || '');
+      card.appendChild(strong);
+      card.appendChild(document.createTextNode(' v' + String(p.version || '')));
+      card.appendChild(document.createElement('br'));
+      var meta = document.createElement('span');
+      meta.className = 'muted';
+      meta.textContent = String(p.status || 'ready') + ' · ' + String(p.exposedTools || 0) + ' tools';
+      card.appendChild(meta);
+      list.appendChild(card);
+    }
+  }
+
+  var host = typeof globalThis.magpie !== 'undefined' ? globalThis.magpie : null;
+  if (host && host.ready && typeof host.ready.then === 'function') {
+    try {
+      await Promise.race([
+        host.ready,
+        new Promise(function (resolve) { setTimeout(resolve, 1500); }),
+      ]);
+    } catch {
+      /* fall through to service detection */
+    }
+  }
+
+  var fallbackOrigin = (live && typeof live.origin === 'string' && /^https?:\\/\\//i.test(live.origin))
+    ? live.origin
+    : 'http://127.0.0.1:47320/';
+
+  if (host && typeof host.service === 'string' && host.service) {
+    var proxiedTarget = buildTargetUrl(host.service);
+    location.replace(proxiedTarget.href);
+    return;
+  }
+
+  var localTarget = buildTargetUrl(fallbackOrigin);
+  if (host) {
+    location.replace(localTarget.href);
+    return;
+  }
+
+  var statusLine = live
+    ? ('Daemon: ' + (live.running ? 'RUNNING' : 'STANDBY') + ' · ' + (live.origin || 'http://127.0.0.1:47320'))
+    : '离线预览模式：请在 Magpie 中打开以自动连接共享本地交互面板（127.0.0.1:47320）。';
+  renderFallback(statusLine, localTarget.href);
+})();
+`
+}
+
+export function buildMagpiePageHtml({ bundleName, meta, version }) {
+  const resolvedMeta = meta || getBundleMeta(bundleName)
+  const resolvedVersion = version || PACK_VERSION
+  const esc = (s) => String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="dsh-agent-pack-magpie-page" content="1" />
-  <title>${meta.titleZh} (${bundleName} v${version})</title>
+  <title>${esc(resolvedMeta.titleZh)} (${esc(bundleName)} v${esc(resolvedVersion)})</title>
   <script src="_magpie/bridge.js"></script>
   <script src="live.js"></script>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 20px; background: #0f172a; color: #e2e8f0; }
-    .card { max-width: 780px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
-    h1 { margin: 0 0 8px; font-size: 18px; }
-    p { margin: 0 0 14px; color: #94a3b8; font-size: 13px; }
+    body { margin: 0; padding: 20px; background: #0d1017; color: #eef2f7; }
+    .card { max-width: 780px; margin: 0 auto; background: #151923; border: 1px solid rgba(255,255,255,.10); border-radius: 12px; padding: 20px; }
+    h1 { margin: 0 0 8px; font-size: 16px; }
+    p { margin: 0 0 12px; color: #8d99ae; font-size: 13px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
-    .pill { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; font-size: 12px; }
-    .ok { color: #34d399; font-weight: 600; }
+    .pill { background: #1c2230; border: 1px solid rgba(255,255,255,.10); border-radius: 8px; padding: 10px; font-size: 12px; }
+    .muted { color: #8d99ae; font-size: 12px; }
+    .btn { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 7px; background: #4f8cff; color: #fff; text-decoration: none; font-size: 12px; font-weight: 500; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>${meta.titleZh} · <code>${bundleName}</code> v${version}</h1>
-    <p>${meta.description}</p>
-    <div id="status">Loading shared local daemon snapshot…</div>
+    <h1>${esc(resolvedMeta.titleZh)} · <code>${esc(bundleName)}</code> v${esc(resolvedVersion)}</h1>
+    <p>${esc(resolvedMeta.description)}</p>
+    <div id="status" class="muted">正在连接共享本地交互面板（Magpie page.service）…</div>
+    <div id="hint"></div>
     <div id="plugins" class="grid"></div>
   </div>
-  <script>
-    (function () {
-      var live = globalThis.DshAgentPackMagpieLive || null;
-      var st = document.getElementById('status');
-      var list = document.getElementById('plugins');
-      if (!live) {
-        st.textContent = 'Shared local daemon (127.0.0.1:47320) ready — invoke agent_pack_open_panel for full Web Workbench.';
-        return;
-      }
-      st.innerHTML = 'Daemon: <span class="ok">' + (live.running ? 'RUNNING' : 'STANDBY') + '</span> · ' + (live.origin || 'http://127.0.0.1:47320');
-      list.innerHTML = (live.plugins || []).map(function (p) {
-        return '<div class="pill"><strong>' + p.id + '</strong> v' + (p.version || '') + '<br/>' + p.status + ' · ' + (p.exposedTools || 0) + ' tools</div>';
-      }).join('');
-    })();
-  </script>
+  <script src="loader.js"></script>
 </body>
 </html>
 `
@@ -442,7 +608,7 @@ function buildPlatformIconSvg() {
 }
 
 function buildOrcaWorkerJs({ bundleName, meta }) {
-  return `import { callSharedMcpTool, getSharedDaemonStatus, mintWorkbenchUrl } from '../lib/daemon-client.mjs'
+  return `import { callSharedMcpTool, ensureSharedDaemon, getSharedDaemonStatus, listSharedMcpTools, mintWorkbenchUrl } from '../lib/daemon-client.mjs'
 
 const BUNDLE_NAME = ${JSON.stringify(bundleName)}
 const DEFAULT_PANEL = ${JSON.stringify(meta.defaultPanel)}
@@ -458,8 +624,11 @@ export function createOrcaBridgeRuntime(orca, options = {}) {
   }
 
   if (typeof orca?.panels?.handle === 'function') {
-    const offStatus = orca.panels.handle('dsh.status', async () => {
+    const offStatus = orca.panels.handle('dsh.status', async (payload = {}) => {
       try {
+        if (payload?.autoStart === true) {
+          await ensureSharedDaemon(homeDir)
+        }
         const status = await getSharedDaemonStatus({ homeDir })
         return { ok: true, bundle: BUNDLE_NAME, ...status }
       } catch (err) {
@@ -468,13 +637,38 @@ export function createOrcaBridgeRuntime(orca, options = {}) {
     })
     if (typeof offStatus === 'function') cleanups.push(offStatus)
 
+    const offTools = orca.panels.handle('dsh.tools', async (payload = {}) => {
+      try {
+        const listed = await listSharedMcpTools({
+          homeDir,
+          pluginFilter: typeof payload?.pluginId === 'string' ? payload.pluginId.trim() : undefined,
+          profile: typeof payload?.profile === 'string' ? payload.profile.trim() : undefined,
+          autoStart: payload?.autoStart !== false,
+          clientName: 'orca-trusted-worker',
+        })
+        return { ok: true, bundle: BUNDLE_NAME, ...listed }
+      } catch (err) {
+        return { ok: false, bundle: BUNDLE_NAME, tools: [], byPlugin: {}, error: err?.message || String(err) }
+      }
+    })
+    if (typeof offTools === 'function') cleanups.push(offTools)
+
     const offTool = orca.panels.handle('dsh.tool', async (payload = {}) => {
       const name = typeof payload?.name === 'string' ? payload.name.trim() : ''
       if (!name) return { ok: false, error: 'Missing tool name' }
       try {
         const result = await callSharedMcpTool(name, payload.arguments || {}, { homeDir, clientName: 'orca-trusted-worker' })
         broadcastUpdate(\`tool:\${name}\`)
-        return { ok: !result?.isError, content: result?.content || [], structuredContent: result?.structuredContent }
+        const errText = result?.isError
+          ? (Array.isArray(result?.content) ? result.content.map((c) => c?.text).filter(Boolean).join('\\n') : 'Tool returned error')
+          : undefined
+        return {
+          ok: !result?.isError,
+          isError: Boolean(result?.isError),
+          content: result?.content || [],
+          structuredContent: result?.structuredContent,
+          ...(errText ? { error: errText } : {}),
+        }
       } catch (err) {
         return { ok: false, error: err?.message || String(err) }
       }
@@ -525,73 +719,25 @@ export async function deactivate() {
 `
 }
 
-function buildOrcaPanelHtml({ bundleName, meta, version }) {
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="dsh-agent-pack-orca-panel" content="1" />
-  <title>${meta.displayName} (${bundleName} v${version})</title>
-  <style>
-    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 14px; background: #0f172a; color: #e2e8f0; font-size: 13px; }
-    .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
-    .hdr h1 { margin: 0; font-size: 15px; }
-    .btn { background: #10b981; color: #052e16; border: 0; border-radius: 6px; padding: 6px 10px; font-weight: 600; cursor: pointer; font-size: 12px; }
-    .btn-ghost { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-    .row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,0.12); }
-    .row:last-child { border-bottom: 0; }
-    .muted { color: #94a3b8; font-size: 12px; }
-  </style>
-</head>
-<body>
-  <div class="hdr">
-    <h1>${meta.displayName}</h1>
-    <div>
-      <button id="refreshBtn" class="btn btn-ghost" type="button">Refresh</button>
-      <button id="openBtn" class="btn" type="button">Workbench</button>
-    </div>
-  </div>
-  <div id="daemonBox" class="card muted">Connecting to Orca trusted-worker…</div>
-  <div id="pluginList" class="card"></div>
-  <script>
-    (function () {
-      var rpc = (window.orca && typeof window.orca.invoke === 'function')
-        ? function (m, p) { return window.orca.invoke(m, p); }
-        : null;
-      var daemonBox = document.getElementById('daemonBox');
-      var listEl = document.getElementById('pluginList');
-      async function refresh() {
-        if (!rpc) {
-          daemonBox.textContent = 'Shared local daemon: http://127.0.0.1:47320 (${bundleName} v${version})';
-          return;
-        }
-        try {
-          var st = await rpc('dsh.status', {});
-          daemonBox.textContent = st.running
-            ? 'Daemon running at ' + (st.daemon && st.daemon.origin || 'http://127.0.0.1:47320') + ' (v' + (st.daemon && st.daemon.version || '${version}') + ')'
-            : 'Shared daemon standby — will auto-start on first tool call.';
-          listEl.innerHTML = (st.plugins || []).map(function (p) {
-            return '<div class="row"><span><strong>' + p.id + '</strong> v' + (p.version || '') + '</span><span class="muted">' + p.status + ' · ' + (p.exposedTools || 0) + ' tools</span></div>';
-          }).join('') || '<div class="muted">No active plugins yet.</div>';
-        } catch (err) {
-          daemonBox.textContent = 'RPC error: ' + (err && err.message || err);
-        }
-      }
-      document.getElementById('refreshBtn').addEventListener('click', refresh);
-      document.getElementById('openBtn').addEventListener('click', async function () {
-        if (!rpc) return;
-        var res = await rpc('dsh.openWorkbench', { panel: '${meta.defaultPanel}' });
-        if (res && res.ok && res.url) window.open(res.url, '_blank', 'noopener');
-      });
-      refresh();
-    })();
-  </script>
-</body>
-</html>
-`
+export function buildOrcaPanelHtml({ bundleName, meta, version }) {
+  const resolvedMeta = meta || getBundleMeta(bundleName)
+  const resolvedVersion = version || PACK_VERSION
+  const plugins = resolvedMeta.pluginFilter
+    ? [resolvedMeta.pluginFilter]
+    : ['aihot', 'remote', 'wxmp', 'cicd']
+  return buildInteractivePanelHtml({
+    transportMode: 'orca',
+    metaTag: { name: 'dsh-agent-pack-orca-panel', content: '1' },
+    bundleName,
+    title: resolvedMeta.titleZh || resolvedMeta.displayName,
+    subtitle: resolvedMeta.displayName,
+    version: resolvedVersion,
+    defaultPlugin: resolvedMeta.pluginFilter || 'overview',
+    defaultPanel: resolvedMeta.defaultPanel,
+    plugins,
+    tools: resolvedMeta.tools || [],
+    subtitleBadge: 'Orca Panel (trusted-worker)',
+  })
 }
 
 /**
@@ -609,6 +755,7 @@ export function writeMagpiePlatformBundle({ destDir, bundleName, version, daemon
   writeTextFile(join(destDir, 'index.mjs'), buildDualOpenCodeMagpiePluginJs({ bundleName, meta }))
   writeTextFile(join(destDir, 'dsh-pack.hooks.mjs'), buildMagpieHooksJs({ bundleName }))
   writeTextFile(join(destDir, 'page', 'index.html'), buildMagpiePageHtml({ bundleName, meta, version }))
+  writeTextFile(join(destDir, 'page', 'loader.js'), buildMagpieLoaderJs({ bundleName, version }))
   writeTextFile(join(destDir, 'page', 'icon.svg'), buildPlatformIconSvg())
   writeTextFile(
     join(destDir, 'page', 'live.js'),
@@ -648,7 +795,7 @@ export function writeMagpiePlatformBundle({ destDir, bundleName, version, daemon
   })
   return {
     pkgName,
-    driftFiles: ['package.json', 'index.mjs', 'dsh-pack.hooks.mjs', 'lib/daemon-client.mjs', 'page/index.html', '.mcp.json'],
+    driftFiles: ['package.json', 'index.mjs', 'dsh-pack.hooks.mjs', 'lib/daemon-client.mjs', 'page/index.html', 'page/loader.js', '.mcp.json'],
   }
 }
 

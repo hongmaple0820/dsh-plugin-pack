@@ -26,6 +26,8 @@ import { startDaemon } from '../packages/dsh-agent-pack/lib/daemon.js'
 import { exportExtendedPlatformBundles, exportHostBundles, exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.js'
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
+import { buildInteractivePanelHtml } from '../packages/dsh-agent-pack/lib/mcp-apps.js'
+import { buildMagpieLoaderJs, buildMagpiePageHtml, buildOrcaPanelHtml, writeMagpiePlatformBundle, writeOrcaPlatformBundle } from '../packages/dsh-agent-pack/lib/platform-bridges.js'
 import { INSTALL_RECEIPT_FILE, connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
 import {
   executeFullUninstall,
@@ -1377,6 +1379,13 @@ try {
       const orcaStatus = await rpcHandlers.get('dsh.status')()
       assert.equal(orcaStatus.ok, true)
       assert.equal(orcaStatus.running, true)
+      const orcaTools = await rpcHandlers.get('dsh.tools')({})
+      assert.equal(orcaTools.ok, true)
+      assert.equal(orcaTools.tools.length, 28, `Expected 28 core tools via Orca dsh.tools, got ${orcaTools.tools.length}`)
+      assert.ok(Array.isArray(orcaTools.byPlugin.aihot) && orcaTools.byPlugin.aihot.length >= 5)
+      assert.ok(Array.isArray(orcaTools.byPlugin.remote) && orcaTools.byPlugin.remote.length >= 5)
+      assert.ok(Array.isArray(orcaTools.byPlugin.wxmp) && orcaTools.byPlugin.wxmp.length >= 5)
+      assert.ok(Array.isArray(orcaTools.byPlugin.cicd) && orcaTools.byPlugin.cicd.length >= 6)
       const orcaToolRes = await rpcHandlers.get('dsh.tool')({ name: 'agent_pack_status', arguments: {} })
       assert.equal(orcaToolRes.ok, true)
       const orcaWbRes = await rpcHandlers.get('dsh.openWorkbench')({ panel: 'remote' })
@@ -1621,6 +1630,331 @@ try {
       if (prevEnv === undefined) delete process.env.DSH_REMOTE_HOSTS
       else process.env.DSH_REMOTE_HOSTS = prevEnv
     }
+  })
+
+  await check('Phase 1 Orca interactive panel: shared multi-tab UI, XSS/token safety, dsh.tools dynamic profile & live 4-plugin RPC', async () => {
+    // 1. Validate generated HTML across all 5 Orca bundles (all-in-one + 4 single-plugin)
+    const bundles = ['dsh-pack-all', 'dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd']
+    for (const bundleName of bundles) {
+      const html = buildOrcaPanelHtml({ bundleName, version: '0.2.0' })
+      assert.ok(html.includes('<meta name="dsh-agent-pack-orca-panel" content="1" />'), `${bundleName} missing orca panel meta tag`)
+      assert.ok(!html.includes('innerHTML'), `${bundleName} must not use raw innerHTML`)
+      assert.ok(!html.includes('?code='), `${bundleName} must not bake ?code= secret`)
+      assert.ok(!html.includes(daemon.token), `${bundleName} must not leak daemon token`)
+      for (const rpcName of ['dsh.status', 'dsh.tools', 'dsh.tool', 'dsh.openWorkbench', 'dsh.update']) {
+        assert.ok(html.includes(rpcName), `${bundleName} missing Orca RPC binding "${rpcName}"`)
+      }
+      const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html)
+      assert.ok(scriptMatch, `${bundleName} missing inline <script>`)
+      // eslint-disable-next-line no-new-func
+      new Function(scriptMatch[1])
+      if (bundleName === 'dsh-pack-all') {
+        assert.ok(html.includes('"multiPlugin":true'), 'dsh-pack-all must enable multiPlugin switcher')
+        assert.ok(html.includes('"activePlugin":"overview"'), 'dsh-pack-all should default to overview')
+        for (const toolTok of ['aihot_latest', 'remote_hosts', 'remote_exec', 'wxmp_discover_hot', 'cicd_projects', 'cicd_run']) {
+          assert.ok(html.includes(toolTok), `dsh-pack-all Orca panel missing tool binding "${toolTok}"`)
+        }
+      } else {
+        const expectedPlugin = bundleName.replace(/^dsh-/, '')
+        assert.ok(html.includes('"multiPlugin":false'), `${bundleName} must be single-plugin mode`)
+        assert.ok(html.includes(`"activePlugin":"${expectedPlugin}"`), `${bundleName} should default to ${expectedPlugin}`)
+      }
+    }
+
+    // 2. Verify XSS escaping on buildInteractivePanelHtml
+    const xssHtml = buildInteractivePanelHtml({
+      transportMode: 'orca',
+      bundleName: 'dsh-test',
+      title: '<img src=x onerror=alert(1)>',
+      plugins: ['remote'],
+      tools: [{ name: 'evil_tool', description: '</script><script>alert(1)</script>', parameters: {} }],
+    })
+    assert.ok(!xssHtml.includes('</script><script>alert(1)'), 'Unescaped </script> breakout in interactive panel')
+    assert.ok(xssHtml.includes('\\u003c/script\\u003e'))
+    assert.ok(!xssHtml.includes('<img src=x onerror=alert(1)>'))
+
+    // 3. Live Orca trusted-worker RPC: dynamic profile switching + session reuse + single-plugin scope isolation
+    const orcaTmp = mkdtempSync(join(tmpdir(), 'dsh-orca-phase1-'))
+    try {
+      const allDir = join(orcaTmp, 'dsh-pack-all')
+      const remoteDir = join(orcaTmp, 'dsh-remote')
+      const dummyEntry = { command: process.execPath, args: [BRIDGE_BIN] }
+      writeOrcaPlatformBundle({ destDir: allDir, bundleName: 'dsh-pack-all', version: '0.2.0', homeDir: tempHome, entry: dummyEntry })
+      writeOrcaPlatformBundle({ destDir: remoteDir, bundleName: 'dsh-remote', version: '0.2.0', homeDir: tempHome, entry: dummyEntry })
+
+      const allMod = await import(`${pathToFileURL(join(allDir, 'worker', 'main.mjs')).href}?t=${Date.now()}`)
+      const allHandlers = new Map()
+      const postedEvents = []
+      const allRt = allMod.createOrcaBridgeRuntime(
+        {
+          panels: {
+            handle: (m, fn) => { allHandlers.set(m, fn); return () => allHandlers.delete(m) },
+            post: (ev, payload) => { postedEvents.push({ ev, payload }) },
+          },
+        },
+        { homeDir: tempHome },
+      )
+
+      try {
+        // Core profile -> full profile switch must be reflected dynamically by dsh.tools
+        const coreRemote = await allHandlers.get('dsh.tools')({ pluginId: 'remote' })
+        assert.equal(coreRemote.ok, true)
+        assert.equal(coreRemote.tools.length, 12, `Expected 8 core remote + 4 meta = 12, got ${coreRemote.tools.length}`)
+
+        await daemon.pluginManager.setToolProfile('remote', 'full')
+        const fullRemote = await allHandlers.get('dsh.tools')({ pluginId: 'remote' })
+        assert.equal(fullRemote.ok, true)
+        assert.equal(fullRemote.tools.length, 21, `Expected 17 full remote + 4 meta = 21, got ${fullRemote.tools.length}`)
+        await daemon.pluginManager.setToolProfile('remote', 'core')
+
+        // Live real plugin tool calls via Orca worker + dsh.update event broadcast
+        const hostsRes = await allHandlers.get('dsh.tool')({ name: 'remote_hosts', arguments: {} })
+        assert.equal(hostsRes.ok, true)
+        const cicdRes = await allHandlers.get('dsh.tool')({ name: 'cicd_projects', arguments: {} })
+        assert.equal(cicdRes.ok, true)
+        const wxmpRes = await allHandlers.get('dsh.tool')({ name: 'wxmp_list_subscriptions', arguments: {} })
+        assert.equal(wxmpRes.ok, true)
+        assert.ok(postedEvents.some((e) => e.ev === 'dsh.update' && e.payload?.reason === 'tool:remote_hosts'))
+        assert.ok(postedEvents.some((e) => e.ev === 'dsh.update' && e.payload?.reason === 'tool:cicd_projects'))
+      } finally {
+        await allRt.dispose()
+      }
+
+      // Single-plugin bundle (dsh-remote) must strictly stay within remote scope even if caller requests aihot
+      const remoteMod = await import(`${pathToFileURL(join(remoteDir, 'worker', 'main.mjs')).href}?t=${Date.now()}`)
+      const remoteHandlers = new Map()
+      const remoteRt = remoteMod.createOrcaBridgeRuntime(
+        { panels: { handle: (m, fn) => { remoteHandlers.set(m, fn); return () => remoteHandlers.delete(m) }, post: () => {} } },
+        { homeDir: tempHome },
+      )
+      try {
+        const scopedTools = await remoteHandlers.get('dsh.tools')({ pluginId: 'aihot' })
+        assert.equal(scopedTools.ok, true)
+        assert.ok(!scopedTools.tools.some((t) => t.name.startsWith('aihot_')), 'Single-plugin dsh-remote worker must not expose aihot tools')
+        assert.ok(scopedTools.tools.some((t) => t.name === 'remote_hosts'))
+      } finally {
+        await remoteRt.dispose()
+      }
+    } finally {
+      rmSync(orcaTmp, { recursive: true, force: true })
+    }
+  })
+
+  await check('Phase 2 Magpie isolated panel: thin loader, /magpie-panel/* capability-token fence, Origin/CORS isolation & live 4-plugin API', async () => {
+    const assertZeroInlineScripts = (html, label) => {
+      const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
+      assert.ok(scripts.length > 0, `${label} must include external script tags`)
+      for (const [, attrs, body] of scripts) {
+        assert.ok(/\bsrc=/i.test(attrs), `${label} has <script> without src attribute`)
+        assert.equal(body.trim(), '', `${label} must not contain inline script body`)
+      }
+    }
+
+    // 1. Validate Magpie thin loader HTML + JS across all 5 bundles (zero inline scripts, zero innerHTML, zero root-absolute assets)
+    const bundles = ['dsh-pack-all', 'dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd']
+    for (const bundleName of bundles) {
+      const pageHtml = buildMagpiePageHtml({ bundleName, version: '0.2.0' })
+      assert.ok(pageHtml.includes('<meta name="dsh-agent-pack-magpie-page" content="1" />'))
+      assert.ok(pageHtml.includes('<script src="_magpie/bridge.js"></script>'))
+      assert.ok(pageHtml.includes('<script src="loader.js"></script>'))
+      assertZeroInlineScripts(pageHtml, `${bundleName} Magpie page/index.html`)
+      assert.ok(!pageHtml.includes('innerHTML'), `${bundleName} Magpie page/index.html must not use innerHTML`)
+      assert.ok(!pageHtml.includes(daemon.token), `${bundleName} Magpie page/index.html must not leak daemon token`)
+
+      const loaderJs = buildMagpieLoaderJs({ bundleName, version: '0.2.0' })
+      // eslint-disable-next-line no-new-func
+      new Function(loaderJs)
+      assert.ok(loaderJs.includes('magpie-panel/?bundle='))
+      assert.ok(loaderJs.includes('location.replace'))
+      assert.ok(!loaderJs.includes('innerHTML'))
+      assert.ok(!loaderJs.includes(daemon.token))
+    }
+
+    // 2. Verify writeMagpiePlatformBundle writes page/loader.js + hooks callTool works live
+    const magpieTmp = mkdtempSync(join(tmpdir(), 'dsh-magpie-phase2-'))
+    try {
+      const bundleDir = join(magpieTmp, 'dsh-pack-all')
+      const dummyEntry = { command: process.execPath, args: [BRIDGE_BIN] }
+      const written = writeMagpiePlatformBundle({ destDir: bundleDir, bundleName: 'dsh-pack-all', version: '0.2.0', homeDir: tempHome, entry: dummyEntry })
+      assert.ok(existsSync(join(bundleDir, 'page', 'loader.js')), 'writeMagpiePlatformBundle must emit page/loader.js')
+      assert.ok(written.driftFiles.includes('page/loader.js'), 'driftFiles must include page/loader.js')
+
+      const hooksMod = await import(`${pathToFileURL(join(bundleDir, 'dsh-pack.hooks.mjs')).href}?t=${Date.now()}`)
+      const hookLoadRes = await hooksMod.onLoad({ pageDir: join(bundleDir, 'page'), homeDir: tempHome })
+      assert.equal(hookLoadRes.ok, true)
+      const hookToolRes = await hooksMod.callTool('cicd_projects', {}, { homeDir: tempHome })
+      assert.ok(!hookToolRes.isError)
+    } finally {
+      rmSync(magpieTmp, { recursive: true, force: true })
+    }
+
+    // 3. Relative trailing-slash redirect on /magpie-panel
+    const redirRes = await fetch(`${daemon.origin}/magpie-panel?bundle=dsh-remote`, { redirect: 'manual' })
+    assert.equal(redirRes.status, 302)
+    assert.equal(redirRes.headers.get('location'), 'magpie-panel/?bundle=dsh-remote')
+
+    // 4. Isolated HTML + single-use bootNonce + static assets: NO ACAO, strict CSP, zero root-absolute paths, zero daemon token
+    const htmlRes = await fetch(`${daemon.origin}/magpie-panel/?bundle=dsh-pack-all`)
+    assert.equal(htmlRes.status, 200)
+    assert.equal(htmlRes.headers.get('access-control-allow-origin'), null, 'GET /magpie-panel/ MUST NOT expose ACAO')
+    const csp = htmlRes.headers.get('content-security-policy') || ''
+    assert.ok(csp.includes('sandbox allow-scripts'), `Expected sandbox CSP, got ${csp}`)
+    assert.ok(csp.includes("default-src 'none'"), `Expected default-src none, got ${csp}`)
+    assert.ok(!csp.includes("script-src 'unsafe-inline'") && !/script-src[^;]*'unsafe-inline'/.test(csp), 'script-src must not allow unsafe-inline')
+    const panelHtml = await htmlRes.text()
+    assert.ok(panelHtml.includes('href="./panel.css"'))
+    assert.ok(panelHtml.includes('src="./panel.js"'))
+    assertZeroInlineScripts(panelHtml, 'Magpie panel HTML')
+    assert.ok(!panelHtml.includes('?code='), 'Magpie panel HTML must not embed ?code=')
+    assert.ok(!panelHtml.includes(daemon.token), 'Magpie panel HTML must not leak daemon token')
+    assert.ok(!/(?:src|href)="\//.test(panelHtml), 'Magpie panel HTML must not use root-absolute asset URLs')
+
+    const bootMatch = /src="\.\/boot\.js\?n=([a-f0-9]+)"/.exec(panelHtml)
+    assert.ok(bootMatch, 'Magpie panel HTML missing relative ./boot.js?n=<nonce>')
+    const bootNonce = bootMatch[1]
+
+    const bootRes = await fetch(`${daemon.origin}/magpie-panel/boot.js?n=${bootNonce}`)
+    assert.equal(bootRes.status, 200)
+    assert.equal(bootRes.headers.get('access-control-allow-origin'), null, 'GET /magpie-panel/boot.js MUST NOT expose ACAO')
+    const bootJs = await bootRes.text()
+    assert.ok(!bootJs.includes(daemon.token), 'boot.js must never leak long-lived daemon.token')
+    // eslint-disable-next-line no-new-func
+    const bootSandbox = {}
+    new Function('globalThis', bootJs)(bootSandbox)
+    const panelToken = bootSandbox.__DSH_PANEL_BOOT__?.panelToken
+    assert.ok(typeof panelToken === 'string' && panelToken.length >= 32, 'boot.js must provide scoped panelToken')
+    assert.notEqual(panelToken, daemon.token)
+
+    // Boot nonce must be single-use
+    const replayBoot = await fetch(`${daemon.origin}/magpie-panel/boot.js?n=${bootNonce}`)
+    assert.equal(replayBoot.status, 401, 'Replayed bootNonce must be rejected with 401')
+
+    const [cssRes, jsRes] = await Promise.all([
+      fetch(`${daemon.origin}/magpie-panel/panel.css`),
+      fetch(`${daemon.origin}/magpie-panel/panel.js`),
+    ])
+    assert.equal(cssRes.status, 200)
+    assert.equal(cssRes.headers.get('access-control-allow-origin'), null)
+    assert.equal(jsRes.status, 200)
+    assert.equal(jsRes.headers.get('access-control-allow-origin'), null)
+    const panelJs = await jsRes.text()
+    // eslint-disable-next-line no-new-func
+    new Function(panelJs)
+    assert.ok(!panelJs.includes('innerHTML'), 'Magpie panel.js must not use innerHTML')
+    assert.ok(!panelJs.includes("fetch('/api/"), 'Magpie panel.js must use relative ./api/* paths')
+    assert.ok(panelJs.includes('./api/status') && panelJs.includes('./api/tools') && panelJs.includes('./api/tool') && panelJs.includes('./api/open-workbench'))
+
+    // 5. Security boundaries: evil Origin -> 403, Origin: null preflight -> 204, missing/forged token -> 401, no privilege escalation
+    const evilHtml = await fetch(`${daemon.origin}/magpie-panel/`, { headers: { Origin: 'https://evil.example' } })
+    assert.equal(evilHtml.status, 403)
+    const evilApi = await fetch(`${daemon.origin}/magpie-panel/api/status`, {
+      headers: { Origin: 'https://evil.example', 'x-dsh-panel-token': panelToken },
+    })
+    assert.equal(evilApi.status, 403)
+    const evilOpt = await fetch(`${daemon.origin}/magpie-panel/api/tool`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example' },
+    })
+    assert.equal(evilOpt.status, 403)
+
+    const preflightRes = await fetch(`${daemon.origin}/magpie-panel/api/tool`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'null' },
+    })
+    assert.equal(preflightRes.status, 204)
+    assert.equal(preflightRes.headers.get('access-control-allow-origin'), '*')
+    assert.ok((preflightRes.headers.get('access-control-allow-headers') || '').toLowerCase().includes('x-dsh-panel-token'))
+
+    const noTokRes = await fetch(`${daemon.origin}/magpie-panel/api/status`, { headers: { Origin: 'null' } })
+    assert.equal(noTokRes.status, 401)
+    const forgedDaemonTok = await fetch(`${daemon.origin}/magpie-panel/api/status`, {
+      headers: { Origin: 'null', 'x-dsh-panel-token': daemon.token },
+    })
+    assert.equal(forgedDaemonTok.status, 401, 'Long-lived daemon.token must not be accepted as Magpie panel token')
+    const escalateAdmin = await fetch(`${daemon.origin}/api/agent-pack/status`, {
+      headers: { authorization: `Bearer ${panelToken}`, 'x-dsh-panel-token': panelToken },
+    })
+    assert.equal(escalateAdmin.status, 401, 'Magpie panelToken must not grant access to /api/agent-pack/*')
+    const unknownPanelApi = await fetch(`${daemon.origin}/magpie-panel/api/shutdown`, {
+      method: 'POST',
+      headers: { Origin: 'null', 'x-dsh-panel-token': panelToken },
+    })
+    assert.equal(unknownPanelApi.status, 404, 'Magpie panel API must strictly allowlist only 4 endpoints')
+
+    // 6. Live 4-plugin interactive API under Origin: null + valid x-dsh-panel-token
+    const stRes = await fetch(`${daemon.origin}/magpie-panel/api/status`, {
+      headers: { Origin: 'null', 'x-dsh-panel-token': panelToken },
+    })
+    assert.equal(stRes.status, 200)
+    assert.equal(stRes.headers.get('access-control-allow-origin'), '*')
+    const stJson = await stRes.json()
+    assert.equal(stJson.ok, true)
+    assert.equal(stJson.running, true)
+    assert.equal(stJson.plugins.length, 4)
+
+    const toolsRes = await fetch(`${daemon.origin}/magpie-panel/api/tools`, {
+      headers: { Origin: 'null', 'x-dsh-panel-token': panelToken },
+    })
+    assert.equal(toolsRes.status, 200)
+    const toolsJson = await toolsRes.json()
+    assert.equal(toolsJson.ok, true)
+    assert.equal(toolsJson.tools.length, 28)
+    assert.ok(Array.isArray(toolsJson.byPlugin.aihot) && toolsJson.byPlugin.aihot.length >= 5)
+    assert.ok(Array.isArray(toolsJson.byPlugin.remote) && toolsJson.byPlugin.remote.length >= 5)
+    assert.ok(Array.isArray(toolsJson.byPlugin.wxmp) && toolsJson.byPlugin.wxmp.length >= 5)
+    assert.ok(Array.isArray(toolsJson.byPlugin.cicd) && toolsJson.byPlugin.cicd.length >= 6)
+
+    for (const toolName of ['remote_hosts', 'cicd_projects', 'wxmp_list_subscriptions']) {
+      const callRes = await fetch(`${daemon.origin}/magpie-panel/api/tool`, {
+        method: 'POST',
+        headers: { Origin: 'null', 'content-type': 'application/json', 'x-dsh-panel-token': panelToken },
+        body: JSON.stringify({ name: toolName, arguments: {} }),
+      })
+      assert.equal(callRes.status, 200)
+      const callJson = await callRes.json()
+      assert.equal(callJson.ok, true, `Magpie panel tool call ${toolName} failed: ${JSON.stringify(callJson)}`)
+    }
+
+    const wbRes = await fetch(`${daemon.origin}/magpie-panel/api/open-workbench`, {
+      method: 'POST',
+      headers: { Origin: 'null', 'content-type': 'application/json', 'x-dsh-panel-token': panelToken },
+      body: JSON.stringify({ panel: 'remote' }),
+    })
+    assert.equal(wbRes.status, 200)
+    const wbJson = await wbRes.json()
+    assert.equal(wbJson.ok, true)
+    assert.ok(wbJson.url.includes('/auth/exchange?code='))
+
+    // 7. Single-plugin scope isolation (?bundle=dsh-remote)
+    const remoteHtmlRes = await fetch(`${daemon.origin}/magpie-panel/?bundle=dsh-remote`)
+    const remoteHtml = await remoteHtmlRes.text()
+    const remoteNonce = /src="\.\/boot\.js\?n=([a-f0-9]+)"/.exec(remoteHtml)[1]
+    const remoteBootJs = await (await fetch(`${daemon.origin}/magpie-panel/boot.js?n=${remoteNonce}`)).text()
+    const remoteSandbox = {}
+    new Function('globalThis', remoteBootJs)(remoteSandbox)
+    const remoteToken = remoteSandbox.__DSH_PANEL_BOOT__.panelToken
+    assert.equal(remoteSandbox.__DSH_PANEL_BOOT__.multiPlugin, false)
+    assert.equal(remoteSandbox.__DSH_PANEL_BOOT__.activePlugin, 'remote')
+
+    const remoteSt = await (await fetch(`${daemon.origin}/magpie-panel/api/status`, {
+      headers: { Origin: 'null', 'x-dsh-panel-token': remoteToken },
+    })).json()
+    assert.equal(remoteSt.plugins.length, 1)
+    assert.equal(remoteSt.plugins[0].id, 'remote')
+
+    const remoteTools = await (await fetch(`${daemon.origin}/magpie-panel/api/tools?pluginId=aihot`, {
+      headers: { Origin: 'null', 'x-dsh-panel-token': remoteToken },
+    })).json()
+    assert.ok(!remoteTools.tools.some((t) => t.name.startsWith('aihot_')), 'dsh-remote Magpie session must not expose aihot tools')
+    assert.ok(remoteTools.tools.some((t) => t.name === 'remote_hosts'))
+
+    const deniedCrossCall = await (await fetch(`${daemon.origin}/magpie-panel/api/tool`, {
+      method: 'POST',
+      headers: { Origin: 'null', 'content-type': 'application/json', 'x-dsh-panel-token': remoteToken },
+      body: JSON.stringify({ name: 'cicd_projects', arguments: {} }),
+    })).json()
+    assert.equal(deniedCrossCall.ok, false, 'dsh-remote Magpie session must deny cicd_projects call')
+    assert.equal(deniedCrossCall.isError, true)
   })
 
   await check('Export 4 hosts x 5 bundles (portable npx + local dev) and validate committed repo-root native marketplaces', async () => {

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import {
@@ -16,6 +16,8 @@ import { createHttpGateway, readNodeBody } from './http-gateway.js'
 import { createPluginManager, createToolRegistry } from './plugin-manager.js'
 import { createLifecycleManager } from './lifecycle.js'
 import { createMcpHub } from './mcp-hub.js'
+import { buildMagpiePanelBootJs, buildMagpiePanelHtml, buildMagpiePanelJs, getPanelCss } from './mcp-apps.js'
+import { getBundleMeta } from './platform-bridges.js'
 import { buildHostSnippets, exportHostBundles } from './adapters.js'
 import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts, resolveInstallMode } from './host-connector.js'
 import {
@@ -33,6 +35,47 @@ const DAEMON_VERSION = PACK_VERSION
 const BOOTSTRAP_CODE_TTL_MS = 5 * 60 * 1000 // 5 minutes, single-use
 const MAX_BOOTSTRAP_CODES = 64
 const MAX_WEB_SESSIONS = 64
+const MAGPIE_BOOT_NONCE_TTL_MS = 60 * 1000 // 60 seconds, single-use
+const MAGPIE_PANEL_SESSION_TTL_MS = 30 * 60 * 1000 // 30 minutes, sliding
+const MAX_MAGPIE_SESSIONS = 64
+const VALID_MAGPIE_BUNDLES = new Set(['dsh-pack-all', 'dsh-aihot', 'dsh-remote', 'dsh-wxmp', 'dsh-cicd'])
+
+function safeTokenEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  if (bufA.length !== bufB.length) return false
+  return timingSafeEqual(bufA, bufB)
+}
+
+function isAllowedMagpieOrigin(originHeader, port) {
+  if (originHeader === undefined || originHeader === null || originHeader === '') return true
+  const raw = Array.isArray(originHeader) ? originHeader.join(',') : String(originHeader)
+  const trimmed = raw.trim()
+  if (trimmed === 'null') return true
+  const lower = trimmed.toLowerCase()
+  if (
+    lower === `http://127.0.0.1:${port}`
+    || lower === `http://localhost:${port}`
+    || lower === `http://[::1]:${port}`
+  ) {
+    return true
+  }
+  return /^https?:\/\/wails\.localhost(:\d+)?$/i.test(trimmed)
+}
+
+function inferMagpieToolPluginId(tool, fallbackFilter = null) {
+  const uri = tool?._meta?.['io.modelcontextprotocol/ui']?.resourceUri || tool?._meta?.ui?.resourceUri || ''
+  const m = /^ui:\/\/dsh-agent-pack\/([a-z0-9_-]+)$/i.exec(String(uri))
+  if (m) return m[1]
+  const name = String(tool?.name || '')
+  if (name.startsWith('aihot_')) return 'aihot'
+  if (name.startsWith('remote_')) return 'remote'
+  if (name.startsWith('wxmp_')) return 'wxmp'
+  if (name.startsWith('cicd_')) return 'cicd'
+  if (name.startsWith('agent_pack_')) return '_meta'
+  return Array.isArray(fallbackFilter) && fallbackFilter.length === 1 ? fallbackFilter[0] : '_meta'
+}
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -90,6 +133,95 @@ export async function startDaemon(options = {}) {
 
   const webSessions = new Set()
   const bootstrapCodes = new Map() // code -> { expiresAt }
+  const magpieBootNonces = new Map() // nonce -> { panelToken, bundleName, pluginFilter, expiresAt }
+  const magpiePanelSessions = new Map() // panelToken -> { bundleName, pluginFilter, expiresAt }
+
+  function resolveMagpieBundleOptions(rawBundle) {
+    const bundleName = VALID_MAGPIE_BUNDLES.has(rawBundle) ? rawBundle : 'dsh-pack-all'
+    const meta = getBundleMeta(bundleName)
+    const pluginFilter = meta.pluginFilter ? [meta.pluginFilter] : null
+    const plugins = meta.pluginFilter ? [meta.pluginFilter] : ['aihot', 'remote', 'wxmp', 'cicd']
+    return {
+      bundleName,
+      pluginFilter,
+      panelOptions: {
+        transportMode: 'magpie',
+        bundleName,
+        title: meta.titleZh || meta.displayName,
+        subtitle: meta.displayName,
+        version: DAEMON_VERSION,
+        defaultPlugin: meta.pluginFilter || 'overview',
+        defaultPanel: meta.defaultPanel,
+        plugins,
+        tools: meta.tools || [],
+        subtitleBadge: 'Magpie Panel (isolated service)',
+      },
+    }
+  }
+
+  function mintMagpiePanelSession(rawBundle) {
+    const now = Date.now()
+    for (const [k, v] of magpieBootNonces.entries()) {
+      if (v.expiresAt <= now) magpieBootNonces.delete(k)
+    }
+    for (const [k, v] of magpiePanelSessions.entries()) {
+      if (v.expiresAt <= now) magpiePanelSessions.delete(k)
+    }
+    while (magpieBootNonces.size >= MAX_MAGPIE_SESSIONS) {
+      const oldest = magpieBootNonces.keys().next().value
+      if (oldest === undefined) break
+      magpieBootNonces.delete(oldest)
+    }
+    while (magpiePanelSessions.size >= MAX_MAGPIE_SESSIONS) {
+      const oldest = magpiePanelSessions.keys().next().value
+      if (oldest === undefined) break
+      magpiePanelSessions.delete(oldest)
+    }
+    const spec = resolveMagpieBundleOptions(rawBundle)
+    const panelToken = randomBytes(24).toString('hex')
+    const bootNonce = randomBytes(16).toString('hex')
+    magpiePanelSessions.set(panelToken, {
+      bundleName: spec.bundleName,
+      pluginFilter: spec.pluginFilter,
+      expiresAt: now + MAGPIE_PANEL_SESSION_TTL_MS,
+    })
+    magpieBootNonces.set(bootNonce, {
+      panelToken,
+      bundleName: spec.bundleName,
+      pluginFilter: spec.pluginFilter,
+      expiresAt: now + MAGPIE_BOOT_NONCE_TTL_MS,
+    })
+    return { bootNonce, panelToken, ...spec }
+  }
+
+  function consumeMagpieBootNonce(nonce) {
+    if (!nonce || typeof nonce !== 'string') return null
+    const entry = magpieBootNonces.get(nonce)
+    if (!entry) return null
+    magpieBootNonces.delete(nonce)
+    if (entry.expiresAt <= Date.now()) return null
+    return entry
+  }
+
+  function validateMagpiePanelToken(incoming) {
+    if (!incoming || typeof incoming !== 'string') return null
+    const now = Date.now()
+    let matchedKey = null
+    let matchedVal = null
+    for (const [k, v] of magpiePanelSessions.entries()) {
+      if (v.expiresAt <= now) {
+        magpiePanelSessions.delete(k)
+        continue
+      }
+      if (safeTokenEqual(k, incoming)) {
+        matchedKey = k
+        matchedVal = v
+      }
+    }
+    if (!matchedVal) return null
+    matchedVal.expiresAt = now + MAGPIE_PANEL_SESSION_TTL_MS
+    return { token: matchedKey, ...matchedVal }
+  }
 
   function mintBootstrapCode() {
     const now = Date.now()
@@ -198,6 +330,250 @@ export async function startDaemon(options = {}) {
         return true
       }
       await mcpHub.handleHttpRequest(req, res, helpers)
+      return true
+    }
+
+    // 3b. Magpie isolated interactive panel (/magpie-panel/*)
+    // Security model:
+    //  - Strictly isolated from /api/agent-pack/* and /mcp (never exposes daemon.token or admin routes).
+    //  - HTML & single-use boot.js NEVER emit Access-Control-Allow-Origin, blocking cross-site token theft.
+    //  - /magpie-panel/api/* enforces loopback/null/wails Origin fence + constant-time x-dsh-panel-token.
+    if (pathname === '/magpie-panel') {
+      if (!isAllowedMagpieOrigin(req.headers.origin, httpGateway.port)) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden Origin for Magpie panel' })
+        return true
+      }
+      res.writeHead(302, {
+        location: `magpie-panel/${url.search || ''}`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+      })
+      res.end()
+      return true
+    }
+
+    if (pathname.startsWith('/magpie-panel/')) {
+      const boundPort = httpGateway.port
+      if (!isAllowedMagpieOrigin(req.headers.origin, boundPort)) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden Origin for Magpie panel' })
+        return true
+      }
+
+      if (pathname.startsWith('/magpie-panel/api/')) {
+        const apiCorsHeaders = {
+          'access-control-allow-origin': '*',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        }
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, {
+            ...apiCorsHeaders,
+            'access-control-allow-methods': 'GET, POST, OPTIONS',
+            'access-control-allow-headers': 'content-type, x-dsh-panel-token',
+            'access-control-max-age': '86400',
+            'cache-control': 'no-store',
+          })
+          res.end()
+          return true
+        }
+        const incomingToken = typeof req.headers['x-dsh-panel-token'] === 'string'
+          ? req.headers['x-dsh-panel-token'].trim()
+          : ''
+        const panelSession = validateMagpiePanelToken(incomingToken)
+        if (!panelSession) {
+          sendJson(res, 401, { ok: false, error: 'Unauthorized: valid x-dsh-panel-token required' }, apiCorsHeaders)
+          return true
+        }
+
+        if (pathname === '/magpie-panel/api/status' && req.method === 'GET') {
+          const allPlugins = pluginManager.listPlugins()
+          const filteredPlugins = Array.isArray(panelSession.pluginFilter) && panelSession.pluginFilter.length > 0
+            ? allPlugins.filter((p) => panelSession.pluginFilter.includes(p.id))
+            : allPlugins
+          sendJson(res, 200, {
+            ok: true,
+            running: true,
+            bundle: panelSession.bundleName,
+            daemon: getDaemonInfo(),
+            plugins: filteredPlugins,
+          }, apiCorsHeaders)
+          return true
+        }
+
+        if (pathname === '/magpie-panel/api/tools' && req.method === 'GET') {
+          const requestedPlugin = (url.searchParams.get('pluginId') || '').trim()
+          let effectiveFilter = panelSession.pluginFilter
+          if (!effectiveFilter && requestedPlugin && requestedPlugin !== 'overview' && requestedPlugin !== '_meta') {
+            effectiveFilter = [requestedPlugin]
+          }
+          const reply = await mcpHub.handleJsonRpcMessage(
+            { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+            { pluginFilter: effectiveFilter, profileOverride: null },
+          )
+          const rawTools = Array.isArray(reply?.result?.tools) ? reply.result.tools : []
+          const byPlugin = {}
+          const tools = rawTools.map((t) => {
+            const pluginId = inferMagpieToolPluginId(t, effectiveFilter)
+            const item = {
+              name: t.name,
+              description: t.description || '',
+              inputSchema: t.inputSchema || { type: 'object', properties: {} },
+              annotations: t.annotations || {},
+              pluginId,
+            }
+            if (!byPlugin[pluginId]) byPlugin[pluginId] = []
+            byPlugin[pluginId].push(item)
+            return item
+          })
+          sendJson(res, 200, {
+            ok: true,
+            bundle: panelSession.bundleName,
+            tools,
+            byPlugin,
+          }, apiCorsHeaders)
+          return true
+        }
+
+        if (pathname === '/magpie-panel/api/tool' && req.method === 'POST') {
+          let body
+          try {
+            body = await readJsonBody(req)
+          } catch (error) {
+            sendJson(res, error?.statusCode === 413 ? 413 : 400, { ok: false, error: 'Invalid JSON request body' }, apiCorsHeaders)
+            return true
+          }
+          const name = typeof body?.name === 'string' ? body.name.trim() : ''
+          if (!name) {
+            sendJson(res, 400, { ok: false, error: 'Missing required field: name' }, apiCorsHeaders)
+            return true
+          }
+          const toolArgs = body?.arguments && typeof body.arguments === 'object' && !Array.isArray(body.arguments)
+            ? body.arguments
+            : {}
+          const reply = await mcpHub.handleJsonRpcMessage(
+            { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArgs } },
+            { pluginFilter: panelSession.pluginFilter, profileOverride: null },
+          )
+          if (reply?.error) {
+            sendJson(res, 400, { ok: false, error: reply.error.message || 'Tool execution error' }, apiCorsHeaders)
+            return true
+          }
+          const result = reply?.result || { content: [{ type: 'text', text: 'OK' }] }
+          const errText = result?.isError
+            ? (Array.isArray(result?.content) ? result.content.map((c) => c?.text).filter(Boolean).join('\n') : 'Tool returned error')
+            : undefined
+          sendJson(res, 200, {
+            ok: !result?.isError,
+            isError: Boolean(result?.isError),
+            content: result?.content || [],
+            structuredContent: result?.structuredContent,
+            ...(errText ? { error: errText } : {}),
+          }, apiCorsHeaders)
+          return true
+        }
+
+        if (pathname === '/magpie-panel/api/open-workbench' && req.method === 'POST') {
+          let body = {}
+          try {
+            body = await readJsonBody(req)
+          } catch {
+            sendJson(res, 400, { ok: false, error: 'Invalid JSON request body' }, apiCorsHeaders)
+            return true
+          }
+          const defaultTarget = Array.isArray(panelSession.pluginFilter) && panelSession.pluginFilter.length === 1
+            ? panelSession.pluginFilter[0]
+            : 'plugins'
+          const requestedPanel = typeof body?.panel === 'string' && body.panel.trim()
+            ? body.panel.trim()
+            : defaultTarget
+          const targetPanel = Array.isArray(panelSession.pluginFilter) && panelSession.pluginFilter.length === 1
+            ? panelSession.pluginFilter[0]
+            : requestedPanel
+          sendJson(res, 200, { ok: true, url: mintPanelUrl(targetPanel) }, apiCorsHeaders)
+          return true
+        }
+
+        sendJson(res, 404, { ok: false, error: `Unknown Magpie panel API: ${pathname}` }, apiCorsHeaders)
+        return true
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { ok: false, error: 'Method not allowed' })
+        return true
+      }
+
+      // Non-API Magpie panel assets: NEVER emit Access-Control-Allow-Origin.
+      if (pathname === '/magpie-panel/' || pathname === '/magpie-panel/index.html') {
+        const minted = mintMagpiePanelSession(url.searchParams.get('bundle') || '')
+        const html = buildMagpiePanelHtml(minted.panelOptions, { bootNonce: minted.bootNonce })
+        const loopbackOrigins = `http://127.0.0.1:${boundPort} http://localhost:${boundPort}`
+        const csp = [
+          'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox',
+          "default-src 'none'",
+          `script-src 'self' ${loopbackOrigins}`,
+          `style-src 'self' 'unsafe-inline' ${loopbackOrigins}`,
+          `connect-src 'self' ${loopbackOrigins}`,
+          `img-src 'self' data: ${loopbackOrigins}`,
+        ].join('; ')
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy': csp,
+        })
+        res.end(req.method === 'HEAD' ? '' : html)
+        return true
+      }
+
+      if (pathname === '/magpie-panel/boot.js') {
+        const nonce = url.searchParams.get('n') || ''
+        const entry = consumeMagpieBootNonce(nonce)
+        if (!entry) {
+          sendJson(res, 401, { ok: false, error: 'Invalid or expired Magpie panel boot nonce' }, {
+            'x-content-type-options': 'nosniff',
+            'referrer-policy': 'no-referrer',
+          })
+          return true
+        }
+        const spec = resolveMagpieBundleOptions(entry.bundleName)
+        const js = buildMagpiePanelBootJs({ ...spec.panelOptions, panelToken: entry.panelToken })
+        res.writeHead(200, {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        })
+        res.end(req.method === 'HEAD' ? '' : js)
+        return true
+      }
+
+      if (pathname === '/magpie-panel/panel.css') {
+        const css = getPanelCss()
+        res.writeHead(200, {
+          'content-type': 'text/css; charset=utf-8',
+          'cache-control': 'no-cache',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        })
+        res.end(req.method === 'HEAD' ? '' : css)
+        return true
+      }
+
+      if (pathname === '/magpie-panel/panel.js') {
+        const js = buildMagpiePanelJs()
+        res.writeHead(200, {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-cache',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+        })
+        res.end(req.method === 'HEAD' ? '' : js)
+        return true
+      }
+
+      sendJson(res, 404, { ok: false, error: `Unknown Magpie panel asset: ${pathname}` })
       return true
     }
 

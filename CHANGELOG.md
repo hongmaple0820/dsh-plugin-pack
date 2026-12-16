@@ -9,7 +9,7 @@
 
 ---
 
-## Unreleased - 2026-12-15
+## Unreleased - 2026-12-16
 
 ### 新增 / Added
 - 官网新增「更新路线图（`#roadmap`）」与「更新日志（`#changelog`）」章节并进入顶部导航；版本、路线图与日志数据集中在 `docs/releases.js` 单一数据源，当前版本通过 `[data-version]` 与 `package.json` 绑定。
@@ -28,6 +28,9 @@
 - 新增 `scripts/changelog-draft.mjs`（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期，`--check` 发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法；接入 `release.mjs`、`release:check`、`prerelease` 与 npm scripts（`changelog:draft` / `changelog:write` / `changelog:check`）。
 - 原生宿主安装可观测性与按宿主回滚：`platform-status` / `update-platforms` 新增结构化漂移明细（`driftDetails`）与可执行修复建议（`remediationHints`），覆盖缺失回执、SHA-256 不匹配、版本漂移、源码清单变化与本地桥接路径失效；`connect` / `update-platforms` 写入前按宿主保存回滚快照（`<homeDir>/rollbacks/<hostId>.json`），新增 `dsh-agent-pack rollback-platform` CLI、`/api/agent-pack/platforms/rollback(s)` 接口与 Web 工作台单宿主修复/回滚预览（严格保留个人数据）。
 - 离线安装体验升级：新增 `scripts/offline-setup.mjs` 断网引导向导，离线整包（`scripts/pack-offline.mjs`）内嵌覆盖包内全部文件的 `BUNDLE-SHA256SUMS.txt` 与一键脚本 `install-offline.cmd` / `install-offline.sh`，支持零网络 SHA-256 完整性校验、篡改拦截、14 宿主本地目录接入与 `doctor --offline` 体检。
+- Orca 与 Magpie 原生内置面板全面升级为 4 插件交互工作台：从 `lib/mcp-apps.js` 抽离传输无关的共享面板内核（`buildInteractivePanelHtml`），覆盖 `aihot` / `remote` / `wxmp` / `cicd` 全套业务 Tab 与参数骨架化「工具调试」；`dsh-pack-all` 自动提供顶部「概览 + 4 插件」一级切换栏与独立子状态记忆，单插件分包直达对应业务视图。
+- Orca v2 `trusted-worker` 新增 `dsh.tools` RPC、`dsh.status({ autoStart })` 与进程内 MCP Session 复用（HTTP 404 自动重连），去掉 `daemon-client.mjs` 硬编码的 `?profile=core`，动态跟随各插件 `core` / `full` 工具集切换并实时响应 `dsh.update` 推送。
+- Daemon 新增 Magpie 专用隔离面板路由 `/magpie-panel/*`：采用零内联脚本与全相对路径（同时兼容桌面直连 `127.0.0.1:47320` 与 Magpie Web `/_magpie/plugin/<token>/_magpie/service/` 反代），通过单次消耗 `bootNonce`、分包作用域短效 `panelToken`（`timingSafeEqual` 校验）、严格 4 接口白名单与 `Origin` / CORS 围栏（HTML 与 `boot.js` 零 `ACAO`、绝不暴露长期 `daemon.token`）保障沙箱安全；Magpie 插件侧升级为薄跳转页 `page/index.html` + `page/loader.js`（已纳入 SHA-256 漂移检测与 `update-platforms` 自愈）。
 
 ### 变更 / Changed
 - `release.mjs` 在各发版模式启动前自动执行版本一致性校验（`package.json` / `docs/releases.js` / `CHANGELOG.md` / 子包版本号），不一致直接中断并列出原因；`docs/RELEASE.md` 补充「更新日志自动化」章节。
@@ -36,6 +39,7 @@
 - 修正教程、FAQ、官网与三份 README 中的宿主数量为真实值：14 个宿主（8 个原生插件平台 + 6 个 MCP 连接器）。
 - `CHANGELOG.md` 条目标题统一为 `## <version> - YYYY-MM-DD`，便于发版脚本与站内更新日志提取。
 - `dsh-agent-pack` 交互式流程支持 `NO_COLOR`、文本状态符号（`[x]` / `>` / `✓` / `!`）与 `Ctrl+C` 取消提示（退出码 130）。
+- 升级 Orca `panel/index.html` 与 Magpie `page/index.html` 渲染实现，彻底移除原有模板中的 `innerHTML` 拼接，统一采用纯 DOM `textContent` 安全渲染与沙箱剪贴板降级。
 
 ### 修复 / Fixed
 - 修复官网顶部导航与文档中缺少路线图 / 更新日志入口的问题。
