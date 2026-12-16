@@ -288,7 +288,7 @@
       filterDevops: '运维与交付 (2)',
       filterWorkspace: '运行时与工作台 (3)',
       searchPh: '搜索插件名、功能或包名…',
-      readDocs: '查看文档',
+      readDocs: '快速查看',
       npmLink: 'npm',
       sourceLink: '源码',
       toolsUnit: '工具',
@@ -480,7 +480,7 @@
       filterDevops: 'DevOps (2)',
       filterWorkspace: 'Runtime & Workspace (3)',
       searchPh: 'Search plugin name, feature, or package…',
-      readDocs: 'Read Docs',
+      readDocs: 'Quick view',
       npmLink: 'npm',
       sourceLink: 'Source',
       toolsUnit: 'tools',
@@ -802,15 +802,16 @@
             <span class="meta-tag">${esc(p.i18nKey)}</span>
           </div>
           <div class="plugin-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-open-doc="${esc(p.id)}">${esc(t.readDocs)}</button>
+            <button type="button" class="btn btn-primary btn-sm" data-open-plugin="${esc(p.id)}">${esc(t.readDocs)}</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-open-doc="pkg-${esc(p.id)}">${esc(t.docReadBtn)}</button>
             <a class="btn btn-secondary btn-sm" href="${NPM_BASE}${encodeURIComponent(p.pkg)}" target="_blank" rel="noreferrer noopener">${esc(t.npmLink)} ↗</a>
             <a class="btn btn-secondary btn-sm" href="${REPO_URL}/tree/main/packages/${esc(p.id)}" target="_blank" rel="noreferrer noopener">${esc(t.sourceLink)}</a>
           </div>
         </article>`
     }).join('')
 
-    grid.querySelectorAll('[data-open-doc]').forEach((btn) => {
-      btn.addEventListener('click', () => openDrawer(btn.getAttribute('data-open-doc')))
+    grid.querySelectorAll('[data-open-plugin]').forEach((btn) => {
+      btn.addEventListener('click', () => openDrawer(btn.getAttribute('data-open-plugin')))
     })
   }
 
@@ -924,7 +925,7 @@
           <pre class="code-block">${esc(p.testCmd)}</pre>
         </div>
         <div class="contrib-links">
-          <a class="btn btn-primary btn-sm" href="${REPO_URL}/blob/main/packages/${esc(p.id)}/README.md" target="_blank" rel="noreferrer noopener">README.md ↗</a>
+          <button type="button" class="btn btn-primary btn-sm" data-open-doc="pkg-${esc(p.id)}">README.md · ${esc(t.docReadBtn)}</button>
           <a class="btn btn-secondary btn-sm" href="${NPM_BASE}${encodeURIComponent(p.pkg)}" target="_blank" rel="noreferrer noopener">npmjs.com ↗</a>
           <a class="btn btn-secondary btn-sm" href="${REPO_URL}/tree/main/packages/${esc(p.id)}" target="_blank" rel="noreferrer noopener">GitHub Source ↗</a>
         </div>`
@@ -985,6 +986,9 @@
 
   const GUIDES = (typeof window !== 'undefined' && window.DSH_GUIDES) || { tutorials: [], faq: [] }
   const DOCS_MANIFEST = (typeof window !== 'undefined' && window.DSH_DOCS_MANIFEST) || { docs: [] }
+  // pages.js is gone: create the shared registry before lazy-loaded page scripts assign into it,
+  // otherwise `|| {}` would capture a detached object and the reader would never see loaded pages.
+  if (typeof window !== 'undefined' && !window.DSH_DOC_PAGES) window.DSH_DOC_PAGES = {}
   const DOC_PAGES = (typeof window !== 'undefined' && window.DSH_DOC_PAGES) || {}
   const GITHUB_API = `${REPO_URL.replace('github.com', 'api.github.com')}/issues?state=all&per_page=100`
   const GUEST_PREFIX = '[Guestbook]'
@@ -1083,7 +1087,7 @@
           <h4 class="mono">${esc(t.tutorialsCmdLabel)}</h4>
           <pre class="code-block code-block-sm">${esc(cmds.join('\n'))}</pre>
         </div>` : ''}
-        <a class="btn btn-secondary btn-sm" href="https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/TUTORIALS.md" target="_blank" rel="noopener">${esc(t.tutorialsGuideBtn)}</a>
+        <button type="button" class="btn btn-secondary btn-sm" data-open-doc="tutorials" data-doc-anchor="${esc(item.anchor || '')}">${esc(t.tutorialsGuideBtn)}</button>
       </article>`
     }).join('')
   }
@@ -1142,6 +1146,39 @@
     </button>`).join('')
   }
 
+  const docLoads = new Map()
+
+  // Pages are pre-rendered one file per document; load on demand so the homepage stays light.
+  function ensureDocPage(slug) {
+    if (DOC_PAGES[slug]) return Promise.resolve(DOC_PAGES[slug])
+    if (docLoads.has(slug)) return docLoads.get(slug)
+    const version = DOCS_MANIFEST.version || '1'
+    const promise = new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = `./pages/${encodeURIComponent(slug)}.js?v=${encodeURIComponent(version)}`
+      script.async = true
+      script.onload = () => resolve(DOC_PAGES[slug] || null)
+      script.onerror = () => { docLoads.delete(slug); resolve(null) }
+      document.head.appendChild(script)
+    })
+    docLoads.set(slug, promise)
+    return promise
+  }
+
+  function renderDocLoading() {
+    const t = UI[state.lang]
+    const title = document.getElementById('docReaderTitle')
+    const source = document.getElementById('docReaderSource')
+    const nav = document.getElementById('docReaderNav')
+    const body = document.getElementById('docReaderBody')
+    const github = document.getElementById('docReaderGithub')
+    if (title) title.textContent = t.docLoading
+    if (source) source.textContent = ''
+    if (nav) nav.innerHTML = ''
+    if (body) body.textContent = t.docLoading
+    if (github) github.href = `${REPO_URL}/tree/main/docs`
+  }
+
   function renderDocBody(slug) {
     const t = UI[state.lang]
     const reader = document.getElementById('docReader')
@@ -1173,6 +1210,12 @@
       pre.appendChild(btn)
     })
     body.querySelectorAll('img').forEach((img) => {
+      // Badges and other linked images must follow their link (e.g. jump to a section),
+      // not hijack the click to open the lightbox.
+      if (img.closest('a')) {
+        img.classList.add('doc-badge')
+        return
+      }
       img.classList.add('doc-img')
       img.setAttribute('role', 'button')
       img.setAttribute('tabindex', '0')
@@ -1184,6 +1227,19 @@
     })
   }
 
+  function scrollDocAnchor(anchor) {
+    if (!anchor) return
+    const scroller = document.querySelector('#docReader .doc-reader-content')
+    const body = document.getElementById('docReaderBody')
+    if (!scroller || !body) return
+    const target = document.getElementById(anchor)
+    if (!target || !body.contains(target)) return
+    window.requestAnimationFrame(() => {
+      const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + delta - 16)
+    })
+  }
+
   function openDoc(slug, opts = {}) {
     const reader = document.getElementById('docReader')
     if (!reader) return
@@ -1192,15 +1248,25 @@
       state.docScroll = window.scrollY
     }
     state.docOpen = slug
-    renderDocBody(slug)
+    const scroller = reader.querySelector('.doc-reader-content')
+    if (scroller) scroller.scrollTop = 0
+    if (DOC_PAGES[slug]) {
+      renderDocBody(slug)
+      scrollDocAnchor(opts.anchor)
+    } else {
+      renderDocLoading()
+      ensureDocPage(slug).then(() => {
+        if (state.docOpen !== slug) return
+        renderDocBody(slug)
+        scrollDocAnchor(opts.anchor)
+      })
+    }
     reader.classList.add('is-open')
     reader.setAttribute('aria-hidden', 'false')
     document.body.classList.add('modal-open')
     if (opts.pushHash !== false && window.location.hash !== `#doc/${slug}`) {
       window.history.pushState(null, '', `#doc/${slug}`)
     }
-    const scroller = reader.querySelector('.doc-reader-content')
-    if (scroller) scroller.scrollTop = 0
   }
 
   function closeDoc(opts = {}) {
@@ -1335,7 +1401,7 @@
     renderRoadmap()
     renderChangelog()
     renderDocsGrid()
-    if (state.docOpen) renderDocBody(state.docOpen)
+    if (state.docOpen && DOC_PAGES[state.docOpen]) renderDocBody(state.docOpen)
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 
@@ -1411,8 +1477,21 @@
       })
     }
     document.addEventListener('click', (e) => {
+      const inDocAnchor = e.target.closest('#docReaderBody a[href^="#"]')
+      if (inDocAnchor) {
+        const href = inDocAnchor.getAttribute('href') || ''
+        if (!href.startsWith('#doc/')) {
+          e.preventDefault()
+          scrollDocAnchor(decodeURIComponent(href.slice(1)))
+          return
+        }
+      }
       const trigger = e.target.closest('[data-open-doc]')
-      if (trigger) { e.preventDefault(); openDoc(trigger.getAttribute('data-open-doc')); return }
+      if (trigger) {
+        e.preventDefault()
+        openDoc(trigger.getAttribute('data-open-doc'), { anchor: trigger.getAttribute('data-doc-anchor') || undefined })
+        return
+      }
       const target = e.target.closest('[data-doc-target]')
       if (target) {
         const article = document.getElementById(target.getAttribute('data-doc-target'))

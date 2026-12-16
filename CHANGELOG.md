@@ -17,7 +17,8 @@
 - `dsh-agent-pack` 新增 `--json` 统一契约：非 TTY、`--yes` 或 `--json` 下 stdout 仅输出可直接 `JSON.parse` 的纯 JSON，不输出横幅、动画或提问。
 - 新增 `update` 交互式确认（展示当前版本 → 最新版本与同步内容）、`uninstall` / `uninstall-all` 交互式卸载预览（默认保留个人记忆数据，清除数据需二次确认）。
 - 仓库根新增 `ROADMAP.md` 与 `CHANGELOG.md`（中英双语），三份 README 增加路线图、更新日志与官网锚点入口。
-- 官网新增「站内文档中心（`#docs`）」：把 `docs/TUTORIALS.md`、`docs/FAQ.md`、三份 README、`CHANGELOG.md`、`ROADMAP.md`、`LICENSE`、`docs/RELEASE.md`、`CONTRIBUTING*.md`、`docs/SPEC.md` 共 12 篇文档预渲染为 `docs/pages/*.js`，站内全屏阅读器支持 `#doc/<slug>` 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。
+- 官网新增「站内文档中心（`#docs`）」：把 `docs/TUTORIALS.md`、`docs/FAQ.md`、三份 README、7 份插件 `packages/*/README.md`、`CHANGELOG.md`、`ROADMAP.md`、`LICENSE`、`docs/RELEASE.md`、`CONTRIBUTING*.md`、`docs/SPEC.md` 共 19 篇文档预渲染为 `docs/pages/*.js`（按需加载，首屏不打包全部文档），站内全屏阅读器支持 `#doc/<slug>` 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。
+- 插件卡片新增「站内阅读」按钮、抽屉内 README 改为站内打开，教程卡片直达对应章节；各章节按钮、贡献区、社区协议区与页脚 LICENSE 全部改为站内阅读，不再跳转 GitHub。
 - 官网新增「在线留言（`#guestbook`）」：读取仓库真实 GitHub Issues（标题前缀 `[Guestbook]`，自动排除 PR）并支持加载中 / 空 / 失败三态；发布走预填 GitHub new-issue，不使用任何本地假数据。
 - 官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
 - 新增 `scripts/docs-pages.mjs`（文档预渲染）与 `scripts/docs-health.mjs`（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与 `releases.current` 同步、`CHANGELOG.md` 标题格式，并支持 `--self-test` 负向验证；已接入 `release:check`、`prerelease`、`build` 与 GitHub Pages 工作流。
@@ -32,6 +33,10 @@
 - 修复官网顶部导航与文档中缺少路线图 / 更新日志入口的问题。
 - 修复窄屏（`<= 980px`）下顶部导航锚点被隐藏、无法跳转的问题：改为第二行横向滚动。
 - 修复站内阅读器 Markdown 链接含行内代码时显示占位符的问题。
+- 修复插件卡片「查看文档」同时触发抽屉与阅读器（指向未登记 slug）导致文档打不开的问题，改为卡片「快速查看」开抽屉、「站内阅读」开完整 README。
+- 修复 Markdown 中指向 `LICENSE` 的链接仍跳转 GitHub 的问题，统一映射到 `#doc/license`。
+- 修复含括号的徽章图片（如 shields.io `...(制品免费)-10b981.svg`）解析错位、显示乱码链接文本的问题。
+- 修复阅读器内文档锚点链接（`#section`）会导致阅读器被关闭的问题，改为在阅读器内部滚动定位。
 
 ---
 

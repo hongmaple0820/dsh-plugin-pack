@@ -294,7 +294,7 @@ More open-source products, components and tools — see the author's website: **
 
 - **Tutorials**: [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [Website tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
 - **FAQ**: [`docs/FAQ.md`](../docs/FAQ.md) · [Website FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
-- **In-site docs center**: [Website docs](https://hongmaple0820.github.io/dsh-plugin-pack/#docs) (12 documents — tutorials, FAQ, README, changelog, roadmap, license — rendered in-site with `#doc/<slug>` deep links and a sidebar table of contents)
+- **In-site docs center**: [Website docs](https://hongmaple0820.github.io/dsh-plugin-pack/#docs) (19 documents — tutorials, FAQ, all three READMEs, the 7 plugin READMEs, changelog, roadmap, license — rendered in-site with `#doc/<slug>` deep links and a sidebar table of contents; plugin cards and section buttons open in-site too)
 - **Guestbook & visit stats**: [Website guestbook](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook) (backed by GitHub Issues with a `[Guestbook]` title prefix) · page views served by Vercount
 
 Step-by-step guides carry copyable commands for real workflows; the FAQ covers licensing boundaries, Node versions, host setup, updates, uninstall data safety and offline use. The website docs are pre-rendered from the repo's `.md` files and `LICENSE` by `scripts/docs-pages.mjs`, and `scripts/docs-health.mjs` verifies their hashes and release sync on every release.

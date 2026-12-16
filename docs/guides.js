@@ -8,6 +8,7 @@ window.DSH_GUIDES = {
     {
       id: 'quickstart',
       num: '01',
+      anchor: '1-5-分钟单插件上手-single-plugin-in-5-minutes',
       zh: {
         title: '5 分钟单插件上手',
         desc: '免克隆、免 DSH：npx 直接启动 MCP stdio 或打开可视化工作台，共享本地 Daemon。',
@@ -24,6 +25,7 @@ window.DSH_GUIDES = {
     {
       id: 'hosts',
       num: '02',
+      anchor: '2-一次接入-14-个-agent-宿主-connect-14-agent-hosts',
       zh: {
         title: '一次接入 14 个宿主',
         desc: 'setup 向导勾选宿主、插件包与安装模式；写入前显示计划摘要，原配置自动备份。',
@@ -40,6 +42,7 @@ window.DSH_GUIDES = {
     {
       id: 'lifecycle',
       num: '03',
+      anchor: '3-插件安装-更新与安全卸载-install-update-safe-uninstall',
       zh: {
         title: '安装、更新与安全卸载',
         desc: '安装支持 npm / 本地目录；更新先展示当前 → 最新版本；卸载默认保留个人数据，清除需二次确认。',
@@ -56,6 +59,7 @@ window.DSH_GUIDES = {
     {
       id: 'doctor',
       num: '04',
+      anchor: '4-体检-漂移修复与离线分发-doctor-drift-healing-offline-bundles',
       zh: {
         title: '体检、漂移修复与离线分发',
         desc: 'doctor --fix 修复环境；platform-status / update-platforms 处理 SHA-256 漂移；pack 模式产出离线整包。',
@@ -133,8 +137,8 @@ window.DSH_GUIDES = {
     },
     {
       id: 'site-features',
-      zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、README、CHANGELOG.md、ROADMAP.md、LICENSE 等原文，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；页脚计数来自 Vercount，失败显示 —，不采集留言内容。' },
-      en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens TUTORIALS.md, README, CHANGELOG.md, ROADMAP.md and LICENSE in-site with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. Footer counters come from Vercount, show — on failure and never collect guestbook content.' },
+      zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、FAQ、三份 README、7 份插件 README、CHANGELOG.md、ROADMAP.md、LICENSE 等 19 篇原文，插件卡片与各章节按钮也直接站内阅读，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；页脚计数来自 Vercount，失败显示 —，不采集留言内容。' },
+      en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens all 19 source documents in-site — TUTORIALS.md, FAQ, all three READMEs, the 7 plugin READMEs, CHANGELOG.md, ROADMAP.md and LICENSE — and plugin cards plus section buttons open them in-site too, with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. Footer counters come from Vercount, show — on failure and never collect guestbook content.' },
     },
   ],
 }

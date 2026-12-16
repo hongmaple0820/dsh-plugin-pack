@@ -52,6 +52,10 @@ function loadCtx(root) {
   const files = {}
   for (const rel of WATCHED) files[rel] = read(root, rel)
   const manifest = evalWindow(root, 'docs/docs-manifest.js').DSH_DOCS_MANIFEST || { docs: [] }
+  // Doc sources can live outside WATCHED (e.g. packages/*/README.md): load every manifest source.
+  for (const doc of manifest.docs || []) {
+    if (doc.file && files[doc.file] === undefined) files[doc.file] = read(root, doc.file)
+  }
   const pages = {}
   for (const doc of manifest.docs || []) {
     pages[doc.slug] = evalWindow(root, `docs/pages/${doc.slug}.js`).DSH_DOC_PAGES?.[doc.slug]
@@ -96,7 +100,7 @@ function validate(ctx) {
   const pkg = JSON.parse(f['package.json'] || '{}')
 
   // 语法：浏览器端与生成物都要能被 Node 直接解析。
-  for (const rel of ['docs/site.js', 'docs/guides.js', 'docs/releases.js', 'docs/docs-manifest.js', ...matches(f['docs/docs-manifest.js'] || '', /"slug": "([a-z-]+)"/g).map((m) => `docs/pages/${m[1]}.js`)]) {
+  for (const rel of ['docs/site.js', 'docs/guides.js', 'docs/releases.js', 'docs/docs-manifest.js', ...matches(f['docs/docs-manifest.js'] || '', /"slug": "([a-z0-9-]+)"/g).map((m) => `docs/pages/${m[1]}.js`)]) {
     if (!existsSync(join(ctx.root, rel))) { fail('SYNTAX', `缺少文件 ${rel}`); continue }
     const r = spawnSync(process.execPath, ['--check', join(ctx.root, rel)], { encoding: 'utf8' })
     if (r.status !== 0) fail('SYNTAX', `${rel}: ${(r.stderr || '').split('\n')[0]}`)

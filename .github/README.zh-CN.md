@@ -294,7 +294,7 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 
 - **教程（Tutorials）**：[`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
 - **常见问题（FAQ）**：[`docs/FAQ.md`](../docs/FAQ.md) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
-- **站内文档中心**：[官网文档中心](https://hongmaple0820.github.io/dsh-plugin-pack/#docs)（教程、FAQ、README、更新日志、路线图、协议等 12 篇文档在线预览，支持 `#doc/<slug>` 深链与侧栏目录）
+- **站内文档中心**：[官网文档中心](https://hongmaple0820.github.io/dsh-plugin-pack/#docs)（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议等 19 篇文档在线预览，插件卡片与章节按钮同样站内打开，支持 `#doc/<slug>` 深链与侧栏目录）
 - **在线留言与访问统计**：[官网留言板](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook)（基于 GitHub Issues，标题前缀 `[Guestbook]`）· 访问量由 Vercount 提供
 
 教程按真实场景给出可复制命令；FAQ 覆盖协议与商用边界、Node 版本、宿主接入、更新、卸载数据保留与离线使用。官网文档由 `scripts/docs-pages.mjs` 从仓库 `.md` 与 `LICENSE` 预渲染，`scripts/docs-health.mjs` 校验哈希与发版同步，发版时自动更新。
