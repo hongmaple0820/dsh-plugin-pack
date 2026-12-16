@@ -95,33 +95,32 @@ window.DSH_RELEASES = {
           desc: 'All three READMEs, the website and npm package pages keep one consistent set of author, license, install and community facts; all 7 sub-packages declare license / author / bugs / repository, ship a LICENSE file, align their README version claims with package.json and share one author / license / community footer, enforced by a docs:health package-metadata gate.',
         },
       },
-    ],
-    next: [
       {
         id: 'host-observability',
-        status: 'planned',
+        status: 'released',
         zh: {
           title: '原生宿主安装可观测性',
-          desc: 'connect / update-platforms 输出更细粒度的漂移原因与可操作修复建议，并支持按宿主回滚。',
+          desc: 'platform-status / update-platforms 输出结构化漂移原因（缺失回执、SHA-256 不匹配、版本落后、源码变更、本地路径失效）与可执行修复建议；connect / update-platforms 按宿主保存回滚快照，支持 rollback-platform CLI、Daemon API 与 Web 工作台单宿主修复及回滚预览（保留个人数据）。',
         },
         en: {
           title: 'Native host install observability',
-          desc: 'connect / update-platforms report finer-grained drift reasons with actionable fixes, plus per-host rollback.',
+          desc: 'platform-status / update-platforms emit structured drift diagnostics (missing receipt, SHA-256 mismatch, version drift, manifest change, broken local bridge path) with actionable fix commands; connect / update-platforms save per-host rollback snapshots wired to the rollback-platform CLI, Daemon API and Web Workbench preview while preserving personal data.',
         },
       },
       {
         id: 'offline-install',
-        status: 'planned',
+        status: 'released',
         zh: {
           title: '离线安装体验',
-          desc: '离线整包提供带校验和的交互式引导，断网环境也能完成宿主接入。',
+          desc: '离线整包内嵌 BUNDLE-SHA256SUMS.txt 全量文件校验和与断网引导脚本（offline-setup.mjs、install-offline.cmd / install-offline.sh），支持零网络 SHA-256 完整性校验、篡改拦截、14 宿主本地目录接入与 doctor --offline 体检。',
         },
         en: {
           title: 'Offline install experience',
-          desc: 'Interactive, checksum-verified guidance for offline bundles so air-gapped machines can connect hosts too.',
+          desc: 'Offline bundles ship a full BUNDLE-SHA256SUMS.txt manifest plus air-gapped guided installers (offline-setup.mjs, install-offline.cmd / install-offline.sh) supporting zero-network SHA-256 verification, tamper rejection, 14-host local wiring and offline doctor checks.',
         },
       },
     ],
+    next: [],
     later: [
       {
         id: 'more-hosts',
@@ -182,6 +181,8 @@ window.DSH_RELEASES = {
           '教程新增本地优先运行链路 SVG 图（docs/assets/install-flow.svg），并补齐前置条件、命令、预期结果与回滚说明。',
           '新增 scripts/changelog-draft.mjs（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，--write 写入 CHANGELOG.md 并同步头部版本/日期，--check 发版前校验根 package.json、docs/releases.js 与 CHANGELOG.md 版本一致且子包版本号合法；接入 release.mjs、release:check、prerelease 与 npm scripts（changelog:draft / changelog:write / changelog:check）。',
           'doctor 增强：新增插件数据目录读写权限检查、Daemon 端口占用探测、已连接宿主的配置备份检查（*.dsh-backup.*，--fix 可补建）；更新源连通性改为默认探测并支持 --offline 跳过；--fix 仍只修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。',
+          '原生宿主安装可观测性与按宿主回滚：platform-status / update-platforms 输出结构化漂移明细（driftDetails）与修复建议（remediationHints），connect / update-platforms 保存按宿主回滚快照，新增 rollback-platform CLI、Daemon API 与 Web 工作台单宿主回滚预览（保留个人数据）。',
+          '离线安装体验升级：新增 scripts/offline-setup.mjs 断网安装向导，离线整包内嵌 BUNDLE-SHA256SUMS.txt 与 install-offline.cmd / install-offline.sh，支持零网络 SHA-256 自检、篡改拦截、14 宿主本地接入与 doctor --offline 体检。',
         ],
         changed: [
           '发布面对齐：7 个子包 package.json 补齐 license / author / bugs / repository 并随包附带 LICENSE；子包 README 当前版本声明与 package.json 对齐，统一追加作者 / 协议 / 官网 / 社区页脚；docs:health 新增子包元数据与 LICENSE 文件门禁（含负向自检）。',
@@ -215,6 +216,8 @@ window.DSH_RELEASES = {
           'The tutorial gains a local-first runtime flow SVG (docs/assets/install-flow.svg) plus prerequisites, commands, expected results and rollback notes.',
           'Added scripts/changelog-draft.mjs (changelog automation): drafts Keep a Changelog entries from Conventional Commits, --write inserts them into CHANGELOG.md and syncs the header version/date, and --check verifies root package.json, docs/releases.js and CHANGELOG.md agree with valid sub-package versions before release; wired into release.mjs, release:check, prerelease and npm scripts (changelog:draft / changelog:write / changelog:check).',
           'doctor enhancements: plugin data directory read/write permission checks, daemon port occupancy probing and host config backup checks for connected hosts (*.dsh-backup.*, created by --fix); update-source reachability is now probed by default with --offline to skip it; --fix still only repairs missing directories, stale locks, legacy data migration and missing backups without overwriting personal data.',
+          'Native host install observability & per-host rollback: platform-status / update-platforms emit structured driftDetails and remediationHints (covering missing receipts, SHA-256 mismatch, version drift, manifest changes and broken local bridge paths); connect / update-platforms record per-host rollback snapshots wired to rollback-platform CLI, Daemon API and Web Workbench preview while preserving personal data.',
+          'Offline install experience: added scripts/offline-setup.mjs air-gapped wizard and embedded BUNDLE-SHA256SUMS.txt plus install-offline.cmd / install-offline.sh in offline bundles for zero-network SHA-256 integrity checks, tamper rejection, 14-host local wiring and offline doctor verification.',
         ],
         changed: [
           'Release-surface alignment: all 7 sub-package package.json files declare license / author / bugs / repository and ship a LICENSE file; sub-package README version claims match package.json and share one author / license / website / community footer; docs:health gains a package-metadata and LICENSE gate with a negative self-test.',

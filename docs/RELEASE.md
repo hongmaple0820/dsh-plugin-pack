@@ -5,6 +5,7 @@
 - 核心编排器：[`scripts/release.mjs`](../scripts/release.mjs)
 - 更新日志自动化：[`scripts/changelog-draft.mjs`](../scripts/changelog-draft.mjs)
 - 离线打包器：[`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs)
+- 离线安装向导：[`scripts/offline-setup.mjs`](../scripts/offline-setup.mjs)（随离线整包分发，支持 `BUNDLE-SHA256SUMS.txt` 校验与断网接入）
 - 云端 Release：[`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
 ---
@@ -77,7 +78,19 @@
 
 **`github`**：跳过第 5–7 步（不发 npm），只做 1–4、8、9 步。
 
-**`pack`**：跳过第 4、6–9 步，把 7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` 输出到 `dist/offline/`，并在子进程里做一次离线开机自检。
+**`pack`**：跳过第 4、6–9 步，把 7 个 `.tgz` + `.zip` + `.tar.gz`（内含 `BUNDLE-SHA256SUMS.txt`、`offline-setup.mjs`、`install-offline.cmd/.sh`）+ `SHA256SUMS.txt` 输出到 `dist/offline/`，并在子进程里执行校验和与离线开机自检。
+
+### 离线整包断网安装用法
+
+下载并解压 `dsh-plugin-pack-v<ver>-offline.zip`（或 `.tar.gz`）后，无需联网：
+
+```bash
+# Windows 双击 install-offline.cmd，或 macOS / Linux 执行 ./install-offline.sh
+# 也可直接调用脚本：
+node offline-setup.mjs --verify-only --json                       # 仅校验 Node >= 22 与 BUNDLE-SHA256SUMS.txt
+node offline-setup.mjs                                            # 交互式断网向导：校验 → 选宿主 → 本地接入 → doctor --offline
+node offline-setup.mjs --hosts=auto --bundle=dsh-pack-all --yes --json  # 静默脚本模式（纯 JSON）
+```
 
 **`verify`**：只读。逐个 `npm view` 查询，打印「本地版本 vs npm latest vs 是否已发布」的对照表，不打包、不发布、不推 Git。
 
@@ -248,8 +261,9 @@ npm run changelog:check
 | [`scripts/release.mjs`](../scripts/release.mjs) | 编排器：版本校验 → 市场同步 → 测试 → 打包校验 → 授权 → 发布 → 推标签 |
 | [`scripts/changelog-draft.mjs`](../scripts/changelog-draft.mjs) | 从提交记录生成 CHANGELOG 草稿；发版前校验版本号与 `package.json` 一致 |
 | [`scripts/publish-npm.mjs`](../scripts/publish-npm.mjs) | 受保护的 npm-only 快捷入口（拒绝 `--mode` / `--skip-tests` 等越权参数） |
-| [`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs) | 7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` + 离线自检 |
-| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、更新日志草稿与版本校验、离线包、标签校验） |
+| [`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs) | 7 个 `.tgz` + `.zip` + `.tar.gz`（含 `BUNDLE-SHA256SUMS.txt` 与离线向导）+ `SHA256SUMS.txt` + 离线自检 |
+| [`scripts/offline-setup.mjs`](../scripts/offline-setup.mjs) | 离线整包内断网安装与校验向导（`--verify-only` / 交互向导 / `--yes --json`） |
+| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、更新日志草稿与版本校验、离线包校验和与断网接入、标签校验） |
 
 ---
 
@@ -257,6 +271,7 @@ npm run changelog:check
 
 | 版本 | 变更 |
 | :--- | :--- |
+| v2.3.0 | 离线整包内嵌 `BUNDLE-SHA256SUMS.txt` 与断网引导向导 `offline-setup.mjs`（`install-offline.cmd/.sh`），支持零网络 SHA-256 自检、篡改拦截与 14 宿主本地接入 |
 | v2.2.0 | 新增 `scripts/changelog-draft.mjs`（更新日志草稿生成 / 写入 / 发版前版本一致性校验），接入 `release.mjs`、`release:check` 与 `prerelease` |
 | v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；**git 自动继承 Windows 系统代理**（修复 `git push` exit=128）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |
 | v2.0.0 | 双轨发版：npm 浏览器授权 + GitHub 云端离线整包；幂等发布与断点续传 |

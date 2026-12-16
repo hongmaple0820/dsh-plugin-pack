@@ -26,6 +26,8 @@
 - 教程新增本地优先运行链路 SVG 图（`docs/assets/install-flow.svg`），并补齐前置条件、命令、预期结果与回滚说明。
 - `doctor` 体检增强：新增插件数据目录读写权限检查、Daemon 端口占用探测、已连接宿主的配置备份检查（`*.dsh-backup.*`，`--fix` 可补建）；更新源连通性改为默认探测并支持 `--offline` 跳过；`--fix` 仍只修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。
 - 新增 `scripts/changelog-draft.mjs`（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期，`--check` 发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法；接入 `release.mjs`、`release:check`、`prerelease` 与 npm scripts（`changelog:draft` / `changelog:write` / `changelog:check`）。
+- 原生宿主安装可观测性与按宿主回滚：`platform-status` / `update-platforms` 新增结构化漂移明细（`driftDetails`）与可执行修复建议（`remediationHints`），覆盖缺失回执、SHA-256 不匹配、版本漂移、源码清单变化与本地桥接路径失效；`connect` / `update-platforms` 写入前按宿主保存回滚快照（`<homeDir>/rollbacks/<hostId>.json`），新增 `dsh-agent-pack rollback-platform` CLI、`/api/agent-pack/platforms/rollback(s)` 接口与 Web 工作台单宿主修复/回滚预览（严格保留个人数据）。
+- 离线安装体验升级：新增 `scripts/offline-setup.mjs` 断网引导向导，离线整包（`scripts/pack-offline.mjs`）内嵌覆盖包内全部文件的 `BUNDLE-SHA256SUMS.txt` 与一键脚本 `install-offline.cmd` / `install-offline.sh`，支持零网络 SHA-256 完整性校验、篡改拦截、14 宿主本地目录接入与 `doctor --offline` 体检。
 
 ### 变更 / Changed
 - `release.mjs` 在各发版模式启动前自动执行版本一致性校验（`package.json` / `docs/releases.js` / `CHANGELOG.md` / 子包版本号），不一致直接中断并列出原因；`docs/RELEASE.md` 补充「更新日志自动化」章节。

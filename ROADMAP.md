@@ -19,11 +19,12 @@
 - [DONE] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息；7 个子包 `package.json` 补齐 `license` / `author` / `bugs` / `repository` 并随包附带 `LICENSE`，子包 README 版本声明与 `package.json` 对齐并统一作者 / 协议 / 社区页脚；`docs:health` 增加子包元数据门禁。
 - [DONE] **更新日志自动化**：`scripts/changelog-draft.mjs` 从 Conventional Commits 生成 Keep a Changelog 草稿（`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期），`--check` 在发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法，已接入 `release.mjs`、`release:check` 与 `prerelease`。
 - [DONE] **一键自检与修复**：`doctor` 覆盖 Node.js 版本与内置 `node:sqlite`、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（`*.dsh-backup.*`，`--fix` 可补建）与更新源连通性（默认探测，`--offline` 跳过）；`--fix` 仅修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。
+- [DONE] **原生宿主安装可观测性**：`connect` / `platform-status` / `update-platforms` 输出结构化漂移原因（`driftDetails`：缺失回执、SHA-256 校验不匹配、版本落后、源码清单变更、本地桥接路径失效）与可执行修复建议（`remediationHints`）；每次接入/更新自动记录按宿主回滚快照（`~/.dsh-agent-pack/rollbacks/<hostId>.json`），支持 `rollback-platform` CLI、Daemon API 与 Web 工作台按宿主预览与安全回滚（保留个人数据）。
+- [DONE] **离线安装体验**：`scripts/pack-offline.mjs` 在离线整包内生成覆盖全部文件的 `BUNDLE-SHA256SUMS.txt` 与断网引导脚本（`offline-setup.mjs`、`install-offline.cmd` / `install-offline.sh`），支持 Node `>= 22` 与 SHA-256 完整性自检、零外网交互式 14 宿主本地接入、`doctor --offline` 体检及篡改拦截。
 
 ## Next · 下一步（下一个小版本）
 
-- [ ] **原生宿主安装可观测性**：`connect` / `update-platforms` 输出更细粒度的漂移原因与可操作修复建议，支持按宿主回滚。
-- [ ] **离线安装体验**：离线整包提供带校验和的图形化/交互式引导，断网环境也能完成宿主接入。
+> 当前版本线已排期的 Next 条目已全部落地并同步回写至 [`CHANGELOG.md`](CHANGELOG.md)；下一阶段将从下方 Later 方向中按反馈挑选排期。
 
 ## Later · 远期方向
 
