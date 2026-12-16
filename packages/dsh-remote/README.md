@@ -1,4 +1,4 @@
-# @hongmaple0820/dsh-remote (`v2.8.0`)
+# @hongmaple0820/dsh-remote (`v2.10.0`)
 
 DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY / 浏览器免客户端 noVNC 桌面能力做成 **DSH 原生工具**，并附带一个支持**中英双语（`zh` / `en`）**的 `远程主机`（`Remote hosts`）整页视图（左侧栏全局面板 + keyed `main` 视图）。
 
@@ -463,7 +463,7 @@ Host 冷启动时 `webServer` 服务晚于插件 `apply()`，v2.7.0 及之前在
 
 ## English Overview
 
-`@hongmaple0820/dsh-remote` (`v2.8.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
+`@hongmaple0820/dsh-remote` (`v2.10.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
 
 ### Highlights
 - **Multi-Protocol Host Management**: Supports `ssh`, `telnet`, `rdp`, and `vnc` hosts with `env` / `group` / `tags` organization, up to 3-hop SSH bastion `jump` chains, and inline-safe host CRUD (`config.hosts` / `DSH_REMOTE_HOSTS` / local `hosts.json`).
@@ -483,3 +483,9 @@ plugins:
 node packages/dsh-remote/test/smoke.mjs
 node --test packages/dsh-remote/test/i18n.test.mjs
 ```
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

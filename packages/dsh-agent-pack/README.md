@@ -97,3 +97,9 @@ Every interactive flow (`setup`, `connect`, `install`, `update`, `uninstall`, `u
 - `--yes` / `--json` / non-TTY stdin or stdout: no banner, no prompts, stdout is pure JSON for scripts.
 - Uninstall preserves personal data by default; purging data requires a second interactive confirmation or explicit `--purge-data --yes` in non-interactive mode.
 - `NO_COLOR` and `TERM=dumb` switch to text-only markers (`[x]`, `>`, `✓`, `!`, `✗`); Ctrl+C cancels with exit code 130.
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

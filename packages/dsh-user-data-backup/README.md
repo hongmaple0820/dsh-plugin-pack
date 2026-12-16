@@ -83,3 +83,9 @@ ZIP 格式为 `dsh-user-data` version 1，包含清单、字节长度和 SHA-256
 - **Local Backup & Verified Restore**: Packages `package.json`, `cordis.patch.yml`, `pnpm-lock.yaml`, redacted settings sections, inactive sessions (skipping active sessions gracefully), and explicitly confirmed credentials into SHA-256 verified ZIP archives (64 MiB archive limit). Generates one-time diff previews and retains private recovery snapshots (`user-data-recovery/<operationId>/`) for one-click rollback.
 - **Cloud Sync (GitHub / WebDAV / S3)**: Supports GitHub Releases binary streaming, GitHub repository branch sync, WebDAV, and S3-compatible object storage with scheduled intervals, SHA-256 readback verification, and retention pruning.
 - **Native Bilingual i18n (`zh` / `en`)**: Registers 180 bilingual copy keys via `ctx.locale.register('local.userData', copy)` alongside `locale/zh.json` and `locale/en.json`.
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

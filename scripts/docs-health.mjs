@@ -187,6 +187,18 @@ function validate(ctx) {
   }
   if (!site.includes('#doc/')) fail('DOC_DEEPLINK', 'site.js 缺少 #doc/<slug> 深链处理')
 
+  // 发布面：每个子包都要能独立上 npm（协议、作者、问题反馈、协议文件齐全）。
+  const pkgDirs = readdirSync(join(ctx.root, 'packages'), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(ctx.root, 'packages', e.name, 'package.json')))
+    .map((e) => e.name)
+  for (const name of pkgDirs) {
+    let meta = {}
+    try { meta = JSON.parse(f[`packages/${name}/package.json`] || '{}') } catch { fail('PKG_META', `packages/${name}/package.json 无法解析`); continue }
+    const missingMeta = ['license', 'author', 'bugs', 'repository'].filter((k) => !meta[k] || (k === 'bugs' && !meta.bugs?.url))
+    if (missingMeta.length) fail('PKG_META', `packages/${name}/package.json 缺字段: ${missingMeta.join(',')}`)
+    if (!existsSync(join(ctx.root, 'packages', name, 'LICENSE'))) fail('PKG_LICENSE', `packages/${name}/LICENSE 缺失`)
+  }
+
   // 留言与统计：真实契约存在，计数端点主备齐全且异步注入。
   if (!site.includes('[Guestbook]')) fail('GUESTBOOK_FILTER', 'site.js 缺少 [Guestbook] 标题前缀筛选')
   if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
@@ -196,7 +208,7 @@ function validate(ctx) {
 }
 
 function report(errors) {
-  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / docs-manifest'); return }
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
   console.error(`docs:health FAILED — ${errors.length} error(s)`)
 }
@@ -208,10 +220,13 @@ function negativeCheck() {
   const badCommand = loadCtx(ROOT)
   badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md']
   badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md'].replace('dsh-agent-pack doctor', 'dsh-agent-pack frobnicate')
+  const badMeta = loadCtx(ROOT)
+  badMeta.files['packages/dsh-aihot/package.json'] = a.files['packages/dsh-aihot/package.json'].replace(/\n\s*"license":\s*"[^"]+",?/, '\n')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'}`)
-  return v && c
+  const m = validate(badMeta).some((e) => e.code === 'PKG_META')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m
 }
 
 const errors = validate(loadCtx(ROOT))

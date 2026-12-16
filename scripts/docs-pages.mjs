@@ -63,7 +63,16 @@ function resolveRepoPath(sourceFile, rel) {
 
 function rewriteLink(href, sourceFile) {
   const safe = safeUrl(href)
-  if (safe !== null) return safe
+  if (safe !== null) {
+    // Absolute GitHub blob links to repo docs (used in package READMEs so npm keeps working)
+    // still open in the in-site reader instead of jumping out to GitHub.
+    if (safe.startsWith(BLOB_BASE)) {
+      const target = posix.normalize(safe.slice(BLOB_BASE.length).split(/[?#]/)[0])
+      const slug = slugByPath.get(target) || (target === 'LICENSE' ? 'license' : null)
+      if (slug) return `#doc/${slug}`
+    }
+    return safe
+  }
   const target = resolveRepoPath(sourceFile, href)
   if (!target || target.startsWith('..')) return '#'
   if (/\.md$/i.test(target) || target === 'LICENSE') {

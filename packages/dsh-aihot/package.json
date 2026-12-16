@@ -3,7 +3,12 @@
   "version": "2.3.0",
   "description": "AIHOT AI 资讯工作台（中英双语）：8 个 Host 工具 + 9 标签页全网资讯/热点/期刊/榜单/羊毛/日历；支持 DSH 与独立 npx 多 Agent MCP 开箱即用",
   "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "bugs": {
+    "url": "https://github.com/hongmaple0820/dsh-plugin-pack/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",

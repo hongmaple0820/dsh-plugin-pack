@@ -1,4 +1,4 @@
-# @hongmaple0820/dsh-cicd (`v3.0.0`)
+# @hongmaple0820/dsh-cicd (`v3.1.1`)
 
 > **Language**: [English](#english) · [中文](#中文)
 
@@ -6,7 +6,7 @@
 
 ## English
 
-**@hongmaple0820/dsh-cicd** (`v3.0.0`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
+**@hongmaple0820/dsh-cicd** (`v3.1.1`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
 
 - Reads `pipe.yml` from your repo; build steps run on the **local** machine or a connected runner.
 - Deploy / rollback reuse the **dsh-remote** SSH channel (or container/K8s actuators).
@@ -534,7 +534,7 @@ Also: a first-deploy health-check failure removes `current` (there is no `previo
 
 ## 中文
 
-**@hongmaple0820/dsh-cicd**（`v3.0.0`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
+**@hongmaple0820/dsh-cicd**（`v3.1.1`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
 
 ### 快速安装
 
@@ -1054,3 +1054,9 @@ node test/mount.mjs
 - 首次部署：build 144ms + deploy 2326ms，`current -> releases/<runId>`，`curl` 拿到真实页面，`revisions.log` 追加一行。
 - 二次部署（改了内容）：页面新增标记出现 → 回滚到上一条：标记消失、`current` 指回旧 release、`revisions.log` 追加 `rollback:<id>`；再滚回去标记又出现。
 - 回滚一个被 `keep` 清掉的 release → 404 `RELEASE_NOT_FOUND`，不动线上。
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

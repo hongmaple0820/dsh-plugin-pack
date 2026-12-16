@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-wxmp
 
-> **v1.0.0** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
+> **v1.1.1** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
 > **WeChat Official Accounts, Cross-Platform Trend Radar & Offline Archive Workbench for DSH**
 
-[![version](https://img.shields.io/badge/version-1.0.0-07C160.svg)](#)
+[![version](https://img.shields.io/badge/version-1.1.1-07C160.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
@@ -171,7 +171,7 @@ node --test packages/dsh-wxmp/test/*.mjs
 
 ## English Overview
 
-`@hongmaple0820/dsh-wxmp` **v1.0.0** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
+`@hongmaple0820/dsh-wxmp` **v1.1.1** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
 
 ### Highlights
 
@@ -180,3 +180,9 @@ node --test packages/dsh-wxmp/test/*.mjs
 - **Watch Keyword Radar & Daily Briefing**: Word-boundary watch rules with unread badges, daily briefing synthesis, AI digest endpoints, and curated domain subscription packs.
 - **Optional WeRead Fallback & Multi-Account Pool**: Rotates across multiple credentials with per-account `200013` cooldown isolation and optional WeRead cookie fallback when MP endpoints throttle.
 - **Rich Output & Full Bilingual UI**: SSRF-safe `/api/plugins/wxmp/image` proxy, HTML-to-Markdown parser, 7 export formats (HTML / MD ZIP / JSON / XLSX / DOCX / EPUB / PDF), RSS 2.0 / OPML / CSV / Webhooks, and complete Chinese/English (`zh` / `en`) i18n with `<html lang>` auto-detection and topbar `EN / 中文` switcher.
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

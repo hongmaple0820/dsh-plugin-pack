@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-aihot
 
-> **v2.1.0** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
+> **v2.3.0** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
 > **AIHOT Curated AI News, Story Timelines, Quota Reset Tracker & Agent Integration for DSH**
 
-[![version](https://img.shields.io/badge/version-2.1.0-blue.svg)](#)
+[![version](https://img.shields.io/badge/version-2.3.0-blue.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
@@ -252,7 +252,13 @@ curl.exe -sS "https://aihot.news/api/v1/agent/daily" | head -c 400
 
 ## English Overview
 
-`@hongmaple0820/dsh-aihot` **v2.1.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
+`@hongmaple0820/dsh-aihot` **v2.3.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
 
 - **Zero API Key & Zero Direct CORS**: All upstream requests go through 12 Host-side read-only proxy routes under `/api/plugins/aihot/*` with in-memory TTL caching (default 120s) and `Retry-After` / single-retry resilience.
 - **Full Bilingual UI (`zh` / `en`)**: Includes DSH `locale/zh.json` and `locale/en.json`, `<html lang>` auto-detection via `MutationObserver`, referentially stable `t()` translation callbacks, and a topbar `EN / 中文` switcher persisted in `localStorage` (`dsh.aihot.lang`).
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

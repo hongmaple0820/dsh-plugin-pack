@@ -3,7 +3,12 @@
   "version": "1.1.1",
   "description": "微信公众号插件（中英双语）：免频控合集直采、全网热点发现、关注词雷达、每日 AI 早报、RSS 与 Webhook 推送、七格式导出与 21 个 Agent 工具；支持 DSH 与独立 npx 多 Agent 开箱即用",
   "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "bugs": {
+    "url": "https://github.com/hongmaple0820/dsh-plugin-pack/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hongmaple0820/dsh-plugin-pack.git",

@@ -142,3 +142,9 @@ node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 - **Composer-safe alerts (`shell.overlay`)**: width bounded to the sidebar column and offset by the measured composer height, so it can never cover the input box or the stop button. Three display modes (`pill` default, `cards`, `off`) cycled from the nav bell. Inline approve/reject, single-question answers, error summaries, and quick-reply prompts.
 - **Coexistence**: every layout rule is scoped to `[data-dswl-owns="1"]` / `[data-dswl-region="1"]`; global rules are gated behind `:root[data-dswl-active="1"]`; the native `listArea` is hidden only while the radar is actually active. `window.dshSidebarLayout.disable('layout' | 'list' | 'alerts')` lets other plugins take over cleanly.
 - **Full bilingual i18n (`zh` / `en`)**: 79 entries, automatic `<html lang>` + `navigator.language` detection, and a live `MutationObserver` on `<html lang>`.
+
+---
+
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **协议 / License:** [DSH Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权） · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **商业授权 / Commercial licensing:** 2496155694@qq.com
+
+**社区 / Community:** [GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) · QQ 群 `628043364`（仅限技术交流，商业授权请走邮箱、官网或联系作者微信/QQ）· 微信 `mapleCx330` · QQ `2496155694` · 微信公众号「鸿枫技术栈」· X [@hongmaple0820](https://x.com/hongmaple0820) · B站 <https://space.bilibili.com/435181713>

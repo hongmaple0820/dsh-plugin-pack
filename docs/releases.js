@@ -8,7 +8,7 @@
 window.DSH_RELEASES = {
   product: 'DSH Plugin Pack',
   current: '1.0.0',
-  lastUpdated: '2026-12-15',
+  lastUpdated: '2026-12-16',
   roadmap: {
     now: [
       {
@@ -61,14 +61,14 @@ window.DSH_RELEASES = {
       },
       {
         id: 'docs-alignment',
-        status: 'in-progress',
+        status: 'released',
         zh: {
           title: '文档与发布面持续对齐',
-          desc: '三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息。',
+          desc: '三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息；7 个子包 package.json 补齐 license / author / bugs / repository 并随包附带 LICENSE，子包 README 版本声明与 package.json 对齐并统一作者 / 协议 / 社区页脚，docs:health 增加子包元数据门禁。',
         },
         en: {
           title: 'Docs & release surface alignment',
-          desc: 'All three READMEs, the website and npm package pages keep one consistent set of author, license, install and community facts.',
+          desc: 'All three READMEs, the website and npm package pages keep one consistent set of author, license, install and community facts; all 7 sub-packages declare license / author / bugs / repository, ship a LICENSE file, align their README version claims with package.json and share one author / license / community footer, enforced by a docs:health package-metadata gate.',
         },
       },
     ],
@@ -182,6 +182,8 @@ window.DSH_RELEASES = {
           '教程新增本地优先运行链路 SVG 图（docs/assets/install-flow.svg），并补齐前置条件、命令、预期结果与回滚说明。',
         ],
         changed: [
+          '发布面对齐：7 个子包 package.json 补齐 license / author / bugs / repository 并随包附带 LICENSE；子包 README 当前版本声明与 package.json 对齐，统一追加作者 / 协议 / 官网 / 社区页脚；docs:health 新增子包元数据与 LICENSE 文件门禁（含负向自检）。',
+          '站内文档中心扩充至 19 篇：7 份插件 README 纳入预渲染与按需加载，README 内的 GitHub blob 绝对链接（如 LICENSE）在站内阅读时改写为 #doc/<slug>；修复链接内徽章图片被绑定灯箱导致的点击冲突。',
           '修正教程、FAQ、官网与三份 README 中的宿主数量为真实值：14 个宿主（8 个原生插件平台 + 6 个 MCP 连接器）。',
           'CHANGELOG.md 条目标题统一为 ## <version> - YYYY-MM-DD，便于发版脚本与站内更新日志提取。',
           'dsh-agent-pack 交互式流程支持 NO_COLOR、文本状态符号（[x] / > / ✓ / !）与 Ctrl+C 取消提示（退出码 130）。',
@@ -211,6 +213,8 @@ window.DSH_RELEASES = {
           'The tutorial gains a local-first runtime flow SVG (docs/assets/install-flow.svg) plus prerequisites, commands, expected results and rollback notes.',
         ],
         changed: [
+          'Release-surface alignment: all 7 sub-package package.json files declare license / author / bugs / repository and ship a LICENSE file; sub-package README version claims match package.json and share one author / license / website / community footer; docs:health gains a package-metadata and LICENSE gate with a negative self-test.',
+          'The in-site docs center grows to 19 documents: all 7 plugin READMEs are pre-rendered and lazy-loaded, absolute GitHub blob links inside them (such as LICENSE) are rewritten to #doc/<slug> when read in-site, and badge images wrapped in links no longer trigger the lightbox.',
           'Corrected the host count across the tutorial, FAQ, website and all three READMEs to the real value: 14 hosts (8 native plugin platforms + 6 MCP connectors).',
           'CHANGELOG.md headings unified to ## <version> - YYYY-MM-DD so the release script and in-site changelog can extract them.',
           'dsh-agent-pack interactive flows respect NO_COLOR, use text status markers ([x] / > / ✓ / !) and print a clear Ctrl+C cancellation notice (exit code 130).',
