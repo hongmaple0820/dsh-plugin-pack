@@ -405,7 +405,7 @@ function writeTextAtomic(file, content) {
 }
 
 export function backupFileIfExists(file) {
-  if (!existsSync(file)) return null
+  if (!isFileSafe(file)) return null
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const backupPath = `${file}.dsh-backup.${stamp}`
   copyFileSync(file, backupPath)

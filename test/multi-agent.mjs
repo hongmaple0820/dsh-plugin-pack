@@ -16,7 +16,7 @@
 
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -28,7 +28,7 @@ import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.j
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
 import { buildInteractivePanelHtml } from '../packages/dsh-agent-pack/lib/mcp-apps.js'
 import { buildMagpieLoaderJs, buildMagpiePageHtml, buildOrcaPanelHtml, writeMagpiePlatformBundle, writeOrcaPlatformBundle } from '../packages/dsh-agent-pack/lib/platform-bridges.js'
-import { INSTALL_RECEIPT_FILE, connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
+import { INSTALL_RECEIPT_FILE, backupFileIfExists, connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
 import {
   executeFullUninstall,
   inspectAllPlatforms,
@@ -37,7 +37,8 @@ import {
   rollbackPlatform,
   syncUpdatedPlatforms,
 } from '../packages/dsh-agent-pack/lib/platform-lifecycle.js'
-import { runDoctor } from '../packages/dsh-agent-pack/lib/doctor.js'
+import { checkHostBackups, runDoctor } from '../packages/dsh-agent-pack/lib/doctor.js'
+import { PACK_VERSION } from '../packages/dsh-agent-pack/lib/paths.js'
 import {
   classifyUpdateKind,
   compareSemver,
@@ -690,7 +691,7 @@ try {
       const catalog = standalone.lifecycle.getCatalog()
       assert.equal(catalog.length, 4)
       assert.ok(catalog.every((item) => item.installed === false && item.workspaceAvailable === false))
-      assert.equal(standalone.getDaemonInfo().version, '0.2.0')
+      assert.equal(standalone.getDaemonInfo().version, PACK_VERSION)
     } finally {
       if (standalone) await standalone.stop()
       rmSync(emptyPkgRoot, { recursive: true, force: true })
@@ -1300,6 +1301,75 @@ try {
       assert.ok(Array.isArray(apiDocBody.checks) && apiDocBody.checks.length >= 6)
     } finally {
       rmSync(fakeUserHome, { recursive: true, force: true })
+      rmSync(docHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('doctor host-backups: Orca manifest tracking, directory guard, and non-masked --fix failures', async () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), 'dsh-pack-orca-doc-home-'))
+    const docHome = mkdtempSync(join(tmpdir(), 'dsh-pack-orca-doc-data-'))
+    const env = { XDG_CONFIG_HOME: join(fakeHome, '.config') }
+    try {
+      const orcaPluginsDir = join(fakeHome, '.orca', 'plugins')
+      mkdirSync(orcaPluginsDir, { recursive: true })
+      assert.equal(backupFileIfExists(orcaPluginsDir), null, 'backupFileIfExists must return null for directory paths')
+
+      const conn = connectAgentHosts({
+        targets: ['orca'],
+        bundle: 'dsh-pack-all',
+        userHome: fakeHome,
+        platform: 'linux',
+        env,
+        homeDir: docHome,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(conn.ok, true, `connectAgentHosts(orca) failed: ${JSON.stringify(conn.errors)}`)
+
+      const bundleDir = join(orcaPluginsDir, 'dsh-pack-all')
+      const manifestPath = join(bundleDir, 'orca-plugin.json')
+      assert.ok(existsSync(manifestPath))
+      for (const name of readdirSync(bundleDir)) {
+        if (name.startsWith('orca-plugin.json.dsh-backup.')) {
+          rmSync(join(bundleDir, name), { force: true })
+        }
+      }
+
+      const warnReport = await runDoctor({ homeDir: docHome, fix: false, userHome: fakeHome, platform: 'linux', env })
+      const warnCheck = warnReport.checks.find((c) => c.id === 'host-backups')
+      assert.ok(warnCheck)
+      assert.equal(warnCheck.status, 'warn')
+      assert.match(warnCheck.detail, /\(1\): .*orca-plugin\.json$/)
+      assert.equal(warnCheck.detail.includes(`${orcaPluginsDir},`), false)
+
+      const unfixedCheck = checkHostBackups({
+        userHome: fakeHome,
+        platform: 'linux',
+        env,
+        fix: true,
+        hosts: warnReport.hosts,
+        backupFn: () => {
+          throw new Error('EACCES')
+        },
+      })
+      assert.equal(unfixedCheck.status, 'warn', 'doctor --fix must not mask unfixable host-backups as ok')
+      assert.equal(unfixedCheck.fixable, true)
+      assert.equal(unfixedCheck.fixed, false)
+
+      const fixedReport = await runDoctor({ homeDir: docHome, fix: true, userHome: fakeHome, platform: 'linux', env })
+      const fixedCheck = fixedReport.checks.find((c) => c.id === 'host-backups')
+      assert.ok(fixedCheck)
+      assert.equal(fixedCheck.status, 'ok')
+      assert.equal(fixedCheck.fixed, true)
+      const createdBackups = readdirSync(bundleDir).filter((n) => n.startsWith('orca-plugin.json.dsh-backup.'))
+      assert.ok(createdBackups.length >= 1, 'doctor --fix must create sibling orca-plugin.json.dsh-backup.* file')
+
+      const postReport = await runDoctor({ homeDir: docHome, fix: false, userHome: fakeHome, platform: 'linux', env })
+      const postCheck = postReport.checks.find((c) => c.id === 'host-backups')
+      assert.ok(postCheck)
+      assert.equal(postCheck.status, 'ok')
+      assert.equal(postCheck.fixed, false)
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true })
       rmSync(docHome, { recursive: true, force: true })
     }
   })

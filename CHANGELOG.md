@@ -49,6 +49,7 @@
 - 修复 Markdown 中指向 `LICENSE` 的链接仍跳转 GitHub 的问题，统一映射到 `#doc/license`。
 - 修复含括号的徽章图片（如 shields.io `...(制品免费)-10b981.svg`）解析错位、显示乱码链接文本的问题。
 - 修复阅读器内文档锚点链接（`#section`）会导致阅读器被关闭的问题，改为在阅读器内部滚动定位。
+- 修复 `doctor` 的 `host-backups` 检查将 Orca 插件根目录（`~/.orca/plugins`）误报为缺失备份的问题：改为校验各已安装分包下的 `orca-plugin.json`，并在 `checkHostBackups` 与 `backupFileIfExists` 中统一过滤非文件/目录路径；同时修正 `--fix` 下存在未修复项时状态被掩盖为 `ok` 的缺陷。
 
 ---
 

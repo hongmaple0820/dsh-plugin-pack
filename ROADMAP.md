@@ -1,7 +1,7 @@
 # 更新路线图 · Roadmap
 
 > **项目 / Project:** DSH Plugin Pack（`@hongmaple0820/dsh-*`）
-> **当前版本 / Current version:** `1.0.0`（`dsh-agent-pack` `0.2.0`）
+> **当前版本 / Current version:** `1.0.0`（`dsh-agent-pack` `0.3.0`）
 > **最后更新 / Last updated:** 2026-12-16
 > **作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/)
 > **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap>

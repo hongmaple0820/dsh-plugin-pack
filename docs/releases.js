@@ -197,6 +197,7 @@ window.DSH_RELEASES = {
           '修复站内阅读器 Markdown 链接含行内代码时显示占位符的问题。',
           '修复插件卡片「查看文档」同时触发抽屉与阅读器导致文档打不开的问题，改为卡片快速查看 + 站内阅读完整 README。',
           '修复 Markdown 中 LICENSE 链接仍跳转 GitHub、含括号的徽章图片解析错位、阅读器内锚点链接关闭阅读器的问题。',
+          '修复 doctor 的 host-backups 检查将 Orca 插件根目录（~/.orca/plugins）误报为缺失备份的问题：改为校验各已安装分包下的 orca-plugin.json，并在 checkHostBackups 与 backupFileIfExists 中统一过滤目录等非文件条目；同时修正 --fix 下存在未修复项时状态被掩盖为 ok 的缺陷。',
         ],
       },
       en: {
@@ -232,6 +233,7 @@ window.DSH_RELEASES = {
           'Fixed placeholder text appearing for Markdown links containing inline code inside the in-site reader.',
           'Fixed plugin card "Read docs" firing both the drawer and a reader for an unregistered slug; cards now offer Quick view plus in-site README.',
           'Fixed LICENSE links still jumping to GitHub, badge images with parentheses parsing incorrectly, and in-document anchor links closing the reader.',
+          'Fixed doctor host-backups falsely flagging Orca’s plugins root directory (~/.orca/plugins) as a missing backup: now checks each installed bundle’s orca-plugin.json, guards checkHostBackups and backupFileIfExists against non-file/directory paths, and stops masking remaining unfixed entries as ok under --fix.',
         ],
       },
     },

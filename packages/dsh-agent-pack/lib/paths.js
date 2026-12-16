@@ -16,7 +16,7 @@ const _packPkg = (() => {
     return {}
   }
 })()
-export const PACK_VERSION = typeof _packPkg.version === 'string' ? _packPkg.version : '0.2.0'
+export const PACK_VERSION = typeof _packPkg.version === 'string' ? _packPkg.version : '0.3.0'
 
 export function resolveHomeDir(override) {
   const dir = override || process.env.DSH_AGENT_PACK_HOME || join(homedir(), '.dsh-agent-pack')

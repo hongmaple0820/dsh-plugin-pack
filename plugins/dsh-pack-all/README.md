@@ -1,4 +1,4 @@
-# DSH Agent Pack (All-in-One) (`dsh-pack-all` v0.2.0)
+# DSH Agent Pack (All-in-One) (`dsh-pack-all` v0.3.0)
 
 All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.
 

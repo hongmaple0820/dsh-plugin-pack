@@ -72,7 +72,7 @@
       },
       "category": "Developer Tools",
       "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
-      "version": "0.2.0"
+      "version": "0.3.0"
     }
   ]
 }

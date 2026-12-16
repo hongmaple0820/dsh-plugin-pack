@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import net from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -21,7 +21,7 @@ import {
   writeJsonAtomic,
 } from './paths.js'
 import { DEFAULT_REGISTRY, compareSemver, validateRegistryUrl } from './lifecycle.js'
-import { backupFileIfExists, detectAgentHosts, getHostDefinitions } from './host-connector.js'
+import { VALID_BUNDLE_NAMES, backupFileIfExists, detectAgentHosts, getHostDefinitions } from './host-connector.js'
 import { inspectAllPlatforms } from './platform-lifecycle.js'
 import { httpRequest } from './stdio-bridge.js'
 
@@ -433,7 +433,33 @@ async function checkRegistryConnectivity(registry, fetchImpl) {
   }
 }
 
-function hostConfigFiles(def) {
+function isRegularFile(file) {
+  try {
+    return statSync(file).isFile()
+  } catch {
+    return false
+  }
+}
+
+function hostConfigFiles(def, hostInfo) {
+  if (def.format === 'orca-native-plugin') {
+    if (!def.pluginsDir) return []
+    let bundleNames = []
+    if (Array.isArray(hostInfo?.installedBundles) && hostInfo.installedBundles.length > 0) {
+      bundleNames = hostInfo.installedBundles
+    } else {
+      try {
+        bundleNames = readdirSync(def.pluginsDir, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && VALID_BUNDLE_NAMES.has(entry.name))
+          .map((entry) => entry.name)
+      } catch {
+        bundleNames = []
+      }
+    }
+    return bundleNames
+      .map((bundle) => join(def.pluginsDir, bundle, 'orca-plugin.json'))
+      .filter((file) => isRegularFile(file))
+  }
   return [
     def.configPath,
     def.settingsPath,
@@ -444,8 +470,9 @@ function hostConfigFiles(def) {
   ].filter(Boolean)
 }
 
-function checkHostBackups({ userHome, platform, env, fix, hosts }) {
+export function checkHostBackups({ userHome, platform, env, fix, hosts, backupFn = backupFileIfExists }) {
   const definitions = getHostDefinitions({ userHome, platform, env })
+  const hostById = new Map((hosts || []).map((h) => [h.id, h]))
   const connectedIds = new Set((hosts || []).filter((h) => h.anyConnected || h.connected).map((h) => h.id))
   const connectedDefs = definitions.filter((d) => connectedIds.has(d.id))
   if (connectedDefs.length === 0) {
@@ -464,8 +491,9 @@ function checkHostBackups({ userHome, platform, env, fix, hosts }) {
   const missing = []
   let created = 0
   for (const def of connectedDefs) {
-    for (const file of hostConfigFiles(def)) {
-      if (!existsSync(file)) continue
+    const hostInfo = hostById.get(def.id)
+    for (const file of hostConfigFiles(def, hostInfo)) {
+      if (!isRegularFile(file)) continue
       let names = []
       try {
         names = readdirSync(dirname(file)).filter((n) => n.startsWith(`${basename(file)}.dsh-backup.`))
@@ -478,7 +506,7 @@ function checkHostBackups({ userHome, platform, env, fix, hosts }) {
       }
       if (fix) {
         try {
-          const backupPath = backupFileIfExists(file)
+          const backupPath = backupFn(file)
           if (backupPath) {
             created += 1
             present.push({ file, latest: backupPath, count: 1 })
@@ -493,7 +521,7 @@ function checkHostBackups({ userHome, platform, env, fix, hosts }) {
   }
 
   const fixed = created > 0
-  const status = missing.length > 0 && !fix ? 'warn' : 'ok'
+  const status = missing.length > 0 ? 'warn' : 'ok'
   const detail = missing.length > 0
     ? `Connected host configs without a backup (${missing.length}): ${missing.join(', ')}`
     : (created > 0

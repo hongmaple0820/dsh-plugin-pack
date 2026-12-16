@@ -26,7 +26,7 @@ Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harne
 | [`@hongmaple0820/dsh-aihot`](https://www.npmjs.com/package/@hongmaple0820/dsh-aihot) | `v2.3.0` | AIHot News & Model Tracker: daily AI feed, hot topics, weekly/monthly digests, inline reader, disk-backed SWR cache, free-token directory, model quota reset calendars & leaderboards (standalone `npx` multi-agent ready) | 8 tools · 12 routes | `dsh.aihot.lang` · [en](../packages/dsh-aihot/locale/en.json) / [zh](../packages/dsh-aihot/locale/zh.json) | [README](../packages/dsh-aihot/README.md) |
 | [`@hongmaple0820/dsh-sidebar-layout`](https://www.npmjs.com/package/@hongmaple0820/dsh-sidebar-layout) | `v2.1.0` | Sidebar mission control & session radar: split-drag resizing, panel pin/hide, unread/archive/workspace filters, date & workspace grouping with real dates, composer-safe alert pill with instant approval & quick reply | Client overlay | Auto `<html lang>` (`MutationObserver`) · [en](../packages/dsh-sidebar-layout/locale/en.json) / [zh](../packages/dsh-sidebar-layout/locale/zh.json) | [README](../packages/dsh-sidebar-layout/README.md) |
 | [`@hongmaple0820/dsh-user-data-backup`](https://www.npmjs.com/package/@hongmaple0820/dsh-user-data-backup) | `v1.0.0` | User Data Backup & Cloud Sync: verified profile snapshots, automatic credential redaction, SHA-256 verification, scheduled WebDAV / S3 / GitHub sync & safe one-use restore | 2 tools · Settings UI | `ctx.locale` / Settings toggle · [en](../packages/dsh-user-data-backup/locale/en.json) / [zh](../packages/dsh-user-data-backup/locale/zh.json) | [README](../packages/dsh-user-data-backup/README.md) |
-| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.2.0` | **Multi-Agent Universal Runtime & Visual Workbench**: single local daemon, MCP Hub (Streamable HTTP + SSE live push + self-healing stdio bridge + circuit breaker), 14-host 1-click setup (8 native plugin platforms + 6 MCP connectors, local-first), `doctor` diagnostics & offline Web Workbench for **Claude Code, Codex, ZCode, Antigravity, DSH** & **WorkBuddy, Cursor, Windsurf** | Runtime · 4 meta tools · Web UI | `EN / 中文` toggle + `<html lang>` sync | [README](../packages/dsh-agent-pack/README.md) |
+| [`@hongmaple0820/dsh-agent-pack`](https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack) | `v0.3.0` | **Multi-Agent Universal Runtime & Visual Workbench**: single local daemon, MCP Hub (Streamable HTTP + SSE live push + self-healing stdio bridge + circuit breaker), 14-host 1-click setup (8 native plugin platforms + 6 MCP connectors, local-first), `doctor` diagnostics & offline Web Workbench for **Claude Code, Codex, ZCode, Antigravity, DSH** & **WorkBuddy, Cursor, Windsurf** | Runtime · 4 meta tools · Web UI | `EN / 中文` toggle + `<html lang>` sync | [README](../packages/dsh-agent-pack/README.md) |
 
 ---
 
@@ -127,7 +127,7 @@ npx -y @hongmaple0820/dsh-remote open
 npx -y @hongmaple0820/dsh-aihot open
 
 # Or install the unified runtime (Plugin Store, auto-update, 14-host setup, doctor)
-npm install -g @hongmaple0820/dsh-agent-pack@0.2.0
+npm install -g @hongmaple0820/dsh-agent-pack@0.3.0
 dsh-agent-pack start --open
 ```
 

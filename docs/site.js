@@ -18,7 +18,7 @@
     {
       id: 'dsh-agent-pack',
       pkg: '@hongmaple0820/dsh-agent-pack',
-      version: '0.2.0',
+      version: '0.3.0',
       category: 'workspace',
       isRuntime: true,
       multiAgentBundle: 'dsh-pack-all',
