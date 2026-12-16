@@ -1423,11 +1423,15 @@ input {
 }
 
 /* Roadmap: three phase columns with text status markers (never color-only). */
+.roadmap-filter { margin-bottom: 18px; }
 .roadmap-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
+.roadmap-grid:has(.roadmap-col:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.roadmap-grid:has(> :only-child) { grid-template-columns: 1fr; }
+.roadmap-empty { margin: 0; padding: 24px; text-align: center; color: var(--text-subtle); font-size: 13px; border: 1px dashed var(--border); border-radius: var(--radius-md); }
 .roadmap-col {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);

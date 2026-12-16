@@ -152,11 +152,11 @@ window.DSH_RELEASES = {
         status: 'planned',
         zh: {
           title: '可视化路线图筛选与同步',
-          desc: '官网支持按状态筛选路线图条目，并与 GitHub Milestones 建立只读同步。',
+          desc: '官网已支持按状态筛选路线图条目（已上线）；剩余部分为与 GitHub Milestones 建立只读同步。',
         },
         en: {
           title: 'Filterable roadmap & milestone sync',
-          desc: 'Filter roadmap items by status on the site and mirror GitHub Milestones read-only.',
+          desc: 'Status filtering on the site is live; the remaining piece is mirroring GitHub Milestones read-only.',
         },
       },
     ],
@@ -169,6 +169,7 @@ window.DSH_RELEASES = {
         tag: '进行中',
         added: [
           '官网新增「更新路线图（#roadmap）」与「更新日志（#changelog）」章节并进入顶部导航；版本、路线图与日志数据集中在 docs/releases.js，当前版本通过 [data-version] 与 package.json 绑定。',
+          '官网路线图支持按状态筛选（全部 / 已发布 / 进行中 / 计划中），中英双语，空列自动隐藏；复用 docs/releases.js 的 status 字段，无新增数据源。',
           'dsh-agent-pack 交互式 CLI 新增品牌横幅（版本、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议）与分步向导：setup / connect 支持编号选择宿主、插件包、安装模式，带默认项标记、计划摘要与结果总结。',
           'dsh-agent-pack 新增 --json 统一契约：非 TTY、--yes 或 --json 下 stdout 仅输出可直接 JSON.parse 的纯 JSON，不输出横幅、动画或提问。',
           '新增 update 交互式确认（展示当前版本 → 最新版本与同步内容）、uninstall / uninstall-all 交互式卸载预览（默认保留个人记忆数据，清除数据需二次确认）。',
@@ -197,6 +198,7 @@ window.DSH_RELEASES = {
         tag: 'In progress',
         added: [
           'The website gains Roadmap (#roadmap) and Changelog (#changelog) sections linked from the top navigation; versions, roadmap and log data live in docs/releases.js and the current version binds to package.json via [data-version].',
+          'The roadmap can be filtered by status (All / Released / In progress / Planned) in both languages, with empty columns hidden; it reuses the status field in docs/releases.js with no new data source.',
           'The dsh-agent-pack interactive CLI now shows a branded banner (version, author 鸿枫 / hongmaple, author site, project site, license) and a numbered wizard: setup / connect let you pick hosts, plugin bundle and install mode by number with default markers, a plan summary and a result recap.',
           'dsh-agent-pack adopts a unified --json contract: on non-TTY, --yes or --json, stdout is pure parseable JSON with no banner, animation or prompts.',
           'update now confirms interactively (current version → latest version and what will be synced); uninstall / uninstall-all preview removals and preserved personal data, keeping data by default and requiring double confirmation to purge.',

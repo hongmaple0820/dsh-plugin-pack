@@ -30,7 +30,7 @@ const WATCHED = [
 ]
 
 const REQUIRED_IDS = [
-  'docsModal', 'drawerTitle', 'qrLightbox', 'tutorialsGrid', 'faqList', 'roadmapGrid', 'changelogList',
+  'docsModal', 'drawerTitle', 'qrLightbox', 'tutorialsGrid', 'faqList', 'roadmapGrid', 'roadmapFilter', 'changelogList',
   'docsGrid', 'docReader', 'docReaderNav', 'docReaderTitle', 'docReaderSource', 'docReaderBody',
   'docReaderGithub', 'docReaderClose',
   'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',

@@ -381,6 +381,11 @@
       roadmapStatusReleased: '已发布',
       roadmapStatusInProgress: '进行中',
       roadmapStatusPlanned: '计划中',
+      roadmapFilterAll: '全部',
+      roadmapFilterReleased: '已发布',
+      roadmapFilterInProgress: '进行中',
+      roadmapFilterPlanned: '计划中',
+      roadmapFilterEmpty: '该状态下暂无条目。',
       roadmapNote: '已完成条目一律回写到 CHANGELOG.md。欢迎在仓库跟进实时路线图，或通过 Issue 影响优先级。',
       changelogTitle: '更新日志',
       changelogDesc: '按版本倒序记录每一项值得关注的变更，格式遵循 Keep a Changelog，版本号与 package.json 对齐。',
@@ -573,6 +578,11 @@
       roadmapStatusReleased: 'Released',
       roadmapStatusInProgress: 'In progress',
       roadmapStatusPlanned: 'Planned',
+      roadmapFilterAll: 'All',
+      roadmapFilterReleased: 'Released',
+      roadmapFilterInProgress: 'In progress',
+      roadmapFilterPlanned: 'Planned',
+      roadmapFilterEmpty: 'No items with this status yet.',
       roadmapNote: 'Completed items are always written back to CHANGELOG.md. Follow the live roadmap in the repository or open an issue to influence priorities.',
       changelogTitle: 'Changelog',
       changelogDesc: 'Every notable change in reverse chronological order, following Keep a Changelog. Versions align with package.json.',
@@ -657,6 +667,7 @@
     lang: detectInitialLang(),
     theme: detectInitialTheme(),
     category: 'all',
+    roadmapFilter: 'all',
     search: '',
     selectedPkgs: new Set(PLUGINS.map((p) => p.id)),
     installTab: 'multi-agent-local',
@@ -1018,8 +1029,11 @@
       { key: 'next', label: t.roadmapNext },
       { key: 'later', label: t.roadmapLater },
     ]
-    grid.innerHTML = phases.map((phase) => {
-      const items = Array.isArray(roadmap[phase.key]) ? roadmap[phase.key] : []
+    const filter = state.roadmapFilter || 'all'
+    const cols = phases.map((phase) => {
+      const all = Array.isArray(roadmap[phase.key]) ? roadmap[phase.key] : []
+      const items = filter === 'all' ? all : all.filter((item) => (item.status || 'planned') === filter)
+      if (!items.length) return ''
       return `<div class="roadmap-col">
         <h3 class="roadmap-col-title mono">${esc(phase.label)}</h3>
         <ul class="roadmap-list">
@@ -1034,7 +1048,8 @@
           }).join('')}
         </ul>
       </div>`
-    }).join('')
+    }).filter(Boolean)
+    grid.innerHTML = cols.join('') || `<p class="roadmap-empty">${esc(t.roadmapFilterEmpty)}</p>`
   }
 
   function renderChangelog() {
@@ -1429,6 +1444,14 @@
         state.category = pill.getAttribute('data-filter') || 'all'
         document.querySelectorAll('[data-filter]').forEach((p) => p.classList.toggle('is-active', p === pill))
         renderPlugins()
+      })
+    })
+
+    document.querySelectorAll('[data-roadmap-filter]').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.roadmapFilter = pill.getAttribute('data-roadmap-filter') || 'all'
+        document.querySelectorAll('[data-roadmap-filter]').forEach((p) => p.classList.toggle('is-active', p === pill))
+        renderRoadmap()
       })
     })
 

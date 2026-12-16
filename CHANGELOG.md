@@ -13,6 +13,7 @@
 
 ### 新增 / Added
 - 官网新增「更新路线图（`#roadmap`）」与「更新日志（`#changelog`）」章节并进入顶部导航；版本、路线图与日志数据集中在 `docs/releases.js` 单一数据源，当前版本通过 `[data-version]` 与 `package.json` 绑定。
+- 官网路线图支持按状态筛选（全部 / 已发布 / 进行中 / 计划中），中英双语，空列自动隐藏；复用 `docs/releases.js` 的 `status` 字段，无新增数据源。
 - `dsh-agent-pack` 交互式 CLI 新增品牌横幅（版本、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议）与分步向导：`setup` / `connect` 支持编号选择宿主、插件包、安装模式，带默认项标记、计划摘要与结果总结。
 - `dsh-agent-pack` 新增 `--json` 统一契约：非 TTY、`--yes` 或 `--json` 下 stdout 仅输出可直接 `JSON.parse` 的纯 JSON，不输出横幅、动画或提问。
 - 新增 `update` 交互式确认（展示当前版本 → 最新版本与同步内容）、`uninstall` / `uninstall-all` 交互式卸载预览（默认保留个人记忆数据，清除数据需二次确认）。
