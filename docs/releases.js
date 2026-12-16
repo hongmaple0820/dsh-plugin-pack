@@ -72,6 +72,18 @@ window.DSH_RELEASES = {
         },
       },
       {
+        id: 'doctor-self-heal',
+        status: 'released',
+        zh: {
+          title: '一键自检与修复',
+          desc: 'doctor 覆盖 Node.js 版本与内置 node:sqlite、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（*.dsh-backup.*，--fix 可补建）与更新源连通性（默认探测，--offline 跳过）；--fix 仅修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。',
+        },
+        en: {
+          title: 'One-command doctor & self-healing',
+          desc: 'doctor covers Node.js version and built-in node:sqlite, plugin data directory permissions, daemon lock and port occupancy, config backups for connected hosts (*.dsh-backup.*, created by --fix) and update-source reachability (probed by default, --offline skips it); --fix only repairs missing directories, stale locks, legacy data migration and missing backups, never overwriting personal data.',
+        },
+      },
+      {
         id: 'docs-alignment',
         status: 'released',
         zh: {
@@ -95,18 +107,6 @@ window.DSH_RELEASES = {
         en: {
           title: 'Native host install observability',
           desc: 'connect / update-platforms report finer-grained drift reasons with actionable fixes, plus per-host rollback.',
-        },
-      },
-      {
-        id: 'doctor-self-heal',
-        status: 'planned',
-        zh: {
-          title: '一键自检与修复',
-          desc: 'doctor 覆盖 Node 版本、宿主配置备份、Daemon 端口占用、插件数据目录权限与更新源连通性。',
-        },
-        en: {
-          title: 'One-command doctor & self-healing',
-          desc: 'doctor covers Node version, host config backups, daemon port conflicts, plugin data permissions and update registry reachability.',
         },
       },
       {
@@ -181,6 +181,7 @@ window.DSH_RELEASES = {
           '新增 scripts/docs-pages.mjs（文档预渲染）与 scripts/docs-health.mjs（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与版本同步、CHANGELOG 标题格式，支持 --self-test 负向验证，并接入 release:check / prerelease / build 与 Pages 工作流。',
           '教程新增本地优先运行链路 SVG 图（docs/assets/install-flow.svg），并补齐前置条件、命令、预期结果与回滚说明。',
           '新增 scripts/changelog-draft.mjs（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，--write 写入 CHANGELOG.md 并同步头部版本/日期，--check 发版前校验根 package.json、docs/releases.js 与 CHANGELOG.md 版本一致且子包版本号合法；接入 release.mjs、release:check、prerelease 与 npm scripts（changelog:draft / changelog:write / changelog:check）。',
+          'doctor 增强：新增插件数据目录读写权限检查、Daemon 端口占用探测、已连接宿主的配置备份检查（*.dsh-backup.*，--fix 可补建）；更新源连通性改为默认探测并支持 --offline 跳过；--fix 仍只修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。',
         ],
         changed: [
           '发布面对齐：7 个子包 package.json 补齐 license / author / bugs / repository 并随包附带 LICENSE；子包 README 当前版本声明与 package.json 对齐，统一追加作者 / 协议 / 官网 / 社区页脚；docs:health 新增子包元数据与 LICENSE 文件门禁（含负向自检）。',
@@ -213,6 +214,7 @@ window.DSH_RELEASES = {
           'Added scripts/docs-pages.mjs (docs pre-render) and scripts/docs-health.mjs (docs health gate): checks syntax, i18n key parity, DOM contract, CLI commands against source, Node version, doc hashes and version sync, CHANGELOG heading format, with --self-test negative checks, wired into release:check / prerelease / build and the Pages workflow.',
           'The tutorial gains a local-first runtime flow SVG (docs/assets/install-flow.svg) plus prerequisites, commands, expected results and rollback notes.',
           'Added scripts/changelog-draft.mjs (changelog automation): drafts Keep a Changelog entries from Conventional Commits, --write inserts them into CHANGELOG.md and syncs the header version/date, and --check verifies root package.json, docs/releases.js and CHANGELOG.md agree with valid sub-package versions before release; wired into release.mjs, release:check, prerelease and npm scripts (changelog:draft / changelog:write / changelog:check).',
+          'doctor enhancements: plugin data directory read/write permission checks, daemon port occupancy probing and host config backup checks for connected hosts (*.dsh-backup.*, created by --fix); update-source reachability is now probed by default with --offline to skip it; --fix still only repairs missing directories, stale locks, legacy data migration and missing backups without overwriting personal data.',
         ],
         changed: [
           'Release-surface alignment: all 7 sub-package package.json files declare license / author / bugs / repository and ship a LICENSE file; sub-package README version claims match package.json and share one author / license / website / community footer; docs:health gains a package-metadata and LICENSE gate with a negative self-test.',

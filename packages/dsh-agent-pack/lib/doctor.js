@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
-import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import net from 'node:net'
+import { basename, dirname, join, resolve } from 'node:path'
 import {
+  DEFAULT_PORT,
   PACK_DIR,
   PACK_VERSION,
   WORKSPACE_PACKAGES_DIR,
@@ -19,7 +21,7 @@ import {
   writeJsonAtomic,
 } from './paths.js'
 import { DEFAULT_REGISTRY, compareSemver, validateRegistryUrl } from './lifecycle.js'
-import { detectAgentHosts } from './host-connector.js'
+import { backupFileIfExists, detectAgentHosts, getHostDefinitions } from './host-connector.js'
 import { inspectAllPlatforms } from './platform-lifecycle.js'
 import { httpRequest } from './stdio-bridge.js'
 
@@ -63,23 +65,47 @@ function checkHomeDirs(homeDir, fix) {
     fixed = required.every((d) => existsSync(d))
   }
   const missingAfter = required.filter((d) => !existsSync(d))
-  let writable = true
+
+  // Verify read/write permission on the home dir and every plugin data directory (one level deep).
+  const permissionTargets = [
+    homeDir,
+    join(homeDir, 'data'),
+    join(homeDir, 'data', 'plugins'),
+    join(homeDir, 'data', 'storage'),
+  ]
   try {
-    if (existsSync(homeDir)) accessSync(homeDir, constants.W_OK)
+    for (const entry of readdirSync(join(homeDir, 'data', 'plugins'), { withFileTypes: true })) {
+      if (entry.isDirectory()) permissionTargets.push(join(homeDir, 'data', 'plugins', entry.name))
+    }
   } catch {
-    writable = false
+    /* plugins dir missing or unreadable — covered by missingAfter / permission checks below */
   }
-  const status = !writable ? 'error' : (missingAfter.length > 0 ? 'warn' : 'ok')
+  const notWritable = []
+  for (const dir of permissionTargets) {
+    if (!existsSync(dir)) continue
+    try {
+      accessSync(dir, constants.R_OK | constants.W_OK)
+    } catch {
+      notWritable.push(dir)
+    }
+  }
+
+  const status = notWritable.length > 0 ? 'error' : (missingAfter.length > 0 ? 'warn' : 'ok')
+  const detail = notWritable.length > 0
+    ? `Plugin data directories not writable (${notWritable.length}): ${notWritable.join(', ')}`
+    : (missingAfter.length === 0
+      ? `Ready and writable: ${homeDir} (including data/plugins & data/storage)`
+      : `Missing directories (${missingAfter.length}) under ${homeDir}`)
   return {
     id: 'home-dirs',
     status,
     title: 'Runtime home & persistent plugin data directories',
-    detail: missingAfter.length === 0
-      ? `Ready and writable: ${homeDir}`
-      : `Missing directories (${missingAfter.length}) under ${homeDir}`,
+    detail,
     fixable: missingAfter.length > 0,
     fixed,
-    hint: missingAfter.length > 0 ? 'Run `dsh-agent-pack doctor --fix` or start daemon once to initialize.' : '',
+    hint: notWritable.length > 0
+      ? 'Fix filesystem permissions for the listed plugin data directories, then re-run `dsh-agent-pack doctor`.'
+      : (missingAfter.length > 0 ? 'Run `dsh-agent-pack doctor --fix` or start daemon once to initialize.' : ''),
   }
 }
 
@@ -156,6 +182,7 @@ async function checkDaemonAndLocks(homeDir, fix) {
 
   return {
     daemonInfo,
+    lockPort: lock?.port || null,
     check: {
       id: 'daemon-lock',
       status,
@@ -165,6 +192,61 @@ async function checkDaemonAndLocks(homeDir, fix) {
       fixed,
       hint: issues.length > 0 ? 'Run `dsh-agent-pack doctor --fix` (or `dsh-agent-pack start --force` for version upgrade).' : '',
     },
+  }
+}
+
+function probeTcpPort(port, timeoutMs = 500) {
+  return new Promise((resolvePort) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port })
+    let settled = false
+    const finish = (occupied) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      resolvePort(occupied)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => finish(true))
+    socket.once('timeout', () => finish(false))
+    socket.once('error', () => finish(false))
+  })
+}
+
+async function checkDaemonPort(daemonInfo, lockPort) {
+  const port = daemonInfo.running && daemonInfo.port ? daemonInfo.port : (lockPort || DEFAULT_PORT)
+  const occupied = await probeTcpPort(port)
+  if (daemonInfo.running) {
+    return {
+      id: 'daemon-port',
+      status: occupied ? 'ok' : 'warn',
+      title: 'Daemon port occupancy',
+      detail: occupied
+        ? `Port ${port} is served by the running daemon (pid=${daemonInfo.pid})`
+        : `Daemon lock reports port ${port} but TCP probe could not connect`,
+      fixable: false,
+      fixed: false,
+      hint: occupied ? '' : 'Restart the daemon with `dsh-agent-pack start --force`.',
+    }
+  }
+  if (occupied) {
+    return {
+      id: 'daemon-port',
+      status: 'warn',
+      title: 'Daemon port occupancy',
+      detail: `Port ${port} is occupied by another process while the daemon is stopped`,
+      fixable: false,
+      fixed: false,
+      hint: `Stop the conflicting process or use another port: \`dsh-agent-pack start --port=${port + 1}\` (the daemon also falls back automatically when ${port} is busy).`,
+    }
+  }
+  return {
+    id: 'daemon-port',
+    status: 'ok',
+    title: 'Daemon port occupancy',
+    detail: `Port ${port} is free`,
+    fixable: false,
+    fixed: false,
+    hint: '',
   }
 }
 
@@ -351,6 +433,85 @@ async function checkRegistryConnectivity(registry, fetchImpl) {
   }
 }
 
+function hostConfigFiles(def) {
+  return [
+    def.configPath,
+    def.settingsPath,
+    def.mcpConfigPath,
+    def.libraryPath,
+    def.desktopProfilePatchPath,
+    def.desktopProfilePkgPath,
+  ].filter(Boolean)
+}
+
+function checkHostBackups({ userHome, platform, env, fix, hosts }) {
+  const definitions = getHostDefinitions({ userHome, platform, env })
+  const connectedIds = new Set((hosts || []).filter((h) => h.anyConnected || h.connected).map((h) => h.id))
+  const connectedDefs = definitions.filter((d) => connectedIds.has(d.id))
+  if (connectedDefs.length === 0) {
+    return {
+      id: 'host-backups',
+      status: 'ok',
+      title: 'Host config backups',
+      detail: 'No connected hosts yet — nothing to back up',
+      fixable: false,
+      fixed: false,
+      hint: '',
+    }
+  }
+
+  const present = []
+  const missing = []
+  let created = 0
+  for (const def of connectedDefs) {
+    for (const file of hostConfigFiles(def)) {
+      if (!existsSync(file)) continue
+      let names = []
+      try {
+        names = readdirSync(dirname(file)).filter((n) => n.startsWith(`${basename(file)}.dsh-backup.`))
+      } catch {
+        names = []
+      }
+      if (names.length > 0) {
+        present.push({ file, latest: join(dirname(file), names.sort().at(-1)), count: names.length })
+        continue
+      }
+      if (fix) {
+        try {
+          const backupPath = backupFileIfExists(file)
+          if (backupPath) {
+            created += 1
+            present.push({ file, latest: backupPath, count: 1 })
+            continue
+          }
+        } catch {
+          /* fall through to missing */
+        }
+      }
+      missing.push(file)
+    }
+  }
+
+  const fixed = created > 0
+  const status = missing.length > 0 && !fix ? 'warn' : 'ok'
+  const detail = missing.length > 0
+    ? `Connected host configs without a backup (${missing.length}): ${missing.join(', ')}`
+    : (created > 0
+      ? `Created ${created} host config backup(s); ${present.length} config(s) protected`
+      : `${present.length} host config backup(s) verified for ${connectedDefs.length} connected host(s)`)
+  return {
+    id: 'host-backups',
+    status,
+    title: 'Host config backups',
+    detail,
+    fixable: missing.length > 0,
+    fixed,
+    hint: missing.length > 0
+      ? 'Run `dsh-agent-pack doctor --fix` to snapshot connected host configs (backups stay next to each config as *.dsh-backup.<timestamp>).'
+      : '',
+  }
+}
+
 export async function runDoctor({
   homeDir: rawHome,
   packagesRoot = WORKSPACE_PACKAGES_DIR,
@@ -364,16 +525,18 @@ export async function runDoctor({
 } = {}) {
   const homeDir = resolveHomeDir(rawHome)
   const checks = []
+  const hosts = detectAgentHosts({ userHome, platform, env })
 
   checks.push(checkNodeRuntime())
   checks.push(checkHomeDirs(homeDir, fix))
   const daemonRes = await checkDaemonAndLocks(homeDir, fix)
   checks.push(daemonRes.check)
+  checks.push(await checkDaemonPort(daemonRes.daemonInfo, daemonRes.lockPort))
   checks.push(checkOfflineVendor())
   checks.push(checkPluginsConfig(homeDir, packagesRoot, fix))
   checks.push(checkSsh2Runtime(packagesRoot))
+  checks.push(checkHostBackups({ userHome, platform, env, fix, hosts }))
 
-  const hosts = detectAgentHosts({ userHome, platform, env })
   const platformStatus = inspectAllPlatforms({ userHome, platform, env, packagesRoot, homeDir })
   const detectedCount = hosts.filter((h) => h.detected).length
   const connectedCount = hosts.filter((h) => h.anyConnected || h.connected).length

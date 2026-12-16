@@ -18,11 +18,11 @@
 - [DONE] **站内文档中心、在线留言与访问统计**：19 篇仓库文档（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议、发版指南、贡献指南、技术规范）预渲染为 `docs/pages/*.js` 并按需加载，官网 `#docs` 章节与插件卡片支持站内阅读、侧栏目录与 `#doc/<slug>` 深链；`#guestbook` 基于真实 GitHub Issues 留言；页脚接入 Vercount 访问统计；`scripts/docs-health.mjs` 接入发版门禁。
 - [DONE] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息；7 个子包 `package.json` 补齐 `license` / `author` / `bugs` / `repository` 并随包附带 `LICENSE`，子包 README 版本声明与 `package.json` 对齐并统一作者 / 协议 / 社区页脚；`docs:health` 增加子包元数据门禁。
 - [DONE] **更新日志自动化**：`scripts/changelog-draft.mjs` 从 Conventional Commits 生成 Keep a Changelog 草稿（`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期），`--check` 在发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法，已接入 `release.mjs`、`release:check` 与 `prerelease`。
+- [DONE] **一键自检与修复**：`doctor` 覆盖 Node.js 版本与内置 `node:sqlite`、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（`*.dsh-backup.*`，`--fix` 可补建）与更新源连通性（默认探测，`--offline` 跳过）；`--fix` 仅修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。
 
 ## Next · 下一步（下一个小版本）
 
 - [ ] **原生宿主安装可观测性**：`connect` / `update-platforms` 输出更细粒度的漂移原因与可操作修复建议，支持按宿主回滚。
-- [ ] **一键自检与修复**：`doctor` 覆盖 Node 版本、宿主配置备份、Daemon 端口占用、插件数据目录权限与更新源连通性。
 - [ ] **离线安装体验**：离线整包提供带校验和的图形化/交互式引导，断网环境也能完成宿主接入。
 
 ## Later · 远期方向

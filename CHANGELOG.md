@@ -24,6 +24,7 @@
 - 官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
 - 新增 `scripts/docs-pages.mjs`（文档预渲染）与 `scripts/docs-health.mjs`（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与 `releases.current` 同步、`CHANGELOG.md` 标题格式，并支持 `--self-test` 负向验证；已接入 `release:check`、`prerelease`、`build` 与 GitHub Pages 工作流。
 - 教程新增本地优先运行链路 SVG 图（`docs/assets/install-flow.svg`），并补齐前置条件、命令、预期结果与回滚说明。
+- `doctor` 体检增强：新增插件数据目录读写权限检查、Daemon 端口占用探测、已连接宿主的配置备份检查（`*.dsh-backup.*`，`--fix` 可补建）；更新源连通性改为默认探测并支持 `--offline` 跳过；`--fix` 仍只修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。
 - 新增 `scripts/changelog-draft.mjs`（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期，`--check` 发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法；接入 `release.mjs`、`release:check`、`prerelease` 与 npm scripts（`changelog:draft` / `changelog:write` / `changelog:check`）。
 
 ### 变更 / Changed

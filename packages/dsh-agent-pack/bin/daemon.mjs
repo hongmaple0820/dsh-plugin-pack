@@ -60,7 +60,7 @@ const HELP_TEXT = `DSH Agent Pack v${PACK_VERSION} — Multi-Agent 统一插件�
   dsh-agent-pack uninstall-all [--purge-data] [--dry-run] [--json] [--yes]
   dsh-agent-pack update-platforms [all|<host1,host2>] [--force] [--dry-run] [--json] [--yes]
   dsh-agent-pack platform-status [--json]
-  dsh-agent-pack doctor [--fix] [--network] [--json]
+  dsh-agent-pack doctor [--fix] [--network|--offline] [--json]
   dsh-agent-pack start [--port=47320] [--open]
   dsh-agent-pack stop | status | open [--panel=plugins]
   dsh-agent-pack check-updates [--registry=<url>]
@@ -855,7 +855,8 @@ async function main() {
       const report = await runDoctor({
         homeDir,
         fix: Boolean(flags.fix),
-        probeNetwork: Boolean(flags.network),
+        // Probe the update source by default; `--offline` skips the network check (`--network` stays accepted).
+        probeNetwork: !flags.offline,
         registry: stringFlag(flags, 'registry'),
       })
       if (flags.json) {

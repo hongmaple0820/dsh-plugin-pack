@@ -236,8 +236,11 @@ npx -y @hongmaple0820/dsh-agent-pack uninstall-all                        # remo
 **前置条件**：Node.js ≥ 22；`doctor --fix` 只修复可安全修复项，不会覆盖个人数据。
 
 ```bash
-# 体检并自动修复可修复项（Node / 宿主配置 / 陈旧锁 / 旧数据迁移）
+# 体检并自动修复可修复项（Node / 数据目录权限 / 陈旧锁 / 端口占用 / 宿主配置备份 / 更新源连通性）
 npx -y @hongmaple0820/dsh-agent-pack doctor --fix
+
+# 断网环境跳过更新源探测
+npx -y @hongmaple0820/dsh-agent-pack doctor --offline
 
 # 查看 14 个宿主的接入与 SHA-256 漂移状态
 npx -y @hongmaple0820/dsh-agent-pack platform-status
@@ -246,7 +249,7 @@ npx -y @hongmaple0820/dsh-agent-pack platform-status
 npx -y @hongmaple0820/dsh-agent-pack update-platforms --json
 ```
 
-**预期结果**：`doctor` 逐项列出检查结论；`platform-status` 给出每个宿主的接入状态与 SHA-256 是否漂移；`update-platforms` 只重写漂移项并在结束时汇总。
+**预期结果**：`doctor` 逐项列出检查结论——Node.js 版本与内置 `node:sqlite`、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（`*.dsh-backup.*`）、更新源连通性（默认探测，`--offline` 跳过）；`--fix` 只修复缺失目录、陈旧锁、旧数据迁移与缺失的宿主配置备份，不覆盖个人数据；`platform-status` 给出每个宿主的接入状态与 SHA-256 是否漂移；`update-platforms` 只重写漂移项并在结束时汇总。
 
 需要离线分发时，按 [`docs/RELEASE.md`](RELEASE.md) 的 `pack` 模式生成 `dist/offline/` 离线整包与 `SHA256SUMS.txt`，在目标机器校验后解压使用。
 
@@ -260,6 +263,9 @@ npx -y @hongmaple0820/dsh-agent-pack update-platforms --json
 # Run diagnostics and auto-repair what is safe to repair
 npx -y @hongmaple0820/dsh-agent-pack doctor --fix
 
+# Skip the update-source probe when offline
+npx -y @hongmaple0820/dsh-agent-pack doctor --offline
+
 # Inspect 14 hosts and their SHA-256 drift state
 npx -y @hongmaple0820/dsh-agent-pack platform-status
 
@@ -267,7 +273,7 @@ npx -y @hongmaple0820/dsh-agent-pack platform-status
 npx -y @hongmaple0820/dsh-agent-pack update-platforms --json
 ```
 
-**Expected result**: `doctor` lists every check; `platform-status` reports each host's connection state and SHA-256 drift; `update-platforms` rewrites only drifted entries and ends with a summary.
+**Expected result**: `doctor` lists every check — Node.js version & built-in `node:sqlite`, plugin data directory read/write permissions, daemon lock & port occupancy, config backups for connected hosts (`*.dsh-backup.*`) and update-source reachability (probed by default, skipped with `--offline`); `--fix` only repairs missing directories, stale locks, legacy data migration and missing host config backups, never overwriting personal data; `platform-status` reports each host's connection state and SHA-256 drift; `update-platforms` rewrites only drifted entries and ends with a summary.
 
 For air-gapped distribution, use the `pack` mode in [`docs/RELEASE.md`](RELEASE.md) to produce `dist/offline/` bundles and `SHA256SUMS.txt`, verify the checksums on the target machine, then unpack.
 

@@ -62,14 +62,14 @@ window.DSH_GUIDES = {
       anchor: '4-体检-漂移修复与离线分发-doctor-drift-healing-offline-bundles',
       zh: {
         title: '体检、漂移修复与离线分发',
-        desc: 'doctor --fix 修复环境；platform-status / update-platforms 处理 SHA-256 漂移；pack 模式产出离线整包。',
-        steps: ['doctor --fix 自检修复', 'platform-status 看漂移', 'update-platforms 刷新插件包', '按 RELEASE.md 生成离线整包'],
+        desc: 'doctor --fix 覆盖 Node、插件数据目录权限、Daemon 端口占用、宿主配置备份与更新源连通性；platform-status / update-platforms 处理 SHA-256 漂移；pack 模式产出离线整包。',
+        steps: ['doctor --fix 自检修复（离线加 --offline）', 'platform-status 看漂移', 'update-platforms 刷新插件包', '按 RELEASE.md 生成离线整包'],
         commands: ['npx -y @hongmaple0820/dsh-agent-pack doctor --fix', 'npx -y @hongmaple0820/dsh-agent-pack platform-status', 'npx -y @hongmaple0820/dsh-agent-pack update-platforms --json'],
       },
       en: {
         title: 'Doctor, drift healing & offline bundles',
-        desc: 'doctor --fix repairs the environment; platform-status / update-platforms handle SHA-256 drift; pack mode produces offline bundles.',
-        steps: ['doctor --fix self-heals', 'platform-status shows drift', 'update-platforms refreshes bundles', 'build offline bundle per RELEASE.md'],
+        desc: 'doctor --fix covers Node, plugin data permissions, daemon port occupancy, host config backups and update-source reachability; platform-status / update-platforms handle SHA-256 drift; pack mode produces offline bundles.',
+        steps: ['doctor --fix self-heals (--offline skips network)', 'platform-status shows drift', 'update-platforms refreshes bundles', 'build offline bundle per RELEASE.md'],
         commands: ['npx -y @hongmaple0820/dsh-agent-pack doctor --fix', 'npx -y @hongmaple0820/dsh-agent-pack platform-status', 'npx -y @hongmaple0820/dsh-agent-pack update-platforms --json'],
       },
     },
@@ -117,8 +117,8 @@ window.DSH_GUIDES = {
     },
     {
       id: 'failure',
-      zh: { q: '安装或更新失败怎么办？', a: '先看结果总结中的错误项，执行 doctor --fix 修复环境。更新采用版本隔离安装，挂载失败会自动回滚；仍有问题请带 --json 输出提 Issue。' },
-      en: { q: 'What if install or update fails?', a: 'Read the errors in the result summary and run doctor --fix. Updates use isolated version slots and roll back on mount failure. If it persists, open an Issue with --json output.' },
+      zh: { q: '安装或更新失败怎么办？', a: '先看结果总结中的错误项，执行 doctor --fix 修复环境：doctor 检查 Node.js 版本、插件数据目录权限、Daemon 端口占用、宿主配置备份与更新源连通性（离线加 --offline）。更新采用版本隔离安装，挂载失败会自动回滚；仍有问题请带 --json 输出提 Issue。' },
+      en: { q: 'What if install or update fails?', a: 'Read the errors in the result summary and run doctor --fix: doctor checks Node.js version, plugin data permissions, daemon port occupancy, host config backups and update-source reachability (--offline when air-gapped). Updates use isolated version slots and roll back on mount failure. If it persists, open an Issue with --json output.' },
     },
     {
       id: 'offline',

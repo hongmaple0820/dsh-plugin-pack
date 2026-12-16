@@ -57,9 +57,9 @@
 
 ### 9. 安装或更新失败怎么办？ / What if install or update fails?
 
-**中文**：先看结果总结里的错误项；执行 `dsh-agent-pack doctor --fix` 修复环境；版本更新为隔离槽安装，挂载失败会自动回滚到旧版本并可离线恢复。仍有问题请用 `--json` 获取机器可读结果并提交 Issue。
+**中文**：先看结果总结里的错误项；执行 `dsh-agent-pack doctor --fix` 修复环境——`doctor` 会逐项检查 Node.js 版本、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（`*.dsh-backup.*`）以及更新源连通性（默认探测，断网加 `--offline` 跳过）。版本更新为隔离槽安装，挂载失败会自动回滚到旧版本并可离线恢复。仍有问题请用 `--json` 获取机器可读结果并提交 Issue。
 
-**English**: Read the error lines in the result summary, then run `dsh-agent-pack doctor --fix`. Updates install into an isolated version slot and roll back to the previous version if mounting fails. If the issue persists, capture `--json` output and open an Issue.
+**English**: Read the error lines in the result summary, then run `dsh-agent-pack doctor --fix` — doctor checks Node.js version, plugin data directory permissions, daemon lock & port occupancy, config backups for connected hosts (`*.dsh-backup.*`) and update-source reachability (probed by default; use `--offline` when air-gapped). Updates install into an isolated version slot and roll back to the previous version if mounting fails. If the issue persists, capture `--json` output and open an Issue.
 
 ### 10. 离线环境能用吗？ / Can I use it offline?
 
