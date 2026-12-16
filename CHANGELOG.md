@@ -24,8 +24,10 @@
 - 官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
 - 新增 `scripts/docs-pages.mjs`（文档预渲染）与 `scripts/docs-health.mjs`（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与 `releases.current` 同步、`CHANGELOG.md` 标题格式，并支持 `--self-test` 负向验证；已接入 `release:check`、`prerelease`、`build` 与 GitHub Pages 工作流。
 - 教程新增本地优先运行链路 SVG 图（`docs/assets/install-flow.svg`），并补齐前置条件、命令、预期结果与回滚说明。
+- 新增 `scripts/changelog-draft.mjs`（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期，`--check` 发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法；接入 `release.mjs`、`release:check`、`prerelease` 与 npm scripts（`changelog:draft` / `changelog:write` / `changelog:check`）。
 
 ### 变更 / Changed
+- `release.mjs` 在各发版模式启动前自动执行版本一致性校验（`package.json` / `docs/releases.js` / `CHANGELOG.md` / 子包版本号），不一致直接中断并列出原因；`docs/RELEASE.md` 补充「更新日志自动化」章节。
 - 发布面对齐：7 个子包 `package.json` 补齐 `license` / `author` / `bugs` / `repository` 并随包附带 `LICENSE`；子包 README 当前版本声明与 `package.json` 对齐，统一追加作者 / 协议 / 官网 / 社区页脚；`docs:health` 新增子包元数据与 `LICENSE` 文件门禁（含负向自检）。
 - 站内文档中心扩充至 19 篇：7 份插件 README 纳入预渲染与按需加载，README 内的 GitHub blob 绝对链接（如 `LICENSE`）在站内阅读时改写为 `#doc/<slug>`；修复链接内徽章图片被绑定灯箱导致的点击冲突。
 - 修正教程、FAQ、官网与三份 README 中的宿主数量为真实值：14 个宿主（8 个原生插件平台 + 6 个 MCP 连接器）。

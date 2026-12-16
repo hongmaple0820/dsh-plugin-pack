@@ -3,6 +3,7 @@
 本仓库提供**一键浏览器授权发版 + GitHub 云端离线整包 Release** 的双轨流程。你只需要在浏览器里点一次授权，其余（同步市场清单、跑测试、打包校验、按依赖顺序发布、推标签、产出离线整包）全部由脚本完成。
 
 - 核心编排器：[`scripts/release.mjs`](../scripts/release.mjs)
+- 更新日志自动化：[`scripts/changelog-draft.mjs`](../scripts/changelog-draft.mjs)
 - 离线打包器：[`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs)
 - 云端 Release：[`.github/workflows/release.yml`](../.github/workflows/release.yml)
 
@@ -61,6 +62,7 @@
 ### 各模式的执行步骤
 
 **`split`（默认）**
+0. 校验版本一致性（根 `package.json` = `docs/releases.js` 的 `current` = `CHANGELOG.md` 当前版本标题，子包版本号合法）
 1. 同步根目录便携原生插件市场清单（`.antigravity-plugin/`、`.claude-plugin/`、`.agents/plugins/`、`marketplace.json`；本机一键安装同时覆盖 Claude Code / Codex / ZCode / Antigravity / DSH 5 平台原生插件与 WorkBuddy MCP 连接器，默认本地/仓库目录优先）
 2. `node test/mount.mjs` → `node test/multi-agent.mjs` → `node test/release.test.mjs`
 3. 若存在 `claude` CLI，额外跑 `claude plugin validate .`
@@ -216,23 +218,45 @@ node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){const
 
 ---
 
-## 10. 文件职责
+## 10. 更新日志自动化
+
+[`scripts/changelog-draft.mjs`](../scripts/changelog-draft.mjs) 从 git 提交记录（Conventional Commits）生成 Keep a Changelog 草稿，并在发版前校验版本号与 `package.json` 一致。
+
+```bash
+# 预览草稿（默认取最近一个 git tag 之后的提交；可用 --from / --last 缩小范围）
+npm run changelog:draft
+node scripts/changelog-draft.mjs --last 10
+
+# 写入 CHANGELOG.md：插入到最新已发布版本之前，并同步头部版本与日期
+npm run changelog:write
+
+# 发版前只读校验（release.mjs 与 release:check 会自动执行）
+npm run changelog:check
+```
+
+提交类型映射：`feat` → 新增 / Added，`fix` / `revert` → 修复 / Fixed，其余（`docs` / `chore` / `refactor` 等）→ 变更 / Changed；重复条目自动去重。`--version` 必须与根 `package.json` 一致，否则脚本直接报错，避免写错版本标题。写入前请先升级 `package.json` 与 `docs/releases.js` 的 `current`，再运行 `npm run changelog:write && npm run docs:pages`。
+
+---
+
+## 11. 文件职责
 
 | 文件 | 职责 |
 | :--- | :--- |
 | [`release.cmd`](../release.cmd) | Windows 双击入口，转调 `release.ps1` |
 | [`release.ps1`](../release.ps1) | Windows 参数层（`-Mode` / `-Packages` / `-Tag` / `-DryRun` …） |
 | [`release.sh`](../release.sh) | macOS / Linux / Git Bash 入口，透传参数 |
-| [`scripts/release.mjs`](../scripts/release.mjs) | 编排器：市场同步 → 测试 → 打包校验 → 授权 → 发布 → 推标签 |
+| [`scripts/release.mjs`](../scripts/release.mjs) | 编排器：版本校验 → 市场同步 → 测试 → 打包校验 → 授权 → 发布 → 推标签 |
+| [`scripts/changelog-draft.mjs`](../scripts/changelog-draft.mjs) | 从提交记录生成 CHANGELOG 草稿；发版前校验版本号与 `package.json` 一致 |
 | [`scripts/publish-npm.mjs`](../scripts/publish-npm.mjs) | 受保护的 npm-only 快捷入口（拒绝 `--mode` / `--skip-tests` 等越权参数） |
 | [`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs) | 7 个 `.tgz` + `.zip` + `.tar.gz` + `SHA256SUMS.txt` + 离线自检 |
-| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、离线包、标签校验） |
+| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、更新日志草稿与版本校验、离线包、标签校验） |
 
 ---
 
-## 11. 修订记录
+## 12. 修订记录
 
 | 版本 | 变更 |
 | :--- | :--- |
+| v2.2.0 | 新增 `scripts/changelog-draft.mjs`（更新日志草稿生成 / 写入 / 发版前版本一致性校验），接入 `release.mjs`、`release:check` 与 `prerelease` |
 | v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；**git 自动继承 Windows 系统代理**（修复 `git push` exit=128）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |
 | v2.0.0 | 双轨发版：npm 浏览器授权 + GitHub 云端离线整包；幂等发布与断点续传 |

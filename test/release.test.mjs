@@ -61,6 +61,37 @@ await check('inspectPackageTarball validates package.json, bin entries, and bloc
   assert.equal(leakedLock.forbidden.length, 1)
 })
 
+await check('changelog-draft classifies commits, renders a draft, inserts it and validates release metadata', async () => {
+  const { classifyCommit, renderDraft, insertDraft, validateReleaseMeta } = await import('../scripts/changelog-draft.mjs')
+  assert.equal(classifyCommit('feat(site): add filter').section, 'added')
+  assert.deepEqual(classifyCommit('feat(site): add filter'), { section: 'added', scope: 'site', text: 'add filter' })
+  assert.equal(classifyCommit('fix(docs): hash with LF').section, 'fixed')
+  assert.equal(classifyCommit('revert: undo change').section, 'fixed')
+  assert.equal(classifyCommit('chore: tidy').section, 'changed')
+  assert.equal(classifyCommit('plain message').section, 'changed')
+
+  const draft = renderDraft(
+    [{ subject: 'feat(site): add filter' }, { subject: 'fix(docs): hash with LF' }, { subject: 'docs: update guide' }, { subject: 'feat(site): add filter' }],
+    { version: '1.2.3', date: '2026-12-16' },
+  )
+  assert.ok(draft.startsWith('## 1.2.3 - 2026-12-16\n\n### 新增 / Added\n- **site**: add filter\n'))
+  assert.ok(draft.includes('### 变更 / Changed\n- update guide'))
+  assert.ok(draft.includes('### 修复 / Fixed\n- **docs**: hash with LF'))
+  assert.equal(draft.split('add filter').length - 1, 1, 'duplicate commits must be deduplicated')
+  assert.throws(() => renderDraft([], { version: 'bad', date: '2026-12-16' }))
+
+  const base = '# 更新日志\n\n**当前版本 / Current version:** `1.0.0` · **最后更新 / Last updated:** 2026-12-02\n\n---\n\n## Unreleased - 2026-12-15\n\n- pending\n\n---\n\n## 1.0.0 - 2026-12-02\n\n- shipped\n'
+  const merged = insertDraft(base, draft, { version: '1.2.3', date: '2026-12-16' })
+  assert.ok(merged.includes('**当前版本 / Current version:** `1.2.3` · **最后更新 / Last updated:** 2026-12-16'))
+  assert.ok(merged.indexOf('## Unreleased') < merged.indexOf('## 1.2.3'))
+  assert.ok(merged.indexOf('## 1.2.3') < merged.indexOf('## 1.0.0'))
+  assert.throws(() => insertDraft(merged, draft, { version: '1.2.3', date: '2026-12-16' }), /已存在/)
+  assert.ok(insertDraft(merged, draft, { version: '1.2.3', date: '2026-12-16', force: true }).includes('## 1.2.3'))
+
+  const meta = validateReleaseMeta()
+  assert.equal(meta.ok, true, `release metadata should be consistent: ${meta.errors.join('; ')}`)
+})
+
 await check('runRelease --dry-run packs and verifies tarballs without publishing or pushing', async () => {
   const catalog = readPackageCatalog()
   assert.equal(catalog.length, RELEASE_PACKAGES.length)

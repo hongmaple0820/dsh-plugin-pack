@@ -16,6 +16,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 import { validateRegistryUrl } from '../packages/dsh-agent-pack/lib/lifecycle.js'
+import { validateReleaseMeta } from './changelog-draft.mjs'
 import { packOfflineRelease, RELEASE_PACKAGES, runNpmSync } from './pack-offline.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -442,6 +443,11 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
   if (opts.help) {
     printHelp()
     return { ok: true, help: true }
+  }
+
+  const metaCheck = validateReleaseMeta(root)
+  if (!metaCheck.ok) {
+    throw new Error(`发版前版本一致性校验失败：\n${metaCheck.errors.map((e) => `  - ${e}`).join('\n')}`)
   }
 
   const catalog = readPackageCatalog(root, opts.packages)
