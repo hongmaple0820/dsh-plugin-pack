@@ -13,12 +13,19 @@ import {
 } from '../lib/paths.js'
 import { exportExtendedPlatformBundles, exportHostBundles, exportRepoMarketplace } from '../lib/adapters.js'
 import { connectAgentHosts, disconnectAgentHosts } from '../lib/host-connector.js'
-import { executeFullUninstall, inspectAllPlatforms, planFullUninstall, syncUpdatedPlatforms } from '../lib/platform-lifecycle.js'
+import {
+  executeFullUninstall,
+  inspectAllPlatforms,
+  listPlatformRollbacks,
+  planFullUninstall,
+  rollbackPlatform,
+  syncUpdatedPlatforms,
+} from '../lib/platform-lifecycle.js'
 import { runDoctor } from '../lib/doctor.js'
 import { ensureDaemon } from '../lib/stdio-bridge.js'
 import { AUTHOR, CliCancelError, createCliUi } from '../lib/cli-ui.js'
 
-const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'bundle', 'id', 'profile', 'registry', 'version', 'mode', 'hosts', 'repo-dir', 'path'])
+const VALUE_FLAGS = new Set(['home', 'port', 'panel', 'out', 'plugins', 'bundle', 'id', 'profile', 'registry', 'version', 'mode', 'hosts', 'repo-dir', 'path', 'backup'])
 
 const BUNDLE_CHOICES = [
   { value: 'dsh-pack-all', label: 'dsh-pack-all', desc: '全家桶：一次接入 4 大核心插件（推荐）' },
@@ -59,6 +66,7 @@ const HELP_TEXT = `DSH Agent Pack v${PACK_VERSION} — Multi-Agent 统一插件�
   dsh-agent-pack uninstall <pluginId> [--purge-data] [--json] [--yes]
   dsh-agent-pack uninstall-all [--purge-data] [--dry-run] [--json] [--yes]
   dsh-agent-pack update-platforms [all|<host1,host2>] [--force] [--dry-run] [--json] [--yes]
+  dsh-agent-pack rollback-platform [<hostId>] [--list] [--backup=<id>] [--dry-run] [--json] [--yes]
   dsh-agent-pack platform-status [--json]
   dsh-agent-pack doctor [--fix] [--network|--offline] [--json]
   dsh-agent-pack start [--port=47320] [--open]
@@ -206,7 +214,7 @@ async function resolveLiveDaemon(homeDir, { autoStart = false } = {}) {
 
 function formatHostLine(c) {
   const target = c.configPath || c.installPath || c.installDir || '已接入'
-  const backup = c.backupPath ? '（已备份原配置）' : ''
+  const backup = c.rollbackId ? `（回滚快照 ${c.rollbackId}）` : (c.backupPath ? '（已备份原配置）' : '')
   return `${c.name || c.hostId} · ${c.bundle || c.serverName || ''} → ${target}${backup}`
 }
 
@@ -768,10 +776,14 @@ async function runUpdatePlatformsFlow(ui, { target, flags, homeDir }) {
     const to = p.availableVersion || report.coreVersion
     const reason = p.driftedReasons?.length ? ` (${p.driftedReasons.join(', ')})` : force ? ' (force)' : ''
     ui.write(`    ${p.id}  ${from} ${'→'} ${to}${reason}`)
+    for (const d of (p.driftDetails || []).slice(0, 4)) {
+      ui.write(`      ! [${d.code}] ${d.message}`)
+      if (d.hint) ui.write(`        → ${d.hint}`)
+    }
   }
   ui.summary('同步计划', [
     { label: '目标宿主', value: candidates.map((p) => p.id).join(', ') },
-    { label: '同步内容', value: '刷新已安装插件包文件与 SHA-256 安装凭据，保留用户配置与个人数据' },
+    { label: '同步内容', value: '刷新已安装插件包文件与 SHA-256 安装凭据，写入前保存按宿主回滚快照，保留个人数据' },
     { label: '安装模式', value: mode },
     { label: '强制刷新', value: force ? '是' : '否（仅漂移项）' },
   ])
@@ -783,11 +795,115 @@ async function runUpdatePlatformsFlow(ui, { target, flags, homeDir }) {
 
   ui.progress('正在同步宿主插件包…')
   const result = syncUpdatedPlatforms({ targets, mode, force, dryRun: false, repoDir, homeDir })
+  const rollbackTips = (result.updated || [])
+    .filter((u) => u.rollbackId)
+    .slice(0, 2)
+    .map((u) => `dsh-agent-pack rollback-platform ${u.hostId} --dry-run`)
   ui.result({
     title: result.ok ? '宿主插件同步完成' : '宿主插件同步完成（存在错误）',
-    done: (result.updated || []).map((u) => `${u.name || u.hostId} · ${u.bundle} → ${u.installPath || '已刷新'}`),
+    done: (result.updated || []).map((u) => `${u.name || u.hostId} · ${u.bundle} → ${u.installPath || '已刷新'}${u.rollbackId ? `（快照 ${u.rollbackId}）` : ''}`),
     skipped: (result.skipped || []).map((s) => `${s.hostId}：已是最新`),
-    errors: (result.errors || []).map((e) => `${e.hostId} · ${e.bundle}: ${e.error}`),
+    errors: (result.errors || []).map((e) => `${e.hostId} · ${e.bundle}: ${e.error}${e.hint ? `（建议：${e.hint}）` : ''}`),
+    next: ['dsh-agent-pack platform-status', ...rollbackTips, 'dsh-agent-pack doctor'],
+  })
+  if (!result.ok) process.exitCode = 1
+}
+
+async function runRollbackPlatformFlow(ui, { target, flags, homeDir }) {
+  const dryRun = Boolean(flags['dry-run'])
+  const listOnly = Boolean(flags.list)
+  const backupId = stringFlag(flags, 'backup')
+
+  if (!ui.interactive || flags.json || flags.yes || dryRun || listOnly) {
+    if (listOnly || !target) {
+      const listing = listPlatformRollbacks({ hostId: target || undefined, homeDir })
+      console.log(JSON.stringify(listing, null, 2))
+      return
+    }
+    const result = rollbackPlatform(target, { backupId, dryRun, homeDir })
+    console.log(JSON.stringify(result, null, 2))
+    if (!result.ok) process.exitCode = 1
+    return
+  }
+
+  ui.banner({ command: 'rollback-platform' })
+  const listing = listPlatformRollbacks({ homeDir })
+  const availableHosts = listing.hosts.filter((h) => h.count > 0)
+  if (availableHosts.length === 0) {
+    ui.result({
+      title: '暂无可回滚的宿主快照',
+      skipped: ['请先执行 dsh-agent-pack connect 或 update-platforms 后再使用按宿主回滚。'],
+      next: ['dsh-agent-pack platform-status', 'dsh-agent-pack doctor --fix'],
+    })
+    return
+  }
+
+  let hostId = target
+  if (!hostId) {
+    hostId = await ui.select({
+      step: 1,
+      total: 2,
+      title: '选择要回滚的宿主',
+      options: availableHosts.map((h) => ({
+        value: h.hostId,
+        label: h.name || h.hostId,
+        desc: `${h.count} 个快照 · 最新 ${h.latestId}`,
+      })),
+      defaultIndex: 0,
+    })
+  }
+
+  const hostEntry = availableHosts.find((h) => h.hostId === hostId)
+  if (!hostEntry) {
+    throw new Error(`宿主 ${hostId} 暂无可用回滚快照。`)
+  }
+
+  let chosenBackupId = backupId
+  if (!chosenBackupId && hostEntry.snapshots.length > 1) {
+    chosenBackupId = await ui.select({
+      step: 2,
+      total: 2,
+      title: `选择 ${hostEntry.name} 的回滚快照`,
+      options: hostEntry.snapshots.map((s) => ({
+        value: s.id,
+        label: s.id,
+        desc: `${s.action || 'connect'} · ${s.bundle || '-'} · ${s.createdAt}`,
+      })),
+      defaultIndex: 0,
+    })
+  } else if (!chosenBackupId) {
+    chosenBackupId = hostEntry.snapshots[0].id
+  }
+
+  const preview = rollbackPlatform(hostId, { backupId: chosenBackupId, dryRun: true, homeDir })
+  ui.summary('按宿主回滚计划', [
+    { label: '目标宿主', value: `${preview.name} (${preview.hostId})` },
+    { label: '目标快照', value: `${preview.snapshotId} (${preview.snapshotCreatedAt || '-'})` },
+    { label: '恢复动作', value: `${preview.actions.length} 项（覆盖前自动生成 .dsh-pre-rollback 安全备份）` },
+    { label: '个人数据', value: '严格保留（不修改 ~/.dsh-agent-pack/data）' },
+  ])
+  for (const act of preview.actions) {
+    if (act.type === 'restore-file') ui.write(`    恢复配置：${act.to} ← ${act.from}`)
+    else if (act.type === 'remove-created-file') ui.write(`    移除新增配置：${act.path}`)
+    else if (act.type === 'remove-created-dir') ui.write(`    移除新增插件目录：${act.path}`)
+  }
+
+  const confirmed = await ui.confirm(`确认回滚宿主 ${preview.hostId}？`, false)
+  if (!confirmed) {
+    ui.result({ title: '回滚已取消', skipped: ['未修改任何宿主文件。'] })
+    return
+  }
+
+  ui.progress(`正在回滚 ${preview.hostId}…`)
+  const result = rollbackPlatform(hostId, { backupId: chosenBackupId, dryRun: false, homeDir })
+  ui.result({
+    title: result.ok ? '宿主回滚完成' : '宿主回滚完成（存在错误）',
+    done: [
+      ...(result.restoredFiles || []).map((f) => `已恢复：${f.path}`),
+      ...(result.removedPaths || []).map((p) => `已清理：${p}`),
+    ],
+    warnings: (result.safetyBackups || []).length > 0 ? [`已保存回滚前安全备份 ${result.safetyBackups.length} 份`] : [],
+    errors: (result.errors || []).map((e) => e.error),
     next: ['dsh-agent-pack platform-status', 'dsh-agent-pack doctor'],
   })
   if (!result.ok) process.exitCode = 1
@@ -802,6 +918,7 @@ async function runMenu(ui) {
       { value: 'doctor', label: '环境体检', desc: 'doctor' },
       { value: 'platform-status', label: '查看宿主接入状态', desc: 'platform-status' },
       { value: 'update-platforms', label: '更新已接入的宿主插件', desc: 'update-platforms' },
+      { value: 'rollback-platform', label: '按宿主回滚配置与插件', desc: 'rollback-platform' },
       { value: 'uninstall-all', label: '卸载全部宿主接入（默认保留个人数据）', desc: 'uninstall-all' },
       { value: 'exit', label: '退出', desc: '' },
     ],
@@ -910,15 +1027,27 @@ async function main() {
           const bundles = p.installedBundles.length > 0 ? p.installedBundles.join(',') : '-'
           const driftDetail = p.driftedFiles.length > 0 ? p.driftedFiles.join(', ') : (p.driftedReasons || []).join(', ')
           const drift = p.drifted ? ` [DRIFT: ${driftDetail || 'outdated'}]` : ''
-          console.log(`  ${mark} ${p.id.padEnd(15)} [${p.kind.padEnd(13)}] detected=${p.detected ? 'yes' : 'no '} bundles=${bundles}${drift}`)
+          const rb = p.rollbackCount > 0 ? ` [rollbacks=${p.rollbackCount}]` : ''
+          console.log(`  ${mark} ${p.id.padEnd(15)} [${p.kind.padEnd(13)}] detected=${p.detected ? 'yes' : 'no '} bundles=${bundles}${drift}${rb}`)
+          if (p.drifted && Array.isArray(p.driftDetails)) {
+            for (const d of p.driftDetails) {
+              console.log(`      ! [${d.code}] ${d.message}`)
+              if (d.hint) console.log(`        -> ${d.hint} (${d.suggestedCommand})`)
+            }
+          }
         }
-        console.log(`Summary: ${report.summary.detected}/${report.summary.total} detected, ${report.summary.installed} installed (${report.summary.nativeInstalled} native, ${report.summary.connectorInstalled} mcp), ${report.summary.drifted} drifted`)
+        console.log(`Summary: ${report.summary.detected}/${report.summary.total} detected, ${report.summary.installed} installed (${report.summary.nativeInstalled} native, ${report.summary.connectorInstalled} mcp), ${report.summary.drifted} drifted, ${report.summary.rollbackReady || 0} rollback-ready`)
       }
       return
     }
 
     if (cmd === 'update-platforms') {
       await runUpdatePlatformsFlow(ui, { target, flags, homeDir })
+      return
+    }
+
+    if (cmd === 'rollback-platform') {
+      await runRollbackPlatformFlow(ui, { target, flags, homeDir })
       return
     }
 
@@ -1111,7 +1240,7 @@ async function main() {
     return
   }
 
-  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | doctor | connect | disconnect | platform-status | update-platforms | uninstall-all | bootstrap | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
+  console.error(`Unknown command: ${cmd}. Supported: start | stop | status | open | doctor | connect | disconnect | platform-status | update-platforms | rollback-platform | uninstall-all | bootstrap | install | uninstall | update | check-updates | export-adapters | sync-marketplace`)
   process.exitCode = 1
   } catch (err) {
     if (err instanceof CliCancelError) throw err

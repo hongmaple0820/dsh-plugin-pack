@@ -18,7 +18,14 @@ import { createLifecycleManager } from './lifecycle.js'
 import { createMcpHub } from './mcp-hub.js'
 import { buildHostSnippets, exportHostBundles } from './adapters.js'
 import { connectAgentHosts, detectAgentHosts, disconnectAgentHosts, resolveInstallMode } from './host-connector.js'
-import { executeFullUninstall, inspectAllPlatforms, planFullUninstall, syncUpdatedPlatforms } from './platform-lifecycle.js'
+import {
+  executeFullUninstall,
+  inspectAllPlatforms,
+  listPlatformRollbacks,
+  planFullUninstall,
+  rollbackPlatform,
+  syncUpdatedPlatforms,
+} from './platform-lifecycle.js'
 import { runDoctor } from './doctor.js'
 
 const WEB_DIR = resolve(PACK_DIR, 'web')
@@ -403,6 +410,10 @@ export async function startDaemon(options = {}) {
             drifted: Boolean(st?.drifted),
             driftedFiles: st?.driftedFiles || [],
             driftedReasons: st?.driftedReasons || [],
+            driftDetails: st?.driftDetails || [],
+            remediationHints: st?.remediationHints || [],
+            rollbackCount: st?.rollbackCount || 0,
+            latestRollbackId: st?.latestRollbackId || null,
             installedVersion: st?.installedVersion || null,
             availableVersion: st?.availableVersion || null,
             installMode: st?.installMode || null,
@@ -435,6 +446,36 @@ export async function startDaemon(options = {}) {
             force: Boolean(body.force),
             dryRun: Boolean(body.dryRun),
             packagesRoot: options.packagesRoot || WORKSPACE_PACKAGES_DIR,
+            homeDir,
+          })
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/rollbacks' && req.method === 'GET') {
+        try {
+          const hostId = url.searchParams.get('hostId') || undefined
+          sendJson(res, 200, listPlatformRollbacks({ hostId, homeDir }))
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/platforms/rollback' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const hostId = typeof body.hostId === 'string' ? body.hostId.trim() : ''
+          if (!hostId) {
+            sendJson(res, 400, { ok: false, error: 'Missing required field: hostId' })
+            return true
+          }
+          const result = rollbackPlatform(hostId, {
+            backupId: typeof body.backupId === 'string' && body.backupId.trim() ? body.backupId.trim() : undefined,
+            dryRun: Boolean(body.dryRun),
             homeDir,
           })
           sendJson(res, 200, result)

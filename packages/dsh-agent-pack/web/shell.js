@@ -327,6 +327,10 @@
       hostsAutoSub: '8 大插件平台（Claude Code / Codex / ZCode / Antigravity / DSH / Magpie / Orca / OpenCode）安装共用单内核的薄壳插件，WorkBuddy 等走 MCP；支持 SHA-256 漂移检测、安全原地更新与保数据卸载预览。',
       connectAllBtn: '一键安装/接入已检测',
       syncDriftedBtn: '同步更新漂移平台',
+      syncOneBtn: '同步修复',
+      rollbackBtn: '回滚',
+      rollbackPreviewTitle: '按宿主回滚安全预览（保留个人数据）',
+      rollbackConfirmBtn: '确认执行回滚',
       uninstallPlanBtn: '全量卸载预览',
       uninstallConfirmBtn: '执行全量卸载（保留数据）',
       uninstallPlanTitle: '全量卸载安全预览（默认 100% 保留用户数据）',
@@ -487,6 +491,10 @@
       hostsAutoSub: '8 plugin platforms (Claude Code / Codex / ZCode / Antigravity / DSH / Magpie / Orca / OpenCode) install thin bundles sharing one local daemon; WorkBuddy & others connect via MCP with SHA-256 drift detection & safe uninstall.',
       connectAllBtn: 'Install/Connect All Detected',
       syncDriftedBtn: 'Sync Drifted Platforms',
+      syncOneBtn: 'Repair',
+      rollbackBtn: 'Rollback',
+      rollbackPreviewTitle: 'Per-Host Rollback Preview (Personal Data Preserved)',
+      rollbackConfirmBtn: 'Confirm Rollback',
       uninstallPlanBtn: 'Uninstall Preview',
       uninstallConfirmBtn: 'Run Full Uninstall (Keep Data)',
       uninstallPlanTitle: 'Safe Full-Uninstall Preview (User Data 100% Preserved)',
@@ -895,6 +903,7 @@
     const [singlePluginId, setSinglePluginId] = useState('remote')
     const [exporting, setExporting] = useState(false)
     const [uninstallPlan, setUninstallPlan] = useState(null)
+    const [rollbackPreview, setRollbackPreview] = useState(null)
 
     const plugins = status?.plugins || []
     const catalog = status?.catalog || []
@@ -962,12 +971,43 @@
       }
     }
 
-    const handleSyncDriftedPlatforms = async (force = false) => {
+    const handleSyncDriftedPlatforms = async (force = false, targets = undefined) => {
       setHostsBusy(true)
       try {
-        const res = await apiPost('/api/agent-pack/platforms/sync', { mode: hostInstallMode, force })
+        const res = await apiPost('/api/agent-pack/platforms/sync', { mode: hostInstallMode, force, ...(targets ? { targets } : {}) })
         await loadHosts(selectedBundle)
         showToast(`Synced ${res.updated?.length || 0} platform bundle(s)`)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handlePreviewHostRollback = async (hostId) => {
+      setHostsBusy(true)
+      try {
+        const res = await apiPost('/api/agent-pack/platforms/rollback', { hostId, dryRun: true })
+        setRollbackPreview(res)
+      } catch (err) {
+        showToast(err.message, true)
+      } finally {
+        setHostsBusy(false)
+      }
+    }
+
+    const handleExecuteHostRollback = async () => {
+      if (!rollbackPreview?.hostId) return
+      setHostsBusy(true)
+      try {
+        const res = await apiPost('/api/agent-pack/platforms/rollback', {
+          hostId: rollbackPreview.hostId,
+          backupId: rollbackPreview.snapshotId,
+          dryRun: false,
+        })
+        setRollbackPreview(null)
+        await loadHosts(selectedBundle)
+        showToast(`Rolled back ${res.hostId}: restored ${res.restoredFiles?.length || 0} file(s), removed ${res.removedPaths?.length || 0} path(s)`)
       } catch (err) {
         showToast(err.message, true)
       } finally {
@@ -1960,6 +2000,29 @@
                 }, t.disconnectAllBtn),
               ),
             ),
+            rollbackPreview ? h('div', {
+              className: 'ap-list-row',
+              style: { marginBottom: '12px', padding: '12px', borderRadius: '10px', border: '1px solid var(--dsw-alias-border-subtle)', display: 'block' },
+            },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                h('strong', null, `${t.rollbackPreviewTitle} · ${rollbackPreview.name || rollbackPreview.hostId} (${rollbackPreview.snapshotId})`),
+                h('div', { style: { display: 'flex', gap: '8px' } },
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-danger ap-btn-sm',
+                    disabled: hostsBusy,
+                    onClick: handleExecuteHostRollback,
+                  }, t.rollbackConfirmBtn),
+                  h('button', {
+                    type: 'button',
+                    className: 'ap-btn ap-btn-sm',
+                    onClick: () => setRollbackPreview(null),
+                  }, '×'),
+                ),
+              ),
+              h('div', { className: 'ap-card-desc', style: { marginTop: '6px' } },
+                (rollbackPreview.actions || []).map((a) => (a.type === 'restore-file' ? `restore ${a.to}` : `remove ${a.path}`)).join(' · ') || 'No file changes'),
+            ) : null,
             uninstallPlan ? h('div', {
               className: 'ap-list-row',
               style: { marginBottom: '12px', padding: '12px', borderRadius: '10px', border: '1px solid var(--dsw-alias-border-subtle)', display: 'block' },
@@ -2011,20 +2074,42 @@
                         h('span', { key: b, className: 'ap-badge' }, b),
                       ) : []),
                     ),
+                    host.drifted && Array.isArray(host.driftDetails) && host.driftDetails.length > 0
+                      ? h('div', { className: 'ap-card-desc', style: { marginTop: '4px', fontSize: '12px' } },
+                        `${host.driftDetails[0].code}: ${host.driftDetails[0].message}${host.driftDetails[0].hint ? ` — ${host.driftDetails[0].hint}` : ''}`)
+                      : null,
                   ),
-                  host.connected
-                    ? h('button', {
-                      type: 'button',
-                      className: 'ap-btn ap-btn-danger ap-btn-sm',
-                      disabled: hostsBusy,
-                      onClick: () => handleHostAction('disconnect', [host.id]),
-                    }, host.kind === 'native-plugin' ? t.disconnectBtn : t.connectorDisconnectBtn)
-                    : h('button', {
-                      type: 'button',
-                      className: 'ap-btn ap-btn-sm',
-                      disabled: hostsBusy,
-                      onClick: () => handleHostAction('connect', [host.id]),
-                    }, host.kind === 'native-plugin' ? t.connectBtn : t.connectorConnectBtn),
+                  h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+                    host.drifted
+                      ? h('button', {
+                        type: 'button',
+                        className: 'ap-btn ap-btn-sm',
+                        disabled: hostsBusy,
+                        onClick: () => handleSyncDriftedPlatforms(false, [host.id]),
+                      }, t.syncOneBtn)
+                      : null,
+                    host.rollbackCount > 0
+                      ? h('button', {
+                        type: 'button',
+                        className: 'ap-btn ap-btn-sm',
+                        disabled: hostsBusy,
+                        onClick: () => handlePreviewHostRollback(host.id),
+                      }, `${t.rollbackBtn} (${host.rollbackCount})`)
+                      : null,
+                    host.connected
+                      ? h('button', {
+                        type: 'button',
+                        className: 'ap-btn ap-btn-danger ap-btn-sm',
+                        disabled: hostsBusy,
+                        onClick: () => handleHostAction('disconnect', [host.id]),
+                      }, host.kind === 'native-plugin' ? t.disconnectBtn : t.connectorDisconnectBtn)
+                      : h('button', {
+                        type: 'button',
+                        className: 'ap-btn ap-btn-sm',
+                        disabled: hostsBusy,
+                        onClick: () => handleHostAction('connect', [host.id]),
+                      }, host.kind === 'native-plugin' ? t.connectBtn : t.connectorConnectBtn),
+                  ),
                 ),
               ),
             ),

@@ -27,7 +27,14 @@ import { exportExtendedPlatformBundles, exportHostBundles, exportRepoMarketplace
 import { createSqliteStorageHub } from '../packages/dsh-agent-pack/lib/storage.js'
 import { buildMcpAppHtml } from '../packages/dsh-agent-pack/lib/mcp-hub.js'
 import { INSTALL_RECEIPT_FILE, connectAgentHosts, detectAgentHosts, disconnectAgentHosts } from '../packages/dsh-agent-pack/lib/host-connector.js'
-import { executeFullUninstall, inspectAllPlatforms, planFullUninstall, syncUpdatedPlatforms } from '../packages/dsh-agent-pack/lib/platform-lifecycle.js'
+import {
+  executeFullUninstall,
+  inspectAllPlatforms,
+  listPlatformRollbacks,
+  planFullUninstall,
+  rollbackPlatform,
+  syncUpdatedPlatforms,
+} from '../packages/dsh-agent-pack/lib/platform-lifecycle.js'
 import { runDoctor } from '../packages/dsh-agent-pack/lib/doctor.js'
 import {
   classifyUpdateKind,
@@ -1459,6 +1466,100 @@ try {
       })
       assert.equal(apiPlan.status, 200)
       assert.equal((await apiPlan.json()).ok, true)
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true })
+      rmSync(fakePackHome, { recursive: true, force: true })
+    }
+  })
+
+  await check('Host install observability: fine-grained driftDetails/remediation hints + per-host rollback preserving data + API endpoints', async () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), 'dsh-pack-obs-home-'))
+    const fakePackHome = mkdtempSync(join(tmpdir(), 'dsh-pack-obs-data-'))
+    const env = { XDG_CONFIG_HOME: join(fakeHome, '.config') }
+    try {
+      mkdirSync(join(fakeHome, '.config', 'magpie'), { recursive: true })
+      const origMagpiePlugins = JSON.stringify({ plugins: [{ spec: '@magpie-community/tools-calc@latest' }] }, null, 2)
+      writeFileSync(join(fakeHome, '.config', 'magpie', 'plugins.json'), origMagpiePlugins, 'utf8')
+      mkdirSync(join(fakeHome, '.workbuddy'), { recursive: true })
+      const origWbMcp = JSON.stringify({ mcpServers: { keepOnly: { type: 'stdio', command: 'echo', args: ['ok'] } } }, null, 2)
+      writeFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), origWbMcp, 'utf8')
+      mkdirSync(join(fakePackHome, 'data'), { recursive: true })
+      const dataSentinel = join(fakePackHome, 'data', 'keep.txt')
+      writeFileSync(dataSentinel, 'important-user-data', 'utf8')
+
+      // 1. Connect magpie & workbuddy -> records per-host rollback snapshots
+      const conn = connectAgentHosts({
+        targets: ['magpie', 'workbuddy'],
+        bundle: 'dsh-pack-all',
+        userHome: fakeHome,
+        platform: 'linux',
+        env,
+        homeDir: fakePackHome,
+        packagesRoot: join(ROOT, 'packages'),
+      })
+      assert.equal(conn.ok, true)
+      const magpieConn = conn.connected.find((c) => c.hostId === 'magpie')
+      const wbConn = conn.connected.find((c) => c.hostId === 'workbuddy')
+      assert.ok(magpieConn?.rollbackId && magpieConn.rollbackId.startsWith('rb-'))
+      assert.ok(wbConn?.rollbackId && wbConn.rollbackId.startsWith('rb-'))
+
+      // 2. Tamper magpie file + break workbuddy MCP bridge path -> verify granular driftDetails & remediationHints
+      const magpieDir = join(fakeHome, '.config', 'magpie', 'dsh-plugins', 'dsh-pack-all')
+      writeFileSync(join(magpieDir, 'page', 'index.html'), '<!-- tampered -->', 'utf8')
+      const wbDoc = JSON.parse(readFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), 'utf8'))
+      wbDoc.mcpServers['dsh-pack-all'].args[0] = join(fakeHome, 'missing-dir', 'stdio-bridge.mjs')
+      writeFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), JSON.stringify(wbDoc, null, 2), 'utf8')
+
+      const inspected = inspectAllPlatforms({ userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome, packagesRoot: join(ROOT, 'packages') })
+      const magpiePlat = inspected.platforms.find((p) => p.id === 'magpie')
+      const wbPlat = inspected.platforms.find((p) => p.id === 'workbuddy')
+      assert.equal(magpiePlat.drifted, true)
+      assert.ok(magpiePlat.driftDetails.some((d) => d.code === 'sha256-mismatch' && d.file === 'page/index.html' && d.expected && d.actual && d.suggestedCommand.includes('update-platforms magpie')))
+      assert.ok(magpiePlat.remediationHints.length >= 1)
+      assert.ok(magpiePlat.rollbackCount >= 1)
+
+      assert.equal(wbPlat.drifted, true)
+      assert.ok(wbPlat.driftDetails.some((d) => d.code === 'broken-entry-path' && d.severity === 'error' && d.suggestedCommand.includes('connect workbuddy')))
+
+      // 3. Per-host rollback dry-run & real execution on magpie restores original plugins.json & removes created dir, keeping data
+      const listed = listPlatformRollbacks({ hostId: 'magpie', userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome })
+      assert.equal(listed.ok, true)
+      assert.equal(listed.hosts[0].count, 1)
+
+      const rbDry = rollbackPlatform('magpie', { dryRun: true, userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome })
+      assert.equal(rbDry.ok, true)
+      assert.equal(rbDry.dryRun, true)
+      assert.ok(rbDry.actions.some((a) => a.type === 'restore-file' && a.to.endsWith('plugins.json')))
+      assert.ok(rbDry.actions.some((a) => a.type === 'remove-created-dir'))
+      assert.equal(existsSync(magpieDir), true, 'dry-run rollback must not remove files')
+
+      const rbExec = rollbackPlatform('magpie', { dryRun: false, userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome })
+      assert.equal(rbExec.ok, true)
+      assert.equal(rbExec.dataPreserved, true)
+      assert.equal(existsSync(magpieDir), false, 'rollback must remove newly created plugin dir')
+      assert.equal(readFileSync(join(fakeHome, '.config', 'magpie', 'plugins.json'), 'utf8'), origMagpiePlugins)
+      assert.equal(readFileSync(dataSentinel, 'utf8'), 'important-user-data', 'personal data must remain untouched after rollback')
+
+      // 4. Rollback workbuddy MCP config back to original pre-connect state
+      const wbRb = rollbackPlatform('workbuddy', { dryRun: false, userHome: fakeHome, platform: 'linux', env, homeDir: fakePackHome })
+      assert.equal(wbRb.ok, true)
+      assert.equal(readFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), 'utf8'), origWbMcp)
+
+      // 5. Daemon HTTP endpoints for rollbacks & rollback validation
+      const apiRbList = await fetch(`${daemon.origin}/api/agent-pack/platforms/rollbacks`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
+      assert.equal(apiRbList.status, 200)
+      const apiRbListJson = await apiRbList.json()
+      assert.equal(apiRbListJson.ok, true)
+      assert.equal(apiRbListJson.hosts.length, 14)
+
+      const apiRbBad = await fetch(`${daemon.origin}/api/agent-pack/platforms/rollback`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      assert.equal(apiRbBad.status, 400)
     } finally {
       rmSync(fakeHome, { recursive: true, force: true })
       rmSync(fakePackHome, { recursive: true, force: true })
