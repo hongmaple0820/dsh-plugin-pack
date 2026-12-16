@@ -20,13 +20,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { exportRepoMarketplace } from '../packages/dsh-agent-pack/lib/adapters.js'
 
@@ -208,7 +209,45 @@ function sha256File(filePath) {
   return hash.digest('hex')
 }
 
+function collectBundleRelFiles(dir, baseDir = dir, acc = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const abs = join(dir, entry.name)
+    const rel = relative(baseDir, abs).replace(/\\/g, '/')
+    if (entry.isDirectory()) {
+      collectBundleRelFiles(abs, baseDir, acc)
+    } else if (entry.isFile() && rel !== 'BUNDLE-SHA256SUMS.txt') {
+      acc.push(rel)
+    }
+  }
+  return acc
+}
+
+function writeBundleChecksums(bundleDir) {
+  const relFiles = collectBundleRelFiles(bundleDir).sort()
+  const lines = relFiles.map((rel) => `${sha256File(join(bundleDir, rel))}  ${rel}`)
+  const outPath = join(bundleDir, 'BUNDLE-SHA256SUMS.txt')
+  writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8')
+  return { outPath, count: relFiles.length }
+}
+
 function verifyOfflineBundle(bundleDir) {
+  const verifyRes = spawnSync(process.execPath, [join(bundleDir, 'offline-setup.mjs'), '--verify-only', '--json'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  if (verifyRes.status !== 0) {
+    throw new Error(`Offline bundle checksum self-test failed (exit=${verifyRes.status}): ${verifyRes.stderr || verifyRes.stdout}`)
+  }
+  let verifyJson = null
+  try {
+    verifyJson = JSON.parse(verifyRes.stdout || '{}')
+  } catch {
+    throw new Error(`Offline bundle verify output is not valid JSON: ${verifyRes.stdout}`)
+  }
+  if (!verifyJson?.ok || !verifyJson?.checksums?.ok || !(verifyJson.checksums.verifiedFiles > 0)) {
+    throw new Error(`Offline bundle checksum verification returned failure: ${verifyRes.stdout}`)
+  }
+
   const script = `
     import assert from 'node:assert/strict';
     import { mkdtempSync, rmSync } from 'node:fs';
@@ -244,7 +283,7 @@ function verifyOfflineBundle(bundleDir) {
   if (res.status !== 0 || !String(res.stdout || '').includes('offline-selftest-ok:')) {
     throw new Error(`Offline bundle self-test failed (exit=${res.status}): ${res.stderr || res.stdout}`)
   }
-  return res.stdout.trim()
+  return `${res.stdout.trim()};checksums=${verifyJson.checksums.verifiedFiles}/${verifyJson.checksums.totalFiles}`
 }
 
 export function packOfflineRelease(argv = [], root = REPO_ROOT) {
@@ -291,6 +330,25 @@ export function packOfflineRelease(argv = [], root = REPO_ROOT) {
       cpSync(join(root, 'README.md'), join(bundleDir, 'README.md'))
     }
 
+    const offlineSetupSrc = join(root, 'scripts', 'offline-setup.mjs')
+    if (!existsSync(offlineSetupSrc)) {
+      throw new Error(`Missing offline installer script: ${offlineSetupSrc}`)
+    }
+    cpSync(offlineSetupSrc, join(bundleDir, 'offline-setup.mjs'))
+
+    writeFileSync(
+      join(bundleDir, 'install-offline.cmd'),
+      '@echo off\r\nchcp 65001 >nul\r\nnode "%~dp0offline-setup.mjs" %*\r\n',
+      'utf8',
+    )
+    const installShPath = join(bundleDir, 'install-offline.sh')
+    writeFileSync(
+      installShPath,
+      '#!/usr/bin/env sh\nset -e\nROOT="$(cd "$(dirname "$0")" && pwd)"\nexec node "$ROOT/offline-setup.mjs" "$@"\n',
+      'utf8',
+    )
+    try { chmodSync(installShPath, 0o755) } catch { /* Windows ignores POSIX mode */ }
+
     writeFileSync(
       join(bundleDir, 'start-workbench.cmd'),
       '@echo off\r\nchcp 65001 >nul\r\nnode "%~dp0packages\\dsh-agent-pack\\bin\\daemon.mjs" start --open %*\r\n',
@@ -311,19 +369,21 @@ export function packOfflineRelease(argv = [], root = REPO_ROOT) {
         '============================================================',
         'Requirements: Node.js >= 22 (zero external runtime dependencies).',
         '',
-        '1. Start Multi-Agent Daemon & Visual Web Workbench (offline):',
+        '1. Guided Offline Setup & Checksum Verification (recommended, zero network):',
+        '   - Windows: double-click install-offline.cmd  (or run: node offline-setup.mjs)',
+        '   - macOS / Linux: ./install-offline.sh',
+        '   - Verify SHA-256 checksums only: node offline-setup.mjs --verify-only --json',
+        '   - Scripted non-interactive connect: node offline-setup.mjs --hosts=auto --bundle=dsh-pack-all --yes --json',
+        '   The wizard verifies BUNDLE-SHA256SUMS.txt, detects all 14 Agent hosts (8 native + 6 MCP),',
+        '   writes local-only configs pointing to this directory, and runs doctor --offline.',
+        '',
+        '2. Start Multi-Agent Daemon & Visual Web Workbench directly (offline):',
         '   - Windows: double-click start-workbench.cmd',
         '   - macOS / Linux: ./start-workbench.sh',
         '',
-        '2. Connect Antigravity / Claude Code / Codex / ZCode offline:',
-        '   - Claude Code: claude plugin marketplace add .\\plugins  (then: claude plugin install dsh-pack-all@dsh-plugin-pack)',
-        '   - Codex: codex plugin marketplace add .\\plugins',
-        '   - Antigravity (agy): import .\\plugins\\<name>',
-        '   - ZCode: Settings -> Plugins -> Add marketplace -> .\\plugins',
-        '   All bundled plugin manifests launch the local bridge inside this bundle via node, with NO network access.',
-        '',
-        '3. Optional: regenerate manifests for a different location:',
-        '   node packages/dsh-agent-pack/bin/daemon.mjs sync-marketplace',
+        '3. Roll back or inspect drift per host at any time:',
+        '   - node packages/dsh-agent-pack/bin/daemon.mjs platform-status',
+        '   - node packages/dsh-agent-pack/bin/daemon.mjs rollback-platform --list',
         '',
         '4. Included packages:',
         ...tarballs.map((t) => `   - ${t.name}@${t.version} (packages/${t.dirName})`),
@@ -331,6 +391,8 @@ export function packOfflineRelease(argv = [], root = REPO_ROOT) {
       ].join('\n'),
       'utf8',
     )
+
+    const bundleChecksums = writeBundleChecksums(bundleDir)
 
     let selftest = 'skipped'
     if (!opts.skipSelftest) {
@@ -352,12 +414,13 @@ export function packOfflineRelease(argv = [], root = REPO_ROOT) {
     const sumsPath = join(outDir, 'SHA256SUMS.txt')
     writeFileSync(sumsPath, sumLines.join('\n') + '\n', 'utf8')
 
-    console.log(`[pack-offline] Built ${assetNames.length} release assets + SHA256SUMS.txt in ${outDir} (${selftest})`)
+    console.log(`[pack-offline] Built ${assetNames.length} release assets + SHA256SUMS.txt + ${bundleChecksums.count} internal bundle checksums in ${outDir} (${selftest})`)
     return {
       ok: true,
       version,
       outDir,
       selftest,
+      bundleChecksumCount: bundleChecksums.count,
       assets: assetNames,
       sumsPath,
       zipPath,

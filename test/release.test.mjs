@@ -160,6 +160,64 @@ await check('packOfflineRelease builds all 7 .tgz + .zip + .tar.gz + SHA256SUMS.
       execFileSync('tar', ['-xzf', remoteTgz.path, '-C', remoteUnpack, 'package/package.json'], { stdio: 'pipe', windowsHide: true })
       const remotePkg = JSON.parse(readFileSync(join(remoteUnpack, 'package', 'package.json'), 'utf8'))
       assert.ok(remotePkg.dependencies?.ssh2, 'dsh-remote tarball package.json must declare ssh2 dependency')
+
+      // Verify offline guided installer assets, BUNDLE-SHA256SUMS.txt, air-gapped connect & tamper rejection
+      assert.ok(existsSync(join(bundleRoot, 'offline-setup.mjs')), 'Offline bundle missing offline-setup.mjs')
+      assert.ok(existsSync(join(bundleRoot, 'install-offline.cmd')), 'Offline bundle missing install-offline.cmd')
+      assert.ok(existsSync(join(bundleRoot, 'install-offline.sh')), 'Offline bundle missing install-offline.sh')
+      assert.ok(existsSync(join(bundleRoot, 'BUNDLE-SHA256SUMS.txt')), 'Offline bundle missing BUNDLE-SHA256SUMS.txt')
+
+      const { spawnSync } = await import('node:child_process')
+      const verifyOk = spawnSync(process.execPath, [join(bundleRoot, 'offline-setup.mjs'), '--verify-only', '--json'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      })
+      assert.equal(verifyOk.status, 0, `offline-setup --verify-only failed: ${verifyOk.stderr || verifyOk.stdout}`)
+      const verifyPayload = JSON.parse(verifyOk.stdout)
+      assert.equal(verifyPayload.ok, true)
+      assert.ok(verifyPayload.checksums.verifiedFiles >= 20)
+
+      // Air-gapped non-interactive host connect into an isolated userHome + homeDir
+      const airGapUser = join(unpackDir, 'airgap-user')
+      const airGapPackHome = join(unpackDir, 'airgap-pack-home')
+      mkdirSync(join(airGapUser, '.workbuddy'), { recursive: true })
+      mkdirSync(join(airGapUser, '.config', 'magpie'), { recursive: true })
+      const setupRes = spawnSync(
+        process.execPath,
+        [
+          join(bundleRoot, 'offline-setup.mjs'),
+          '--hosts=magpie,workbuddy',
+          '--bundle=dsh-pack-all',
+          '--yes',
+          '--json',
+          `--user-home=${airGapUser}`,
+          `--home=${airGapPackHome}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      )
+      assert.equal(setupRes.status, 0, `offline-setup connect failed: ${setupRes.stderr || setupRes.stdout}`)
+      const setupJson = JSON.parse(setupRes.stdout)
+      assert.equal(setupJson.ok, true)
+      assert.equal(setupJson.offline, true)
+      assert.equal(setupJson.connect.mode, 'local')
+      assert.equal(setupJson.connect.connected.length, 2)
+      assert.ok(setupJson.doctor?.ok, 'offline doctor should pass after air-gapped connect')
+      const wbCfg = JSON.parse(readFileSync(join(airGapUser, '.workbuddy', 'mcp.json'), 'utf8'))
+      assert.ok(
+        String(wbCfg.mcpServers['dsh-pack-all'].args[0]).startsWith(bundleRoot),
+        `Offline WorkBuddy bridge must point inside unpacked bundle root (${bundleRoot}), got ${wbCfg.mcpServers['dsh-pack-all'].args[0]}`,
+      )
+
+      // Tampering a file inside the unpacked bundle must fail checksum verification and block setup
+      writeFileSync(join(bundleRoot, 'OFFLINE-README.txt'), 'tampered-offline-bundle\n', 'utf8')
+      const verifyTampered = spawnSync(process.execPath, [join(bundleRoot, 'offline-setup.mjs'), '--verify-only', '--json'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      })
+      assert.equal(verifyTampered.status, 1, 'Tampered offline bundle must exit with status 1')
+      const tamperedJson = JSON.parse(verifyTampered.stdout)
+      assert.equal(tamperedJson.ok, false)
+      assert.ok(tamperedJson.checksums.mismatchedFiles.some((m) => m.file === 'OFFLINE-README.txt'))
     } finally {
       rmSync(unpackDir, { recursive: true, force: true })
     }
