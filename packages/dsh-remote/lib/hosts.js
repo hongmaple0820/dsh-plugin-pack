@@ -186,64 +186,174 @@ export function normalizeHostMap(raw) {
  * Parse a hosts JSON document. Accepts either `{ hosts: {...} }` (legacy server.js shape) or a bare
  * alias map. Returns an error instead of throwing so callers can surface it to the model.
  */
-export function parseHostsDocument(text, source = 'hosts') {
+export function parseHostsDocument(text, source = 'hosts', { allowEmpty = false } = {}) {
   let document
   try {
     document = JSON.parse(String(text ?? ''))
   } catch (error) {
-    return { hosts: {}, source, error: `主机配置 ${source} 不是合法 JSON：${error.message}` }
+    return { hosts: {}, tombstones: [], source, error: `主机配置 ${source} 不是合法 JSON：${error.message}` }
   }
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
-    return { hosts: {}, source, error: `主机配置 ${source} 顶层必须是对象` }
+    return { hosts: {}, tombstones: [], source, error: `主机配置 ${source} 顶层必须是对象` }
   }
   const raw = document.hosts && typeof document.hosts === 'object' ? document.hosts : document
   try {
-    const hosts = normalizeHostMap(raw)
-    if (Object.keys(hosts).length === 0) {
-      return { hosts: {}, source, error: `主机配置 ${source} 里没有任何主机` }
+    const hosts = {}
+    const tombstones = []
+    if (looksLikeHostMap(raw)) {
+      for (const [alias, entry] of Object.entries(raw)) {
+        const key = String(alias).trim()
+        if (!key) continue
+        if (entry && typeof entry === 'object' && !Array.isArray(entry) && entry._deleted === true) {
+          tombstones.push(key)
+          continue
+        }
+        hosts[key] = normalizeHostEntry(key, entry)
+      }
     }
-    return { hosts, source, error: null }
+    if (!allowEmpty && Object.keys(hosts).length === 0 && tombstones.length === 0) {
+      return { hosts: {}, tombstones: [], source, error: `主机配置 ${source} 里没有任何主机` }
+    }
+    return { hosts, tombstones, source, error: null }
   } catch (error) {
-    return { hosts: {}, source, error: `主机配置 ${source} 无效：${error.message}` }
+    return { hosts: {}, tombstones: [], source, error: `主机配置 ${source} 无效：${error.message}` }
   }
 }
 
-function readHostsFile(path, source) {
+function readHostsFile(path, source, { allowEmpty = false } = {}) {
   if (!existsSync(path)) {
-    return { hosts: {}, source, path, error: `主机配置文件不存在：${path}` }
+    return { hosts: {}, tombstones: [], source, path, error: `主机配置文件不存在：${path}` }
   }
   try {
-    const parsed = parseHostsDocument(readFileSync(path, 'utf8'), source)
+    const parsed = parseHostsDocument(readFileSync(path, 'utf8'), source, { allowEmpty })
     return { ...parsed, path }
   } catch (error) {
-    return { hosts: {}, source, path, error: `读取主机配置文件失败：${path}（${error.message}）` }
+    return { hosts: {}, tombstones: [], source, path, error: `读取主机配置文件失败：${path}（${error.message}）` }
   }
 }
 
 /**
- * Resolve the active host map with documented precedence.
- * @returns {{ hosts: Record<string, object>, source: 'config'|'env'|'package'|'none', path: string|null, error: string|null }}
+ * Resolve the active host map with Layer Overlay:
+ * `inlineHosts` (cordis.patch.yml) acts as a read-only baseline layer, while `DSH_REMOTE_HOSTS`
+ * or `packageHostsPath` acts as the writable overlay (additions, overrides, and `_deleted` tombstones).
+ * @returns {{ hosts: Record<string, object>, source: 'layered'|'config'|'DSH_REMOTE_HOSTS'|'package'|'none', path: string|null, writablePath: string|null, writable: boolean, hasPatchBase: boolean, patchAliases: string[], hiddenPatchAliases: string[], error: string|null }}
  */
 export function loadHosts({ inlineHosts, env = process.env, packageHostsPath = PACKAGE_HOSTS_PATH } = {}) {
-  if (looksLikeHostMap(inlineHosts)) {
+  const hasBase = looksLikeHostMap(inlineHosts)
+  let baseHosts = {}
+  let baseError = null
+  if (hasBase) {
     try {
-      return { hosts: normalizeHostMap(inlineHosts), source: 'config', path: null, error: null }
+      baseHosts = normalizeHostMap(inlineHosts)
     } catch (error) {
-      return { hosts: {}, source: 'config', path: null, error: `config.hosts 无效：${error.message}` }
+      baseError = `config.hosts 无效：${error.message}`
     }
   }
 
   const envPath = typeof env?.DSH_REMOTE_HOSTS === 'string' && env.DSH_REMOTE_HOSTS.trim()
     ? env.DSH_REMOTE_HOSTS.trim()
     : null
-  if (envPath) return readHostsFile(envPath, 'DSH_REMOTE_HOSTS')
+  const overlayPath = envPath || packageHostsPath || null
+  const overlaySource = envPath ? 'DSH_REMOTE_HOSTS' : 'package'
+  const overlayExists = Boolean(overlayPath && existsSync(overlayPath))
 
-  if (existsSync(packageHostsPath)) return readHostsFile(packageHostsPath, 'package')
+  let overlayResult = null
+  if (overlayExists) {
+    overlayResult = readHostsFile(overlayPath, overlaySource, { allowEmpty: hasBase })
+  } else if (envPath && !hasBase) {
+    overlayResult = readHostsFile(envPath, 'DSH_REMOTE_HOSTS')
+  }
+
+  const patchAliases = Object.keys(baseHosts).sort()
+  const hiddenPatchAliases = []
+  const merged = {}
+
+  for (const [alias, entry] of Object.entries(baseHosts)) {
+    merged[alias] = { ...entry, _origin: 'patch' }
+  }
+
+  if (overlayResult && !overlayResult.error) {
+    for (const alias of overlayResult.tombstones || []) {
+      if (Object.prototype.hasOwnProperty.call(merged, alias)) {
+        delete merged[alias]
+        hiddenPatchAliases.push(alias)
+      }
+    }
+    for (const [alias, entry] of Object.entries(overlayResult.hosts || {})) {
+      const overridesBase = Object.prototype.hasOwnProperty.call(baseHosts, alias)
+      merged[alias] = { ...entry, _origin: overridesBase ? 'override' : 'file' }
+    }
+  }
+  hiddenPatchAliases.sort()
+
+  const writablePath = overlayPath || PACKAGE_HOSTS_PATH || null
+  const writable = Boolean(writablePath)
+
+  if (hasBase && overlayExists) {
+    return {
+      hosts: merged,
+      source: 'layered',
+      path: overlayPath,
+      writablePath,
+      writable,
+      hasPatchBase: true,
+      patchAliases,
+      hiddenPatchAliases,
+      error: baseError || overlayResult?.error || null,
+    }
+  }
+
+  if (hasBase) {
+    return {
+      hosts: merged,
+      source: 'config',
+      path: null,
+      writablePath,
+      writable,
+      hasPatchBase: true,
+      patchAliases,
+      hiddenPatchAliases,
+      error: baseError,
+    }
+  }
+
+  if (envPath) {
+    return {
+      hosts: merged,
+      source: 'DSH_REMOTE_HOSTS',
+      path: envPath,
+      writablePath,
+      writable,
+      hasPatchBase: false,
+      patchAliases: [],
+      hiddenPatchAliases: [],
+      error: overlayResult?.error || null,
+    }
+  }
+
+  if (overlayExists) {
+    return {
+      hosts: merged,
+      source: 'package',
+      path: overlayPath,
+      writablePath,
+      writable,
+      hasPatchBase: false,
+      patchAliases: [],
+      hiddenPatchAliases: [],
+      error: overlayResult?.error || null,
+    }
+  }
 
   return {
     hosts: {},
     source: 'none',
     path: null,
+    writablePath,
+    writable,
+    hasPatchBase: false,
+    patchAliases: [],
+    hiddenPatchAliases: [],
     error: `未配置任何远程主机：config.hosts 为空、环境变量 DSH_REMOTE_HOSTS 未设置、包内 ${packageHostsPath} 也不存在。请在 cordis.patch.yml 的 dsh-remote 行写 config.hosts，或把 JSON 主机文件路径放进 DSH_REMOTE_HOSTS。`,
   }
 }
@@ -479,6 +589,7 @@ export function publicHosts(hosts, { env = process.env, hasDefaultKey = () => Bo
       env: typeof entry.env === 'string' ? entry.env : '',
       group: typeof entry.group === 'string' ? entry.group : '',
       tags: Array.isArray(entry.tags) ? [...entry.tags] : [],
+      origin: entry._origin || 'file',
     }
   })
 }
@@ -593,9 +704,12 @@ export function upsertHostFile(filePath, input) {
   assertWritableHostFile(filePath)
   const { document, map, wrapped } = readMutableHostsDocument(filePath)
   const previous = map[input.alias]
-  const existing = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : null
+  const existing = previous && typeof previous === 'object' && !Array.isArray(previous) && previous._deleted !== true
+    ? previous
+    : null
   const created = existing === null
   const next = { ...(existing || {}) }
+  delete next._deleted
 
   next.host = input.host
   next.port = input.port
@@ -663,15 +777,82 @@ export function upsertHostFile(filePath, input) {
 }
 
 /**
- * Delete one alias, leaving every other entry (including unknown fields) untouched.
- * @returns {{deleted:boolean, alias:string, empty:boolean, path:string}}
+ * Delete one alias, or record a `_deleted: true` tombstone when hiding a `config.hosts` baseline entry.
+ * @returns {{deleted:boolean, hidden?:boolean, alias:string, empty:boolean, path:string}}
  */
-export function deleteHostFromFile(filePath, alias) {
+export function deleteHostFromFile(filePath, alias, { isPatchBase = false } = {}) {
   assertWritableHostFile(filePath)
   const { document, map, wrapped } = readMutableHostsDocument(filePath)
+  if (isPatchBase) {
+    map[alias] = { _deleted: true }
+    if (wrapped) document.hosts = map
+    writeJsonAtomic(filePath, document)
+    const activeCount = Object.values(map).filter((v) => !v || v._deleted !== true).length
+    return { deleted: true, hidden: true, alias, empty: activeCount === 0, path: filePath }
+  }
   if (!(alias in map)) return { deleted: false, alias, empty: Object.keys(map).length === 0, path: filePath }
   delete map[alias]
   if (wrapped) document.hosts = map
   writeJsonAtomic(filePath, document)
-  return { deleted: true, alias, empty: Object.keys(map).length === 0, path: filePath }
+  const activeCount = Object.values(map).filter((v) => !v || v._deleted !== true).length
+  return { deleted: true, alias, empty: activeCount === 0, path: filePath }
+}
+
+/**
+ * Remove an overlay override or `_deleted` tombstone so the `config.hosts` baseline takes effect again.
+ * Passing `alias === '*'` restores all hidden/overridden patch aliases.
+ */
+export function resetHostOverride(filePath, alias, { patchAliases = [] } = {}) {
+  assertWritableHostFile(filePath)
+  if (!existsSync(filePath)) return { reset: false, alias, path: filePath }
+  const { document, map, wrapped } = readMutableHostsDocument(filePath)
+  let changed = false
+  if (alias === '*') {
+    for (const key of Object.keys(map)) {
+      if (map[key]?._deleted === true || patchAliases.includes(key)) {
+        delete map[key]
+        changed = true
+      }
+    }
+  } else if (alias in map) {
+    delete map[alias]
+    changed = true
+  }
+  if (!changed) return { reset: false, alias, path: filePath }
+  if (wrapped) document.hosts = map
+  writeJsonAtomic(filePath, document)
+  return { reset: true, alias, path: filePath }
+}
+
+/**
+ * Copy normalized entries from inline `config.hosts` into the writable overlay file.
+ */
+export function adoptPatchHosts(filePath, inlineHosts, { overwrite = false } = {}) {
+  assertWritableHostFile(filePath)
+  const base = normalizeHostMap(inlineHosts)
+  const { document, map, wrapped } = readMutableHostsDocument(filePath)
+  const adopted = []
+  const skipped = []
+  for (const [alias, entry] of Object.entries(base)) {
+    const existing = map[alias]
+    if (!existing || existing._deleted === true || overwrite) {
+      const clean = { ...entry }
+      delete clean._origin
+      map[alias] = clean
+      adopted.push(alias)
+    } else {
+      skipped.push(alias)
+    }
+  }
+  if (adopted.length > 0) {
+    if (wrapped) document.hosts = map
+    writeJsonAtomic(filePath, document)
+  }
+  return {
+    adoptedCount: adopted.length,
+    skippedCount: skipped.length,
+    adopted,
+    skipped,
+    path: filePath,
+  }
 }

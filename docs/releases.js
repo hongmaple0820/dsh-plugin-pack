@@ -8,7 +8,7 @@
 window.DSH_RELEASES = {
   product: 'DSH Plugin Pack',
   current: '1.0.0',
-  lastUpdated: '2026-12-16',
+  lastUpdated: '2026-12-17',
   roadmap: {
     now: [
       {

@@ -624,6 +624,8 @@ window.__ModuleLoader__.load({
           "确认重置接入令牌": "Confirm Rotate Join Token",
           "重置接入令牌": "Rotate Join Token",
           "一键生成接入令牌": "Generate Join Token",
+          "恢复配置令牌": "Reset Config Token",
+          "（已覆盖配置）": " (override)",
           "收起接入向导": "Hide Onboarding Wizard",
           "+ 添加构建主机": "+ Add Runner",
           "接入令牌已生成并即时生效（已自动填入下方命令，无需重启；仅本次展示明文）": "Join token generated and active immediately (inserted below; shown only once)",
@@ -809,6 +811,7 @@ window.__ModuleLoader__.load({
           " 的项目角色。": " project role.",
           "未找到「远程主机」面板：请在宿主启用 @hongmaple0820/dsh-remote 插件后重试。": "Remote Hosts panel not found: enable @hongmaple0820/dsh-remote and retry.",
           "已生成构建主机接入令牌并即时生效，无需重启。": "Join token generated and active immediately.",
+          "已恢复配置基线接入令牌，无需重启。": "Restored baseline config join token without restarting.",
           "已将项目 ": "Removed project ",
           " 从流水线列表移出（本地源码文件未受影响）。": " from pipelines list (local files untouched).",
           "保存目标主机失败（HTTP ": "Failed to save deploy host (HTTP ",
@@ -1008,6 +1011,7 @@ window.__ModuleLoader__.load({
       [/^(\d+)\s*台在线$/, '$1 online'],
       [/^当前项目已配置 Push 触发分支：([\s\S]*)$/, (_, b) => 'Push trigger branches: ' + (b === '全部' ? 'All' : b)],
       [/^Join Token 就绪（来自配置）$/, 'Join Token Ready (from config)'],
+      [/^Join Token 就绪（已覆盖配置）$/, 'Join Token Ready (override)'],
       [/^起步引导\s*(\d+)\/(\d+)$/, 'Onboarding $1/$2'],
       [/^这\s*(\d+)\s*步都不需要先读文档：每步只给一个下一步动作，做完就自动打勾。$/, 'Complete these $1 guided steps — each auto-checks once done.'],
       [/^环境\s*·\s*([^·]+)\s*·\s*(\d+)(?:\s*·\s*(\d+)\s*个与机器不一致)?$/, (_, p, n, d) => 'Environments · ' + (p.trim() === '全局' ? 'Global' : p.trim()) + ' · ' + n + (d ? ' · ' + d + ' drifted' : '')],
@@ -4538,7 +4542,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 统一平台基础设施页「主机与云端」：构建主机 (Runner + 一键生成 Join Token) / 部署目标主机 (SSH CRUD) / 云端连接。 */
-    function RunnersView({ state, remoteCatalog, activeSubTab, onSubTab, publicOrigin, onPublicOrigin, mintedJoinToken, onRotateJoinToken, onRefresh, onRefreshRemote, onSaveRemoteHost, onDeleteRemoteHost, onOpenRemote, onRevoke, projectId, triggers, busy }) {
+    function RunnersView({ state, remoteCatalog, activeSubTab, onSubTab, publicOrigin, onPublicOrigin, mintedJoinToken, onRotateJoinToken, onResetJoinToken, onRefresh, onRefreshRemote, onSaveRemoteHost, onDeleteRemoteHost, onOpenRemote, onRevoke, projectId, triggers, busy }) {
       const [armedRunner, setArmedRunner] = useState('')
       const [armedRotate, setArmedRotate] = useState(false)
       const [armedHostAlias, setArmedHostAlias] = useState('')
@@ -4859,7 +4863,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'cicd-runners-head' },
               h('span', { className: 'cicd-col-title' }, '构建主机 · ' + items.length + ' 台'),
               h('span', { className: 'cicd-environments-foot' },
-                !state.unsupported && joinTokenSrc !== 'config' && typeof onRotateJoinToken === 'function'
+                !state.unsupported && typeof onRotateJoinToken === 'function'
                   ? h('span', { className: 'cicd-arm-group' },
                     h('button', {
                       className: 'cicd-button' + (armedRotate ? ' cicd-button-armed' : !joinTokenReady ? ' cicd-button-primary' : ''),
@@ -4867,7 +4871,15 @@ window.__ModuleLoader__.load({
                       disabled: Boolean(busy),
                       onClick: requestRotate,
                     }, armedRotate ? '确认重置接入令牌' : joinTokenReady ? '重置接入令牌' : '一键生成接入令牌'),
-                    armedRotate ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmAll }, '取消') : null)
+                    armedRotate ? h('button', { className: 'cicd-button cicd-button-disarm', type: 'button', onClick: disarmAll }, '取消') : null,
+                    !armedRotate && joinTokenSrc === 'override' && runnerInfo && runnerInfo.hasConfigJoinToken && typeof onResetJoinToken === 'function'
+                      ? h('button', {
+                        className: 'cicd-button',
+                        type: 'button',
+                        disabled: Boolean(busy),
+                        onClick: () => { disarmAll(); void onResetJoinToken() },
+                      }, '恢复配置令牌')
+                      : null)
                   : null,
                 !state.unsupported
                   ? h('button', {
@@ -4889,7 +4901,7 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'cicd-card-head' },
                   h('span', { className: 'cicd-card-title' }, '接入新构建主机（在构建机执行下方命令即可自动注册上线）'),
                   h('span', { className: 'cicd-status ' + (joinTokenReady ? 'is-success' : 'is-running') },
-                    joinTokenReady ? ('Join Token 就绪' + (joinTokenSrc === 'config' ? '（来自配置）' : '')) : '待生成 Join Token')),
+                    joinTokenReady ? ('Join Token 就绪' + (joinTokenSrc === 'config' ? '（来自配置）' : joinTokenSrc === 'override' ? '（已覆盖配置）' : '')) : '待生成 Join Token')),
                 h('div', { className: 'cicd-form-radio-group' },
                   h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v2', onClick: () => setRunnerProto('v2') }, 'Rust Runner v2（云端推荐 · 仅需出站 HTTPS）'),
                   h('button', { className: 'cicd-form-radio', type: 'button', 'aria-pressed': runnerProto === 'v1', onClick: () => setRunnerProto('v1') }, 'Node Runner v1（免编译）')),
@@ -5911,6 +5923,28 @@ window.__ModuleLoader__.load({
         }
       }, [view, projectId, isRunning, selectedRunId, selectedRunActive, logJobId, loadRuns, loadLog])
 
+      // 监听 dsh-agent-pack SSE 变更事件：Agent 通过 MCP 变更流水线/运行/令牌时，面板实时无感刷新。
+      useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        let timer = null
+        const onPackChange = (ev) => {
+          const detail = ev && ev.detail ? ev.detail : null
+          if (!detail || (detail.pluginId && detail.pluginId !== 'cicd')) return
+          if (timer) clearTimeout(timer)
+          timer = setTimeout(() => {
+            timer = null
+            void loadProjects()
+            if (projectId) void loadRuns(projectId, true)
+            void loadRunners()
+          }, 150)
+        }
+        window.addEventListener('dsh-agent-pack:change', onPackChange)
+        return () => {
+          if (timer) clearTimeout(timer)
+          window.removeEventListener('dsh-agent-pack:change', onPackChange)
+        }
+      }, [loadProjects, loadRuns, loadRunners, projectId])
+
       const clearArmed = useCallback(() => {
         if (armTimer.current) {
           clearTimeout(armTimer.current)
@@ -6381,6 +6415,20 @@ window.__ModuleLoader__.load({
           const payload = await callApi('runners', { action: 'rotate-join-token', confirm: 1 }, freshSignal('runner-join-rotate'))
           if (payload && payload.joinToken) setMintedJoinToken(payload.joinToken)
           setAction({ status: 'done', message: '已生成构建主机接入令牌并即时生效，无需重启。', error: null })
+          void loadRunners()
+        } catch (error) {
+          if (error && error.name !== 'AbortError') setRunners((prev) => ({ ...prev, error }))
+        } finally {
+          setBusy(false)
+        }
+      }, [freshSignal, loadRunners])
+
+      const resetJoinToken = useCallback(async () => {
+        setBusy(true)
+        try {
+          await callApi('runners', { action: 'reset-join-token', confirm: 1 }, freshSignal('runner-join-reset'))
+          setMintedJoinToken('')
+          setAction({ status: 'done', message: '已恢复配置基线接入令牌，无需重启。', error: null })
           void loadRunners()
         } catch (error) {
           if (error && error.name !== 'AbortError') setRunners((prev) => ({ ...prev, error }))
@@ -7342,6 +7390,7 @@ window.__ModuleLoader__.load({
           onPublicOrigin: updatePublicOrigin,
           mintedJoinToken,
           onRotateJoinToken: rotateJoinToken,
+          onResetJoinToken: resetJoinToken,
           onRefresh: () => void loadRunners(),
           onRefreshRemote: () => void loadRemoteCatalog(),
           onSaveRemoteHost: saveRemoteHost,

@@ -103,6 +103,23 @@ export function apply(ctx, config = {}) {
   }
 
   /**
+   * 统一给 Agent 返回可自愈结构化字段（由 mcp-hub 序列化为 structuredContent）。
+   */
+  function enrichAihotError(err) {
+    if (!err || typeof err !== 'object') return err
+    const status = Number(err.status || 0)
+    if (!err.code) err.code = status === 404 ? 'AIHOT_NOT_FOUND' : status === 429 ? 'AIHOT_RATE_LIMIT' : 'AIHOT_UPSTREAM_ERROR'
+    if (typeof err.retryable !== 'boolean') err.retryable = status !== 400 && status !== 404
+    if (!err.fixHint) {
+      err.fixHint = status === 404
+        ? 'Requested AIHOT item or issue does not exist; call aihot_latest or aihot_hot to list valid items.'
+        : 'AIHOT upstream is temporarily unavailable; retry shortly or query cached views like aihot_hot / aihot_daily.'
+    }
+    if (!err.suggestedNextTool) err.suggestedNextTool = status === 404 ? 'aihot_latest' : 'aihot_hot'
+    return err
+  }
+
+  /**
    * 注册一个工具：execute 返回 AIHOT 的 Markdown 字符串，render 成一个 text block。
    */
   function registerTool({ name, description, parameters, run }) {
@@ -120,8 +137,12 @@ export function apply(ctx, config = {}) {
         },
       },
       async execute(args = {}, exec) {
-        const markdown = await run(args || {}, exec)
-        return truncateBytes(markdown, MAX_OUTPUT_BYTES)
+        try {
+          const markdown = await run(args || {}, exec)
+          return truncateBytes(markdown, MAX_OUTPUT_BYTES)
+        } catch (error) {
+          throw enrichAihotError(error)
+        }
       },
     })
     ctx.effect(() => dispose)
@@ -281,9 +302,13 @@ export function apply(ctx, config = {}) {
 
     const proxyJson = async (url) => {
       try {
-        const data = await requestJson(url, { fetchImpl, timeoutMs, cacheTtlMs })
+        let staleMeta = null
+        const data = await requestJson(
+          url,
+          requestOptions(null, { onStaleFallback: (meta) => { staleMeta = meta } }),
+        )
         if (data === null || typeof data !== 'object') return json({ ok: false, error: 'AIHOT 返回了非对象 JSON' }, 502)
-        return json({ ok: true, ...data })
+        return json({ ok: true, ...data, ...(staleMeta ? { stale: true, cachedAt: staleMeta.cachedAt } : {}) })
       } catch (error) {
         // 上游 404（资源不存在）原样透出，其余按上游故障算 502。
         return json({ ok: false, error: error?.message || String(error) }, error?.status === 404 ? 404 : 502)
@@ -380,12 +405,16 @@ export function apply(ctx, config = {}) {
           resolvedFrom = 'item'
           if (!publicId) return json({ ok: false, error: `条目 ${item} 没有关联的事件时间线` }, 404)
         }
-        const data = await requestJson(buildUrl('story-json', { publicId }), { fetchImpl, timeoutMs, cacheTtlMs })
+        let staleMeta = null
+        const data = await requestJson(
+          buildUrl('story-json', { publicId }),
+          requestOptions(null, { onStaleFallback: (meta) => { staleMeta = meta } }),
+        )
         const story = data?.story
         if (!story || typeof story !== 'object') return json({ ok: false, error: 'AIHOT 返回的 story 结构异常' }, 502)
         // 上游 reports 是「新→旧」，这里只切条数，正序排序由页面做。
         const reports = Array.isArray(story.reports) ? story.reports.slice(0, limit) : []
-        return json({ ok: true, story: { ...story, reports }, resolvedFrom })
+        return json({ ok: true, story: { ...story, reports }, resolvedFrom, ...(staleMeta ? { stale: true, cachedAt: staleMeta.cachedAt } : {}) })
       } catch (error) {
         return json({ ok: false, error: error?.message || String(error) }, error?.status === 404 ? 404 : 502)
       }
@@ -493,24 +522,18 @@ export function apply(ctx, config = {}) {
       }
 
       try {
+        let staleMeta = null
+        const periodOpts = requestOptions(null, { onStaleFallback: (meta) => { staleMeta = meta } })
         if (issue) {
-          const data = await requestJson(buildUrl(kind === 'weekly' ? 'weekly-json' : 'monthly-json', { week: issue, month: issue }), {
-            fetchImpl,
-            timeoutMs,
-            cacheTtlMs,
-          })
+          const data = await requestJson(buildUrl(kind === 'weekly' ? 'weekly-json' : 'monthly-json', { week: issue, month: issue }), periodOpts)
           const report = data?.report
           if (!report || typeof report !== 'object') return json({ ok: false, error: 'AIHOT 返回的期刊结构异常' }, 502)
-          return json({ ok: true, kind, report })
+          return json({ ok: true, kind, report, ...(staleMeta ? { stale: true, cachedAt: staleMeta.cachedAt } : {}) })
         }
-        const data = await requestJson(buildUrl(kind === 'weekly' ? 'weeklies-json' : 'monthlies-json', { limit }), {
-          fetchImpl,
-          timeoutMs,
-          cacheTtlMs,
-        })
+        const data = await requestJson(buildUrl(kind === 'weekly' ? 'weeklies-json' : 'monthlies-json', { limit }), periodOpts)
         const items = Array.isArray(data?.items) ? data.items : null
         if (!items) return json({ ok: false, error: 'AIHOT 返回的期刊索引结构异常' }, 502)
-        return json({ ok: true, kind, count: typeof data.count === 'number' ? data.count : items.length, items })
+        return json({ ok: true, kind, count: typeof data.count === 'number' ? data.count : items.length, items, ...(staleMeta ? { stale: true, cachedAt: staleMeta.cachedAt } : {}) })
       } catch (error) {
         // 未知期号上游 404，原样透出；其余（5xx/超时/限流用尽）算上游故障。
         return json({ ok: false, error: error?.message || String(error) }, error?.status === 404 ? 404 : 502)
@@ -602,7 +625,9 @@ export function apply(ctx, config = {}) {
             return json({ ok: false, error: error?.message || String(error) }, 400)
           }
           try {
-            return json({ ok: true, ...(await build(prepared)) })
+            let staleMeta = null
+            const onStale = (meta) => { staleMeta = meta }
+            return json({ ok: true, ...(await build(prepared, onStale)), ...(staleMeta ? { stale: true, cachedAt: staleMeta.cachedAt } : {}) })
           } catch (error) {
             return json({ ok: false, error: error?.message || String(error) }, error?.status === 404 ? 404 : 502)
           }
@@ -616,30 +641,30 @@ export function apply(ctx, config = {}) {
       '/api/plugins/aihot/leaderboard',
       ['limit'],
       (requestUrl) => ({ limit: leaderboardLimit(requestUrl.searchParams.get('limit') ?? undefined) }),
-      async ({ limit }) => {
-        const page = await fetchPage(SSR_PATHS.leaderboard, '排行榜')
+      async ({ limit }, onStale) => {
+        const page = await fetchPage(SSR_PATHS.leaderboard, '排行榜', onStale)
         const data = extractLeaderboard(page)
         return { ...data, total: Math.min(data.total, limit), rows: data.rows.slice(0, limit) }
       },
     )
 
     /** 免费额度（羊毛）：三个分区 + 「我的卡册」。 */
-    ssrRoute('/api/plugins/aihot/free-tokens', [], () => ({}), async () => {
-      const page = await fetchPage(SSR_PATHS.freeTokens, '羊毛页')
+    ssrRoute('/api/plugins/aihot/free-tokens', [], () => ({}), async (_p, onStale) => {
+      const page = await fetchPage(SSR_PATHS.freeTokens, '羊毛页', onStale)
       return extractFreeTokens(page)
     })
 
     /** 重置日历：最近一张重置卡、当月日历格、统计与历史日期。 */
-    ssrRoute('/api/plugins/aihot/reset-calendar', [], () => ({}), async () => {
-      const page = await fetchPage(SSR_PATHS.resetCalendar, '重置日历')
+    ssrRoute('/api/plugins/aihot/reset-calendar', [], () => ({}), async (_p, onStale) => {
+      const page = await fetchPage(SSR_PATHS.resetCalendar, '重置日历', onStale)
       return extractResetCalendar(page)
     })
 
     /** Agent 接入方式：四种 tab 各一页，并发抓取后合并。 */
-    ssrRoute('/api/plugins/aihot/agent-access', [], () => ({}), async () => {
+    ssrRoute('/api/plugins/aihot/agent-access', [], () => ({}), async (_p, onStale) => {
       const pages = await Promise.all(
         AGENT_MODE_IDS.map((id) =>
-          fetchPage(id === 'skill' ? SSR_PATHS.agentAccess : `${SSR_PATHS.agentAccess}?tab=${id}`, 'Agent 接入页'),
+          fetchPage(id === 'skill' ? SSR_PATHS.agentAccess : `${SSR_PATHS.agentAccess}?tab=${id}`, 'Agent 接入页', onStale),
         ),
       )
       return extractAgentAccess(pages)

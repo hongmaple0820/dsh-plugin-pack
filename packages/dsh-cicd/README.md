@@ -1,4 +1,4 @@
-# @hongmaple0820/dsh-cicd (`v3.1.1`)
+# @hongmaple0820/dsh-cicd (`v3.2.0`)
 
 > **Language**: [English](#english) · [中文](#中文)
 
@@ -6,7 +6,7 @@
 
 ## English
 
-**@hongmaple0820/dsh-cicd** (`v3.1.1`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
+**@hongmaple0820/dsh-cicd** (`v3.2.0`) is a local-first, lightweight CI/CD plugin for DSH with full Chinese/English (`zh` / `en`) internationalization.
 
 - Reads `pipe.yml` from your repo; build steps run on the **local** machine or a connected runner.
 - Deploy / rollback reuse the **dsh-remote** SSH channel (or container/K8s actuators).
@@ -534,7 +534,7 @@ Also: a first-deploy health-check failure removes `current` (there is no `previo
 
 ## 中文
 
-**@hongmaple0820/dsh-cicd**（`v3.1.1`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
+**@hongmaple0820/dsh-cicd**（`v3.2.0`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
 
 ### 快速安装
 

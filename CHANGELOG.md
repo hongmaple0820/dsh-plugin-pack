@@ -4,14 +4,18 @@
 > All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions align with the root `package.json`.
 
 **项目 / Project:** DSH Plugin Pack（`@hongmaple0820/dsh-*`）
-**当前版本 / Current version:** `1.0.0` · **最后更新 / Last updated:** 2026-12-16
+**当前版本 / Current version:** `1.0.0` · **最后更新 / Last updated:** 2026-12-17
 **路线图 / Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/#changelog>
 
 ---
 
-## Unreleased - 2026-12-16
+## Unreleased - 2026-12-17
 
 ### 新增 / Added
+- **`dsh-remote` 与 `dsh-cicd` 配置叠加层（Layer Overlay）与双轨写路由**：`cordis.patch.yml` 中的 `dsh-remote` 内联 `config.hosts` 与 `dsh-cicd` 的 `runners.joinToken` 改为只读基线 + 本地可写叠加层（支持新增、覆盖、软隐藏 `_deleted`、一键重置恢复基线及一键迁出为独立文件），面板与 Agent 均可直接闭环写入；`dsh-remote` 支持 `POST` JSON 优先与 GET-only 宿主 `405` 自动回退双轨传输，新增 6 个工具至 23 个（含 SFTP 写入/文件操作/检索、远程桌面代理、Host 叠加层重置/迁出与集群并发执行 `remote_cluster_exec`）。
+- **`dsh-agent-pack` Agent-First 全栈能力**：MCP Hub 新增 `agent_pack_discover_tools` / `agent_pack_call_tool`（保持 `core` 档轻量上下文）、7 个内置 Prompts（覆盖 `remote_*`、`agent_pack_health_check`、`cicd_ship_check`、`wxmp_daily_digest`、`aihot_briefing`）、`structuredContent` 与含 `code`/`retryable`/`fixHint`/`suggestedNextTool` 的自愈错误契约；Daemon 新增 `/api/agent-pack/events` SSE 事件总线实现 Agent 调用与浏览器 Workbench 实时同步；CLI 新增非交互 `tools --json` / `call --json` / `doctor --json`，并为 5 个业务/运维插件补齐 `SKILL.md`。
+- **`dsh-user-data-backup` 工具扩展**：新增只读恢复快照列表工具 `backup_recoveries` 与云端目标连通性验证工具 `backup_remote_test`（共 4 个 Agent 工具，绝不泄露密钥），并补全 `REMOTE_NOT_CONFIGURED` 自愈错误提示。
+- **零新增依赖端到端实测体系（`npm run test:e2e:all`）**：新增本地 TCP/SSH 夹具（`test/harness/ssh-fixture.mjs`）与 AgentPack/DSH-Patch 双宿主夹具（`test/harness/dual-host.mjs`），配套 4 套无头 Edge Playwright + MCP + CLI E2E（`remote-agent` / `remote-workbench` / `sidebar-layout` / `pack-all`）。
 - 官网新增「更新路线图（`#roadmap`）」与「更新日志（`#changelog`）」章节并进入顶部导航；版本、路线图与日志数据集中在 `docs/releases.js` 单一数据源，当前版本通过 `[data-version]` 与 `package.json` 绑定。
 - 官网路线图支持按状态筛选（全部 / 已发布 / 进行中 / 计划中），中英双语，空列自动隐藏；复用 `docs/releases.js` 的 `status` 字段，无新增数据源。
 - `dsh-agent-pack` 交互式 CLI 新增品牌横幅（版本、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议）与分步向导：`setup` / `connect` 支持编号选择宿主、插件包、安装模式，带默认项标记、计划摘要与结果总结。
@@ -50,6 +54,9 @@
 - 修复含括号的徽章图片（如 shields.io `...(制品免费)-10b981.svg`）解析错位、显示乱码链接文本的问题。
 - 修复阅读器内文档锚点链接（`#section`）会导致阅读器被关闭的问题，改为在阅读器内部滚动定位。
 - 修复 `doctor` 的 `host-backups` 检查将 Orca 插件根目录（`~/.orca/plugins`）误报为缺失备份的问题：改为校验各已安装分包下的 `orca-plugin.json`，并在 `checkHostBackups` 与 `backupFileIfExists` 中统一过滤非文件/目录路径；同时修正 `--fix` 下存在未修复项时状态被掩盖为 `ok` 的缺陷。
+- 修复 `dsh-remote` 编辑已配置密码的 `patch` 主机时密码留空被误拒为 400 的问题；修复 Workbench 缺失 `/favicon.ico` 产生的控制台 404 报错。
+- 修复 `dsh-aihot` 全部 HTTP JSON 与 SSR 路由未传递 `cacheDir` / `onStaleFallback` 导致上游瞬断直接报 502 的缺陷，现统一降级返回 `stale: true` 本地缓存副本并在界面提示与重试。
+- 修复 `dsh-sidebar-layout` 在宽屏分栏下错误抬升左下角提醒栈高度的水平重叠判定，以及动态切换 `<html lang>` 时导航标题与搜索占位词未即时刷新的问题。
 
 ---
 

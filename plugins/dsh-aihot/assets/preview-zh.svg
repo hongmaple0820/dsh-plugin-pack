@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="把 AI 资讯读成一张工作台" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+  <title>把 AI 资讯读成一张工作台</title>
+  <defs>
+    <linearGradient id="g-aihot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="bg-aihot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#111c33"/>
+      <stop offset="1" stop-color="#0e1729"/>
+    </linearGradient>
+    <radialGradient id="glow-aihot" cx="0.85" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#4f46e5" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1000" height="560" rx="24" fill="url(#bg-aihot)"/>
+  <rect width="1000" height="560" rx="24" fill="url(#glow-aihot)"/>
+  <rect x="0.75" y="0.75" width="998.5" height="558.5" rx="23.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- top bar -->
+  <rect x="28" y="18" width="42" height="42" rx="12" fill="url(#g-aihot)"/>
+  <text x="49" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">AI</text>
+  <text x="84" y="36" font-size="18" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">AIHot 热点资讯雷达</text>
+  <text x="84" y="56" font-size="11.5" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">dsh-aihot · v2.4.0 · MCP Apps ui://dsh-agent-pack/aihot</text>
+  <rect x="780" y="24" width="192" height="30" rx="15" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.12"/>
+  <circle cx="800" cy="39" r="4" fill="#8b5cf6"/>
+  <text x="812" y="43" font-size="12" fill="#e2e8f0" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">中文 · EN</text>
+
+  <!-- sidebar -->
+  <rect x="24" y="88" width="216" height="448" rx="18" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="40" y="114" font-size="10.5" letter-spacing="1.2" fill="#64748b" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">AIHOT 工作台</text>
+  <rect x="36" y="113" width="196" height="28" rx="8" fill="#4f46e5" fill-opacity="0.24"/><rect x="36" y="118" width="3" height="18" rx="1.5" fill="#8b5cf6"/><text x="50" y="132" font-size="12.5" font-weight="700" fill="#ffffff">精选</text>
+  <text x="50" y="164" font-size="12.5" font-weight="500" fill="#94a3b8">热点</text>
+  <text x="50" y="196" font-size="12.5" font-weight="500" fill="#94a3b8">日报</text>
+  <text x="50" y="228" font-size="12.5" font-weight="500" fill="#94a3b8">福利</text>
+  <text x="50" y="260" font-size="12.5" font-weight="500" fill="#94a3b8">收藏</text>
+  <text x="50" y="292" font-size="12.5" font-weight="500" fill="#94a3b8">排行榜</text>
+  <text x="50" y="324" font-size="12.5" font-weight="500" fill="#94a3b8">羊毛</text>
+  <text x="50" y="356" font-size="12.5" font-weight="500" fill="#94a3b8">重置日历</text>
+  <text x="50" y="388" font-size="12.5" font-weight="500" fill="#94a3b8">接入</text>
+  <line x1="40" y1="466" x2="224" y2="466" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="40" y="488" font-size="11" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">共享本地 Daemon</text>
+  <text x="40" y="508" font-size="11" fill="#64748b" font-family="Segoe UI, monospace">127.0.0.1:47320</text>
+
+  <!-- main panel -->
+  <rect x="256" y="88" width="720" height="448" rx="18" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="284" y="126" font-size="19" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">把 AI 资讯读成一张工作台</text>
+  <text x="284" y="148" font-size="12" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">资讯、期刊、免费额度与模型重置，一个面板看完</text>
+  <rect x="284" y="170" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="186" width="4" height="68" rx="2" fill="url(#g-aihot)"/><text x="304" y="202" font-size="15" font-weight="700" fill="#f8fafc">精选资讯与来龙去脉</text><text x="304" y="226" font-size="12.5" fill="#cbd5e1">最新 / 热门覆盖 6 大分类</text><text x="304" y="248" font-size="12" fill="#94a3b8">正文免跳转，内嵌完整阅读</text>
+  <rect x="284" y="286" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="302" width="4" height="68" rx="2" fill="url(#g-aihot)"/><text x="304" y="318" font-size="15" font-weight="700" fill="#f8fafc">日报周报与重置日历</text><text x="304" y="342" font-size="12.5" fill="#cbd5e1">日 / 周 / 月期刊随时回看</text><text x="304" y="364" font-size="12" fill="#94a3b8">Codex / Claude / Antigravity / Grok 额度重置</text>
+  <rect x="284" y="402" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="418" width="4" height="68" rx="2" fill="url(#g-aihot)"/><text x="304" y="434" font-size="15" font-weight="700" fill="#f8fafc">免费额度与排行榜</text><text x="304" y="458" font-size="12.5" fill="#cbd5e1">福利、羊毛与社区收藏榜单</text><text x="304" y="480" font-size="12" fill="#94a3b8">磁盘级 SWR 缓存，上游抖动也能读</text>
+</svg>

@@ -19,12 +19,16 @@ import {
   HOST_LABEL_PATTERN,
   MAX_HOST_TAGS,
   PACKAGE_HOSTS_PATH,
+  adoptPatchHosts,
   deleteHostFromFile,
   hostGroups,
   loadHosts,
+  normalizeHostEntry,
   normalizeJumpChain,
   normalizeProtocol,
   publicHosts,
+  resetHostOverride,
+  resolveAliasSpec,
   resolveHostRef,
   upsertHostFile,
 } from './lib/hosts.js'
@@ -160,6 +164,16 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+function createAgentError(code, message, { retryable = false, fixHint = '', suggestedNextTool = null, suggestedArgs = null } = {}) {
+  const error = new Error(message)
+  error.code = code
+  error.retryable = Boolean(retryable)
+  if (fixHint) error.fixHint = fixHint
+  if (suggestedNextTool) error.suggestedNextTool = suggestedNextTool
+  if (suggestedArgs) error.suggestedArgs = suggestedArgs
+  return error
+}
+
 /** All mutable state for one plugin instance; disposed as a unit. */
 function createRuntime(config = {}, ctx = null) {
   const options = normalizeConfig(config, ctx)
@@ -167,6 +181,12 @@ function createRuntime(config = {}, ctx = null) {
   const tunnels = new TunnelRegistry()
   const shells = new ShellRegistry()
   const uploads = new UploadRegistry({ openSftp })
+
+  const notifyChange = (kind, extra = {}) => {
+    try {
+      ctx?.notifyChange?.({ pluginId: 'remote', kind, ...extra, ts: Date.now() })
+    } catch { /* ignore listener errors */ }
+  }
 
   const hostSource = () => loadHosts({
     inlineHosts: config.hosts,
@@ -177,7 +197,17 @@ function createRuntime(config = {}, ctx = null) {
 
   const resolve = (ref) => {
     const info = hostSource()
-    return resolveHostRef(ref, { hosts: info.hosts, env: process.env, hasDefaultKey })
+    try {
+      return resolveHostRef(ref, { hosts: info.hosts, env: process.env, hasDefaultKey })
+    } catch (error) {
+      if (!error.code && /未知主机/.test(error?.message || '')) {
+        error.code = 'HOST_NOT_FOUND'
+        error.fixHint = '先调用 remote_hosts 查看可用别名，或用 remote_host_save 新增该主机'
+        error.suggestedNextTool = 'remote_hosts'
+        error.suggestedArgs = {}
+      }
+      throw error
+    }
   }
 
   async function connection(ref) {
@@ -212,9 +242,14 @@ function createRuntime(config = {}, ctx = null) {
     const info = hostSource()
     return {
       hosts: publicHosts(info.hosts, { env: process.env, hasDefaultKey }),
+      groups: hostGroups(info.hosts),
       protocols: listProtocols(),
       source: info.source,
       path: info.path,
+      writablePath: info.writablePath || null,
+      writable: info.writable !== false,
+      hasPatchBase: Boolean(info.hasPatchBase),
+      hiddenPatchAliases: Array.isArray(info.hiddenPatchAliases) ? info.hiddenPatchAliases : [],
       configError: info.error || '',
       pooled: pool.snapshot(),
       tunnels: tunnels.list(),
@@ -228,6 +263,11 @@ function createRuntime(config = {}, ctx = null) {
     return {
       source: info.source,
       path: info.path,
+      writablePath: info.writablePath || null,
+      writable: info.writable !== false,
+      hasPatchBase: Boolean(info.hasPatchBase),
+      hiddenPatchAliases: Array.isArray(info.hiddenPatchAliases) ? info.hiddenPatchAliases : [],
+      groups: hostGroups(info.hosts),
       hosts: publicHosts(info.hosts, { env: process.env, hasDefaultKey }),
     }
   }
@@ -237,22 +277,14 @@ function createRuntime(config = {}, ctx = null) {
     return hostGroups(hostSource().hosts)
   }
 
-  /** Refuse panel writes when hosts come from inline config; allow creating the first hosts.json when source is 'none'. */
+  /** Resolve writable overlay hosts file path even when `config.hosts` inline baseline exists. */
   function hostWriteTarget() {
     const info = hostSource()
-    if (info.source === 'config') {
-      const error = new Error(CONFIG_HOSTS_EDIT_HINT)
-      error.code = 'HOST_SOURCE_FIXED'
-      throw error
+    const targetPath = info.writablePath || options.packageHostsPath || PACKAGE_HOSTS_PATH
+    if (!targetPath) {
+      throw createAgentError('HOST_SOURCE_FIXED', CONFIG_HOSTS_EDIT_HINT)
     }
-    if (info.path) return info
-    const defaultPath = options.packageHostsPath || PACKAGE_HOSTS_PATH
-    if (!defaultPath) {
-      const error = new Error(CONFIG_HOSTS_EDIT_HINT)
-      error.code = 'HOST_SOURCE_FIXED'
-      throw error
-    }
-    return { ...info, path: defaultPath }
+    return { ...info, path: targetPath }
   }
 
   function dropConnection(alias) {
@@ -262,36 +294,104 @@ function createRuntime(config = {}, ctx = null) {
   /** Panel upsert. `input` is already validated by hostSaveResource. */
   function saveHost(input) {
     const info = hostWriteTarget()
-    upsertHostFile(info.path, input)
-    dropConnection(input.alias)
+    const existingEffective = info.hosts?.[input.alias]
+    const nextInput = { ...input }
+    if (nextInput.auth === 'password' && !nextInput.secret && existingEffective?.password) {
+      nextInput.secret = existingEffective.password
+    }
+    if (nextInput.auth === 'password-env' && !nextInput.secret && existingEffective?.passwordEnv) {
+      nextInput.secret = existingEffective.passwordEnv
+    }
+    upsertHostFile(info.path, nextInput)
+    dropConnection(nextInput.alias)
+    notifyChange('host-save', { alias: nextInput.alias })
     return hostListSnapshot()
   }
 
-  /** Panel delete. Refuses unknown aliases instead of silently rewriting the file. */
+  /** Panel delete: hides `config.hosts` baseline via overlay tombstone or deletes file entry. */
   function deleteHost(alias) {
     const info = hostWriteTarget()
     if (!Object.prototype.hasOwnProperty.call(info.hosts, alias)) {
-      const error = new Error(`主机 "${alias}" 不存在`)
-      error.code = 'HOST_NOT_FOUND'
-      throw error
+      throw createAgentError('HOST_NOT_FOUND', `主机 "${alias}" 不存在`, {
+        fixHint: '调用 remote_hosts 查看当前有效主机别名',
+        suggestedNextTool: 'remote_hosts',
+        suggestedArgs: {},
+      })
     }
-    const result = deleteHostFromFile(info.path, alias)
+    const isPatchBase = Array.isArray(info.patchAliases) && info.patchAliases.includes(alias)
+    const result = deleteHostFromFile(info.path, alias, { isPatchBase })
     dropConnection(alias)
+    notifyChange('host-delete', { alias, hidden: Boolean(result.hidden) })
     const snapshot = hostListSnapshot()
-    if (result.empty) snapshot.warning = '现在没有任何主机了'
+    if (result.hidden) snapshot.hiddenAlias = alias
+    if (result.empty && snapshot.hosts.length === 0) snapshot.warning = '现在没有任何主机了'
     return snapshot
   }
 
-  /** Probe reachability and auth readiness for a host alias or inline user@host[:port]. */
-  async function testHost(ref, { timeoutSec = 10 } = {}) {
+  /** Restore one overridden/hidden `config.hosts` entry (or `'*'` for all) from the overlay. */
+  function resetHost(alias) {
+    const info = hostWriteTarget()
+    const targetAlias = String(alias || '').trim()
+    if (!targetAlias) {
+      throw createAgentError('INVALID_PARAM', 'alias 不能为空（传别名或 "*" 恢复全部 patch 主机）')
+    }
+    const result = resetHostOverride(info.path, targetAlias, { patchAliases: info.patchAliases || [] })
+    if (targetAlias === '*') {
+      for (const a of info.patchAliases || []) dropConnection(a)
+    } else {
+      dropConnection(targetAlias)
+    }
+    if (result.reset) notifyChange('host-reset', { alias: targetAlias })
+    return { ...result, ...hostListSnapshot() }
+  }
+
+  /** Copy inline `config.hosts` baseline entries into the writable `hosts.json` overlay. */
+  function adoptPatch({ overwrite = false } = {}) {
+    const info = hostWriteTarget()
+    if (!info.hasPatchBase || !config.hosts) {
+      return { adoptedCount: 0, skippedCount: 0, adopted: [], skipped: [], ...hostListSnapshot() }
+    }
+    const result = adoptPatchHosts(info.path, config.hosts, { overwrite: Boolean(overwrite) })
+    for (const a of result.adopted) dropConnection(a)
+    if (result.adoptedCount > 0) notifyChange('host-adopt', { adopted: result.adopted })
+    return { ...result, ...hostListSnapshot() }
+  }
+
+  /** Probe reachability and auth readiness for a saved host alias/inline ref OR an unsaved draft object. */
+  async function testHost(refOrDraft, { timeoutSec = 10 } = {}) {
     const startedAt = Date.now()
     let spec
+    let refLabel
+    const isDraft = refOrDraft && typeof refOrDraft === 'object'
     try {
-      spec = resolve(ref)
+      if (isDraft) {
+        const draftAlias = String(refOrDraft.alias || '__draft__').trim() || '__draft__'
+        refLabel = `${refOrDraft.user || 'root'}@${refOrDraft.host || ''}:${refOrDraft.port || 22}`
+        const draftPayload = { ...refOrDraft }
+        const existingEffective = draftAlias !== '__draft__' ? hostSource().hosts?.[draftAlias] : null
+        if (draftPayload.auth === 'password') {
+          if (draftPayload.secret) draftPayload.password = draftPayload.secret
+          else if (existingEffective?.password) draftPayload.password = existingEffective.password
+        }
+        if (draftPayload.auth === 'password-env') {
+          if (draftPayload.secret) draftPayload.passwordEnv = draftPayload.secret
+          else if (existingEffective?.passwordEnv) draftPayload.passwordEnv = existingEffective.passwordEnv
+        }
+        const normalized = normalizeHostEntry(draftAlias, draftPayload)
+        spec = resolveAliasSpec(draftAlias, {
+          hosts: { [draftAlias]: normalized },
+          env: process.env,
+          hasDefaultKey,
+        })
+        spec.key = `__draft__:${spec.user}@${spec.host}:${spec.port}`
+      } else {
+        refLabel = String(refOrDraft || '')
+        spec = resolve(refLabel)
+      }
     } catch (error) {
       return {
         ok: false,
-        host: String(ref || ''),
+        host: refLabel || String(refOrDraft || ''),
         protocol: 'unknown',
         address: '',
         port: 0,
@@ -310,7 +410,7 @@ function createRuntime(config = {}, ctx = null) {
           try { sock.destroy() } catch { /* ignore */ }
           resolveProbe({
             ok,
-            host: String(ref),
+            host: refLabel,
             protocol: spec.protocol,
             address: spec.host,
             port: spec.port,
@@ -327,11 +427,22 @@ function createRuntime(config = {}, ctx = null) {
     }
 
     try {
-      const res = await execCommand(ref, 'echo __dsh_remote_ok__', Math.max(1, Math.min(30, Math.round(probeTimeoutMs / 1000))))
+      const timeoutBudget = Math.max(1, Math.min(30, Math.round(probeTimeoutMs / 1000)))
+      let res
+      if (isDraft) {
+        const client = await pool.acquire(spec)
+        try {
+          res = await runExec(client, 'echo __dsh_remote_ok__', { timeoutMs: timeoutBudget * 1000 })
+        } finally {
+          dropConnection(spec.key)
+        }
+      } else {
+        res = await execCommand(refLabel, 'echo __dsh_remote_ok__', timeoutBudget)
+      }
       const ok = res.exitCode === 0 && String(res.stdout || '').includes('__dsh_remote_ok__')
       return {
         ok,
-        host: String(ref),
+        host: refLabel,
         protocol: spec.protocol,
         address: spec.host,
         port: spec.port,
@@ -343,7 +454,7 @@ function createRuntime(config = {}, ctx = null) {
     } catch (error) {
       return {
         ok: false,
-        host: String(ref),
+        host: refLabel,
         protocol: spec.protocol,
         address: spec.host,
         port: spec.port,
@@ -365,10 +476,11 @@ function createRuntime(config = {}, ctx = null) {
     })
     if (!dryRun) {
       for (const item of report.imported) dropConnection(item.alias)
+      if (report.importedCount > 0) notifyChange('host-import', { count: report.importedCount })
     }
     return {
       ...report,
-      hosts: hostListSnapshot().hosts,
+      ...hostListSnapshot(),
     }
   }
 
@@ -554,6 +666,12 @@ function createRuntime(config = {}, ctx = null) {
     return { host: ref, ...created }
   }
 
+  async function statPath(ref, path) {
+    const { client } = await connection(ref)
+    const stat = await withSftp(client, (sftp) => sftpStat(sftp, path))
+    return { host: ref, ...stat }
+  }
+
   async function tunnelOpen(ref, target) {
     const normalized = normalizeForwardTarget(target)
     const { client } = await connection(ref)
@@ -565,6 +683,7 @@ function createRuntime(config = {}, ctx = null) {
       localPort: handle.localPort,
       handle,
     })
+    notifyChange('tunnel-open', { host: ref, tunnelId: record.id })
     return describeTunnel(record)
   }
 
@@ -573,6 +692,7 @@ function createRuntime(config = {}, ctx = null) {
     if (!record) return { closed: false, tunnelId: String(tunnelId ?? '') }
     try { record.handle?.close?.() } catch { /* listener already gone */ }
     tunnels.remove(record.id)
+    notifyChange('tunnel-close', { tunnelId: record.id })
     return { closed: true, tunnelId: record.id }
   }
 
@@ -1151,6 +1271,7 @@ function createRuntime(config = {}, ctx = null) {
     listRemote,
     download,
     downloadFile,
+    statPath,
     writeFile,
     makeDirectory,
     renamePath,
@@ -1190,6 +1311,8 @@ function createRuntime(config = {}, ctx = null) {
     bridgeShell,
     saveHost,
     deleteHost,
+    resetHost,
+    adoptPatch,
     testHost,
     importSshConfig,
     dispose,
@@ -1208,13 +1331,15 @@ function renderJson(_args, value) {
 
 function renderHosts(_args, value) {
   const lines = [`主机来源：${value.source}${value.path ? `（${value.path}）` : ''}`]
+  if (value.hasPatchBase) lines.push(`分层模式：patch 基线 + 本地覆盖可写${value.hiddenPatchAliases?.length ? `（已隐藏：${value.hiddenPatchAliases.join('、')}）` : ''}`)
   if (value.configError) lines.push(`注意：${value.configError}`)
   if (value.hosts.length === 0) {
     lines.push('（没有可用主机）')
   } else {
     for (const host of value.hosts) {
       const auth = host.auth === 'password' ? '密码' : host.auth === 'key' ? '私钥' : host.auth === 'default-key' ? '默认私钥' : '无凭据'
-      const flags = [host.ready ? '可用' : '不可用', host.disabled ? '禁用' : null, host.note].filter(Boolean).join('，')
+      const originLabel = host.origin === 'patch' ? 'patch' : host.origin === 'override' ? 'override' : 'local'
+      const flags = [originLabel, host.ready ? '可用' : '不可用', host.disabled ? '禁用' : null, host.note].filter(Boolean).join('，')
       const via = Array.isArray(host.jump) && host.jump.length > 0 ? `  经跳板 ${host.jump.join(' → ')}` : ''
       const meta = [
         host.env ? `env:${host.env}` : null,
@@ -1873,6 +1998,167 @@ function registerTools(ctx, runtime) {
       })
     },
   })
+
+  registerTool(ctx, {
+    name: 'remote_write',
+    description: '通过 SFTP 直接写入远端文本文件（支持 overwrite 覆盖 / append 追加 / create 仅新建）。适合写配置、改脚本、生成文件。',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: HOST_PARAM,
+        path: { type: 'string', description: '远端文件路径' },
+        content: { type: 'string', description: '要写入的 UTF-8 文本内容（最大 256KB）' },
+        mode: { type: 'string', enum: ['overwrite', 'append', 'create'], description: '写入模式，默认 overwrite' },
+      },
+      required: ['host', 'path', 'content'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: { host: { type: 'string' }, path: { type: 'string' }, bytes: { type: 'number' }, mode: { type: 'string' } },
+        additionalProperties: true,
+      },
+      render: renderJson,
+    },
+    async execute(args) {
+      const mode = args.mode || 'overwrite'
+      if (!FILE_WRITE_MODES.has(mode)) throw createAgentError('INVALID_PARAM', 'mode 必须是 overwrite、append 或 create')
+      const content = typeof args.content === 'string' ? args.content : String(args.content ?? '')
+      if (Buffer.byteLength(content, 'utf8') > FILE_WRITE_MAX_BYTES) {
+        throw createAgentError('PAYLOAD_TOO_LARGE', `content 超过 ${FILE_WRITE_MAX_BYTES} 字节上限`, {
+          fixHint: '大文件请用 remote_upload 传本地文件路径',
+          suggestedNextTool: 'remote_upload',
+        })
+      }
+      return runtime.writeFile(args.host, args.path, content, mode)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_file_op',
+    description: '对远端文件或目录执行统一运维操作：stat（查元信息）、rename（改名/移动）、delete（删除，删目录传 recursive=true）、chmod（改八进制权限）、chown（改 uid/gid）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: HOST_PARAM,
+        action: { type: 'string', enum: ['stat', 'rename', 'delete', 'chmod', 'chown'], description: '操作类型' },
+        path: { type: 'string', description: '目标远端路径' },
+        to: { type: 'string', description: '当 action=rename 时的目标新路径' },
+        recursive: { type: 'boolean', description: '当 action=delete 删目录时需传 true' },
+        mode: { type: 'string', description: '当 action=chmod 时的八进制权限，如 0644 或 0755' },
+        uid: { type: 'integer', minimum: 0, description: '当 action=chown 时的数字 uid' },
+        gid: { type: 'integer', minimum: 0, description: '当 action=chown 时的数字 gid' },
+      },
+      required: ['host', 'action', 'path'],
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
+    async execute(args) {
+      const action = args.action
+      if (action === 'stat') return runtime.statPath(args.host, args.path)
+      if (action === 'rename') {
+        if (!args.to) throw createAgentError('INVALID_PARAM', 'action=rename 时必须提供目标路径 to')
+        return runtime.renamePath(args.host, args.path, args.to)
+      }
+      if (action === 'delete') return runtime.deletePath(args.host, args.path, { recursive: Boolean(args.recursive) })
+      if (action === 'chmod') {
+        const rawMode = String(args.mode ?? '').trim()
+        if (!/^[0-7]{3,4}$/.test(rawMode)) throw createAgentError('INVALID_PARAM', 'mode 必须是 3-4 位八进制权限（如 0644）')
+        return runtime.chmodPath(args.host, args.path, Number.parseInt(rawMode, 8))
+      }
+      if (action === 'chown') {
+        const uid = Number(args.uid)
+        const gid = Number(args.gid)
+        if (!Number.isInteger(uid) || uid < 0 || !Number.isInteger(gid) || gid < 0) {
+          throw createAgentError('INVALID_PARAM', 'uid 和 gid 必须是非负整数')
+        }
+        return runtime.chownPath(args.host, args.path, uid, gid)
+      }
+      throw createAgentError('INVALID_PARAM', `不支持的 action: ${action}`)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_file_search',
+    description: '在远端指定目录下按文件名子串做有界广度优先递归搜索（不依赖 find，跨 Linux/Windows SFTP 通用）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: HOST_PARAM,
+        dir: { type: 'string', description: '起始目录路径，如 / 或 /etc' },
+        query: { type: 'string', description: '文件名关键词（大小写不敏感）' },
+        limit: { type: 'integer', minimum: 1, maximum: FILE_SEARCH_LIMIT_MAX, description: '最多返回条数，默认 50' },
+      },
+      required: ['host', 'dir', 'query'],
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
+    async execute(args) {
+      return runtime.searchFiles(args.host, args.dir, args.query, { limit: args.limit || FILE_SEARCH_LIMIT_DEFAULT })
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_desktop',
+    description: '管理远端主机的内嵌 VNC 远程桌面服务：查询状态（status）、启动服务（start）或停止本插件拉起的桌面（stop）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        host: HOST_PARAM,
+        action: { type: 'string', enum: ['status', 'start', 'stop'], description: '操作类型' },
+        display: { type: 'integer', description: '可选：X11 显示号（Linux）' },
+        geometry: { type: 'string', description: '可选：分辨率，如 1280x800' },
+        port: { type: 'integer', description: '可选：VNC 端口（默认 5900）' },
+      },
+      required: ['host', 'action'],
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
+    async execute(args) {
+      if (args.action === 'status') return runtime.desktopStatus(args.host)
+      if (args.action === 'start') return runtime.desktopStart(args.host, { display: args.display, geometry: args.geometry, port: args.port })
+      if (args.action === 'stop') return runtime.desktopStop(args.host)
+      throw createAgentError('INVALID_PARAM', `不支持的 desktop action: ${args.action}`)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_host_reset',
+    description: '恢复被本地覆盖或隐藏的 cordis.patch.yml 基线主机（传具体别名或 "*" 恢复全部 patch 主机）。',
+    parameters: {
+      type: 'object',
+      properties: {
+        alias: { type: 'string', description: '要恢复的 patch 主机别名，或 "*" 恢复全部' },
+      },
+      required: ['alias'],
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
+    async execute(args) {
+      const alias = String(args.alias || '').trim()
+      if (alias !== '*' && !HOST_ALIAS_PATTERN.test(alias)) {
+        throw createAgentError('INVALID_PARAM', 'alias 必须是合法主机别名或 "*"')
+      }
+      return runtime.resetHost(alias)
+    },
+  })
+
+  registerTool(ctx, {
+    name: 'remote_host_adopt',
+    description: '将 cordis.patch.yml 中内联的 config.hosts 基线主机批量复制到可写 hosts.json 中以便长期接管。',
+    parameters: {
+      type: 'object',
+      properties: {
+        overwrite: { type: 'boolean', description: '是否覆盖本地已存在或已隐藏的同名条目，默认 false' },
+      },
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object', additionalProperties: true }, render: renderJson },
+    async execute(args = {}) {
+      return runtime.adoptPatch({ overwrite: Boolean(args.overwrite) })
+    },
+  })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1897,7 +2183,7 @@ const TUNNEL_QUERY_PARAMS = new Set(['action', 'tunnelId'])
 const TUNNEL_OPEN_QUERY_PARAMS = new Set(['host', 'remoteHost', 'remotePort', 'localPort'])
 const FILES_QUERY_PARAMS = new Set(['host', 'path', 'sort', 'hidden'])
 const FILE_QUERY_PARAMS = new Set(['host', 'path', 'maxBytes'])
-const FILE_WRITE_QUERY_PARAMS = new Set(['host', 'path', 'data', 'mode'])
+const FILE_WRITE_QUERY_PARAMS = new Set(['host', 'path', 'data', 'content', 'mode'])
 const FILE_MKDIR_QUERY_PARAMS = new Set(['host', 'path'])
 const FILE_RENAME_QUERY_PARAMS = new Set(['host', 'from', 'to'])
 const FILE_DELETE_QUERY_PARAMS = new Set(['host', 'path', 'recursive'])
@@ -1914,6 +2200,12 @@ const UPLOAD_FINISH_QUERY_PARAMS = new Set(['uploadId', 'sha256'])
 const UPLOAD_ABORT_QUERY_PARAMS = new Set(['uploadId'])
 const HOST_SAVE_QUERY_PARAMS = new Set(['alias', 'host', 'protocol', 'port', 'user', 'auth', 'secret', 'privateKeyPath', 'note', 'disabled', 'jump', 'env', 'group', 'tags'])
 const HOST_DELETE_QUERY_PARAMS = new Set(['alias'])
+const HOST_TEST_QUERY_PARAMS = new Set(['alias', 'host', 'protocol', 'port', 'user', 'auth', 'secret', 'privateKeyPath', 'timeoutSec', 'draft'])
+const HOST_IMPORT_SSH_QUERY_PARAMS = new Set(['path', 'overwrite', 'dryRun'])
+const HOST_RESET_QUERY_PARAMS = new Set(['alias'])
+const HOST_ADOPT_QUERY_PARAMS = new Set(['overwrite'])
+const CLUSTER_EXEC_QUERY_PARAMS = new Set(['hosts', 'command', 'timeoutSec'])
+const ROUTE_BODY_MAX_BYTES = 1024 * 1024
 const SHELL_OPEN_QUERY_PARAMS = new Set(['host', 'cols', 'rows'])
 const SHELL_SEND_QUERY_PARAMS = new Set(['sessionId', 'data', 'cols', 'rows', 'bracketed'])
 const SHELL_READ_QUERY_PARAMS = new Set(['sessionId'])
@@ -1991,6 +2283,56 @@ function queryOf(request) {
   }
 }
 
+function wrapParamsObject(obj) {
+  const map = new Map()
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (v === undefined || v === null) continue
+    if (Array.isArray(v)) map.set(k, v.join(','))
+    else if (typeof v === 'boolean') map.set(k, v ? '1' : '0')
+    else map.set(k, String(v))
+  }
+  return {
+    get: (key) => (map.has(key) ? map.get(key) : null),
+    has: (key) => map.has(key),
+    keys: () => map.keys(),
+    raw: obj,
+  }
+}
+
+/**
+ * Dual-track parameter reader: prefers JSON body on POST/PUT/PATCH (preventing secrets in URLs),
+ * falling back seamlessly to query parameters for GET-only DSH carriers.
+ */
+async function readRouteParams(request) {
+  const method = String(request.method || 'GET').toUpperCase()
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+    const ct = String(request.headers?.get?.('content-type') || '').toLowerCase()
+    if (ct.includes('application/json')) {
+      let text = ''
+      try {
+        text = await request.text()
+      } catch {
+        return { error: json({ ok: false, error: '无法读取请求体' }, 400) }
+      }
+      if (Buffer.byteLength(text, 'utf8') > ROUTE_BODY_MAX_BYTES) {
+        return { error: json({ ok: false, error: '请求体超过 1MB 上限' }, 413) }
+      }
+      if (!text.trim()) return { params: wrapParamsObject({}) }
+      let parsed
+      try {
+        parsed = JSON.parse(text)
+      } catch (err) {
+        return { error: json({ ok: false, error: `JSON 请求体无效：${err.message}` }, 400) }
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { error: json({ ok: false, error: 'JSON 请求体必须是对象' }, 400) }
+      }
+      return { params: wrapParamsObject(parsed) }
+    }
+  }
+  return { params: queryOf(request) }
+}
+
 function unsupportedParams(params, allowed) {
   const names = [...new Set([...params.keys()].filter((name) => !allowed.has(name)))]
   return names.length > 0 ? `不支持的查询参数：${names.join('、')}` : null
@@ -2042,7 +2384,9 @@ async function execResource(request, runtime) {
   if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
   if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
 
-  const params = queryOf(request)
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
   const unsupported = unsupportedParams(params, EXEC_QUERY_PARAMS)
   if (unsupported) return json({ ok: false, error: unsupported }, 400)
 
@@ -2476,12 +2820,14 @@ async function fileUploadAbortResource(request, runtime) {
   }
 }
 
-/** GET /api/plugins/remote/file-write?host=&path=&data=<base64>[&mode=] — save text in place. */
+/** GET/POST /api/plugins/remote/file-write — save text in place (supports JSON content or base64 data). */
 async function fileWriteResource(request, runtime) {
   if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
   if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
 
-  const params = queryOf(request)
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
   const unsupported = unsupportedParams(params, FILE_WRITE_QUERY_PARAMS)
   if (unsupported) return json({ ok: false, error: unsupported }, 400)
 
@@ -2492,17 +2838,26 @@ async function fileWriteResource(request, runtime) {
   if (!FILE_WRITE_MODES.has(mode)) {
     return json({ ok: false, error: 'mode 必须是 overwrite、append 或 create' }, 400)
   }
-  const data = params.get('data')
-  if (data === null) return json({ ok: false, error: 'data 必须是非空 base64 字符串' }, 400)
-  const bytes = decodeShellData(data)
-  if (!bytes) return json({ ok: false, error: 'data 必须是合法的 base64' }, 400)
-  if (bytes.length > FILE_WRITE_MAX_BYTES) {
+  let textContent = null
+  let byteLength = 0
+  if (params.raw && typeof params.raw.content === 'string') {
+    textContent = params.raw.content
+    byteLength = Buffer.byteLength(textContent, 'utf8')
+  } else {
+    const data = params.get('data')
+    if (data === null) return json({ ok: false, error: 'data 必须是非空 base64 字符串' }, 400)
+    const bytes = decodeShellData(data)
+    if (!bytes) return json({ ok: false, error: 'data 必须是合法的 base64' }, 400)
+    byteLength = bytes.length
+    textContent = bytes.toString('utf8')
+  }
+  if (byteLength > FILE_WRITE_MAX_BYTES) {
     return json({ ok: false, error: `文件内容超过 ${FILE_WRITE_MAX_BYTES} 字节上限（就地编辑最多 256KB）` }, 413)
   }
 
   try {
-    const written = await runtime.writeFile(target.host, target.path, bytes.toString('utf8'), mode)
-    return json({ ok: true, host: target.host, path: target.path, bytes: bytes.length, mode, saved: written.saved !== false })
+    const written = await runtime.writeFile(target.host, target.path, textContent, mode)
+    return json({ ok: true, host: target.host, path: target.path, bytes: byteLength, mode, saved: written.saved !== false })
   } catch (error) {
     return sftpRouteError(error)
   }
@@ -2869,14 +3224,16 @@ function hostWriteError(error) {
 }
 
 /**
- * GET /api/plugins/remote/host-save?alias=&host=&… → upsert one alias in the active hosts file.
- * Requires the write header; inline `config.hosts` is read-only (409 with a fix-it hint).
+ * GET/POST /api/plugins/remote/host-save → upsert one alias in the writable overlay hosts file.
+ * Requires the write header; works cleanly even when `config.hosts` inline baseline exists.
  */
 async function hostSaveResource(request, runtime) {
   if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
   if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
 
-  const params = queryOf(request)
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
   const unsupported = unsupportedParams(params, HOST_SAVE_QUERY_PARAMS)
   if (unsupported) return json({ ok: false, error: unsupported }, 400)
 
@@ -2890,12 +3247,14 @@ async function hostSaveResource(request, runtime) {
   }
 }
 
-/** GET /api/plugins/remote/host-delete?alias= → remove one alias from the active hosts file. */
+/** GET/POST /api/plugins/remote/host-delete?alias= → delete file host or hide patch host via tombstone. */
 async function hostDeleteResource(request, runtime) {
   if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
   if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
 
-  const params = queryOf(request)
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
   const unsupported = unsupportedParams(params, HOST_DELETE_QUERY_PARAMS)
   if (unsupported) return json({ ok: false, error: unsupported }, 400)
 
@@ -2907,6 +3266,155 @@ async function hostDeleteResource(request, runtime) {
   } catch (error) {
     if (error?.code === 'HOST_NOT_FOUND') return json({ ok: false, error: error.message }, 404)
     return hostWriteError(error)
+  }
+}
+
+/** GET/POST /api/plugins/remote/host-test → probe a saved host alias OR an unsaved draft host form. */
+async function hostTestResource(request, runtime) {
+  if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
+  if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
+
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
+  const unsupported = unsupportedParams(params, HOST_TEST_QUERY_PARAMS)
+  if (unsupported) return json({ ok: false, error: unsupported }, 400)
+
+  let timeoutSec = 10
+  if (params.get('timeoutSec') !== null && params.get('timeoutSec') !== '') {
+    try {
+      timeoutSec = normalizeTimeoutSec(params.get('timeoutSec'), { fallback: 10, min: 1, max: 30 })
+    } catch (err) {
+      return json({ ok: false, error: err.message }, 400)
+    }
+  }
+
+  const isDraft = params.get('draft') === '1'
+    || params.has('port')
+    || params.has('user')
+    || params.has('auth')
+    || params.has('protocol')
+    || params.has('privateKeyPath')
+    || params.has('secret')
+
+  if (isDraft) {
+    const host = (params.get('host') || '').trim()
+    if (!host) return json({ ok: false, error: 'host 必须是非空字符串' }, 400)
+    const protocol = (params.get('protocol') || DEFAULT_PROTOCOL_ID).trim()
+    const rawPort = params.get('port')
+    const port = rawPort !== null && rawPort !== '' ? Number(rawPort) : protocolPort(protocol)
+    const draft = {
+      alias: (params.get('alias') || '__draft__').trim(),
+      host,
+      protocol,
+      port,
+      user: (params.get('user') || 'root').trim(),
+      auth: (params.get('auth') || 'none').trim(),
+      secret: params.get('secret') || '',
+      privateKeyPath: (params.get('privateKeyPath') || '').trim(),
+    }
+    const result = await runtime.testHost(draft, { timeoutSec })
+    return json(result)
+  }
+
+  const host = (params.get('host') || params.get('alias') || '').trim()
+  if (!host) return json({ ok: false, error: 'host 必须是非空字符串' }, 400)
+  const result = await runtime.testHost(host, { timeoutSec })
+  return json(result)
+}
+
+/** GET/POST /api/plugins/remote/host-import-ssh → preview or import concrete entries from ~/.ssh/config. */
+async function hostImportSshResource(request, runtime) {
+  if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
+  if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
+
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
+  const unsupported = unsupportedParams(params, HOST_IMPORT_SSH_QUERY_PARAMS)
+  if (unsupported) return json({ ok: false, error: unsupported }, 400)
+
+  const path = (params.get('path') || '').trim() || undefined
+  const overwrite = params.get('overwrite') === '1' || params.get('overwrite') === 'true'
+  const dryRun = params.get('dryRun') === '1' || params.get('dryRun') === 'true'
+  try {
+    return json({ ok: true, ...runtime.importSshConfig({ path, overwrite, dryRun }) })
+  } catch (error) {
+    return hostWriteError(error)
+  }
+}
+
+/** GET/POST /api/plugins/remote/host-reset → restore overridden/hidden `config.hosts` alias (or `*`). */
+async function hostResetResource(request, runtime) {
+  if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
+  if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
+
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
+  const unsupported = unsupportedParams(params, HOST_RESET_QUERY_PARAMS)
+  if (unsupported) return json({ ok: false, error: unsupported }, 400)
+
+  const alias = (params.get('alias') || '').trim()
+  if (alias !== '*' && !HOST_ALIAS_PATTERN.test(alias)) {
+    return json({ ok: false, error: HOST_ALIAS_ERROR }, 400)
+  }
+  try {
+    return json({ ok: true, ...runtime.resetHost(alias) })
+  } catch (error) {
+    return hostWriteError(error)
+  }
+}
+
+/** GET/POST /api/plugins/remote/host-adopt → materialize `config.hosts` baseline into writable `hosts.json`. */
+async function hostAdoptResource(request, runtime) {
+  if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
+  if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
+
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
+  const unsupported = unsupportedParams(params, HOST_ADOPT_QUERY_PARAMS)
+  if (unsupported) return json({ ok: false, error: unsupported }, 400)
+
+  const overwrite = params.get('overwrite') === '1' || params.get('overwrite') === 'true'
+  try {
+    return json({ ok: true, ...runtime.adoptPatch({ overwrite }) })
+  } catch (error) {
+    return hostWriteError(error)
+  }
+}
+
+/** GET/POST /api/plugins/remote/cluster-exec → run one command across up to 10 hosts concurrently. */
+async function clusterExecResource(request, runtime) {
+  if (!isSameOrigin(request)) return json({ ok: false, error: '只接受本地同源请求' }, 403)
+  if (!hasExecuteHeader(request)) return json({ ok: false, error: `缺少 ${EXEC_HEADER} 头` }, 403)
+
+  const readParams = await readRouteParams(request)
+  if (readParams.error) return readParams.error
+  const params = readParams.params
+  const unsupported = unsupportedParams(params, CLUSTER_EXEC_QUERY_PARAMS)
+  if (unsupported) return json({ ok: false, error: unsupported }, 400)
+
+  const rawHosts = params.raw && Array.isArray(params.raw.hosts)
+    ? params.raw.hosts
+    : String(params.get('hosts') || '').split(',').map((s) => s.trim()).filter(Boolean)
+  const command = params.get('command') || ''
+  if (rawHosts.length === 0) return json({ ok: false, error: 'hosts 必须是非空的主机别名数组' }, 400)
+  if (!command.trim()) return json({ ok: false, error: 'command 必须是非空字符串' }, 400)
+
+  let timeoutSec
+  try {
+    timeoutSec = normalizeTimeoutSec(params.get('timeoutSec'), { fallback: runtime.options.defaultTimeoutSec })
+  } catch (error) {
+    return json({ ok: false, error: error.message }, 400)
+  }
+
+  try {
+    const result = await runtime.clusterExec(rawHosts, command, timeoutSec)
+    return json({ ok: true, ...result })
+  } catch (error) {
+    return json({ ok: false, error: error?.message || String(error) }, 400)
   }
 }
 
@@ -3323,6 +3831,11 @@ function registerHttpRoutes(ctx, runtime) {
     { kind: 'exact', path: `${ROUTE_PREFIX}/file-upload-abort`, resource: (request) => fileUploadAbortResource(request, runtime) },
     { kind: 'exact', path: `${ROUTE_PREFIX}/host-save`, resource: (request) => hostSaveResource(request, runtime) },
     { kind: 'exact', path: `${ROUTE_PREFIX}/host-delete`, resource: (request) => hostDeleteResource(request, runtime) },
+    { kind: 'exact', path: `${ROUTE_PREFIX}/host-test`, resource: (request) => hostTestResource(request, runtime) },
+    { kind: 'exact', path: `${ROUTE_PREFIX}/host-import-ssh`, resource: (request) => hostImportSshResource(request, runtime) },
+    { kind: 'exact', path: `${ROUTE_PREFIX}/host-reset`, resource: (request) => hostResetResource(request, runtime) },
+    { kind: 'exact', path: `${ROUTE_PREFIX}/host-adopt`, resource: (request) => hostAdoptResource(request, runtime) },
+    { kind: 'exact', path: `${ROUTE_PREFIX}/cluster-exec`, resource: (request) => clusterExecResource(request, runtime) },
     { kind: 'exact', path: `${ROUTE_PREFIX}/shell-open`, resource: (request) => shellOpenResource(request, runtime) },
     { kind: 'exact', path: `${ROUTE_PREFIX}/shell-attach`, resource: (request) => shellAttachResource(request, runtime) },
     { kind: 'exact', path: `${ROUTE_PREFIX}/shell-send`, resource: (request) => shellSendResource(request, runtime) },
@@ -3419,6 +3932,11 @@ export const internals = {
     fileUploadAbortResource,
     hostSaveResource,
     hostDeleteResource,
+    hostTestResource,
+    hostImportSshResource,
+    hostResetResource,
+    hostAdoptResource,
+    clusterExecResource,
     shellOpenResource,
     shellAttachResource,
     shellSendResource,

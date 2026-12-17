@@ -11,12 +11,23 @@ import { readFileSync } from 'node:fs'
 import { findDefaultKeyPath } from './hosts.js'
 
 let ssh2Module = null
+let ssh2LoaderOverride = null
+
+/** Test-only hook to inject an ssh2-compatible Client implementation without npm install. */
+export function setSsh2LoaderForTest(loader) {
+  ssh2LoaderOverride = typeof loader === 'function' ? loader : null
+  ssh2Module = null
+}
 
 /** Slack on top of one hop's connect budget. */
 const HOP_TIMEOUT_SLACK_MS = 5000
 
 async function loadSsh2() {
   if (!ssh2Module) {
+    if (ssh2LoaderOverride) {
+      ssh2Module = await ssh2LoaderOverride()
+      return ssh2Module
+    }
     try {
       ssh2Module = await import('ssh2')
     } catch (error) {

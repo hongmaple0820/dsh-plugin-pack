@@ -247,3 +247,54 @@ test('failed-before-first-write restore is not listed as rollable and partial se
   assert.equal(state.a.user.v, 'a1')
   assert.equal(state.b.user.v, 'b-external')
 })
+
+test('registerBackupTools exposes backup_status, backup_recoveries, backup_remote_test, and backup_sync_now with structured errors', async t => {
+  const { registerBackupTools } = await import('../src/host.js')
+  const { manager, dir } = await fixture(t)
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'profile-tool-test' }))
+
+  const tools = new Map()
+  let remoteCfg = { kind: 'webdav', endpoint: 'https://dav.example.com/root', prefix: 'dsh-backups', keep: 3, intervalMs: 60000 }
+  const mockRemote = {
+    status: () => ({ config: remoteCfg, busy: false, last: null, nextAt: null }),
+    async run(action) {
+      if (action === 'test') return [{ name: 'b1.zip' }, { name: 'b2.zip' }]
+      if (action === 'push') return { name: 'b3.zip', bytes: 512, digest: 'abc', removed: [], retentionFailed: false, skippedActiveSessions: 0 }
+      return null
+    },
+  }
+  const dispose = registerBackupTools({
+    register(def) {
+      tools.set(def.name, def)
+      return () => tools.delete(def.name)
+    },
+  }, manager, mockRemote)
+  t.after(dispose)
+
+  assert.deepEqual([...tools.keys()].sort(), ['backup_recoveries', 'backup_remote_test', 'backup_status', 'backup_sync_now'])
+
+  const status = await tools.get('backup_status').execute({})
+  assert.equal(status.profile, 'web')
+  assert.equal(status.remote.configured, true)
+  assert.equal(status.remote.target, 'https://dav.example.com/root/dsh-backups')
+
+  const rec = await tools.get('backup_recoveries').execute({})
+  assert.equal(rec.profile, 'web')
+  assert.equal(rec.count, 0)
+  assert.deepEqual(rec.recoveries, [])
+
+  const tested = await tools.get('backup_remote_test').execute({})
+  assert.equal(tested.ok, true)
+  assert.equal(tested.reachable, true)
+  assert.equal(tested.itemCount, 2)
+
+  remoteCfg = null
+  await assert.rejects(
+    tools.get('backup_remote_test').execute({}),
+    err => err.code === 'REMOTE_NOT_CONFIGURED' && err.suggestedNextTool === 'backup_status' && err.retryable === false,
+  )
+  await assert.rejects(
+    tools.get('backup_sync_now').execute({}),
+    err => err.code === 'REMOTE_NOT_CONFIGURED' && err.suggestedNextTool === 'backup_status',
+  )
+})

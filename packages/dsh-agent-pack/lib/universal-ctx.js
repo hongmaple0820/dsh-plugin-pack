@@ -41,6 +41,7 @@ export function createPluginContext({
   toolRegistry,
   httpGateway,
   onLog,
+  onChange,
 }) {
   if (typeof dataDir === 'string' && dataDir.trim()) {
     try { mkdirSync(dataDir, { recursive: true }) } catch { /* ignore */ }
@@ -197,6 +198,13 @@ export function createPluginContext({
     },
     on() {
       return () => {}
+    },
+    notifyChange(event) {
+      if (typeof onChange === 'function') {
+        try {
+          onChange({ pluginId, ...(event && typeof event === 'object' ? event : { kind: 'change' }) })
+        } catch { /* ignore */ }
+      }
     },
     command() {},
     logger: createLogger(pluginId, onLog),

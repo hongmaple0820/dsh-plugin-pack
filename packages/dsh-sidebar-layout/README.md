@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-sidebar-layout
 
-> **v2.1.0** · DSH 侧栏调度台：空间布局引擎 + 会话状态雷达 + 输入区安全提醒胶囊  
+> **v2.1.1** · DSH 侧栏调度台：空间布局引擎 + 会话状态雷达 + 输入区安全提醒胶囊  
 > **Sidebar Mission Control for DSH: Split Layout Engine + Session Radar + Composer-Safe Alerts**
 
-[![version](https://img.shields.io/badge/version-2.1.0-blue.svg)](#)
+[![version](https://img.shields.io/badge/version-2.1.1-blue.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
@@ -135,7 +135,7 @@ node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 
 ## English Overview
 
-`@hongmaple0820/dsh-sidebar-layout` **v2.1.0** is a zero-dependency client-side DSH sidebar mission control plugin.
+`@hongmaple0820/dsh-sidebar-layout` **v2.1.1** is a zero-dependency client-side DSH sidebar mission control plugin.
 
 - **Layout engine**: independent nav/workspace scrolling with feathered fade masks, draggable splitter (ratio persistence, snap-to-collapse, keyboard nudge), List / 2-Col / Icon Dock switcher (`Alt+D`), panel pinning/hiding, compact density, `Alt+1..9`, `Alt+W`, `Alt+N`, `Alt+/`.
 - **Session radar**: local + full-text debounced search; status pills (`All`, `Action`, `Running`, `Done`, `Error`, `Idle`); **read / unread** segmented filter (`All`, `Unread`, `Read`); **inbox / archived** segmented filter; three views (`Flat`, `Date`, `Workspace`) cycled with `Alt+V`; date headers show **real dates** (`Today · Dec 5`, `Last 7 days · Nov 29 – Dec 5`) with per-day sub-groups; workspace view groups by `cwd` with project name and full path. `Alt+U` / `Alt+A` toggle read and archive filters.

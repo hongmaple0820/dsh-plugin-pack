@@ -39,10 +39,10 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
   return sandbox.result
 }
 
-test('package.json v2.1.0：版本、files 清单存在性与零运行依赖', () => {
+test('package.json v2.1.1：版本、files 清单存在性与零运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-sidebar-layout')
-  assert.equal(pkg.version, '2.1.0')
+  assert.equal(pkg.version, '2.1.1')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(Array.isArray(pkg.files) && pkg.files.length >= 6)
   for (const rel of pkg.files) {
@@ -126,8 +126,8 @@ test('v2.1.0 新增词条覆盖未读/归档/工作区/提醒模式且中英对�
 test('版本一致性：package.json / client.js publicApi / README 声明同一版本', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   const src = readFileSync(join(PKG_DIR, 'client.js'), 'utf8')
-  assert.equal(pkg.version, '2.1.0')
-  assert.ok(src.includes("version: '2.1.0'"), 'client.js publicApi should declare the same version')
+  assert.equal(pkg.version, '2.1.1')
+  assert.ok(src.includes("version: '2.1.1'"), 'client.js publicApi should declare the same version')
   const readme = readFileSync(join(PKG_DIR, 'README.md'), 'utf8')
-  assert.ok(readme.includes('2.1.0'), 'README must describe v2.1.0')
+  assert.ok(readme.includes('2.1.1'), 'README must describe v2.1.1')
 })

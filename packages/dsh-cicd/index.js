@@ -468,6 +468,11 @@ function uniqueProjectId(projects, base) {
 
 function createRuntime(ctx, config) {
   const options = normalizeConfig(config, ctx)
+  const notifyChange = (kind, detail = {}) => {
+    try {
+      ctx?.notifyChange?.({ pluginId: 'cicd', kind, ...detail })
+    } catch { /* best effort */ }
+  }
   let store = createStore({ dir: options.workDir, busyTimeoutMs: options.projects[0]?.busyTimeoutMs })
   // 数据库文件的实际路径：storage() 要按字节报它，而不是按目录。
   // switchStore（P7 备份恢复）会在运行时换库，早于它定义的那些函数必须看见新路径，
@@ -587,16 +592,17 @@ function createRuntime(ctx, config) {
   // heartbeatSec 不在这里传：库里的 runner 行存的是注册那一刻的 intervalSec，
   // 换配置只影响之后的注册，不去改已有机器的心跳约定（否则改一次间隔，所有在线机器同时被判死）。
   const runners = createRunnerRegistry({ db: store.db, now: options.runners?.now })
-  // Runner Join Token：优先使用插件配置里的 runners.joinToken；未显式配置时可从 <workDir>/runner-join.token
-  // 读取，也支持在面板里一键生成/重置（无需手改 cordis.patch.yml 或重启宿主）。
+  // Runner Join Token Layer Overlay：config.runners.joinToken 作为基线（若有），<workDir>/runner-join.token
+  // 作为可写覆盖层（override/file），面板与 Agent 均可一键轮换或恢复基线（无需手改 cordis.patch.yml）。
   const joinTokenFile = join(options.workDir, 'runner-join.token')
-  let joinTokenSource = options.runners?.joinToken ? 'config' : 'none'
-  if (!options.runners?.joinToken && existsSync(joinTokenFile)) {
+  const configJoinToken = String(options.runners?.joinToken || '').trim()
+  let joinTokenSource = configJoinToken ? 'config' : 'none'
+  if (existsSync(joinTokenFile)) {
     try {
       const savedToken = readFileSync(joinTokenFile, 'utf8').trim()
       if (savedToken) {
         options.runners.joinToken = savedToken
-        joinTokenSource = 'file'
+        joinTokenSource = configJoinToken ? 'override' : 'file'
       }
     } catch { /* ignore unreadable token file */ }
   }
@@ -2090,6 +2096,9 @@ function createRuntime(ctx, config) {
           prod: resolution.prodHosts.length > 0,
         })
       }
+      if (!dryRun && run.runId) {
+        notifyChange('run-finished', { project: project.id, target: resolvedTarget, runId: run.runId, status: run.status })
+      }
       return {
         runId: run.runId || '',
         status: run.status,
@@ -2220,6 +2229,7 @@ function createRuntime(ctx, config) {
         detail: { trigger: entry.trigger, branch: entry.branch, commit: entry.commit },
       })
     } catch { /* audit is best effort */ }
+    notifyChange('run-canceled', { project: entry.projectId, target: entry.target, runId })
     return {
       runId,
       project: entry.projectId,
@@ -2837,6 +2847,7 @@ function createRuntime(ctx, config) {
       try { store.deleteProject(targetId) } catch { /* ignore if config-only */ }
       try { store.appendOperation({ action: 'project-remove', project: targetId, status: 'ok', detail: removed.path || '' }) } catch { /* best effort */ }
       try { audit.record({ action: 'project.remove', actorId: by || 'local', authMethod: 'session', resourceType: 'project', resourceId: targetId, result: 'allow', reason: 'ui_remove' }) } catch { /* best effort */ }
+      notifyChange('project-removed', { project: targetId })
       return { ok: true, id: targetId, removed: true }
     },
     listProjects() {
@@ -3147,24 +3158,30 @@ function createRuntime(ctx, config) {
         path: `${ROUTE_PREFIX}${RUNNER_V2_PATH}`,
         joinTokenConfigured: Boolean(options.runners?.joinToken),
         joinTokenSource,
+        hasConfigJoinToken: Boolean(configJoinToken),
         runners: runners.list().filter((row) => row.protocol === 2).map((row) => ({ runnerId: row.runnerId, status: row.status, lastSeenAt: row.lastSeenAt, version: row.version })),
       }
     },
-    /** 在 UI 里一键生成/重置构建主机接入令牌（持久化到 <workDir>/runner-join.token，免改配置免重启）。 */
+    /** 在 UI/Agent 里一键生成/轮换构建主机接入令牌（写入 <workDir>/runner-join.token 覆盖层，免改配置免重启）。 */
     rotateRunnerJoinToken({ by = '' } = {}) {
-      if (joinTokenSource === 'config') {
-        const err = new Error('当前 joinToken 来自插件配置文件（cordis.patch.yml 的 runners.joinToken），请直接修改配置')
-        err.code = 'RUNNER_JOIN_TOKEN_FIXED'
-        throw err
-      }
       const nextToken = `rjt_${randomBytes(24).toString('hex')}`
       mkdirSync(options.workDir, { recursive: true })
       writeFileSync(joinTokenFile, `${nextToken}\n`, { encoding: 'utf8', mode: 0o600 })
       try { chmodSync(joinTokenFile, 0o600) } catch { /* Windows / restricted FS */ }
       options.runners.joinToken = nextToken
-      joinTokenSource = 'file'
-      try { audit.record({ action: 'runner.join_token_rotated', actorId: by || 'local', authMethod: 'session', resourceType: 'runner', resourceId: 'join-token', result: 'allow', reason: 'ui_rotate' }) } catch { /* best effort */ }
-      return { ok: true, joinToken: nextToken, joinTokenConfigured: true, joinTokenSource }
+      joinTokenSource = configJoinToken ? 'override' : 'file'
+      try { audit.record({ action: 'runner.join_token_rotated', actorId: by || 'local', authMethod: 'session', resourceType: 'runner', resourceId: 'join-token', result: 'allow', reason: joinTokenSource === 'override' ? 'ui_override' : 'ui_rotate' }) } catch { /* best effort */ }
+      notifyChange('runner-join-token-rotated', { joinTokenSource })
+      return { ok: true, joinToken: nextToken, joinTokenConfigured: true, joinTokenSource, hasConfigJoinToken: Boolean(configJoinToken) }
+    },
+    /** 删除本地 joinToken 覆盖文件并恢复配置基线（若有）。 */
+    resetRunnerJoinToken({ by = '' } = {}) {
+      try { fs.rmSync(joinTokenFile, { force: true }) } catch { /* ignore */ }
+      options.runners.joinToken = configJoinToken || ''
+      joinTokenSource = configJoinToken ? 'config' : 'none'
+      try { audit.record({ action: 'runner.join_token_reset', actorId: by || 'local', authMethod: 'session', resourceType: 'runner', resourceId: 'join-token', result: 'allow', reason: 'ui_reset' }) } catch { /* best effort */ }
+      notifyChange('runner-join-token-reset', { joinTokenSource })
+      return { ok: true, joinTokenConfigured: Boolean(options.runners.joinToken), joinTokenSource, hasConfigJoinToken: Boolean(configJoinToken) }
     },
     /** 管理员吊销：立即生效（不能等心跳超时），并取消它正在跑的任务。 */
     runnerRevoke({ runnerId, by = '', reason = '' } = {}) {
@@ -3172,6 +3189,7 @@ function createRuntime(ctx, config) {
       broker.markOffline(runnerId)
       broker.cancelAll(runnerId)
       try { audit.record({ action: 'runner.revoke', actorId: by, authMethod: 'session', resourceType: 'runner', resourceId: runnerId, result: 'allow', reason: reason || 'manual' }) } catch { /* best effort */ }
+      notifyChange('runner-revoked', { runnerId })
       return { ok: true, runnerId, revoked: true, revokedAt: info.revokedAt, revokedBy: info.revokedBy }
     },
     // V2-M4 → v3.0-P0：审批门（落库版）。approvalId 优先，其次按 runId 找最新一条。
@@ -3225,6 +3243,7 @@ function createRuntime(ctx, config) {
           result: 'allow', reason: `requestedBy:${record.requestedBy}`, sourceIp: actor?.sourceIp || '', requestId: actor?.requestId || '',
         })
       } catch { /* best effort */ }
+      notifyChange('approval-resolved', { project: record.project, runId: record.runId, approvalId: record.id, approved })
       return { ok: true, approvalId: record.id, runId: record.runId, status: record.status, approved, resolvedBy: record.decidedBy, resolvedAt: record.decidedAt }
     },
     approvals({ project = '', status = '', limit = 50 } = {}) {
@@ -4074,6 +4093,7 @@ function createRuntime(ctx, config) {
         })),
         prod: resolution.prodHosts.length > 0,
       })
+      notifyChange('rollback-finished', { project: found.project.id, target: found.targetName, releaseId: result.releaseId || '', ok: result.ok })
       return {
         releaseId: result.releaseId,
         ok: result.ok,
@@ -4288,6 +4308,7 @@ function createRuntime(ctx, config) {
         pipe_path: pipePath,
       })
       options.projects.push(project)
+      notifyChange('project-created', { project: id })
       return {
         id,
         name: project.name,
@@ -4456,6 +4477,7 @@ function createRuntime(ctx, config) {
       try {
         const pipe = parsePipe(text, { path: project.pipe })
         writeFileSync(project.pipe, text, 'utf8')
+        notifyChange('pipe-saved', { project: project.id })
         return {
           ok: true,
           path: project.pipe,
@@ -4765,9 +4787,50 @@ function renderTargets(_args, value) {
   return textBlocks(lines.join('\n'))
 }
 
+function enrichCicdToolError(err) {
+  if (!err || typeof err !== 'object') return err
+  const code = String(err.code || '')
+  if (code === 'PROJECT_NOT_FOUND' && !err.suggestedNextTool) {
+    err.suggestedNextTool = 'cicd_projects'
+    err.fixHint = err.fixHint || 'Call cicd_projects to list registered project IDs.'
+  } else if ((code === 'PIPE_INVALID' || code === 'PIPE_NOT_FOUND') && !err.suggestedNextTool) {
+    err.suggestedNextTool = 'cicd_validate'
+    err.fixHint = err.fixHint || 'Run cicd_validate to inspect pipe.yml syntax or missing path.'
+  } else if (code === 'TARGET_NOT_FOUND' && !err.suggestedNextTool) {
+    err.suggestedNextTool = 'cicd_targets'
+    err.fixHint = err.fixHint || 'Call cicd_targets to inspect available deploy targets for the project.'
+  } else if (code === 'APPROVAL_REQUIRED' && !err.suggestedNextTool) {
+    err.suggestedNextTool = 'cicd_approve'
+    err.fixHint = err.fixHint || 'Pending approval created; another member must approve it with cicd_approve.'
+  } else if (code === 'PROD_CONFIRM_REQUIRED' && !err.suggestedNextTool) {
+    err.suggestedNextTool = 'cicd_plan'
+    err.fixHint = err.fixHint || 'Preview impact with cicd_plan first, then pass confirm="prod" for production targets.'
+  } else if ((code === 'DEPLOY_LOCKED' || code === 'DEPLOY_IN_PROGRESS' || code === 'LOCK_UNAVAILABLE' || code === 'CONCURRENCY_LIMIT') && !err.suggestedNextTool) {
+    err.retryable = true
+    err.suggestedNextTool = 'cicd_status'
+    err.fixHint = err.fixHint || 'Another deployment or lock is active; inspect active runs with cicd_status and retry shortly.'
+  } else if ((code === 'RUN_NOT_FOUND' || code === 'RUNNER_NOT_FOUND') && !err.suggestedNextTool) {
+    err.suggestedNextTool = code === 'RUNNER_NOT_FOUND' ? 'cicd_runners' : 'cicd_status'
+    err.fixHint = err.fixHint || (code === 'RUNNER_NOT_FOUND' ? 'Call cicd_runners to inspect registered runner IDs.' : 'Call cicd_status to list recent run IDs.')
+  }
+  return err
+}
+
 function registerTools(ctx, runtime) {
   const register = (definition) => {
-    const handle = ctx.tools.register(definition)
+    const wrapped = typeof definition?.execute === 'function'
+      ? {
+          ...definition,
+          async execute(args, exec) {
+            try {
+              return await definition.execute(args, exec)
+            } catch (error) {
+              throw enrichCicdToolError(error)
+            }
+          },
+        }
+      : definition
+    const handle = ctx.tools.register(wrapped)
     const dispose = typeof handle === 'function' ? handle : handle?.dispose ? () => handle.dispose() : null
     if (dispose) ctx.effect(() => dispose)
   }
@@ -5142,11 +5205,11 @@ function registerTools(ctx, runtime) {
   // ---- V2-M1：取消 / DORA / 触发配置 --------------------------------------------------------
   register({
     name: 'cicd_runners',
-    description: '列出/吊销远端构建主机（runner）。不传 action 时列出：id、标签、容量、在线状态、在跑任务数。传 action=revoke + runnerId 则立即吊销（持久生效，正在跑的任务会被取消）。',
+    description: '管理远端构建主机（runner）与接入令牌：list 查看主机与 joinToken 状态；revoke 吊销；rotate_join_token 在本地覆盖层生成新接入令牌（即使 config 已配置基线也支持覆盖）；reset_join_token 清除本地覆盖并恢复配置基线。',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['', 'list', 'revoke'], description: 'list（默认）或 revoke' },
+        action: { type: 'string', enum: ['', 'list', 'revoke', 'rotate_join_token', 'reset_join_token'], description: 'list（默认）/ revoke / rotate_join_token / reset_join_token' },
         runnerId: { type: 'string', description: 'action=revoke 时要吊销的 runner id' },
         reason: { type: 'string', description: '吊销原因（写进审计）' },
       },
@@ -5169,20 +5232,28 @@ function registerTools(ctx, runtime) {
               },
             },
           },
+          runnerInfo: { type: 'object' },
+          ok: { type: 'boolean' },
+          joinToken: { type: 'string' },
+          joinTokenConfigured: { type: 'boolean' },
+          joinTokenSource: { type: 'string' },
+          hasConfigJoinToken: { type: 'boolean' },
           runnerId: { type: 'string' }, revoked: { type: 'boolean' }, revokedAt: { type: 'string' }, revokedBy: { type: 'string' },
         },
       },
       render(_args, value) {
+        if (value && value.joinToken) return textBlocks(`已生成接入令牌（来源 ${value.joinTokenSource || 'file'}）：${value.joinToken}`)
+        if (value && Object.prototype.hasOwnProperty.call(value, 'hasConfigJoinToken') && !Array.isArray(value.runners)) {
+          return textBlocks(`接入令牌已恢复（当前状态：configured=${Boolean(value.joinTokenConfigured)}，source=${value.joinTokenSource || 'none'}）。`)
+        }
         if (value && value.revoked) return textBlocks(`已吊销 runner ${value.runnerId}（${value.revokedAt || ''}，操作者 ${value.revokedBy || '未知'}）。它现在无法领任务、无法回报结果。`)
         const runners = Array.isArray(value.runners) ? value.runners : []
-        if (runners.length === 0) return textBlocks('（还没有注册的远端 runner；本机执行面始终是 local）')
-        const lines = ['远端构建主机：']
+        const info = value.runnerInfo ? `（joinToken: ${value.runnerInfo.joinTokenConfigured ? value.runnerInfo.joinTokenSource : '未配置'}）` : ''
+        if (runners.length === 0) return textBlocks(`（还没有注册的远端 runner；本机执行面始终是 local）${info}`)
+        const lines = [`远端构建主机${info}：`]
         for (const runner of runners) {
           const label = Array.isArray(runner.labels) && runner.labels.length > 0 ? ` [${runner.labels.join(',')}]` : ''
-          // 离线要把「多久没心跳 / 阈值多少 / 在跑的步骤会怎样」一次说完：运维看到 offline
-          // 的第一反应通常是「是不是网络抖动」，第二反应才是「那现在跑着的那次怎么办」。
           const seen = runner.status === 'online' ? '' : runner.lastSeenAt ? ` · 最后心跳 ${runner.lastSeenAt}` : ' · 从未心跳'
-          // 判活探针按固定 5s 一个周期读注册表（见 lib/executors.js 的 claim），不跟着心跳周期走。
           const stuck = runner.status !== 'online' && runner.active ? ' · 它手上的任务会在 5s 内判为失败' : ''
           lines.push(`  ${runner.runnerId} · ${runner.status}${label}${runner.active ? ' · 有在跑任务' : ''}${seen}${stuck}`)
         }
@@ -5192,8 +5263,10 @@ function registerTools(ctx, runtime) {
     async execute(args = {}) {
       const action = String(args.action || 'list')
       if (action === 'revoke') return runtime.runnerRevoke({ runnerId: args.runnerId || '', by: 'tool', reason: args.reason || '' })
-      if (action && action !== 'list') throw Object.assign(new Error(`未知 action "${action}"（支持 list / revoke）`), { code: 'COMMAND_INVALID' })
-      return { runners: runtime.runners() }
+      if (action === 'rotate_join_token') return runtime.rotateRunnerJoinToken({ by: 'tool' })
+      if (action === 'reset_join_token') return runtime.resetRunnerJoinToken({ by: 'tool' })
+      if (action && action !== 'list') throw Object.assign(new Error(`未知 action "${action}"（支持 list / revoke / rotate_join_token / reset_join_token）`), { code: 'COMMAND_INVALID' })
+      return { runners: runtime.runners(), runnerInfo: runtime.runnerV2Info ? runtime.runnerV2Info() : null }
     },
   })
 
@@ -7223,7 +7296,18 @@ async function runnersResource(request, runtime) {
       return json(runtime.rotateRunnerJoinToken({ by: actor?.email || actor?.id || 'local' }), 200, { 'cache-control': 'no-store' })
     } catch (error) { return errorJson(error) }
   }
-  if (action) return json({ ok: false, error: `未知 action "${action}"（支持 revoke / rotate-join-token）` }, 400)
+  if (action === 'reset-join-token') {
+    const guard = authorize(request, params, {
+      runtime, action: ACTIONS.MANAGE_RUNNER,
+      resource: { type: 'runner', id: 'join-token', projectId: '' },
+    })
+    if (guard) return guard
+    try {
+      const actor = request.__cicdActor || null
+      return json(runtime.resetRunnerJoinToken({ by: actor?.email || actor?.id || 'local' }), 200, { 'cache-control': 'no-store' })
+    } catch (error) { return errorJson(error) }
+  }
+  if (action) return json({ ok: false, error: `未知 action "${action}"（支持 revoke / rotate-join-token / reset-join-token）` }, 400)
   const guard = authorizeRead(request, params, { runtime, resource: { type: 'runner', id: '' } })
   if (guard) return guard
   try {

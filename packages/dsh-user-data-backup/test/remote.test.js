@@ -392,12 +392,17 @@ test('GitHub Releases mode bootstraps empty repo, streams binary assets, prunes 
   // Optional AI Host tools execute safely without exposing secrets.
   const registered = []
   const disposeTools = registerBackupTools({ register: def => { registered.push(def); return () => {} } }, data, manager)
-  assert.deepEqual(registered.map(item => item.name), ['backup_status', 'backup_sync_now'])
+  assert.deepEqual(registered.map(item => item.name), ['backup_status', 'backup_recoveries', 'backup_remote_test', 'backup_sync_now'])
   const statusResult = await registered[0].execute()
   assert.equal(statusResult.remote.kind, 'github')
   assert.equal(statusResult.remote.githubMode, 'releases')
   assert.equal(JSON.stringify(statusResult).includes(expectedToken), false)
-  const syncResult = await registered[1].execute()
+  const recoveriesResult = await registered[1].execute()
+  assert.equal(recoveriesResult.count, 0)
+  const testResult = await registered[2].execute()
+  assert.equal(testResult.reachable, true)
+  assert.equal(JSON.stringify(testResult).includes(expectedToken), false)
+  const syncResult = await registered[3].execute()
   assert.match(syncResult.name, REMOTE_NAME)
   disposeTools()
 

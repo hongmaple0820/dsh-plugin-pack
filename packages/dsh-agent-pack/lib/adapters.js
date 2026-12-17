@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { PACK_DIR, PACK_VERSION, WORKSPACE_PACKAGES_DIR } from './paths.js'
+import { buildPluginDocFiles } from './plugin-docs.js'
+import { buildCatalogFiles } from './catalog-marketplace.js'
 import {
   writeMagpiePlatformBundle,
   writeOpenCodePlatformBundle,
@@ -110,7 +112,7 @@ function readPackageVersion(slug, fallbackVersion) {
   return fallbackVersion || PACK_VERSION
 }
 
-function resolveBundles() {
+export function resolveBundles() {
   return [
     ...PACK_SKILLS.map((s) => ({
       name: s.packageSlug,
@@ -388,26 +390,11 @@ function buildUniversalPluginFiles({ dir, bundle, mode, bridgeScript, homeDir })
     )
   }
 
-  writeFileEnsure(
-    join(dir, 'README.md'),
-    [
-      `# ${bundle.displayName} (\`${bundle.name}\` v${bundle.version})`,
-      '',
-      bundle.description,
-      '',
-      '## Native Multi-Agent Installation',
-      `- **Claude Code**: \`claude plugin marketplace add hongmaple0820/dsh-plugin-pack\` then \`claude plugin install ${bundle.name}@dsh-plugin-pack\``,
-      `- **Codex**: \`codex plugin marketplace add hongmaple0820/dsh-plugin-pack\``,
-      `- **Antigravity (\`agy\`)**: import this directory or repository (\`.antigravity-plugin/plugin.json\` + \`mcp_config.json\`)`,
-      `- **ZCode**: Settings -> Plugins -> Add marketplace (\`hongmaple0820/dsh-plugin-pack\`)`,
-      '',
-      '## Standalone CLI',
-      '```bash',
-      cmdText,
-      '```',
-      '',
-    ].join('\n'),
-  )
+  // 平台侧插件说明文档：英文默认 README.md、中文 README.zh-CN.md 与两张自包含预览图，
+  // 全部来自 plugin-docs.js 的单一来源，随 sync/export 每次重写，避免文档与版本脱节。
+  for (const [rel, content] of Object.entries(buildPluginDocFiles(bundle).files)) {
+    writeFileEnsure(join(dir, rel), content)
+  }
 }
 
 /**
@@ -680,6 +667,14 @@ export function exportRepoMarketplace({ repoDir, mode = 'portable', homeDir, bri
     ) + '\n',
   )
 
+  // 4.5 若仓库以 catalog/source.json 为市场清单单一源，用其双语产物覆盖旧模板输出，
+  // 防止 sync-marketplace / release 把已增强的多语言清单冲回英文简版（与 marketplace:check 对齐）。
+  if (existsSync(join(root, 'catalog', 'source.json'))) {
+    for (const [rel, content] of Object.entries(buildCatalogFiles(root).files)) {
+      writeFileEnsure(join(root, rel), content)
+    }
+  }
+
   // 5. Write 5 universal plugin directories under ./plugins/<name>/
   const plugins = []
   for (const b of bundles) {
@@ -785,6 +780,9 @@ export function exportHostBundles({ outDir, origin, homeDir, mode = 'portable' }
         buildSkillMarkdown(s, formatBridgeCmd(entry)),
       )
     }
+    for (const [rel, content] of Object.entries(buildPluginDocFiles(b).files)) {
+      writeFileEnsure(join(dir, rel), content)
+    }
     exported.push({ host: 'antigravity', bundle: b.name, dir })
   }
 
@@ -842,6 +840,9 @@ export function exportHostBundles({ outDir, origin, homeDir, mode = 'portable' }
         join(dir, 'skills', s.packageSlug, 'SKILL.md'),
         buildSkillMarkdown(s, formatBridgeCmd(entry)),
       )
+    }
+    for (const [rel, content] of Object.entries(buildPluginDocFiles(b).files)) {
+      writeFileEnsure(join(dir, rel), content)
     }
     exported.push({ host: 'claude-code', bundle: b.name, dir })
   }
@@ -906,6 +907,9 @@ export function exportHostBundles({ outDir, origin, homeDir, mode = 'portable' }
         buildSkillMarkdown(s, formatBridgeCmd(entry)),
       )
     }
+    for (const [rel, content] of Object.entries(buildPluginDocFiles(b).files)) {
+      writeFileEnsure(join(dir, rel), content)
+    }
     exported.push({ host: 'codex', bundle: b.name, dir })
   }
 
@@ -963,6 +967,9 @@ export function exportHostBundles({ outDir, origin, homeDir, mode = 'portable' }
         join(dir, 'skills', s.packageSlug, 'SKILL.md'),
         buildSkillMarkdown(s, formatBridgeCmd(entry)),
       )
+    }
+    for (const [rel, content] of Object.entries(buildPluginDocFiles(b).files)) {
+      writeFileEnsure(join(dir, rel), content)
     }
     exported.push({ host: 'zcode', bundle: b.name, dir })
   }

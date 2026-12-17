@@ -31,9 +31,9 @@ export const BUILTIN_PLUGINS = Object.freeze([
     defaultProfile: 'core',
     order: 60,
     routePrefix: '/api/plugins/remote',
-    coreTools: ['remote_hosts', 'remote_host_save', 'remote_host_test', 'remote_import_ssh_config', 'remote_exec', 'remote_ls', 'remote_download', 'remote_upload'],
-    readOnlyTools: ['remote_hosts', 'remote_host_test', 'remote_ls', 'remote_download', 'remote_tunnel_list'],
-    destructiveTools: ['remote_host_save', 'remote_host_delete', 'remote_import_ssh_config', 'remote_exec', 'remote_cluster_exec', 'remote_upload', 'remote_mkdir', 'remote_shell_send'],
+    coreTools: ['remote_hosts', 'remote_host_save', 'remote_host_test', 'remote_import_ssh_config', 'remote_exec', 'remote_ls', 'remote_download', 'remote_upload', 'remote_write'],
+    readOnlyTools: ['remote_hosts', 'remote_host_test', 'remote_ls', 'remote_download', 'remote_file_search', 'remote_tunnel_list'],
+    destructiveTools: ['remote_host_save', 'remote_host_delete', 'remote_host_reset', 'remote_host_adopt', 'remote_import_ssh_config', 'remote_exec', 'remote_cluster_exec', 'remote_upload', 'remote_write', 'remote_file_op', 'remote_mkdir', 'remote_desktop', 'remote_shell_send'],
   },
   {
     id: 'wxmp',
@@ -229,7 +229,9 @@ export function createPluginManager({
         enabled: typeof savedEntry?.enabled === 'boolean' ? savedEntry.enabled : (def.defaultEnabled !== false),
         toolProfile: VALID_PROFILES.has(savedEntry?.toolProfile) ? savedEntry.toolProfile : (def.defaultProfile || 'core'),
         autoUpdate: VALID_AUTO_POLICIES.has(savedEntry?.autoUpdate) ? savedEntry.autoUpdate : 'inherit',
-        config: isPlainObject(savedEntry?.config) ? savedEntry.config : (def.config || {}),
+        config: isPlainObject(savedEntry?.config)
+          ? savedEntry.config
+          : (typeof builtin === 'object' && isPlainObject(builtin?.config) ? builtin.config : (def.config || {})),
         order: def.order ?? 100,
         routePrefix: def.routePrefix || `/api/plugins/${def.id}`,
         dependsOn: Array.isArray(def.dependsOn) ? [...def.dependsOn] : [],
@@ -345,6 +347,7 @@ export function createPluginManager({
       toolRegistry,
       httpGateway,
       onLog: appendLog,
+      onChange,
     })
     try {
       const baseUrl = pathToFileURL(rec.indexPath).href

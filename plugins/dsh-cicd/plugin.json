@@ -1,7 +1,7 @@
 {
   "name": "dsh-cicd",
   "displayName": "Local-First CI/CD",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
   "author": {
     "name": "hongmaple",

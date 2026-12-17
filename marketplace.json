@@ -1,12 +1,35 @@
 {
   "name": "dsh-plugin-pack",
-  "description": "DSH Multi-Agent Plugin Pack for ZCode (MCP + Skills + UI Panels for AIHot, Remote SSH/noVNC, WeChat MP, and CI/CD).",
+  "description": "一次安装，为 DeepSeek Harness 装上热点、远程、公众号与 CI/CD 四双眼睛。 / One install gives DeepSeek Harness four pairs of eyes: news, remote ops, WeChat MP and CI/CD.",
+  "author": "鸿枫 / hongmaple",
+  "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "DSH Plugin Pack 社区许可协议 v2.0（制品免费·含商用）",
+  "keywords": [
+    "dsh",
+    "mcp",
+    "plugin-pack",
+    "workflow",
+    "agent",
+    "ssh",
+    "novnc",
+    "wechat",
+    "cicd",
+    "i18n"
+  ],
   "plugins": [
     {
       "name": "dsh-aihot",
       "version": "2.3.0",
-      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "description": "最新、热门、深度、周报月报，一次看完 AI 圈。 / Latest, trending, deep-dive and digest reports — the whole AI scene in one place.",
       "category": "productivity",
+      "author": "鸿枫 / hongmaple",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "keywords": [
+        "productivity",
+        "dsh-aihot",
+        "@hongmaple0820/dsh-aihot"
+      ],
       "source": {
         "source": "directory",
         "path": "./plugins/dsh-aihot"
@@ -15,8 +38,15 @@
     {
       "name": "dsh-remote",
       "version": "2.10.0",
-      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "description": "SSH、SFTP、隧道与桌面，一个 Agent 管完远程机器。 / SSH, SFTP, tunnels and desktop — manage remote machines from one agent.",
       "category": "developer-tools",
+      "author": "鸿枫 / hongmaple",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "keywords": [
+        "developer-tools",
+        "dsh-remote",
+        "@hongmaple0820/dsh-remote"
+      ],
       "source": {
         "source": "directory",
         "path": "./plugins/dsh-remote"
@@ -25,8 +55,15 @@
     {
       "name": "dsh-wxmp",
       "version": "1.1.1",
-      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "description": "免登录订阅公众号合集，热文发现与每日简报一站搞定。 / Login-free album subscriptions, hot article discovery and daily briefings in one place.",
       "category": "productivity",
+      "author": "鸿枫 / hongmaple",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "keywords": [
+        "productivity",
+        "dsh-wxmp",
+        "@hongmaple0820/dsh-wxmp"
+      ],
       "source": {
         "source": "directory",
         "path": "./plugins/dsh-wxmp"
@@ -35,8 +72,15 @@
     {
       "name": "dsh-cicd",
       "version": "3.1.1",
-      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+      "description": "写 pipe.yml 就能跑本地流水线，审批、回滚、审计全都有。 / Write pipe.yml to run local pipelines — with approvals, rollback and audit built in.",
       "category": "developer-tools",
+      "author": "鸿枫 / hongmaple",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "keywords": [
+        "developer-tools",
+        "dsh-cicd",
+        "@hongmaple0820/dsh-cicd"
+      ],
       "source": {
         "source": "directory",
         "path": "./plugins/dsh-cicd"
@@ -45,8 +89,15 @@
     {
       "name": "dsh-pack-all",
       "version": "0.3.0",
-      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "description": "一个常驻 Daemon，把四款插件和 14 个宿主一次接好。 / One resident daemon wiring four plugins and 14 hosts together.",
       "category": "developer-tools",
+      "author": "鸿枫 / hongmaple",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "keywords": [
+        "developer-tools",
+        "dsh-pack-all",
+        "@hongmaple0820/dsh-agent-pack"
+      ],
       "source": {
         "source": "directory",
         "path": "./plugins/dsh-pack-all"

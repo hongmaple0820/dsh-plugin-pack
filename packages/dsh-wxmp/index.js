@@ -170,6 +170,11 @@ export function apply(ctx, config = {}) {
   // webhook 列表是运行期可维护的内存态，初值来自 config，路由可增删。
   const webhookUrls = new Set((Array.isArray(config.webhooks) ? config.webhooks : []).filter((u) => typeof u === 'string' && u))
   const listWebhooks = () => [...webhookUrls]
+  const notifyChange = (kind, detail = {}) => {
+    try {
+      ctx?.notifyChange?.({ pluginId: 'wxmp', kind, ...detail })
+    } catch { /* best effort */ }
+  }
 
   const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
     ? ctx.dataDir.trim()
@@ -361,12 +366,14 @@ export function apply(ctx, config = {}) {
       if (m === 'add') {
         if (!fakeid) throw new RangeError('参数 fakeid 必填')
         const rec = store.addBlacklist?.({ fakeid, nickname: nickname || '', reason: reason || 'manual', note: note || '手动添加' })
+        notifyChange('blacklist-add', { fakeid })
         return { added: rec, blacklist: store.listBlacklist?.() || [] }
       }
       if (m === 'remove') {
         if (!fakeid) throw new RangeError('参数 fakeid 必填')
         const removed = store.removeBlacklist?.(fakeid)
         if (!removed) throw new NotFoundError('黑名单中无此公众号：' + fakeid)
+        notifyChange('blacklist-remove', { fakeid })
         return { removed: String(fakeid), blacklist: store.listBlacklist?.() || [] }
       }
       throw new RangeError('_method 需为 list、add 或 remove')
@@ -479,6 +486,7 @@ export function apply(ctx, config = {}) {
     subscribe(info) {
       if (!info?.fakeid) throw new RangeError('参数 fakeid 必填')
       store.addSubscription(info)
+      notifyChange('subscribe', { fakeid: info.fakeid })
       return { ok: true }
     },
     setCategory(fakeid, category) {
@@ -486,11 +494,13 @@ export function apply(ctx, config = {}) {
       if (!store.setSubscriptionCategory(fakeid, category ?? '')) {
         throw new NotFoundError('未订阅该公众号：' + fakeid)
       }
+      notifyChange('category-changed', { fakeid: String(fakeid) })
       return { ok: true, fakeid: String(fakeid), category: String(category ?? '') }
     },
     unsubscribe(fakeid) {
       if (!fakeid) throw new RangeError('参数 fakeid 必填')
       store.removeSubscription(fakeid)
+      notifyChange('unsubscribe', { fakeid: String(fakeid) })
       return { ok: true }
     },
     subscriptions({ category } = {}) {
@@ -584,6 +594,7 @@ export function apply(ctx, config = {}) {
           } else throw error
         }
       }
+      notifyChange('sync-complete', { added, subscriptions: subs.length })
       return { added, subscriptions: subs.length }
     },
 
@@ -734,6 +745,7 @@ export function apply(ctx, config = {}) {
         }
       }
 
+      notifyChange('album-subscribed', { fakeid, added })
       return {
         ok: true,
         fakeid,
@@ -885,6 +897,7 @@ export function apply(ctx, config = {}) {
         content: detail.contentHtml || detail.markdown || '',
         publishTime: detail.publishTime || Math.floor(Date.now() / 1000),
       }])
+      notifyChange('article-clipped', { fakeid, added })
       return { ok: true, added, fakeid, article: { ...detail, link: url, sourceUrl: url, cached: true } }
     },
 
@@ -996,20 +1009,24 @@ export function apply(ctx, config = {}) {
           localRecent.map((a) => ({ title: a.title, digest: a.digest, url: a.link, sourceName: subsMap.get(String(a.fakeid)) || a.author || '' })),
           { sourceKind: 'wechat' },
         )
+        notifyChange('radar-add', { id: rule?.id || '' })
         return { rule, ...watchRadar.getSummary() }
       }
       if (m === 'remove') {
         const ok = watchRadar.removeRule(id || keyword)
         if (!ok) throw new NotFoundError('未找到该关注词')
+        notifyChange('radar-remove', { id: String(id || keyword) })
         return { removed: String(id || keyword), ...watchRadar.getSummary() }
       }
       if (m === 'toggle') {
         const updated = watchRadar.toggleRule(id || keyword, Boolean(enabled))
         if (!updated) throw new NotFoundError('未找到该关注词')
+        notifyChange('radar-toggle', { id: String(id || keyword) })
         return { rule: updated, ...watchRadar.getSummary() }
       }
       if (m === 'read') {
         const marked = watchRadar.markRead(id || 'all')
+        notifyChange('radar-read', { marked })
         return { marked, ...watchRadar.getSummary() }
       }
       if (m === 'scan') {
@@ -1290,6 +1307,37 @@ export function apply(ctx, config = {}) {
 
   const registeredToolNames = []
 
+  function enrichWxmpError(err) {
+    if (!err || typeof err !== 'object') return err
+    if (err instanceof LoginExpiredError) {
+      err.code = err.code || 'LOGIN_EXPIRED'
+      err.retryable = false
+      err.fixHint = err.fixHint || 'WeChat MP session expired or not logged in. Scan QR in the wxmp Workbench panel, or use login-free tools (wxmp_discover_hot, wxmp_subscribe_album, wxmp_daily_briefing).'
+      err.suggestedNextTool = err.suggestedNextTool || 'wxmp_login_status'
+    } else if (err instanceof FreqControlError) {
+      err.code = err.code || 'FREQ_CONTROL'
+      err.retryable = true
+      err.fixHint = err.fixHint || 'WeChat rate limit hit; wait for cooldown or read cached local articles via wxmp_read_articles.'
+      err.suggestedNextTool = err.suggestedNextTool || 'wxmp_read_articles'
+    } else if (err instanceof CaptchaRequiredError) {
+      err.code = err.code || 'CAPTCHA_REQUIRED'
+      err.retryable = false
+      err.fixHint = err.fixHint || 'WeChat requires manual verification in browser before fetching live content.'
+    } else if (err instanceof InvalidFakeidError) {
+      err.code = err.code || 'INVALID_FAKEID'
+      err.retryable = false
+      err.fixHint = err.fixHint || 'Search for a valid account fakeid with wxmp_search_accounts or inspect existing subscriptions via wxmp_list_subscriptions.'
+      err.suggestedNextTool = err.suggestedNextTool || 'wxmp_search_accounts'
+    } else if (err instanceof NotFoundError && !err.code) {
+      err.code = 'NOT_FOUND'
+      err.retryable = false
+    } else if (err instanceof RangeError && !err.code) {
+      err.code = 'INVALID_ARGUMENT'
+      err.retryable = false
+    }
+    return err
+  }
+
   function registerTool({ name, description, parameters, run }) {
     registeredToolNames.push(name)
     const dispose = ctx.tools.register({
@@ -1303,7 +1351,12 @@ export function apply(ctx, config = {}) {
         },
       },
       async execute(args = {}, exec) {
-        const value = await run(args || {}, exec)
+        let value
+        try {
+          value = await run(args || {}, exec)
+        } catch (error) {
+          throw enrichWxmpError(error)
+        }
         const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
         return text.length > MAX_OUTPUT_BYTES ? text.slice(0, MAX_OUTPUT_BYTES) + '\n…（已截断）' : text
       },
@@ -1313,7 +1366,7 @@ export function apply(ctx, config = {}) {
 
   registerTool({
     name: 'wxmp_login_status',
-    description: '查询微信公众号登录凭证状态（是否已登录、账号昵称、过期时间）。其余 wxmp_* 工具都要求先扫码登录。',
+    description: '查询微信公众号登录凭证状态（是否已登录、账号昵称、过期时间）。wxmp_discover_hot / wxmp_subscribe_album / wxmp_daily_briefing / wxmp_read_articles / wxmp_watch_radar / wxmp_trends 等工具免登录可用；搜索与同步普通公众号（wxmp_search_accounts / wxmp_list_articles / wxmp_sync）需先扫码登录。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     run: () => actions.loginStatus(),
   })

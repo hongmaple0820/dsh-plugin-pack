@@ -10,7 +10,23 @@ export const inject = ['connection', 'settings', 'agents']
 /** File identifiers are resolved only for admission checks, never used to choose roots. */
 const sessionId = relative => relative.split('/')[0].replace(/\.(?:jsonl|json)$/, '')
 
-/** Optional AI agent tools: read-only backup health check and verified cloud sync trigger, never exposing secrets. */
+function remoteTargetLabel(cfg) {
+  if (!cfg) return null
+  if (cfg.kind === 'github') return `${cfg.repo}@${cfg.branch}/${cfg.prefix}`
+  if (cfg.kind === 's3') return `${cfg.bucket}/${cfg.prefix}`
+  return `${cfg.endpoint.replace(/\/+$/, '')}/${cfg.prefix}`
+}
+
+function remoteNotConfiguredError() {
+  return Object.assign(new Error('Configure a remote destination first'), {
+    code: 'REMOTE_NOT_CONFIGURED',
+    retryable: false,
+    fixHint: 'Configure a GitHub, WebDAV, or S3 remote destination in the Local User Data Backup panel before syncing or testing connectivity.',
+    suggestedNextTool: 'backup_status',
+  })
+}
+
+/** Optional AI agent tools: read-only backup health check, recovery inspection, connectivity test, and verified cloud sync trigger, never exposing secrets. */
 export function registerBackupTools(tools, manager, remote) {
   if (!tools || typeof tools.register !== 'function') return () => {}
   const disposers = []
@@ -44,13 +60,73 @@ export function registerBackupTools(tools, manager, remote) {
           configured: cfg !== null,
           kind: cfg?.kind ?? null,
           githubMode: cfg?.githubMode ?? null,
-          target: cfg ? (cfg.kind === 'github' ? `${cfg.repo}@${cfg.branch}/${cfg.prefix}` : cfg.kind === 's3' ? `${cfg.bucket}/${cfg.prefix}` : `${cfg.endpoint.replace(/\/+$/, '')}/${cfg.prefix}`) : null,
+          target: remoteTargetLabel(cfg),
           keep: cfg?.keep ?? null,
           intervalMinutes: cfg?.intervalMs ? Math.round(cfg.intervalMs / 60000) : 0,
           busy: remoteStatus.busy,
           last: remoteStatus.last,
           nextAt: remoteStatus.nextAt ? new Date(remoteStatus.nextAt).toISOString() : null,
         },
+      }
+    },
+  }))
+  disposers.push(tools.register({
+    name: 'backup_recoveries',
+    description: '列出当前 DSH 配置下可用于回滚的本地恢复快照列表（operationId、创建时间、文件数、设置段数，只读且不含任何密钥）。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          profile: { type: 'string' },
+          count: { type: 'number' },
+          recoveries: { type: 'array', items: { type: 'object' } },
+        },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+      },
+    },
+    async execute() {
+      const summary = await manager.summary()
+      return {
+        profile: summary.profile,
+        count: summary.recoveries.length,
+        recoveries: summary.recoveries,
+      }
+    },
+  }))
+  disposers.push(tools.register({
+    name: 'backup_remote_test',
+    description: '验证已保存的云端同步目标（GitHub / WebDAV / S3）的连通性与可读性，并返回远端已有备份份数（不泄露任何令牌或密码）。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          ok: { type: 'boolean' },
+          kind: { type: 'string' },
+          githubMode: { type: ['string', 'null'] },
+          target: { type: ['string', 'null'] },
+          reachable: { type: 'boolean' },
+          itemCount: { type: 'number' },
+        },
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+      },
+    },
+    async execute() {
+      const cfg = remote.status().config
+      if (cfg === null) throw remoteNotConfiguredError()
+      const items = await remote.run('test')
+      return {
+        ok: true,
+        kind: cfg.kind,
+        githubMode: cfg.githubMode ?? null,
+        target: remoteTargetLabel(cfg),
+        reachable: true,
+        itemCount: Array.isArray(items) ? items.length : 0,
       }
     },
   }))
@@ -75,6 +151,7 @@ export function registerBackupTools(tools, manager, remote) {
       },
     },
     async execute() {
+      if (remote.status().config === null) throw remoteNotConfiguredError()
       const result = await remote.run('push')
       return {
         name: result.name,

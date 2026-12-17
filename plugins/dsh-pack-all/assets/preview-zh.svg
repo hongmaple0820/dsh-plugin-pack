@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="一个常驻 Daemon，四款插件，14 个宿主" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+  <title>一个常驻 Daemon，四款插件，14 个宿主</title>
+  <defs>
+    <linearGradient id="g-pack-all" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="bg-pack-all" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#111c33"/>
+      <stop offset="1" stop-color="#0e1729"/>
+    </linearGradient>
+    <radialGradient id="glow-pack-all" cx="0.85" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1000" height="560" rx="24" fill="url(#bg-pack-all)"/>
+  <rect width="1000" height="560" rx="24" fill="url(#glow-pack-all)"/>
+  <rect x="0.75" y="0.75" width="998.5" height="558.5" rx="23.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- top bar -->
+  <rect x="28" y="18" width="42" height="42" rx="12" fill="url(#g-pack-all)"/>
+  <text x="49" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">ALL</text>
+  <text x="84" y="36" font-size="18" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">DSH Agent Pack 全合一</text>
+  <text x="84" y="56" font-size="11.5" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">dsh-pack-all · v0.4.0 · MCP Apps ui://dsh-agent-pack/plugins</text>
+  <rect x="780" y="24" width="192" height="30" rx="15" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.12"/>
+  <circle cx="800" cy="39" r="4" fill="#f59e0b"/>
+  <text x="812" y="43" font-size="12" fill="#e2e8f0" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">中文 · EN</text>
+
+  <!-- sidebar -->
+  <rect x="24" y="88" width="216" height="448" rx="18" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="40" y="114" font-size="10.5" letter-spacing="1.2" fill="#64748b" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">AGENT PACK 工作台</text>
+  <rect x="36" y="113" width="196" height="28" rx="8" fill="#7c3aed" fill-opacity="0.24"/><rect x="36" y="118" width="3" height="18" rx="1.5" fill="#f59e0b"/><text x="50" y="132" font-size="12.5" font-weight="700" fill="#ffffff">插件</text>
+  <text x="50" y="164" font-size="12.5" font-weight="500" fill="#94a3b8">宿主</text>
+  <text x="50" y="196" font-size="12.5" font-weight="500" fill="#94a3b8">工作台</text>
+  <text x="50" y="228" font-size="12.5" font-weight="500" fill="#94a3b8">体检</text>
+  <text x="50" y="260" font-size="12.5" font-weight="500" fill="#94a3b8">更新</text>
+  <line x1="40" y1="466" x2="224" y2="466" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="40" y="488" font-size="11" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">共享本地 Daemon</text>
+  <text x="40" y="508" font-size="11" fill="#64748b" font-family="Segoe UI, monospace">127.0.0.1:47320</text>
+
+  <!-- main panel -->
+  <rect x="256" y="88" width="720" height="448" rx="18" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="284" y="126" font-size="19" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">一个常驻 Daemon，四款插件，14 个宿主</text>
+  <text x="284" y="148" font-size="12" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">装一次，所有 Agent 宿主共享状态与可视化工作台</text>
+  <rect x="284" y="170" width="320" height="136" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="170" width="320" height="4" rx="2" fill="url(#g-pack-all)" fill-opacity="0.9"/><text x="302" y="204" font-size="15" font-weight="700" fill="#f8fafc">AI 热点资讯雷达</text><text x="302" y="230" font-size="12" fill="#f59e0b">8 工具 · 9 标签页</text><text x="302" y="254" font-size="11.5" fill="#94a3b8">AI 资讯、期刊、免费额度与重置日历</text>
+  <rect x="624" y="170" width="320" height="136" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="624" y="170" width="320" height="4" rx="2" fill="url(#g-pack-all)" fill-opacity="0.9"/><text x="642" y="204" font-size="15" font-weight="700" fill="#f8fafc">远程 SSH / SFTP / noVNC</text><text x="642" y="230" font-size="12" fill="#f59e0b">17 工具 · 主机工作台</text><text x="642" y="254" font-size="11.5" fill="#94a3b8">SSH、SFTP、隧道、PTY 与浏览器桌面</text>
+  <rect x="284" y="322" width="320" height="136" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="322" width="320" height="4" rx="2" fill="url(#g-pack-all)" fill-opacity="0.9"/><text x="302" y="356" font-size="15" font-weight="700" fill="#f8fafc">微信公众号雷达</text><text x="302" y="382" font-size="12" fill="#f59e0b">21 工具 · 5 标签页</text><text x="302" y="406" font-size="11.5" fill="#94a3b8">免登录合集、热文发现与每日早报</text>
+  <rect x="624" y="322" width="320" height="136" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="624" y="322" width="320" height="4" rx="2" fill="url(#g-pack-all)" fill-opacity="0.9"/><text x="642" y="356" font-size="15" font-weight="700" fill="#f8fafc">本地优先 CI/CD</text><text x="642" y="382" font-size="12" fill="#f59e0b">37 工具 · 流水线面板</text><text x="642" y="406" font-size="11.5" fill="#94a3b8">pipe.yml、Runner、发布策略与审计</text>
+  <rect x="284" y="488" width="660" height="38" rx="10" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="300" y="512" font-size="12" fill="#cbd5e1">默认 24 个核心工具 + 4 个元工具 · 完整档位 83 个工具</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="本地优先的持续交付，每一步可审计" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+  <title>本地优先的持续交付，每一步可审计</title>
+  <defs>
+    <linearGradient id="g-cicd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d97706"/>
+      <stop offset="1" stop-color="#ef4444"/>
+    </linearGradient>
+    <linearGradient id="bg-cicd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#111c33"/>
+      <stop offset="1" stop-color="#0e1729"/>
+    </linearGradient>
+    <radialGradient id="glow-cicd" cx="0.85" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#d97706" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1000" height="560" rx="24" fill="url(#bg-cicd)"/>
+  <rect width="1000" height="560" rx="24" fill="url(#glow-cicd)"/>
+  <rect x="0.75" y="0.75" width="998.5" height="558.5" rx="23.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- top bar -->
+  <rect x="28" y="18" width="42" height="42" rx="12" fill="url(#g-cicd)"/>
+  <text x="49" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">CI</text>
+  <text x="84" y="36" font-size="18" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">本地优先轻量 CI/CD</text>
+  <text x="84" y="56" font-size="11.5" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">dsh-cicd · v3.2.0 · MCP Apps ui://dsh-agent-pack/cicd</text>
+  <rect x="780" y="24" width="192" height="30" rx="15" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.12"/>
+  <circle cx="800" cy="39" r="4" fill="#ef4444"/>
+  <text x="812" y="43" font-size="12" fill="#e2e8f0" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">中文 · EN</text>
+
+  <!-- sidebar -->
+  <rect x="24" y="88" width="216" height="448" rx="18" fill="#ffffff" fill-opacity="0.04" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="40" y="114" font-size="10.5" letter-spacing="1.2" fill="#64748b" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">CI/CD 工作台</text>
+  <rect x="36" y="113" width="196" height="28" rx="8" fill="#d97706" fill-opacity="0.24"/><rect x="36" y="118" width="3" height="18" rx="1.5" fill="#ef4444"/><text x="50" y="132" font-size="12.5" font-weight="700" fill="#ffffff">项目</text>
+  <text x="50" y="164" font-size="12.5" font-weight="500" fill="#94a3b8">流水线</text>
+  <text x="50" y="196" font-size="12.5" font-weight="500" fill="#94a3b8">运行</text>
+  <text x="50" y="228" font-size="12.5" font-weight="500" fill="#94a3b8">发布</text>
+  <text x="50" y="260" font-size="12.5" font-weight="500" fill="#94a3b8">环境</text>
+  <text x="50" y="292" font-size="12.5" font-weight="500" fill="#94a3b8">构建主机</text>
+  <text x="50" y="324" font-size="12.5" font-weight="500" fill="#94a3b8">密钥</text>
+  <text x="50" y="356" font-size="12.5" font-weight="500" fill="#94a3b8">审计</text>
+  <line x1="40" y1="466" x2="224" y2="466" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="40" y="488" font-size="11" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">共享本地 Daemon</text>
+  <text x="40" y="508" font-size="11" fill="#64748b" font-family="Segoe UI, monospace">127.0.0.1:47320</text>
+
+  <!-- main panel -->
+  <rect x="256" y="88" width="720" height="448" rx="18" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="284" y="126" font-size="19" font-weight="700" fill="#f8fafc" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">本地优先的持续交付，每一步可审计</text>
+  <text x="284" y="148" font-size="12" fill="#94a3b8" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">pipe.yml 流水线、远端 Runner、五种发布策略与一键回滚</text>
+  <rect x="284" y="170" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="186" width="4" height="68" rx="2" fill="url(#g-cicd)"/><text x="304" y="202" font-size="15" font-weight="700" fill="#f8fafc">pipe.yml v1 / v2 流水线</text><text x="304" y="226" font-size="12.5" fill="#cbd5e1">三栏编辑器 + 实时预览</text><text x="304" y="248" font-size="12" fill="#94a3b8">表达式沙箱求值，不做 eval</text>
+  <rect x="284" y="286" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="302" width="4" height="68" rx="2" fill="url(#g-cicd)"/><text x="304" y="318" font-size="15" font-weight="700" fill="#f8fafc">本地与远端 Runner v2</text><text x="304" y="342" font-size="12.5" fill="#cbd5e1">拉取式协议 + join token 鉴权</text><text x="304" y="364" font-size="12" fill="#94a3b8">CAS 制品库 + OCI / Maven / npm / PyPI</text>
+  <rect x="284" y="402" width="668" height="100" rx="14" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/><rect x="284" y="418" width="4" height="68" rx="2" fill="url(#g-cicd)"/><text x="304" y="434" font-size="15" font-weight="700" fill="#f8fafc">安全发布与治理</text><text x="304" y="458" font-size="12.5" fill="#cbd5e1">5 种策略 · 健康检查 · 自动回滚</text><text x="304" y="480" font-size="12" fill="#94a3b8">审批、RBAC、加密密钥与哈希链审计</text>
+</svg>

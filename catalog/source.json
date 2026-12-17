@@ -1,0 +1,168 @@
+{
+  "$schema": "scale-catalog/v1",
+  "generatedBy": "scripts/sync-marketplace.mjs",
+  "pack": {
+    "id": "dsh-plugin-pack",
+    "name": { "zh": "DSH 多智能体插件包", "en": "DSH Multi-Agent Plugin Pack" },
+    "tagline": {
+      "zh": "一次安装，为 DeepSeek Harness 装上热点、远程、公众号与 CI/CD 四双眼睛。",
+      "en": "One install gives DeepSeek Harness four pairs of eyes: news, remote ops, WeChat MP and CI/CD."
+    },
+    "description": {
+      "zh": "DSH 插件包是面向 DeepSeek Harness（DSH）的开箱即用扩展合集：4 个单插件（AIHot 热点、Remote 远程运维、WeChat MP 公众号、CI/CD 流水线）加 1 个全合一运行时，共享同一个本地 Daemon 与 Web 工作台。零额外第三方运行时依赖，全部已发布到 npm 公共作用域 @hongmaple0820/dsh-*，完整支持中英双语。无论你是想追踪 AI 热点、远程管理服务器、订阅公众号，还是做本地优先的持续交付，都能在 Agent 里直接用自然语言完成。",
+      "en": "DSH Plugin Pack is a ready-to-use extension suite for DeepSeek Harness (DSH): four single plugins (AIHot news, Remote SSH/noVNC, WeChat MP radar, local-first CI/CD) plus one all-in-one runtime, all sharing a single local daemon and Web workbench. Zero extra third-party runtime dependencies, published under the npm scope @hongmaple0820/dsh-*, with full zh/en bilingual support. Track AI news, operate remote servers, subscribe to WeChat articles or run local-first delivery — all from your agent in plain language."
+    },
+    "highlights": {
+      "zh": [
+        "4 个单插件 + 1 个全合一包，按需安装、互不干扰",
+        "共享单一本地 Daemon 与 Web 工作台，MCP / 原生插件双通道",
+        "中英双语完整国际化，语言热切换",
+        "零额外第三方运行时依赖，使用发布制品免费（含商用）",
+        "14 个主流 Agent 宿主一键接入（Claude Code / Codex / Cursor / Antigravity / WorkBuddy 等）"
+      ],
+      "en": [
+        "Four single plugins plus one all-in-one bundle — install what you need",
+        "One shared local daemon and Web workbench; MCP and native plugin channels",
+        "Complete zh/en internationalization with hot language switching",
+        "Zero extra third-party runtime dependencies; released artifacts free for commercial use",
+        "One-click access from 14 major agent hosts (Claude Code, Codex, Cursor, Antigravity, WorkBuddy, and more)"
+      ]
+    },
+    "audience": {
+      "zh": "使用 DSH / Claude Code / Codex / Cursor 等 Agent 的开发者、运维与内容工作者。",
+      "en": "Developers, operators and content creators using DSH, Claude Code, Codex, Cursor and other agents."
+    },
+    "requirements": ["Node.js >= 22", "DeepSeek Harness (DSH) 或兼容宿主 / a compatible host"],
+    "license": { "label": "DSH Plugin Pack 社区许可协议 v2.0（制品免费·含商用）", "url": "https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE" },
+    "author": { "name": "鸿枫 / hongmaple", "email": "2496155694@qq.com", "website": "https://scale-os.hongmaple.top/", "wechat": "mapleCx330", "qq": "2496155694", "qqGroup": "628043364", "bilibili": "https://space.bilibili.com/435181713", "x": "https://x.com/hongmaple0820", "wechatOfficial": "鸿枫技术栈" },
+    "links": {
+      "repo": "https://github.com/hongmaple0820/dsh-plugin-pack",
+      "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
+      "issues": "https://github.com/hongmaple0820/dsh-plugin-pack/issues",
+      "tutorials": "https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/docs/TUTORIALS.md",
+      "docs": "https://hongmaple0820.github.io/dsh-plugin-pack/"
+    },
+    "star": {
+      "repo": "https://github.com/hongmaple0820/dsh-plugin-pack",
+      "message": {
+        "zh": "如果这套插件帮你省了时间，欢迎去仓库点一个 Star ⭐ —— 这是作者继续维护的最大动力。",
+        "en": "If these plugins saved you time, a Star ⭐ on the repo is the biggest motivation to keep maintaining them."
+      }
+    },
+    "screenshots": [
+      { "file": "docs/assets/wxmp.png", "alt": { "zh": "DSH 公众号雷达工作台", "en": "DSH WeChat MP radar workbench" } },
+      { "file": "docs/assets/install-flow.svg", "alt": { "zh": "安装与接入流程", "en": "Install and onboarding flow" } }
+    ],
+    "keywords": ["dsh", "mcp", "plugin-pack", "workflow", "agent", "ssh", "novnc", "wechat", "cicd", "i18n"]
+  },
+  "plugins": [
+    {
+      "name": "dsh-aihot",
+      "npm": "@hongmaple0820/dsh-aihot",
+      "version": "2.3.0",
+      "category": { "id": "productivity", "zh": "效率工具", "en": "Productivity" },
+      "displayName": { "zh": "AI 热点与模型动态中心", "en": "AIHot News Radar" },
+      "tagline": {
+        "zh": "最新、热门、深度、周报月报，一次看完 AI 圈。",
+        "en": "Latest, trending, deep-dive and digest reports — the whole AI scene in one place."
+      },
+      "description": {
+        "zh": "AIHot 热点插件为你聚合 AI 领域的最新与热门资讯、专题深度、周报月报，支持正文免跳出阅读、磁盘级 SWR 容灾缓存，还附带免费额度卡册与大模型重置日历排行榜。适合想跟进模型动态、抢免费 token 的开发者。在 Agent 里直接问「今天 AI 有什么热点」即可。",
+        "en": "AIHot aggregates the latest and trending AI news, curated deep-dives, weekly and monthly digests, with in-place full-text reading and disk-level SWR resilience caching. It also ships a free-token offer book and a model reset calendar with leaderboards. Ask your agent 'what's hot in AI today' and you're done."
+      },
+      "features": {
+        "zh": ["最新 / 热门 / 专题 / 深度资讯与周报月报", "正文免跳出阅读与 SWR 容灾缓存", "免费额度卡册与大模型重置日历"],
+        "en": ["Latest / hot / topic / deep-dive news and digests", "In-place full-text reading with SWR resilient cache", "Free-token offers and model reset calendar"]
+      },
+      "stats": { "zh": "8 个工具 · 12 条路由", "en": "8 tools · 12 routes" },
+      "links": { "readme": "packages/dsh-aihot/README.md", "npm": "https://www.npmjs.com/package/@hongmaple0820/dsh-aihot" }
+    },
+    {
+      "name": "dsh-remote",
+      "npm": "@hongmaple0820/dsh-remote",
+      "version": "2.10.0",
+      "category": { "id": "developer-tools", "zh": "开发工具", "en": "Developer Tools" },
+      "displayName": { "zh": "远程运维工作台", "en": "Remote SSH, SFTP & noVNC" },
+      "tagline": {
+        "zh": "SSH、SFTP、隧道与桌面，一个 Agent 管完远程机器。",
+        "en": "SSH, SFTP, tunnels and desktop — manage remote machines from one agent."
+      },
+      "description": {
+        "zh": "Remote 插件把远程运维搬进 Agent：SSH 执行与 10 台并发巡检、~/.ssh/config 导入、SFTP 浏览与在线编辑、8KB 分块传输、本地端口转发、WebSocket 多标签 PTY 终端，以及免客户端的 noVNC 桌面。让「帮我看看某台服务器的负载」变成一句话。",
+        "en": "Remote brings ops into your agent: SSH execution and 10-host parallel inspection, ~/.ssh/config import, SFTP browsing and inline editing, 8KB chunked transfer, local port forwarding, WebSocket multi-tab PTY terminals and a client-free noVNC desktop. 'Check the load on that server' becomes a single sentence."
+      },
+      "features": {
+        "zh": ["SSH 执行与集群并发巡检", "SFTP 浏览 / 在线编辑 / 分块传输", "多标签 PTY 与免客户端 noVNC 桌面"],
+        "en": ["SSH execution and cluster parallel inspection", "SFTP browsing, inline editing and chunked transfer", "Multi-tab PTY and client-free noVNC desktop"]
+      },
+      "stats": { "zh": "17 个工具 · 36 条路由", "en": "17 tools · 36 routes" },
+      "screenshots": [{ "file": "docs/assets/wxmp.png", "alt": { "zh": "远程工作台界面示意", "en": "Remote workbench preview" } }],
+      "links": { "readme": "packages/dsh-remote/README.md", "npm": "https://www.npmjs.com/package/@hongmaple0820/dsh-remote" }
+    },
+    {
+      "name": "dsh-wxmp",
+      "npm": "@hongmaple0820/dsh-wxmp",
+      "version": "1.1.1",
+      "category": { "id": "productivity", "zh": "效率工具", "en": "Productivity" },
+      "displayName": { "zh": "微信公众号热点雷达", "en": "WeChat MP Tracker & Hot Radar" },
+      "tagline": {
+        "zh": "免登录订阅公众号合集，热文发现与每日简报一站搞定。",
+        "en": "Login-free album subscriptions, hot article discovery and daily briefings in one place."
+      },
+      "description": {
+        "zh": "WeChat MP 插件帮你追踪微信公众号文章：免登录合集订阅、热文发现、全文 Markdown 解析与 7 种格式导出，还支持 RSS 2.0 与 Webhook 推送。想每天自动收到某个领域的好文简报？交给它。",
+        "en": "WeChat MP tracks WeChat Official Account articles: login-free album subscriptions, hot article discovery, full-text Markdown parsing with seven export formats, plus RSS 2.0 and Webhook push. Want a daily briefing of great articles in your field? Let it handle that."
+      },
+      "features": {
+        "zh": ["免登录合集订阅与热文发现", "全文 Markdown 解析与 7 种格式导出", "RSS 2.0 与 Webhook 推送"],
+        "en": ["Login-free album subscriptions and hot article discovery", "Full-text Markdown parsing and seven export formats", "RSS 2.0 and Webhook push"]
+      },
+      "stats": { "zh": "21 个工具 · 32 条路由", "en": "21 tools · 32 routes" },
+      "screenshots": [{ "file": "docs/assets/wxmp.png", "alt": { "zh": "公众号雷达热文面板", "en": "WeChat MP hot-article panel" } }],
+      "links": { "readme": "packages/dsh-wxmp/README.md", "npm": "https://www.npmjs.com/package/@hongmaple0820/dsh-wxmp" }
+    },
+    {
+      "name": "dsh-cicd",
+      "npm": "@hongmaple0820/dsh-cicd",
+      "version": "3.1.1",
+      "category": { "id": "developer-tools", "zh": "开发工具", "en": "Developer Tools" },
+      "displayName": { "zh": "本地优先 CI/CD", "en": "Local-First CI/CD Pipelines" },
+      "tagline": {
+        "zh": "写 pipe.yml 就能跑本地流水线，审批、回滚、审计全都有。",
+        "en": "Write pipe.yml to run local pipelines — with approvals, rollback and audit built in."
+      },
+      "description": {
+        "zh": "CI/CD 插件提供本地优先的轻量持续交付：pipe.yml 编排与三栏实时预览、本地 / 云端 Runner v2 构建、CAS 制品库、5 种发布策略、一键回滚，以及 RBAC 与防篡改哈希链审计。适合不想被重型 CI 绑架的小团队与个人项目。",
+        "en": "A local-first, lightweight CI/CD: pipe.yml orchestration with three-pane live preview, local/cloud Runner v2 builds, a CAS artifact store, five release strategies, one-click rollback, and RBAC with tamper-proof hash-chain audit. Built for small teams and personal projects that don't want to be locked into heavy CI."
+      },
+      "features": {
+        "zh": ["pipe.yml 编排与三栏实时预览", "CAS 制品库与 5 种发布策略", "一键回滚与 RBAC 哈希链审计"],
+        "en": ["pipe.yml orchestration and three-pane live preview", "CAS artifact store and five release strategies", "One-click rollback with RBAC hash-chain audit"]
+      },
+      "stats": { "zh": "37 个工具 · 50 条路由", "en": "37 tools · 50 routes" },
+      "links": { "readme": "packages/dsh-cicd/README.md", "npm": "https://www.npmjs.com/package/@hongmaple0820/dsh-cicd" }
+    },
+    {
+      "name": "dsh-pack-all",
+      "npm": "@hongmaple0820/dsh-agent-pack",
+      "version": "0.3.0",
+      "category": { "id": "developer-tools", "zh": "开发工具", "en": "Developer Tools" },
+      "displayName": { "zh": "DSH 全合一 Agent 包", "en": "DSH Agent Pack (All-in-One)" },
+      "tagline": {
+        "zh": "一个常驻 Daemon，把四款插件和 14 个宿主一次接好。",
+        "en": "One resident daemon wiring four plugins and 14 hosts together."
+      },
+      "description": {
+        "zh": "全合一把四个插件打包成统一运行时与可视化工作台：单一常驻 Daemon + MCP Hub（Streamable HTTP / SSE 实时刷新 / stdio 自愈桥 / 插件熔断），14 个宿主一键接入，doctor 自愈体检与离线 Web 工作台。一次挂载，服务 Claude Code、Codex、ZCode、Antigravity、DSH、WorkBuddy、Cursor、Windsurf 等。",
+        "en": "The all-in-one bundle wraps all four plugins into a unified runtime and visual workbench: a single resident daemon plus MCP Hub (Streamable HTTP, live SSE, self-healing stdio bridge, plugin circuit breaker), one-click access to 14 hosts, a doctor self-healing check and an offline Web workbench. Mount once and serve Claude Code, Codex, ZCode, Antigravity, DSH, WorkBuddy, Cursor, Windsurf and more."
+      },
+      "features": {
+        "zh": ["单一 Daemon + MCP Hub，四种传输通道", "14 个主流宿主一键接入", "doctor 自愈体检与离线 Web 工作台"],
+        "en": ["Single daemon and MCP Hub with four transport channels", "One-click access to 14 major hosts", "Doctor self-healing checks and an offline Web workbench"]
+      },
+      "stats": { "zh": "运行时 · 4 个元工具 · Web 工作台", "en": "Runtime · 4 meta tools · Web workbench" },
+      "links": { "readme": "packages/dsh-agent-pack/README.md", "npm": "https://www.npmjs.com/package/@hongmaple0820/dsh-agent-pack" }
+    }
+  ],
+  "platforms": ["marketplace.json", ".claude-plugin/marketplace.json", ".antigravity-plugin/marketplace.json"]
+}

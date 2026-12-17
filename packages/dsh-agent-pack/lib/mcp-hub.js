@@ -44,6 +44,7 @@ export function createMcpHub({
   httpGateway,
   getDaemonInfo,
   mintPanelUrl,
+  onToolMutation,
   circuitThreshold = 5,
   circuitCooldownMs = 30_000,
 }) {
@@ -170,7 +171,192 @@ export function createMcpHub({
     return true
   }
 
-  function buildMetaTools() {
+  function buildErrorPayload(err, defaults = {}) {
+    const code = (err && typeof err.code === 'string' && err.code) || defaults.code || 'TOOL_ERROR'
+    const message = (err && err.message) || String(err || defaults.message || 'Unknown error')
+    const retryable = typeof err?.retryable === 'boolean' ? err.retryable : Boolean(defaults.retryable)
+    const fixHint = (err && typeof err.fixHint === 'string' && err.fixHint) || defaults.fixHint || ''
+    const suggestedNextTool = (err && err.suggestedNextTool) || defaults.suggestedNextTool || null
+    const suggestedArgs = (err && err.suggestedArgs) || defaults.suggestedArgs || null
+    const payload = { ok: false, code, message, retryable }
+    if (fixHint) payload.fixHint = fixHint
+    if (suggestedNextTool) payload.suggestedNextTool = suggestedNextTool
+    if (suggestedArgs) payload.suggestedArgs = suggestedArgs
+    return payload
+  }
+
+  function findRegisteredPluginTool(name, pluginFilter = null) {
+    const filterSet = pluginFilter && pluginFilter.length > 0 ? new Set(pluginFilter) : null
+    for (const summary of pluginManager.listPlugins()) {
+      if (filterSet && !filterSet.has(summary.id)) continue
+      const rec = pluginManager.getPlugin(summary.id)
+      if (!rec || rec.status !== 'active') continue
+      const allTools = pluginManager.getExposedToolsForPlugin(rec, 'full')
+      const found = allTools.find((item) => item.definition?.name === name)
+      if (found) {
+        const readOnlySet = new Set(rec.readOnlyTools || [])
+        return {
+          pluginId: rec.id,
+          definition: found.definition,
+          isReadOnly: readOnlySet.has(name),
+        }
+      }
+    }
+    return null
+  }
+
+  const BUILTIN_PROMPTS = [
+    {
+      name: 'remote_diagnose_host',
+      description: 'Inspect remote host reachability, check recent system status/logs, and report actionable findings.',
+      arguments: [
+        { name: 'host', description: 'Host alias from remote_hosts', required: true },
+      ],
+      render(args = {}) {
+        const host = args.host || '<host>'
+        return {
+          description: `Diagnose host ${host}`,
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Please diagnose remote host "${host}": 1) Call remote_hosts to confirm config/origin; 2) Call remote_host_test on "${host}"; 3) If reachable, run remote_exec for uname/uptime/disk checks and summarize health & issues.`,
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'remote_setup_host',
+      description: 'Register or update a remote host safely in the writable hosts.json overlay and verify connectivity.',
+      arguments: [
+        { name: 'alias', description: 'Alias for the host', required: true },
+        { name: 'host', description: 'Hostname or IP', required: true },
+      ],
+      render(args = {}) {
+        return {
+          description: `Setup host ${args.alias || '<alias>'}`,
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Configure remote host alias="${args.alias || '<alias>'}" host="${args.host || '<host>'}" using remote_host_save (prefer password-env or key auth; never ask to edit cordis.patch.yml), then run remote_host_test to verify connectivity.`,
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'remote_batch_inspect',
+      description: 'Run a concurrent inspection command across multiple remote hosts and summarize anomalies.',
+      arguments: [
+        { name: 'command', description: 'Shell command to execute across hosts', required: true },
+      ],
+      render(args = {}) {
+        return {
+          description: 'Batch inspect remote hosts',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Call remote_hosts to list ready SSH hosts, then use agent_pack_call_tool (name="remote_cluster_exec") with command=${JSON.stringify(args.command || 'uptime')} to inspect up to 10 hosts concurrently and summarize failures.`,
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'agent_pack_health_check',
+      description: 'Inspect dsh-agent-pack daemon status, open circuit breakers, and available updates.',
+      arguments: [],
+      render() {
+        return {
+          description: 'Inspect dsh-agent-pack daemon health',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: 'Call agent_pack_status and agent_pack_check_updates, check if any plugin has errors or open circuit breakers, and list exposed vs discoverable tools via agent_pack_discover_tools.',
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'cicd_ship_check',
+      description: 'Validate pipe.yml, preview deployment plan, check approval/prod gates, and inspect latest run status.',
+      arguments: [
+        { name: 'project', description: 'Project ID from cicd_projects', required: false },
+        { name: 'target', description: 'Target name in pipe.yml', required: false },
+      ],
+      render(args = {}) {
+        return {
+          description: `Pre-ship CI/CD check${args.project ? ` for ${args.project}` : ''}`,
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Please run a CI/CD ship check${args.project ? ` for project "${args.project}"` : ''}: 1) Call cicd_projects and cicd_validate; 2) Call cicd_plan${args.target ? ` with target="${args.target}"` : ''} to inspect stages and production exposure; 3) Call cicd_status and summarize readiness and any pending approvals or gates.`,
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'wxmp_daily_digest',
+      description: 'Compile a login-free WeChat MP + cross-platform tech digest with watch-word radar highlights.',
+      arguments: [
+        { name: 'topic', description: 'Optional topic filter', required: false },
+      ],
+      render(args = {}) {
+        return {
+          description: 'Generate WeChat MP daily digest',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Prepare a WeChat & tech digest${args.topic ? ` focused on "${args.topic}"` : ''}: 1) Call wxmp_daily_briefing (and wxmp_discover_hot + wxmp_watch_radar); 2) Summarize key articles from wxmp_read_articles without requiring QR login unless explicitly requested.`,
+              },
+            },
+          ],
+        }
+      },
+    },
+    {
+      name: 'aihot_briefing',
+      description: 'Summarize today\'s curated AI news, hot topics, and LLM quota reset windows from AIHOT.',
+      arguments: [
+        { name: 'service', description: 'Quota reset service (codex|claude|antigravity|grok-bot|minimax|all)', required: false },
+      ],
+      render(args = {}) {
+        return {
+          description: 'AIHOT daily AI news and quota reset briefing',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text: `Fetch today's AI briefing: 1) Call aihot_daily and aihot_hot; 2) Call aihot_resets with service="${args.service || 'all'}"; 3) Synthesize top stories and upcoming quota reset times (marking any third-party source links cleanly).`,
+              },
+            },
+          ],
+        }
+      },
+    },
+  ]
+
+  function buildMetaTools(scope = {}) {
     return [
       {
         name: 'agent_pack_status',
@@ -239,19 +425,125 @@ export function createMcpHub({
           }
         },
       },
-      ...(lifecycle ? [{
+      {
         name: 'agent_pack_check_updates',
         description: 'Check npm registry for newer versions of installed @hongmaple0820/dsh-agent-pack plugins and view auto-update settings.',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         async execute() {
-          const check = await lifecycle.checkUpdates()
+          const check = lifecycle
+            ? await lifecycle.checkUpdates()
+            : { updates: {}, checkedAt: new Date().toISOString() }
           return {
             ...check,
-            autoUpdate: lifecycle.getSettings().autoUpdate,
+            autoUpdate: lifecycle ? lifecycle.getSettings().autoUpdate : null,
           }
         },
-      }] : []),
+      },
+      {
+        name: 'agent_pack_discover_tools',
+        description: 'Discover all tools across active plugins (including tools hidden in core profile) with compact parameter summaries so you can call any tool via agent_pack_call_tool without bloating context.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            pluginId: { type: 'string', description: 'Optional: filter by plugin id (remote | cicd | wxmp | aihot)' },
+            query: { type: 'string', description: 'Optional: keyword filter on tool name or description' },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        async execute(args = {}) {
+          const filterSet = Array.isArray(scope.pluginFilter) && scope.pluginFilter.length > 0
+            ? new Set(scope.pluginFilter)
+            : null
+          const q = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+          const discovered = []
+          for (const summary of pluginManager.listPlugins()) {
+            if (filterSet && !filterSet.has(summary.id)) continue
+            if (args.pluginId && summary.id !== args.pluginId) continue
+            const rec = pluginManager.getPlugin(summary.id)
+            if (!rec || rec.status !== 'active') continue
+            const visibleNames = new Set(
+              pluginManager.getExposedToolsForPlugin(rec, scope.profileOverride).map((x) => x.definition.name),
+            )
+            const readOnlySet = new Set(rec.readOnlyTools || [])
+            const destructiveSet = new Set(rec.destructiveTools || [])
+            for (const item of pluginManager.getExposedToolsForPlugin(rec, 'full')) {
+              const def = item.definition
+              const desc = String(def.description || '')
+              if (q && !def.name.toLowerCase().includes(q) && !desc.toLowerCase().includes(q)) continue
+              const schema = def.parameters || {}
+              discovered.push({
+                name: def.name,
+                pluginId: rec.id,
+                exposedInCurrentProfile: visibleNames.has(def.name),
+                readOnly: readOnlySet.has(def.name),
+                destructive: destructiveSet.has(def.name),
+                requiredParams: Array.isArray(schema.required) ? schema.required : [],
+                paramNames: schema.properties ? Object.keys(schema.properties) : [],
+                description: desc,
+              })
+            }
+          }
+          return { total: discovered.length, tools: discovered }
+        },
+      },
+      {
+        name: 'agent_pack_call_tool',
+        description: 'Invoke any active plugin tool by exact name (even if hidden by the core toolProfile). Use agent_pack_discover_tools first to inspect tool names and requiredParams.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Exact tool name, e.g. remote_file_op or remote_cluster_exec' },
+            arguments: { type: 'object', description: 'JSON object arguments for the target tool', additionalProperties: true },
+          },
+          required: ['name'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+        async execute(args = {}) {
+          const targetName = String(args.name || '').trim()
+          if (!targetName) {
+            const err = new Error('name is required')
+            err.code = 'INVALID_PARAM'
+            err.fixHint = 'Call agent_pack_discover_tools first to pick a valid tool name'
+            err.suggestedNextTool = 'agent_pack_discover_tools'
+            throw err
+          }
+          const found = findRegisteredPluginTool(targetName, scope.pluginFilter)
+          if (!found) {
+            const err = new Error(`Tool "${targetName}" is not available on any active plugin`)
+            err.code = 'TOOL_NOT_FOUND'
+            err.fixHint = 'Call agent_pack_discover_tools to inspect available tools and plugin status'
+            err.suggestedNextTool = 'agent_pack_discover_tools'
+            throw err
+          }
+          const circuit = circuitStates.get(found.pluginId)
+          if (circuit && circuit.openUntil > Date.now()) {
+            const retrySec = Math.max(1, Math.ceil((circuit.openUntil - Date.now()) / 1000))
+            const err = new Error(`Circuit breaker open for plugin "${found.pluginId}" (retry in ${retrySec}s)`)
+            err.code = 'CIRCUIT_OPEN'
+            err.retryable = true
+            err.fixHint = `Wait ${retrySec}s or inspect daemon health via agent_pack_status`
+            err.suggestedNextTool = 'agent_pack_status'
+            throw err
+          }
+          const targetArgs = isPlainObject(args.arguments) ? args.arguments : {}
+          try {
+            const value = await found.definition.execute(targetArgs, {
+              signal: AbortSignal.timeout(120_000),
+            })
+            recordToolSuccess(found.pluginId)
+            if (!found.isReadOnly && typeof onToolMutation === 'function') {
+              try { onToolMutation({ pluginId: found.pluginId, tool: targetName }) } catch { /* ignore */ }
+            }
+            return value
+          } catch (execErr) {
+            recordToolFailure(found.pluginId, execErr?.message || String(execErr))
+            throw execErr
+          }
+        },
+      },
     ]
   }
 
@@ -259,7 +551,7 @@ export function createMcpHub({
     const out = []
     const filterSet = pluginFilter && pluginFilter.length > 0 ? new Set(pluginFilter) : null
 
-    for (const meta of buildMetaTools()) {
+    for (const meta of buildMetaTools({ pluginFilter, profileOverride })) {
       out.push({
         isMeta: true,
         pluginId: '_meta',
@@ -396,11 +688,12 @@ export function createMcpHub({
             capabilities: {
               tools: { listChanged: true },
               resources: { listChanged: true },
+              prompts: { listChanged: false },
             },
             serverInfo: SERVER_INFO,
             instructions:
               `Connected to @hongmaple0820/dsh-agent-pack shared local daemon (${httpGateway.getOrigin()}). ` +
-              'Use agent_pack_status to inspect plugins, agent_pack_toggle_plugin to switch between core/full tool sets, and agent_pack_open_panel to get a one-time link to the visual Web Workbench.',
+              'Use agent_pack_status to inspect plugins, agent_pack_discover_tools / agent_pack_call_tool to discover and invoke tools outside core profile, and agent_pack_open_panel for the visual Web Workbench.',
           },
         }
       }
@@ -434,12 +727,28 @@ export function createMcpHub({
         const visible = resolveVisibleTools(scope)
         const target = visible.find((v) => v.mcpTool.name === toolName)
         if (!target) {
+          const hiddenMatch = findRegisteredPluginTool(toolName, scope.pluginFilter)
+          const errPayload = hiddenMatch
+            ? buildErrorPayload(null, {
+              code: 'TOOL_NOT_IN_CORE_PROFILE',
+              message: `Tool "${toolName}" exists on plugin "${hiddenMatch.pluginId}" but is hidden under the current toolProfile.`,
+              fixHint: 'Call agent_pack_call_tool with this exact name, or use agent_pack_toggle_plugin to switch toolProfile to "full".',
+              suggestedNextTool: 'agent_pack_call_tool',
+              suggestedArgs: { name: toolName, arguments: toolArgs },
+            })
+            : buildErrorPayload(null, {
+              code: 'TOOL_NOT_FOUND',
+              message: `Tool "${toolName}" is not available (plugin disabled or unknown tool).`,
+              fixHint: 'Call agent_pack_discover_tools or agent_pack_status to inspect active plugins and tools.',
+              suggestedNextTool: 'agent_pack_discover_tools',
+              suggestedArgs: {},
+            })
           return isNotification ? null : {
             jsonrpc: '2.0',
             id,
             result: {
               isError: true,
-              content: [{ type: 'text', text: `Tool "${toolName}" is not available (plugin disabled or outside current toolProfile). Use agent_pack_status / agent_pack_toggle_plugin.` }],
+              content: [{ type: 'text', text: JSON.stringify(errPayload, null, 2) }],
             },
           }
         }
@@ -451,21 +760,26 @@ export function createMcpHub({
               id,
               result: {
                 content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+                ...(isPlainObject(value) ? { structuredContent: value } : {}),
               },
             }
           }
           const circuit = circuitStates.get(target.pluginId)
           if (circuit && circuit.openUntil > Date.now()) {
             const retrySec = Math.max(1, Math.ceil((circuit.openUntil - Date.now()) / 1000))
+            const errPayload = buildErrorPayload(null, {
+              code: 'CIRCUIT_OPEN',
+              message: `Circuit breaker open for plugin "${target.pluginId}" after ${circuit.consecutiveFailures} consecutive failures (retry in ${retrySec}s). Last error: ${circuit.lastError || 'unknown'}`,
+              retryable: true,
+              fixHint: `Retry after ${retrySec}s or inspect daemon health via agent_pack_status`,
+              suggestedNextTool: 'agent_pack_status',
+            })
             return isNotification ? null : {
               jsonrpc: '2.0',
               id,
               result: {
                 isError: true,
-                content: [{
-                  type: 'text',
-                  text: `Circuit breaker open for plugin "${target.pluginId}" after ${circuit.consecutiveFailures} consecutive failures (retry in ${retrySec}s, or reload/reset plugin). Last error: ${circuit.lastError || 'unknown'}`,
-                }],
+                content: [{ type: 'text', text: JSON.stringify(errPayload, null, 2) }],
               },
             }
           }
@@ -473,22 +787,61 @@ export function createMcpHub({
             signal: AbortSignal.timeout(120_000),
           })
           recordToolSuccess(target.pluginId)
+          if (!target.mcpTool?.annotations?.readOnlyHint && typeof onToolMutation === 'function') {
+            try { onToolMutation({ pluginId: target.pluginId, tool: toolName }) } catch { /* ignore */ }
+          }
           const content = normalizeToolOutput(target.definition, toolArgs, value)
           return isNotification ? null : {
             jsonrpc: '2.0',
             id,
-            result: { content },
+            result: {
+              content,
+              ...(isPlainObject(value) ? { structuredContent: value } : {}),
+            },
           }
         } catch (execError) {
           if (!target.isMeta) recordToolFailure(target.pluginId, execError?.message || String(execError))
+          const errPayload = buildErrorPayload(execError)
           return isNotification ? null : {
             jsonrpc: '2.0',
             id,
             result: {
               isError: true,
-              content: [{ type: 'text', text: execError?.message || String(execError) }],
+              content: [{ type: 'text', text: JSON.stringify(errPayload, null, 2) }],
             },
           }
+        }
+      }
+
+      if (method === 'prompts/list') {
+        return isNotification ? null : {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            prompts: BUILTIN_PROMPTS.map((p) => ({
+              name: p.name,
+              description: p.description,
+              arguments: p.arguments,
+            })),
+          },
+        }
+      }
+
+      if (method === 'prompts/get') {
+        if (isNotification) return null
+        const promptName = params?.name
+        const found = BUILTIN_PROMPTS.find((p) => p.name === promptName)
+        if (!found) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32602, message: `Prompt not found: ${promptName}` },
+          }
+        }
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: found.render(isPlainObject(params?.arguments) ? params.arguments : {}),
         }
       }
 

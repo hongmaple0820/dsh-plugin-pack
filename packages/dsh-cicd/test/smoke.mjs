@@ -7613,7 +7613,7 @@ check('package.json：DSH 宿主打包规范（lib 全目录含 actuator、expor
   assert.ok(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.length > 0, '应声明 engines.dsh 版本范围')
 })
 
-checkAsync('GET /runners?action=rotate-join-token：免重启一键生成并持久生效，config 来源报 409', async () => {
+checkAsync('GET /runners?action=rotate-join-token：免重启一键生成并持久生效，支持 config 基线 Layer Overlay 覆盖与恢复', async () => {
   const isoDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-join-rotate-'))
   const isoCtx = fakeContext()
   const isoRt = internals.createRuntime(isoCtx, { workDir: isoDir, projects: [], scheduler: { enabled: false } })
@@ -7658,20 +7658,44 @@ checkAsync('GET /runners?action=rotate-join-token：免重启一键生成并持�
     rebootRt.dispose()
     rmSync(isoDir, { recursive: true, force: true })
   }
-  // config 来源时旋转应报 409 RUNNER_JOIN_TOKEN_FIXED
+  // config 来源时同样支持 Layer Overlay 旋转覆盖 + 重启持久化 + 恢复 config 基线
   const fixedDir = mkdtempSync(join(tmpdir(), 'dsh-cicd-join-fixed-'))
   const fixedCtx = fakeContext()
   const fixedRt = internals.createRuntime(fixedCtx, { workDir: fixedDir, projects: [], scheduler: { enabled: false }, runners: { joinToken: 'cfg-fixed-secret' } })
   try {
     internals.registerHttpRoutes(fixedCtx, fixedRt)
+    assert.equal(fixedRt.runnerV2Info().joinTokenSource, 'config')
+    assert.equal(fixedRt.runnerV2Info().hasConfigJoinToken, true)
     const rRoute = fixedCtx.routes.find((r) => r.path === '/api/plugins/cicd/runners')
     const res = await rRoute.resource(new Request('http://127.0.0.1/api/plugins/cicd/runners?action=rotate-join-token&confirm=1', {
       method: 'GET',
       headers: { 'x-dsh-cicd': '1', origin: 'http://127.0.0.1' },
     }))
-    assert.equal(res.status, 409)
+    assert.equal(res.status, 200)
     const body = await res.json()
-    assert.equal(body.code, 'RUNNER_JOIN_TOKEN_FIXED')
+    assert.equal(body.ok, true)
+    assert.equal(body.joinTokenSource, 'override')
+    assert.equal(body.hasConfigJoinToken, true)
+    assert.ok(typeof body.joinToken === 'string' && body.joinToken.startsWith('rjt_'))
+    // 覆盖层应立即生效于 Runner v2 注册
+    const regOverlay = await v2Call('/register', { body: { runnerId: 'cloud-node-override', joinToken: body.joinToken, protocol: 2, tools: ['git'] } }, fixedCtx.routes)
+    assert.equal(regOverlay.status, 200)
+    // 重启后应从 runner-join.token 自动加载为 override
+    fixedRt.dispose()
+    const rebootOverrideRt = internals.createRuntime(fakeContext(), { workDir: fixedDir, projects: [], scheduler: { enabled: false }, runners: { joinToken: 'cfg-fixed-secret' } })
+    try {
+      assert.equal(rebootOverrideRt.runnerV2Info().joinTokenSource, 'override')
+      const regAfterReboot = await rebootOverrideRt.runnerProtocol({ path: '/register', body: { runnerId: 'cloud-node-override-2', joinToken: body.joinToken, protocol: 2, tools: ['git'] } })
+      assert.equal(regAfterReboot.status, 200)
+      // reset-join-token 恢复 config 基线
+      const resetRes = rebootOverrideRt.resetRunnerJoinToken({ by: 'smoke' })
+      assert.equal(resetRes.joinTokenSource, 'config')
+      assert.equal(resetRes.joinTokenConfigured, true)
+      const regOld = await rebootOverrideRt.runnerProtocol({ path: '/register', body: { runnerId: 'cloud-node-baseline', joinToken: 'cfg-fixed-secret', protocol: 2, tools: ['git'] } })
+      assert.equal(regOld.status, 200)
+    } finally {
+      rebootOverrideRt.dispose()
+    }
   } finally {
     fixedRt.dispose()
     rmSync(fixedDir, { recursive: true, force: true })

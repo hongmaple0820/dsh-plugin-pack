@@ -1972,10 +1972,16 @@ window.__ModuleLoader__.load({
             const left = Math.max(4, Math.round(rect.left) + 10)
             root.style.setProperty('--dswl-alert-x', `${left}px`)
           }
-          // The composer/stop button lives at the bottom of the main pane; measure its height.
+          // The composer/stop button lives at the bottom of the main pane; measure its height,
+          // and lift the alert dock only when their horizontal spans actually overlap.
           const composer = document.querySelector('[class*="composer"], [class*="Composer"], [data-composer]')
           const composerRect = composer?.getBoundingClientRect?.()
-          const h = composerRect && composerRect.height > 0 && composerRect.height < 400 ? Math.round(composerRect.height) : 0
+          const alertX = rect && rect.width > 40 ? Math.max(4, Math.round(rect.left) + 10) : 12
+          const alertWidth = Math.min(300, Math.max(120, (rect && rect.width > 40 ? Math.round(rect.width) : 272) - 20))
+          const overlapsHorizontally = Boolean(composerRect && (!rect || composerRect.left < alertX + alertWidth))
+          const h = overlapsHorizontally && composerRect && composerRect.height > 0 && composerRect.height < 400
+            ? Math.round(composerRect.height)
+            : 0
           root.style.setProperty('--dswl-composer-h', `${h}px`)
         } catch {}
       }
@@ -2209,6 +2215,13 @@ window.__ModuleLoader__.load({
       const updateNavBarControls = () => {
         const bar = document.querySelector('.dswl-nav-bar')
         if (!bar) return
+        const titleEl = bar.querySelector('.dswl-nav-bar-title')
+        if (titleEl) titleEl.textContent = tr('navTitle')
+        const searchInputEl = document.querySelector('.dswl-radar-search-input')
+        if (searchInputEl) {
+          searchInputEl.placeholder = tr('searchPlaceholder')
+          searchInputEl.setAttribute('aria-label', tr('searchPlaceholder'))
+        }
         const modeBtn = bar.querySelector('.dswl-nav-mode-btn')
         if (modeBtn) {
           modeBtn.innerHTML = navMode === 'dock' ? ICON.dock : navMode === 'grid2' ? ICON.grid2 : ICON.list
@@ -3847,7 +3860,7 @@ window.__ModuleLoader__.load({
       sync()
 
       publicApi = {
-        version: '2.1.0',
+        version: '2.1.1',
         disable(part) {
           const key = PART_ALIASES[String(part || '').toLowerCase()]
           if (!key) return false

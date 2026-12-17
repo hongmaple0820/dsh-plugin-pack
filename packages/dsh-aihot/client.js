@@ -110,6 +110,7 @@ window.__ModuleLoader__.load({
 .aihot-drawer-wide{width:min(560px,94vw)}
 .aihot-article-p{margin:0;font-size:14px;line-height:1.75;color:var(--dsw-alias-label-primary);max-width:60em;overflow-wrap:anywhere}
 .aihot-alert{color:var(--dsw-alias-state-error-primary);font-size:13px;line-height:20px}
+.aihot-stale-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 12px;border-radius:var(--dsw-radius-md,8px);border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
 .aihot-drawer-backdrop{position:fixed;inset:0;z-index:1000;background:var(--dsw-alias-bg-mask-1)}
 .aihot-drawer{position:fixed;top:0;right:0;bottom:0;z-index:1001;width:min(440px,94vw);display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1)}
 .aihot-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:.5px solid var(--dsw-alias-border-l1);border-left:.5px solid var(--dsw-alias-border-l2)}
@@ -369,6 +370,8 @@ window.__ModuleLoader__.load({
         refreshBtn: '刷新',
         dataSourcePrefix: '数据来源：',
         dataSourceDisclaimer: '· 内容为第三方信源，只作资料；请回原文核对。',
+        staleNotice: (at) => `AIHOT 上游暂时不可用，当前展示本地缓存（${at || '较早'}）。`,
+        retryLabel: '立即重试',
       },
       en: {
         panelName: 'AI News',
@@ -527,6 +530,8 @@ window.__ModuleLoader__.load({
         refreshBtn: 'Refresh',
         dataSourcePrefix: 'Source: ',
         dataSourceDisclaimer: '· Third-party news digest for reference; verify details at the original source.',
+        staleNotice: (at) => `AIHOT upstream temporarily unavailable; showing cached copy (${at || 'earlier'}).`,
+        retryLabel: 'Retry Now',
       },
     }
 
@@ -983,7 +988,7 @@ window.__ModuleLoader__.load({
             const items = Array.isArray(index.items) ? index.items : []
             const current = issue || (items.length > 0 ? periodIssue(kind, items[0]) : '')
             if (!current) {
-              setState({ status: 'ready', kind, items, issue: '', report: null, error: '', at: Date.now() })
+              setState({ status: 'ready', kind, items, issue: '', report: null, error: '', at: Date.now(), stale: Boolean(index.stale), cachedAt: index.cachedAt || '' })
               return
             }
             const detail = await getJson(`kind=${encodeURIComponent(kind)}&issue=${encodeURIComponent(current)}`)
@@ -996,6 +1001,8 @@ window.__ModuleLoader__.load({
               report: detail.report ?? null,
               error: '',
               at: Date.now(),
+              stale: Boolean(index.stale || detail.stale),
+              cachedAt: detail.cachedAt || index.cachedAt || '',
             })
           } catch (error) {
             if (!alive || error?.name === 'AbortError') return
@@ -2715,6 +2722,25 @@ window.__ModuleLoader__.load({
               updatedAt ? h('span', { className: 'aihot-topbar-meta' }, t('updatedAtBar', updatedAt)) : null,
             )
 
+      const activeData = searching
+        ? search.data
+        : ssrPath
+          ? ssr.data
+          : isJournal
+            ? period.state
+            : isResets
+              ? null
+              : feed.data
+      const staleBanner =
+        status === 'ready' && activeData && activeData.stale
+          ? h(
+              'div',
+              { className: 'aihot-stale-banner', role: 'status' },
+              h('span', null, t('staleNotice', activeData.cachedAt ? beijingTime(activeData.cachedAt) : '')),
+              h('button', { type: 'button', className: 'aihot-chip', onClick: refresh }, t('retryLabel')),
+            )
+          : null
+
       return h(
         LangContext.Provider,
         { value: i18nValue },
@@ -2834,6 +2860,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'aihot-body', 'data-aihot-scroll': '' },
+            staleBanner,
             body,
             h(
               'div',

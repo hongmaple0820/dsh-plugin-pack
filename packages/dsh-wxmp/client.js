@@ -6382,6 +6382,28 @@ window.__ModuleLoader__.load({
       useEffect(() => loadPollStatus(), [loadPollStatus])
       useEffect(() => loadRadar(), [loadRadar])
 
+      /* Listen to dsh-agent-pack SSE change events so Agent mutations refresh UI live */
+      useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        let timer = null
+        const onPackChange = (ev) => {
+          const detail = ev && ev.detail ? ev.detail : null
+          if (!detail || (detail.pluginId && detail.pluginId !== 'wxmp')) return
+          if (timer) window.clearTimeout(timer)
+          timer = window.setTimeout(() => {
+            timer = null
+            reloadSubs()
+            loadRadar()
+            setRefreshSignal((v) => v + 1)
+          }, 150)
+        }
+        window.addEventListener('dsh-agent-pack:change', onPackChange)
+        return () => {
+          if (timer) window.clearTimeout(timer)
+          window.removeEventListener('dsh-agent-pack:change', onPackChange)
+        }
+      }, [reloadSubs, loadRadar])
+
       /* While syncing, poll status every 1.2s so UI shows real-time per-account progress */
       useEffect(() => {
         if (!syncing) return

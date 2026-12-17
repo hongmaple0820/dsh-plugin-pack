@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-user-data-backup",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "独立数据管理：备份预览、可靠恢复与远程备份",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
@@ -53,6 +53,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "SKILL.md",
     "README.md"
   ],
   "dsh": {

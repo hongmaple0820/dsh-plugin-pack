@@ -104,15 +104,19 @@ check('parseHostsDocument 对坏 JSON / 空配置给出错误', () => {
   assert.match(parseHostsDocument('{"hosts":{"x":{"host":"h","port":"abc"}}}', 'badport').error, /端口不合法/)
 })
 
-check('loadHosts 内联 config.hosts 优先级最高', () => {
+check('loadHosts 分层合并：config.hosts 为基线层，DSH_REMOTE_HOSTS 为可写覆盖层', () => {
   const loaded = loadHosts({
-    inlineHosts: { inline: { host: '192.0.2.10', user: 'me' } },
+    inlineHosts: { inline: { host: '192.0.2.10', user: 'me' }, alpha: { host: '192.0.2.99', user: 'patch' } },
     env: { DSH_REMOTE_HOSTS: FIXTURE_HOSTS },
   })
-  assert.equal(loaded.source, 'config')
+  assert.equal(loaded.source, 'layered')
+  assert.equal(loaded.hasPatchBase, true)
+  assert.equal(loaded.writable, true)
   assert.equal(loaded.error, null)
   assert.equal(loaded.hosts.inline.host, '192.0.2.10')
-  assert.equal(loaded.hosts.alpha, undefined)
+  assert.equal(loaded.hosts.inline._origin, 'patch')
+  assert.equal(loaded.hosts.alpha.host, '192.0.2.1')
+  assert.equal(loaded.hosts.alpha._origin, 'override')
 })
 
 check('loadHosts 其次读 DSH_REMOTE_HOSTS 指向的文件', () => {
@@ -470,7 +474,7 @@ check('面板提供「流水线」跳转入口（v2.6）', () => {
 
 check('package.json 清单完整', () => {
   assert.equal(manifest.name, '@hongmaple0820/dsh-remote')
-  assert.equal(manifest.version, '2.10.0')
+  assert.equal(manifest.version, '2.11.0')
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.publishConfig?.access, 'public')
@@ -500,11 +504,11 @@ check('locale 与 icon 齐全', () => {
   assert.ok(Buffer.byteLength(icon, 'utf8') < 256 * 1024)
 })
 
-check('index.js 导出 inject/apply 并注册 17 个 remote_* 工具', () => {
+check('index.js 导出 inject/apply 并注册 23 个 remote_* 工具', () => {
   assert.deepEqual(indexModule.inject, ['tools'])
   assert.equal(typeof indexModule.apply, 'function')
   const names = [...indexSource.matchAll(/name:\s*'(remote_[a-z_]+)'/g)].map((match) => match[1])
-  assert.equal(names.length, 17, `工具数不是 17：${names.join(', ')}`)
+  assert.equal(names.length, 23, `工具数不是 23：${names.join(', ')}`)
   assert.equal(new Set(names).size, names.length, '工具名重复')
   for (const expected of [
     'remote_hosts',
@@ -512,12 +516,18 @@ check('index.js 导出 inject/apply 并注册 17 个 remote_* 工具', () => {
     'remote_host_delete',
     'remote_host_test',
     'remote_import_ssh_config',
+    'remote_host_reset',
+    'remote_host_adopt',
     'remote_exec',
     'remote_cluster_exec',
     'remote_ls',
     'remote_download',
     'remote_upload',
+    'remote_write',
+    'remote_file_op',
+    'remote_file_search',
     'remote_mkdir',
+    'remote_desktop',
     'remote_tunnel_open',
     'remote_tunnel_close',
     'remote_tunnel_list',
@@ -528,9 +538,9 @@ check('index.js 导出 inject/apply 并注册 17 个 remote_* 工具', () => {
     assert.ok(names.includes(expected), `缺少工具 ${expected}`)
   }
   const outputBlocks = [...indexSource.matchAll(/output:\s*\{\s*schema:/g)].length
-  assert.equal(outputBlocks, 17, `output.schema 数量不是 17：${outputBlocks}`)
+  assert.equal(outputBlocks, 23, `output.schema 数量不是 23：${outputBlocks}`)
   const renderBlocks = [...indexSource.matchAll(/\brender[:(]/g)].length
-  assert.ok(renderBlocks >= 17, 'render 数量不足')
+  assert.ok(renderBlocks >= 23, 'render 数量不足')
 })
 
 check('client.js 语法可解析，只注册左侧栏面板 + keyed main（不注册会话内 View）', () => {
@@ -572,7 +582,7 @@ check('client.js 语法可解析，只注册左侧栏面板 + keyed main（不�
 
 check('HTTP 路由与工具共享同一套 runtime', () => {
   assert.equal(indexModule.internals.ROUTE_PREFIX, '/api/plugins/remote')
-  for (const path of ['hosts', 'exec', 'tunnels', 'tunnel-open', 'files', 'file', 'file-download', 'file-upload-begin', 'file-upload-chunk', 'file-upload-finish', 'file-upload-abort', 'file-write', 'file-mkdir', 'file-rename', 'file-delete', 'file-chmod', 'file-chown', 'file-search', 'protocols', 'groups', 'gui-open', 'host-save', 'host-delete', 'shell-open', 'shell-attach', 'shell-send', 'shell-read', 'shell-resize', 'shell-log', 'shell-close', 'novnc.js', 'desktop-status', 'desktop-start', 'desktop-stop', 'desktop-connect', 'desktop-install']) {
+  for (const path of ['hosts', 'exec', 'cluster-exec', 'tunnels', 'tunnel-open', 'files', 'file', 'file-download', 'file-upload-begin', 'file-upload-chunk', 'file-upload-finish', 'file-upload-abort', 'file-write', 'file-mkdir', 'file-rename', 'file-delete', 'file-chmod', 'file-chown', 'file-search', 'protocols', 'groups', 'gui-open', 'host-save', 'host-delete', 'host-test', 'host-import-ssh', 'host-reset', 'host-adopt', 'shell-open', 'shell-attach', 'shell-send', 'shell-read', 'shell-resize', 'shell-log', 'shell-close', 'novnc.js', 'desktop-status', 'desktop-start', 'desktop-stop', 'desktop-connect', 'desktop-install']) {
     assert.ok(indexSource.includes('ROUTE_PREFIX}/' + path), `缺少路由 ${path}`)
   }
   assert.match(indexSource, /kind:\s*'exact'/)
@@ -639,7 +649,9 @@ const fakeWeb = {
     return () => {}
   },
 }
+const smokeDataDir = mkdtempSync(join(tmpdir(), 'dsh-remote-smoke-data-'))
 const fakeCtx = {
+  dataDir: smokeDataDir,
   tools: {
     register(definition) {
       registeredTools.push(definition)
@@ -651,25 +663,27 @@ const fakeCtx = {
     if (typeof dispose === 'function') registeredDisposers.push(dispose)
   },
   get(name) {
+    if (name === 'dataDir') return smokeDataDir
     return name === 'webServer' ? fakeWeb : undefined
   },
 }
 
-await checkAsync('apply() 注册 17 个工具与 36 条 exact 路由、2 条 upgrade 路由', async () => {
+await checkAsync('apply() 注册 23 个工具与 41 条 exact 路由、2 条 upgrade 路由', async () => {
   indexModule.apply(fakeCtx, {
     hosts: { sandbox: { host: '192.0.2.1', port: 22, user: 'tester', password: 'super-secret-value' } },
     defaultTimeoutSec: 30,
   })
-  assert.equal(registeredTools.length, 17)
-  assert.equal(new Set(registeredTools.map((tool) => tool.name)).size, 17)
+  assert.equal(registeredTools.length, 23)
+  assert.equal(new Set(registeredTools.map((tool) => tool.name)).size, 23)
   for (const tool of registeredTools) {
     assert.equal(tool.parameters.type, 'object', `${tool.name} parameters 不是 object`)
     assert.equal(typeof tool.execute, 'function', `${tool.name} 缺 execute`)
     assert.ok(tool.output && tool.output.schema, `${tool.name} 缺 output.schema`)
     assert.equal(typeof tool.output.render, 'function', `${tool.name} 缺 output.render`)
   }
-  assert.equal(registeredRoutes.length, 36)
+  assert.equal(registeredRoutes.length, 41)
   assert.deepEqual(registeredRoutes.map((route) => route.path).sort(), [
+    '/api/plugins/remote/cluster-exec',
     '/api/plugins/remote/desktop-connect',
     '/api/plugins/remote/desktop-install',
     '/api/plugins/remote/desktop-start',
@@ -692,8 +706,12 @@ await checkAsync('apply() 注册 17 个工具与 36 条 exact 路由、2 条 upg
     '/api/plugins/remote/files',
     '/api/plugins/remote/groups',
     '/api/plugins/remote/gui-open',
+    '/api/plugins/remote/host-adopt',
     '/api/plugins/remote/host-delete',
+    '/api/plugins/remote/host-import-ssh',
+    '/api/plugins/remote/host-reset',
     '/api/plugins/remote/host-save',
+    '/api/plugins/remote/host-test',
     '/api/plugins/remote/hosts',
     '/api/plugins/remote/novnc.js',
     '/api/plugins/remote/protocols',
@@ -714,7 +732,7 @@ await checkAsync('apply() 注册 17 个工具与 36 条 exact 路由、2 条 upg
   }
 })
 
-await checkAsync('冷启动回归：webServer 未就绪时 0 路由，inject 就绪后补注册 36+1 条', async () => {
+await checkAsync('冷启动回归：webServer 未就绪时 0 路由，inject 就绪后补注册 41+2 条', async () => {
   const coldRoutes = []
   const coldUpgrades = []
   const coldEffects = []
@@ -735,7 +753,7 @@ await checkAsync('冷启动回归：webServer 未就绪时 0 路由，inject 就
   assert.ok(typeof scopeFn === 'function', 'apply 应把路由注册挂到 ctx.inject 上')
   // 模拟 webServer 就绪：cordis 以一个能 get 到服务的 scope 触发回调（真实环境由服务就绪事件驱动）。
   scopeFn({ get: (key) => (key === 'webServer' ? coldWeb : undefined), effect() {} })
-  assert.equal(coldRoutes.length, 36, '就绪后应补注册 36 条 exact 路由')
+  assert.equal(coldRoutes.length, 41, '就绪后应补注册 41 条 exact 路由')
   assert.equal(coldUpgrades.length, 2, '就绪后应补注册 2 条 upgrade 路由（vnc-ws + shell-ws）')
 })
 
@@ -835,15 +853,21 @@ let testServer = null
 let testBase = ''
 
 /** Adapt the raw carrier request to the Request a WebResource receives. */
-function toWebRequest(request) {
+async function toWebRequest(request) {
   const headers = new Headers()
   for (const [name, value] of Object.entries(request.headers)) {
     if (Array.isArray(value)) value.forEach((item) => headers.append(name, item))
     else if (typeof value === 'string') headers.set(name, value)
   }
+  const method = (request.method || 'GET').toUpperCase()
+  const chunks = []
+  if (method !== 'GET' && method !== 'HEAD') {
+    for await (const chunk of request) chunks.push(chunk)
+  }
   return new Request(`http://${request.headers.host}${request.url}`, {
-    method: request.method,
+    method,
     headers,
+    body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
   })
 }
 
@@ -856,7 +880,8 @@ await checkAsync('启动本地测试 HTTP 服务（resource -> Response 适配�
       response.end()
       return
     }
-    Promise.resolve(route.resource(toWebRequest(request)))
+    toWebRequest(request)
+      .then((webReq) => route.resource(webReq))
       .then(async (webResponse) => {
         response.statusCode = webResponse.status
         webResponse.headers.forEach((value, name) => response.setHeader(name, value))
@@ -1215,7 +1240,7 @@ await checkAsync('files / file 成功形状（假 runtime，不连 SSH）', asyn
   assert.match((await broken.json()).error, /连接已断开/)
 })
 
-await checkAsync('GET /host-save：缺头 403、跨源 403、未知参数 400、参数校验、config 来源 409', async () => {
+await checkAsync('GET/POST /host-save：缺头 403、跨源 403、未知参数 400、参数校验、config 来源 Layer Overlay 可写', async () => {
   const url = `${testBase}/api/plugins/remote/host-save`
   const save = (query, headers = {}) => fetch(`${url}?${query}`, {
     headers: { 'x-dsh-remote-exec': '1', ...headers },
@@ -1271,12 +1296,20 @@ await checkAsync('GET /host-save：缺头 403、跨源 403、未知参数 400、
   assert.equal(longHost.status, 413)
   assert.match((await longHost.json()).error, /host 超过 255 字节/)
 
-  const configSource = await save('alias=app1&host=10.0.0.9&auth=none')
-  assert.equal(configSource.status, 409)
-  assert.match((await configSource.json()).error, /主机来自 config\.hosts.*cordis\.patch\.yml/)
+  // Layer Overlay allows saving alongside inline config.hosts via POST JSON body
+  const postSaved = await fetch(url, {
+    method: 'POST',
+    headers: { 'x-dsh-remote-exec': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ alias: 'app1', host: '10.0.0.9', auth: 'none' }),
+  })
+  assert.equal(postSaved.status, 200)
+  const postJson = await postSaved.json()
+  assert.equal(postJson.source, 'layered')
+  assert.equal(postJson.hosts.find((h) => h.alias === 'app1')?.origin, 'file')
+  assert.equal(postJson.hosts.find((h) => h.alias === 'sandbox')?.origin, 'patch')
 })
 
-await checkAsync('GET /host-delete：缺头 403、跨源 403、未知参数 400、alias 校验、config 来源 409', async () => {
+await checkAsync('GET/POST /host-delete：缺头 403、跨源 403、未知参数 400、alias 校验、config 来源隐藏与重置', async () => {
   const url = `${testBase}/api/plugins/remote/host-delete`
   const remove = (query, headers = {}) => fetch(`${url}?${query}`, {
     headers: { 'x-dsh-remote-exec': '1', ...headers },
@@ -1301,9 +1334,25 @@ await checkAsync('GET /host-delete：缺头 403、跨源 403、未知参数 400�
   assert.equal(badAlias.status, 400)
   assert.match((await badAlias.json()).error, /alias 只能包含/)
 
-  const configSource = await remove('alias=sandbox')
-  assert.equal(configSource.status, 409)
-  assert.match((await configSource.json()).error, /主机来自 config\.hosts/)
+  // Hiding a patch host writes a tombstone and restores cleanly via /host-reset
+  const hiddenRes = await remove('alias=sandbox')
+  assert.equal(hiddenRes.status, 200)
+  const hiddenBody = await hiddenRes.json()
+  assert.deepEqual(hiddenBody.hiddenPatchAliases, ['sandbox'])
+  assert.equal(hiddenBody.hosts.some((h) => h.alias === 'sandbox'), false)
+
+  const resetRes = await fetch(`${testBase}/api/plugins/remote/host-reset`, {
+    method: 'POST',
+    headers: { 'x-dsh-remote-exec': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ alias: 'sandbox' }),
+  })
+  assert.equal(resetRes.status, 200)
+  const resetBody = await resetRes.json()
+  assert.deepEqual(resetBody.hiddenPatchAliases, [])
+  assert.equal(resetBody.hosts.find((h) => h.alias === 'sandbox')?.origin, 'patch')
+
+  // Clean up app1 created in previous test so subsequent host assertions see only sandbox
+  await remove('alias=app1')
 })
 
 await checkAsync('host-save / host-delete 写临时 hosts.json：原子写、保留其它别名与未知字段、删空 warning', async () => {
@@ -2666,6 +2715,39 @@ await checkAsync('v2.4 desktop-install：缺什么由插件代装（confirm 守�
   assert.equal(parseInstallLog('').downloaded, false)
 })
 
+await checkAsync('新增路由契约校验：/host-test /host-import-ssh /host-reset /host-adopt /cluster-exec', async () => {
+  const hdr = { 'x-dsh-remote-exec': '1', 'content-type': 'application/json' }
+  const badTest = await fetch(`${testBase}/api/plugins/remote/host-test`, {
+    method: 'POST',
+    headers: hdr,
+    body: JSON.stringify({ host: 'missing-alias' }),
+  })
+  assert.equal(badTest.status, 200)
+  assert.equal((await badTest.json()).ok, false)
+
+  const adoptRes = await fetch(`${testBase}/api/plugins/remote/host-adopt`, {
+    method: 'POST',
+    headers: hdr,
+    body: JSON.stringify({ overwrite: false }),
+  })
+  assert.equal(adoptRes.status, 200)
+  assert.equal((await adoptRes.json()).adoptedCount, 1)
+
+  const badCluster = await fetch(`${testBase}/api/plugins/remote/cluster-exec`, {
+    method: 'POST',
+    headers: hdr,
+    body: JSON.stringify({ hosts: [], command: 'uptime' }),
+  })
+  assert.equal(badCluster.status, 400)
+
+  const resetAll = await fetch(`${testBase}/api/plugins/remote/host-reset`, {
+    method: 'POST',
+    headers: hdr,
+    body: JSON.stringify({ alias: '*' }),
+  })
+  assert.equal(resetAll.status, 200)
+})
+
 await checkAsync('关闭测试 HTTP 服务', async () => {
   await new Promise((resolve) => testServer.close(resolve))
 })
@@ -2910,6 +2992,7 @@ await checkAsync('卸载时关闭所有资源（disposer 全部可调用）', as
   assert.ok(registeredDisposers.length >= 43)
   for (const dispose of registeredDisposers) assert.equal(typeof dispose, 'function')
   for (const dispose of registeredDisposers) dispose()
+  rmSync(smokeDataDir, { recursive: true, force: true })
 })
 
 console.log(`\n${checks} checks passed.`)

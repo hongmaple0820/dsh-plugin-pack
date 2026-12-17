@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-sidebar-layout",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "侧栏调度台：可拖拽分隔高度、列表/Dock 切换、面板置顶收纳、双向折叠，会话雷达（全文搜索/状态/未读已读/未归档已归档/工作区/日期视图），以及不遮挡输入区的提醒胶囊（快捷跳转/审批/直接回复）",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

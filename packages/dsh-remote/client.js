@@ -38,6 +38,11 @@ window.__ModuleLoader__.load({
       uploadAbort: '/api/plugins/remote/file-upload-abort',
       hostSave: '/api/plugins/remote/host-save',
       hostDelete: '/api/plugins/remote/host-delete',
+      hostTest: '/api/plugins/remote/host-test',
+      hostImportSsh: '/api/plugins/remote/host-import-ssh',
+      hostReset: '/api/plugins/remote/host-reset',
+      hostAdopt: '/api/plugins/remote/host-adopt',
+      clusterExec: '/api/plugins/remote/cluster-exec',
       shellOpen: '/api/plugins/remote/shell-open',
       shellAttach: '/api/plugins/remote/shell-attach',
       shellSend: '/api/plugins/remote/shell-send',
@@ -375,6 +380,50 @@ window.__ModuleLoader__.load({
         noTerminalTabsHint: '点「＋ 终端」为当前主机打开一个交互终端；切到「命令」仍可一次性执行。',
         commandPlaceholder: '输入命令，Ctrl+Enter 执行',
         noFilesOrTunnelHint: (p, hasPty) => '协议 ' + p + ' 没有文件与隧道能力。' + (hasPty ? '切到「终端」使用交互会话。' : ''),
+        hostTest: '测试连接',
+        hostTestShort: '测通',
+        testingConn: '测试中…',
+        testConnOk: (ms) => '连通正常 · ' + ms + 'ms',
+        testConnFail: (msg) => '连通失败：' + msg,
+        importSshBtn: '导入 SSH',
+        importSshTitle: '从本机 ~/.ssh/config 导入主机配置',
+        importSshPath: 'SSH Config 路径（留空默认 ~/.ssh/config）',
+        importSshPathPh: '~/.ssh/config',
+        importSshPreview: '扫描预览',
+        importSshOverwrite: '覆盖已存在的同名别名',
+        importSshConfirm: (n) => '确认导入（' + n + ' 台）',
+        importSshFound: (n) => '发现 ' + n + ' 个可导入 Host 条目：',
+        importSshEmpty: '未发现可导入的具体 Host 条目（通配符 * 已自动跳过）。',
+        importSshDone: (n, s) => '已导入 ' + n + ' 台主机' + (s > 0 ? '，跳过 ' + s + ' 台同名主机' : ''),
+        importSshNew: '新增',
+        importSshConflict: '已存在',
+        originPatch: 'patch',
+        originOverride: '已覆盖',
+        originLocal: '本地',
+        resetBtn: '恢复默认',
+        resetTitle: '撤销本地覆盖，恢复 cordis.patch.yml 基线配置',
+        adoptBtn: '全部接管',
+        adoptTitle: '将 cordis.patch.yml 内联主机复制到本地可写 hosts.json',
+        adoptDone: (n) => '已接管 ' + n + ' 台 patch 主机到 hosts.json',
+        hiddenPatchNotice: (n) => '已隐藏 ' + n + ' 台 patch 主机：',
+        restoreAllBtn: '全部恢复',
+        restoreOneTitle: (a) => '恢复显示 ' + a,
+        confirmHideQ: '确认隐藏？',
+        hideBtn: '隐藏',
+        cancelShort: '取消',
+        hostSearchPh: '搜索别名 / 地址 / 标签…',
+        filterAllEnv: '全部环境',
+        filterNoMatch: '没有匹配筛选条件的主机',
+        layerHint: 'patch 基线 + 本地覆盖可写，面板改动自动持久保存',
+        clusterModeBtn: '批量执行',
+        clusterSelectHint: '勾选要并发执行的主机（最多 10 台）：',
+        clusterSelectAll: '全选可见',
+        clusterClear: '清空',
+        clusterRun: (n) => '并发执行（' + n + ' 台）',
+        clusterRunning: '并发执行中…',
+        clusterSummary: (ok, total, ms) => '成功 ' + ok + ' / ' + total + ' 台 · ' + ms + 'ms',
+        errNoClusterHosts: '请至少选择一台主机执行批量命令',
+        agentSyncToast: '已自动同步 Agent 的最新改动',
       },
       en: {
         panelName: 'Remote hosts',
@@ -661,6 +710,50 @@ window.__ModuleLoader__.load({
         noTerminalTabsHint: 'Click "+ Terminal" to open an interactive PTY tab, or switch to Command for one-shot runs.',
         commandPlaceholder: 'Enter command, Ctrl+Enter to run',
         noFilesOrTunnelHint: (p, hasPty) => 'Protocol ' + p + ' does not support files or tunnels.' + (hasPty ? ' Switch to Terminal for interactive sessions.' : ''),
+        hostTest: 'Test Connection',
+        hostTestShort: 'Test',
+        testingConn: 'Testing…',
+        testConnOk: (ms) => 'Connected · ' + ms + 'ms',
+        testConnFail: (msg) => 'Failed: ' + msg,
+        importSshBtn: 'Import SSH',
+        importSshTitle: 'Import host entries from ~/.ssh/config',
+        importSshPath: 'SSH Config path (empty for ~/.ssh/config)',
+        importSshPathPh: '~/.ssh/config',
+        importSshPreview: 'Scan Preview',
+        importSshOverwrite: 'Overwrite existing aliases',
+        importSshConfirm: (n) => 'Import (' + n + ')',
+        importSshFound: (n) => 'Found ' + n + ' concrete Host entries:',
+        importSshEmpty: 'No concrete Host entries found (wildcards are skipped).',
+        importSshDone: (n, s) => 'Imported ' + n + ' host(s)' + (s > 0 ? ', skipped ' + s : ''),
+        importSshNew: 'new',
+        importSshConflict: 'exists',
+        originPatch: 'patch',
+        originOverride: 'override',
+        originLocal: 'local',
+        resetBtn: 'Reset',
+        resetTitle: 'Discard local override and restore cordis.patch.yml baseline',
+        adoptBtn: 'Adopt All',
+        adoptTitle: 'Copy inline cordis.patch.yml hosts into writable hosts.json',
+        adoptDone: (n) => 'Adopted ' + n + ' patch host(s) into hosts.json',
+        hiddenPatchNotice: (n) => n + ' hidden patch host(s):',
+        restoreAllBtn: 'Restore All',
+        restoreOneTitle: (a) => 'Restore ' + a,
+        confirmHideQ: 'Hide?',
+        hideBtn: 'Hide',
+        cancelShort: 'Cancel',
+        hostSearchPh: 'Filter alias / host / tag…',
+        filterAllEnv: 'All Envs',
+        filterNoMatch: 'No hosts match the current filter',
+        layerHint: 'Patch baseline + local writable overlay active',
+        clusterModeBtn: 'Cluster',
+        clusterSelectHint: 'Select hosts to run in parallel (max 10):',
+        clusterSelectAll: 'Select All',
+        clusterClear: 'Clear',
+        clusterRun: (n) => 'Run on ' + n + ' Host(s)',
+        clusterRunning: 'Running cluster…',
+        clusterSummary: (ok, total, ms) => ok + ' / ' + total + ' succeeded · ' + ms + 'ms',
+        errNoClusterHosts: 'Select at least one host for cluster execution',
+        agentSyncToast: 'Synced live changes from Agent',
       },
     }
 
@@ -696,6 +789,26 @@ window.__ModuleLoader__.load({
         throw failure
       }
       return data
+    }
+
+    // Dual-track write helper: sends JSON body via POST (keeping secrets out of URLs),
+    // automatically falling back to GET query parameters on HTTP 405 GET-only carriers.
+    async function writeApi(url, payload, fallbackQuery) {
+      try {
+        return await callApi(url, {
+          method: 'POST',
+          headers: { ...WRITE_HEADERS, 'content-type': 'application/json' },
+          body: JSON.stringify(payload || {}),
+        })
+      } catch (failure) {
+        if (failure && failure.status === 405 && fallbackQuery !== undefined) {
+          const qs = fallbackQuery instanceof URLSearchParams
+            ? fallbackQuery.toString()
+            : new URLSearchParams(fallbackQuery || {}).toString()
+          return callApi(qs ? url + '?' + qs : url, { headers: WRITE_HEADERS })
+        }
+        throw failure
+      }
     }
 
     // Terminal transport: the page speaks base64 so control bytes and CJK survive a GET query string.
@@ -1017,10 +1130,41 @@ window.__ModuleLoader__.load({
     const countHosts = (node) => node.hosts.length
       + [...node.groups.values()].reduce((sum, child) => sum + countHosts(child), 0)
 
+    function originBadgeStyle(origin) {
+      if (origin === 'patch') {
+        return {
+          fontSize: '9px',
+          lineHeight: '13px',
+          padding: '0 4px',
+          borderRadius: '4px',
+          border: '1px solid ' + T.borderStrong,
+          color: T.muted,
+          background: T.surface,
+          flex: '0 0 auto',
+        }
+      }
+      if (origin === 'override') {
+        return {
+          fontSize: '9px',
+          lineHeight: '13px',
+          padding: '0 4px',
+          borderRadius: '4px',
+          border: '1px solid ' + T.warn,
+          color: T.warn,
+          background: T.surface,
+          flex: '0 0 auto',
+        }
+      }
+      return null
+    }
+
     function HostList({
       hosts, selected, onSelect, configError, source, notice,
       canWrite, editHint, deleteConfirm, actionError,
-      onNew, onEdit, onDelete,
+      hasPatchBase, hiddenPatchAliases,
+      hostTests, testingAlias,
+      searchQuery, onSearchChange, envFilter, onEnvFilterChange,
+      onNew, onEdit, onDelete, onCancelDelete, onTestHost, onResetHost, onAdoptPatch, onOpenImport,
     }) {
       const { t } = useI18n()
       const writeTitle = canWrite ? undefined : editHint
@@ -1031,12 +1175,42 @@ window.__ModuleLoader__.load({
           : [...previous, path]))
       }
 
+      const envs = []
+      for (const hItem of hosts) {
+        if (hItem.env && !envs.includes(hItem.env)) envs.push(hItem.env)
+      }
+      envs.sort()
+
+      const qLower = String(searchQuery || '').trim().toLowerCase()
+      const filteredHosts = hosts.filter((hItem) => {
+        if (envFilter && hItem.env !== envFilter) return false
+        if (!qLower) return true
+        const hay = [
+          hItem.alias,
+          hItem.host,
+          hItem.user,
+          hItem.note,
+          hItem.env,
+          hItem.group,
+          ...(Array.isArray(hItem.tags) ? hItem.tags : []),
+        ].filter(Boolean).join(' ').toLowerCase()
+        return hay.includes(qLower)
+      })
+
       const hostRow = (host) => {
         const selectedRow = selected === host.alias
         const jump = Array.isArray(host.jump) ? host.jump : []
         const detail = (host.protocol || 'ssh') + ' · ' + host.user
+        const origin = host.origin || 'file'
+        const badgeStyle = originBadgeStyle(origin)
+        const testState = hostTests && hostTests[host.alias]
+        const isTesting = testingAlias === host.alias
+        const isPatch = origin === 'patch' || origin === 'override'
+        const confirming = deleteConfirm === host.alias
         return h('div', {
           key: host.alias,
+          'data-host-alias': host.alias,
+          'data-host-origin': origin,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -1050,7 +1224,7 @@ window.__ModuleLoader__.load({
           },
         },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 } },
-          h(StatusDot, { tone: host.disabled ? T.idle : host.ready ? T.success : T.warn }),
+          h(StatusDot, { tone: host.disabled ? T.idle : (testState ? (testState.ok ? T.success : T.error) : (host.ready ? T.success : T.warn)) }),
           h('button', {
             type: 'button',
             'aria-pressed': selectedRow,
@@ -1072,23 +1246,57 @@ window.__ModuleLoader__.load({
               flex: '1 1 auto',
               display: 'flex',
               alignItems: 'center',
+              gap: '4px',
             },
           },
-          h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, host.alias)),
+          h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, host.alias),
+          badgeStyle ? h('span', { className: 'remote-origin-badge', style: badgeStyle }, origin === 'override' ? t('originOverride') : t('originPatch')) : null),
           h('button', {
             type: 'button',
+            className: 'remote-host-test-btn',
+            onClick: () => onTestHost(host.alias),
+            disabled: isTesting || host.disabled,
+            title: t('hostTest'),
+            style: { ...smallButtonStyle(isTesting || host.disabled), flex: '0 0 auto', whiteSpace: 'nowrap' },
+          }, isTesting ? '…' : t('hostTestShort')),
+          h('button', {
+            type: 'button',
+            className: 'remote-host-edit-btn',
             onClick: () => onEdit(host),
             disabled: !canWrite,
             title: writeTitle,
             style: { ...smallButtonStyle(!canWrite), flex: '0 0 auto', whiteSpace: 'nowrap' },
           }, t('edit')),
+          origin === 'override'
+            ? h('button', {
+              type: 'button',
+              className: 'remote-host-reset-btn',
+              onClick: () => onResetHost(host.alias),
+              title: t('resetTitle'),
+              style: { ...smallButtonStyle(false), flex: '0 0 auto', whiteSpace: 'nowrap', color: T.warn },
+            }, t('resetBtn'))
+            : null,
           h('button', {
             type: 'button',
+            className: 'remote-host-del-btn',
             onClick: () => onDelete(host.alias),
             disabled: !canWrite,
             title: writeTitle,
-            style: { ...smallButtonStyle(!canWrite), flex: '0 0 auto', whiteSpace: 'nowrap', color: canWrite ? T.error : T.muted },
-          }, deleteConfirm === host.alias ? t('confirmDeleteQ') : t('del'))),
+            style: {
+              ...smallButtonStyle(!canWrite),
+              flex: '0 0 auto',
+              whiteSpace: 'nowrap',
+              color: canWrite ? T.error : T.muted,
+              borderColor: confirming ? T.error : T.border,
+            },
+          }, confirming ? (isPatch ? t('confirmHideQ') : t('confirmDeleteQ')) : (isPatch ? t('hideBtn') : t('del'))),
+          confirming
+            ? h('button', {
+              type: 'button',
+              onClick: () => onCancelDelete(),
+              style: { ...smallButtonStyle(false), flex: '0 0 auto', whiteSpace: 'nowrap' },
+            }, t('cancelShort'))
+            : null),
         h('div', {
           style: {
             marginLeft: '16px',
@@ -1099,16 +1307,31 @@ window.__ModuleLoader__.load({
             fontSize: '11px',
             lineHeight: '15px',
             color: T.muted,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
           },
         },
         jump.length > 0
           ? h('span', {
             className: 'remote-host-jump',
             title: t('viaJumpTitle', jump.join(' → ')),
-            style: { marginRight: '6px', color: host.jumpIssue ? T.warn : T.muted },
+            style: { color: host.jumpIssue ? T.warn : T.muted },
           }, t('viaJumpShort', jump.join('→')))
           : null,
-        h('span', { style: { fontFamily: T.mono } }, detail)))
+        h('span', { style: { fontFamily: T.mono } }, detail),
+        testState
+          ? h('span', {
+            title: testState.detail || '',
+            style: {
+              fontSize: '10px',
+              color: testState.ok ? T.success : T.error,
+              marginLeft: 'auto',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            },
+          }, testState.ok ? (testState.latencyMs + 'ms') : 'ERR')
+          : null))
       }
 
       const groupNode = (node, depth) => {
@@ -1163,7 +1386,7 @@ window.__ModuleLoader__.load({
             : null)
       }
 
-      const root = buildHostTree(hosts)
+      const root = buildHostTree(filteredHosts)
       const body = []
       if (root.groups.size > 0) {
         for (const child of [...root.groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))) {
@@ -1179,11 +1402,11 @@ window.__ModuleLoader__.load({
       }
 
       const empty = h('p', { style: { fontSize: '12px', color: T.muted, margin: 0, lineHeight: '18px' } },
-        canWrite ? t('hostsEmptyWrite') : t('hostsEmptyRead'))
+        hosts.length > 0 ? t('filterNoMatch') : (canWrite ? t('hostsEmptyWrite') : t('hostsEmptyRead')))
 
       return h('aside', {
         style: {
-          width: '240px',
+          width: '264px',
           flex: '0 0 auto',
           display: 'flex',
           flexDirection: 'column',
@@ -1193,16 +1416,90 @@ window.__ModuleLoader__.load({
           borderRight: '1px solid ' + T.border,
         },
       },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } },
         h('div', { style: { fontSize: '12px', color: T.muted, letterSpacing: '0.02em' } }, t('hostsCount', hosts.length)),
         h('button', {
           type: 'button',
+          className: 'remote-import-ssh-btn',
+          onClick: onOpenImport,
+          disabled: !canWrite,
+          title: t('importSshTitle'),
+          style: { ...smallButtonStyle(!canWrite), marginLeft: 'auto' },
+        }, t('importSshBtn')),
+        h('button', {
+          type: 'button',
+          className: 'remote-new-host-btn',
           onClick: onNew,
           disabled: !canWrite,
           title: writeTitle,
-          style: { ...smallButtonStyle(!canWrite), marginLeft: 'auto', color: canWrite ? T.accent : T.muted },
+          style: { ...smallButtonStyle(!canWrite), color: canWrite ? T.accent : T.muted },
         }, t('newBtn'))),
-      h('p', { style: { fontSize: '11px', color: T.muted, margin: 0 } }, t('sourceLabel', source)),
+      h('input', {
+        type: 'search',
+        className: 'remote-host-search',
+        value: searchQuery || '',
+        onChange: (event) => onSearchChange(event.target.value),
+        placeholder: t('hostSearchPh'),
+        style: { ...fieldStyle, fontSize: '11px', padding: '3px 7px' },
+      }),
+      envs.length > 0
+        ? h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } },
+          h('button', {
+            type: 'button',
+            onClick: () => onEnvFilterChange(''),
+            style: { ...smallButtonStyle(false), borderColor: !envFilter ? T.accent : T.border, color: !envFilter ? T.accent : T.muted },
+          }, t('filterAllEnv')),
+          envs.map((envName) => h('button', {
+            key: envName,
+            type: 'button',
+            onClick: () => onEnvFilterChange(envFilter === envName ? '' : envName),
+            style: { ...smallButtonStyle(false), borderColor: envFilter === envName ? T.accent : T.border, color: envFilter === envName ? T.accent : T.muted },
+          }, envName)))
+        : null,
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+        h('p', { style: { fontSize: '11px', color: T.muted, margin: 0 } }, t('sourceLabel', source)),
+        hasPatchBase
+          ? h('button', {
+            type: 'button',
+            className: 'remote-adopt-patch-btn',
+            onClick: onAdoptPatch,
+            title: t('adoptTitle'),
+            style: { ...smallButtonStyle(false), marginLeft: 'auto' },
+          }, t('adoptBtn'))
+          : null),
+      hasPatchBase ? h('p', { style: { fontSize: '10px', color: T.muted, margin: 0, lineHeight: '14px' } }, t('layerHint')) : null,
+      Array.isArray(hiddenPatchAliases) && hiddenPatchAliases.length > 0
+        ? h('div', {
+          className: 'remote-hidden-patch-bar',
+          style: {
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '4px',
+            alignItems: 'center',
+            padding: '4px 6px',
+            borderRadius: '6px',
+            border: '1px dashed ' + T.borderStrong,
+            background: T.surface,
+            fontSize: '10px',
+            color: T.muted,
+          },
+        },
+        h('span', null, t('hiddenPatchNotice', hiddenPatchAliases.length)),
+        hiddenPatchAliases.map((alias) => h('button', {
+          key: alias,
+          type: 'button',
+          onClick: () => onResetHost(alias),
+          title: t('restoreOneTitle', alias),
+          style: { ...smallButtonStyle(false), color: T.accent },
+        }, alias)),
+        hiddenPatchAliases.length > 1
+          ? h('button', {
+            type: 'button',
+            onClick: () => onResetHost('*'),
+            style: { ...smallButtonStyle(false), marginLeft: 'auto' },
+          }, t('restoreAllBtn'))
+          : null)
+        : null,
       configError
         ? h('p', { style: { fontSize: '11px', color: T.warn, margin: 0, lineHeight: '16px', wordBreak: 'break-word' } }, configError)
         : null,
@@ -1211,11 +1508,11 @@ window.__ModuleLoader__.load({
         ? h('p', { role: 'alert', style: { fontSize: '11px', color: T.error, margin: 0, lineHeight: '16px', wordBreak: 'break-word' } }, actionError)
         : null,
       notice
-        ? h('p', { style: { fontSize: '11px', color: T.warn, margin: 0, lineHeight: '16px', wordBreak: 'break-word' } }, notice)
+        ? h('p', { role: 'status', style: { fontSize: '11px', color: T.success, margin: 0, lineHeight: '16px', wordBreak: 'break-word' } }, notice)
         : null,
       h('div', {
         style: { flex: '1 1 auto', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', minHeight: 0 },
-      }, hosts.length === 0 ? empty : body))
+      }, filteredHosts.length === 0 ? empty : body))
     }
 
     const modalFieldStyle = { ...fieldStyle, fontSize: '12px', lineHeight: '18px', padding: '4px 8px' }
@@ -1229,7 +1526,7 @@ window.__ModuleLoader__.load({
       cursor: disabled ? 'not-allowed' : 'pointer',
     })
 
-    function HostForm({ form, error, busy, onChange, onSubmit, onCancel, protocols }) {
+    function HostForm({ form, error, busy, onChange, onSubmit, onCancel, protocols, onTestDraft, draftTesting, draftTest }) {
       const { t } = useI18n()
       const editing = form.mode === 'edit'
       const auth = form.auth
@@ -1375,16 +1672,42 @@ window.__ModuleLoader__.load({
       error
         ? h('p', { role: 'alert', style: { margin: 0, fontSize: '12px', color: T.error, wordBreak: 'break-word' } }, error)
         : null,
-      h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '2px' } },
+      draftTest
+        ? h('p', {
+          role: 'status',
+          className: 'remote-draft-test-result',
+          style: {
+            margin: 0,
+            fontSize: '11px',
+            color: draftTest.ok ? T.success : T.error,
+            wordBreak: 'break-word',
+            padding: '4px 8px',
+            borderRadius: '6px',
+            background: T.surface,
+            border: '1px solid ' + (draftTest.ok ? T.success : T.error),
+          },
+        }, draftTest.ok ? t('testConnOk', draftTest.latencyMs) : t('testConnFail', draftTest.detail || ''))
+        : null,
+      h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '2px', flexWrap: 'wrap' } },
+        onTestDraft
+          ? h('button', {
+            type: 'button',
+            className: 'remote-draft-test-btn',
+            onClick: onTestDraft,
+            disabled: busy || draftTesting,
+            style: { ...modalButtonStyle(busy || draftTesting), marginRight: 'auto' },
+          }, draftTesting ? t('testingConn') : t('hostTest'))
+          : null,
         h('button', {
           type: 'submit',
+          className: 'remote-host-save-btn',
           disabled: busy,
           style: { ...modalButtonStyle(busy), color: T.accent, borderColor: T.accent },
         }, busy ? t('saving') : t('save')),
         h('button', { type: 'button', onClick: onCancel, disabled: busy, style: modalButtonStyle(busy) }, t('cancel'))))
     }
 
-    function HostFormModal({ form, error, busy, protocols, onChange, onSubmit, onCancel }) {
+    function HostFormModal({ form, error, busy, protocols, onChange, onSubmit, onCancel, onTestDraft, draftTesting, draftTest }) {
       const { t } = useI18n()
       const editing = form.mode === 'edit'
       useEffect(() => {
@@ -1463,7 +1786,100 @@ window.__ModuleLoader__.load({
         },
         h('svg', { width: '14', height: '14', viewBox: '0 0 14 14', 'aria-hidden': true },
           h('path', { d: 'M3 3 L11 11 M11 3 L3 11', fill: 'none', stroke: T.muted, strokeWidth: '1.4', strokeLinecap: 'round' })))),
-      h(HostForm, { form, error, busy, onChange, onSubmit, onCancel, protocols })))
+      h(HostForm, { form, error, busy, onChange, onSubmit, onCancel, protocols, onTestDraft, draftTesting, draftTest })))
+    }
+
+    function ImportSshModal({ modal, onChange, onPreview, onConfirm, onCancel }) {
+      const { t } = useI18n()
+      useEffect(() => {
+        if (!modal || modal.busy) return undefined
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            onCancel()
+          }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [modal, onCancel])
+      if (!modal) return null
+      const preview = modal.preview
+      const candidates = preview
+        ? [...(preview.imported || []).map((x) => ({ ...x, status: 'new' })), ...(preview.skipped || []).map((x) => ({ ...x, status: 'conflict' }))]
+        : []
+      const countToImport = preview ? (preview.importedCount || 0) : 0
+      return h('div', {
+        role: 'presentation',
+        onClick: (event) => { if (!modal.busy && event.target === event.currentTarget) onCancel() },
+        style: {
+          position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,17,20,0.4)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px',
+        },
+      },
+      h('div', {
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': t('importSshTitle'),
+        style: {
+          width: '460px', maxWidth: '100%', maxHeight: '100%', overflowY: 'auto',
+          background: T.base, border: '1px solid ' + T.borderStrong, borderRadius: '10px',
+          padding: '14px 16px 16px', boxShadow: '0 16px 40px rgba(0,0,0,0.2)', boxSizing: 'border-box',
+          display: 'flex', flexDirection: 'column', gap: '10px',
+        },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        h('h3', { style: { margin: 0, fontSize: '13px', fontWeight: 600, flex: '1 1 auto' } }, t('importSshTitle')),
+        h('button', { type: 'button', onClick: onCancel, disabled: modal.busy, style: smallButtonStyle(modal.busy) }, t('close'))),
+      h('label', { style: modalFieldLabelStyle },
+        t('importSshPath'),
+        h('div', { style: { display: 'flex', gap: '6px' } },
+          h('input', {
+            value: modal.path || '',
+            onChange: (e) => onChange('path', e.target.value),
+            placeholder: t('importSshPathPh'),
+            spellCheck: false,
+            style: { ...modalFieldStyle, flex: '1 1 auto' },
+          }),
+          h('button', {
+            type: 'button',
+            onClick: onPreview,
+            disabled: modal.busy,
+            style: modalButtonStyle(modal.busy),
+          }, t('importSshPreview')))),
+      h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.muted } },
+        h('input', {
+          type: 'checkbox',
+          checked: Boolean(modal.overwrite),
+          onChange: (e) => onChange('overwrite', e.target.checked),
+        }),
+        t('importSshOverwrite')),
+      modal.error ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error } }, modal.error) : null,
+      preview
+        ? (candidates.length === 0
+          ? h('p', { style: { margin: 0, fontSize: '11px', color: T.muted } }, t('importSshEmpty'))
+          : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '220px', overflowY: 'auto' } },
+            h('div', { style: { fontSize: '11px', color: T.muted } }, t('importSshFound', candidates.length)),
+            candidates.map((item) => h('div', {
+              key: item.alias,
+              style: {
+                display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px',
+                padding: '4px 6px', borderRadius: '6px', background: T.surface, border: '1px solid ' + T.border,
+              },
+            },
+            h('strong', { style: { fontFamily: T.mono } }, item.alias),
+            h('span', { style: { color: T.muted, fontFamily: T.mono, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+              (item.user || 'root') + '@' + (item.host || '') + ':' + (item.port || 22)),
+            h('span', { style: { fontSize: '10px', color: item.status === 'new' ? T.success : T.warn } },
+              item.status === 'new' ? t('importSshNew') : t('importSshConflict'))))))
+        : null,
+      h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
+        h('button', {
+          type: 'button',
+          onClick: onConfirm,
+          disabled: modal.busy || countToImport === 0,
+          style: { ...modalButtonStyle(modal.busy || countToImport === 0), color: T.accent, borderColor: T.accent },
+        }, t('importSshConfirm', countToImport)),
+        h('button', { type: 'button', onClick: onCancel, disabled: modal.busy, style: modalButtonStyle(modal.busy) }, t('cancel')))))
     }
 
     function TunnelPanel({ tunnels, onClose, host, onCreated }) {
@@ -1843,7 +2259,11 @@ window.__ModuleLoader__.load({
             data: encodeBytesBase64(bytes),
             mode: asPath ? 'create' : 'overwrite',
           })
-          await callApi(API.fileWrite + '?' + query.toString(), { headers: WRITE_HEADERS })
+          await writeApi(
+            API.fileWrite,
+            { host, path: target, content: editor.content, mode: asPath ? 'create' : 'overwrite' },
+            query,
+          )
           setEditor(asPath ? { ...editor, path: target } : null)
           setFileNotice((asPath ? t('savedAsPrefix') : t('savedPrefix')) + target)
           await load(cwd)
@@ -4079,12 +4499,25 @@ window.__ModuleLoader__.load({
   function RemotePage() {
       const [hosts, setHosts] = useState([])
       const [source, setSource] = useState('none')
+      const [writable, setWritable] = useState(true)
+      const [hasPatchBase, setHasPatchBase] = useState(false)
+      const [hiddenPatchAliases, setHiddenPatchAliases] = useState([])
       const [configError, setConfigError] = useState(null)
       const [selected, setSelected] = useState(null)
+      const [searchQuery, setSearchQuery] = useState('')
+      const [envFilter, setEnvFilter] = useState('')
+      const [hostTests, setHostTests] = useState({})
+      const [testingAlias, setTestingAlias] = useState(null)
+      const [draftTest, setDraftTest] = useState(null)
+      const [draftTesting, setDraftTesting] = useState(false)
+      const [importModal, setImportModal] = useState(null)
       const [command, setCommand] = useState('')
       const [timeoutSec, setTimeoutSec] = useState(60)
       const [running, setRunning] = useState(false)
       const [result, setResult] = useState(null)
+      const [clusterMode, setClusterMode] = useState(false)
+      const [clusterHosts, setClusterHosts] = useState([])
+      const [clusterResult, setClusterResult] = useState(null)
       const [execMode, setExecMode] = useState('command')
       const [desktopMounted, setDesktopMounted] = useState(false)
       const [error, setError] = useState(null)
@@ -4140,20 +4573,36 @@ window.__ModuleLoader__.load({
         return () => { alive = false }
       }, [])
 
+      const applyHostData = useCallback((data) => {
+        const list = Array.isArray(data.hosts) ? data.hosts : []
+        setHosts(list)
+        setSource(data.source || 'none')
+        setWritable(data.writable !== false)
+        setHasPatchBase(Boolean(data.hasPatchBase))
+        setHiddenPatchAliases(Array.isArray(data.hiddenPatchAliases) ? data.hiddenPatchAliases : [])
+        setConfigError(data.configError || null)
+        if (data.warning !== undefined) setNotice(data.warning || null)
+        setHostActionError(null)
+        setDeleteConfirm(null)
+        setSelected((previous) => (list.some((item) => item.alias === previous) ? previous : (list[0] ? list[0].alias : null)))
+      }, [])
+
+      const refreshHosts = useCallback(async () => {
+        const data = await callApi(API.hosts)
+        applyHostData(data)
+        return data
+      }, [applyHostData])
+
       useEffect(() => {
         let alive = true
         callApi(API.hosts)
           .then((data) => {
             if (!alive) return
-            const list = Array.isArray(data.hosts) ? data.hosts : []
-            setHosts(list)
-            setSource(data.source || 'none')
-            setConfigError(data.configError || null)
-            setSelected((previous) => previous || (list[0] ? list[0].alias : null))
+            applyHostData(data)
           })
           .catch((failure) => { if (alive) setConfigError(failure.message) })
         return () => { alive = false }
-      }, [])
+      }, [applyHostData])
 
       const refreshTunnels = useCallback(async () => {
         const data = await callApi(API.tunnels)
@@ -4167,27 +4616,72 @@ window.__ModuleLoader__.load({
         return () => clearInterval(timer)
       }, [refreshTunnels])
 
+      useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onChange = (event) => {
+          const detail = event && event.detail
+          if (detail && detail.pluginId && detail.pluginId !== 'remote') return
+          refreshHosts().then(() => setNotice(t('agentSyncToast'))).catch(() => {})
+          refreshTunnels().catch(() => {})
+        }
+        window.addEventListener('dsh-agent-pack:change', onChange)
+        return () => window.removeEventListener('dsh-agent-pack:change', onChange)
+      }, [refreshHosts, refreshTunnels, t])
+
       const run = useCallback(async () => {
         if (running) return
+        if (clusterMode) {
+          if (clusterHosts.length === 0) { setError(t('errNoClusterHosts')); return }
+          if (!command.trim()) { setError(t('errEmptyCommand')); return }
+          setRunning(true)
+          setError(null)
+          try {
+            const payload = {
+              hosts: clusterHosts,
+              command,
+              timeoutSec: Number(timeoutSec) || 60,
+            }
+            const fallbackQuery = new URLSearchParams({
+              hosts: clusterHosts.join(','),
+              command,
+              timeoutSec: String(Number(timeoutSec) || 60),
+            })
+            const data = await writeApi(API.clusterExec, payload, fallbackQuery)
+            setClusterResult(data)
+            setResult(null)
+          } catch (failure) {
+            setClusterResult(null)
+            setError(failure.message)
+          } finally {
+            setRunning(false)
+          }
+          return
+        }
         if (!selected) { setError(t('selectHostFirst')); return }
         if (!command.trim()) { setError(t('errEmptyCommand')); return }
         setRunning(true)
         setError(null)
         try {
+          const payload = {
+            host: selected,
+            command,
+            timeoutSec: Number(timeoutSec) || 60,
+          }
           const query = new URLSearchParams({
             host: selected,
             command,
             timeoutSec: String(Number(timeoutSec) || 60),
           })
-          const data = await callApi(`${API.exec}?${query.toString()}`, { headers: WRITE_HEADERS })
+          const data = await writeApi(API.exec, payload, query)
           setResult(data.result || null)
+          setClusterResult(null)
         } catch (failure) {
           setResult(null)
           setError(failure.message)
         } finally {
           setRunning(false)
         }
-      }, [command, running, selected, timeoutSec, t])
+      }, [clusterHosts, clusterMode, command, running, selected, timeoutSec, t])
 
       const closeTunnel = useCallback(async (tunnelId) => {
         try {
@@ -4206,23 +4700,12 @@ window.__ModuleLoader__.load({
       useEffect(() => { setDesktopMounted(false) }, [selected])
       const protocolLabel = selectedHost ? (selectedHost.protocol || 'ssh') : 'ssh'
 
-      const canWrite = source !== 'config'
+      const canWrite = writable
       const editHint = t('editHintConfig')
-
-      const applyHostData = useCallback((data) => {
-        const list = Array.isArray(data.hosts) ? data.hosts : []
-        setHosts(list)
-        setSource(data.source || 'none')
-        setConfigError(null)
-        setNotice(data.warning || null)
-        setHostActionError(null)
-        setDeleteConfirm(null)
-        setSelected((previous) => (list.some((item) => item.alias === previous) ? previous : (list[0] ? list[0].alias : null)))
-      }, [])
 
       useEffect(() => {
         if (!deleteConfirm) return undefined
-        const timer = setTimeout(() => setDeleteConfirm(null), 3000)
+        const timer = setTimeout(() => setDeleteConfirm(null), 5000)
         return () => clearTimeout(timer)
       }, [deleteConfirm])
 
@@ -4230,6 +4713,7 @@ window.__ModuleLoader__.load({
         if (!canWrite) return
         setHostActionError(null)
         setHostFormError(null)
+        setDraftTest(null)
         setHostForm({
           mode: 'create', alias: '', host: '', port: '22', user: 'root', auth: 'none', protocol: 'ssh',
           secret: '', privateKeyPath: '', note: '', disabled: false, currentPasswordEnv: null, jump: '',
@@ -4242,6 +4726,7 @@ window.__ModuleLoader__.load({
         const auth = host.hasPassword ? 'password' : host.passwordEnv ? 'password-env' : host.privateKeyPath ? 'key' : 'none'
         setHostActionError(null)
         setHostFormError(null)
+        setDraftTest(null)
         setHostForm({
           mode: 'edit',
           alias: host.alias,
@@ -4263,7 +4748,68 @@ window.__ModuleLoader__.load({
       }
 
       const changeHostForm = (field, value) => {
+        setDraftTest(null)
         setHostForm((previous) => (previous ? { ...previous, [field]: value } : previous))
+      }
+
+      const testDraftHost = async () => {
+        if (!hostForm || draftTesting) return
+        const host = hostForm.host.trim()
+        if (!host) { setHostFormError(t('errHostEmpty')); return }
+        const port = Number(hostForm.port || '22')
+        if (!Number.isInteger(port) || port < 1 || port > 65535) { setHostFormError(t('errPortInt')); return }
+        const protocol = hostForm.protocol || 'ssh'
+        const auth = protocol === 'ssh' ? hostForm.auth : 'none'
+        setDraftTesting(true)
+        setHostFormError(null)
+        try {
+          const payload = {
+            draft: true,
+            alias: hostForm.alias.trim() || '__draft__',
+            host,
+            port,
+            protocol,
+            user: hostForm.user.trim() || 'root',
+            auth,
+          }
+          if (protocol === 'ssh' && (auth === 'password' || auth === 'password-env')) {
+            const val = hostForm.secret || (auth === 'password-env' ? hostForm.currentPasswordEnv : '')
+            if (val) payload.secret = val
+          }
+          if (protocol === 'ssh' && auth === 'key' && hostForm.privateKeyPath.trim()) {
+            payload.privateKeyPath = hostForm.privateKeyPath.trim()
+          }
+          const query = new URLSearchParams({
+            draft: '1',
+            alias: payload.alias,
+            host: payload.host,
+            port: String(payload.port),
+            protocol: payload.protocol,
+            user: payload.user,
+            auth: payload.auth,
+          })
+          if (payload.secret) query.set('secret', payload.secret)
+          if (payload.privateKeyPath) query.set('privateKeyPath', payload.privateKeyPath)
+          const res = await writeApi(API.hostTest, payload, query)
+          setDraftTest(res)
+        } catch (failure) {
+          setDraftTest({ ok: false, detail: failure.message })
+        } finally {
+          setDraftTesting(false)
+        }
+      }
+
+      const testHostAlias = async (alias) => {
+        if (!alias || testingAlias) return
+        setTestingAlias(alias)
+        try {
+          const res = await writeApi(API.hostTest, { host: alias }, { host: alias })
+          setHostTests((prev) => ({ ...prev, [alias]: res }))
+        } catch (failure) {
+          setHostTests((prev) => ({ ...prev, [alias]: { ok: false, detail: failure.message } }))
+        } finally {
+          setTestingAlias(null)
+        }
       }
 
       const submitHost = async (event) => {
@@ -4299,22 +4845,39 @@ window.__ModuleLoader__.load({
         setHostFormError(null)
         setHostActionError(null)
         try {
-          const query = new URLSearchParams({ alias, host, port: String(port), auth, protocol })
-          if (hostForm.user.trim()) query.set('user', hostForm.user.trim())
-          query.set('env', hostForm.env.trim())
-          query.set('group', hostForm.group.trim())
-          query.set('tags', hostForm.tags.split(',').map((tag) => tag.trim()).filter(Boolean).join(','))
+          const payload = {
+            alias,
+            host,
+            port,
+            auth,
+            protocol,
+            env: hostForm.env.trim(),
+            group: hostForm.group.trim(),
+            tags: hostForm.tags.split(',').map((tag) => tag.trim()).filter(Boolean).join(','),
+            note: hostForm.note.trim(),
+            disabled: Boolean(hostForm.disabled),
+          }
+          if (hostForm.user.trim()) payload.user = hostForm.user.trim()
           if (protocol === 'ssh' && (auth === 'password' || auth === 'password-env')) {
             const value = secret || (auth === 'password-env' ? hostForm.currentPasswordEnv : '')
-            if (value) query.set('secret', value)
+            if (value) payload.secret = value
           }
-          if (protocol === 'ssh' && auth === 'key') query.set('privateKeyPath', keyPath)
-          if (protocol === 'ssh') query.set('jump', String(hostForm.jump || '').trim())
-          query.set('note', hostForm.note.trim())
-          query.set('disabled', hostForm.disabled ? '1' : '0')
-          const data = await callApi(`${API.hostSave}?${query.toString()}`, { headers: WRITE_HEADERS })
+          if (protocol === 'ssh' && auth === 'key') payload.privateKeyPath = keyPath
+          if (protocol === 'ssh') payload.jump = String(hostForm.jump || '').trim()
+
+          const query = new URLSearchParams({ alias, host, port: String(port), auth, protocol })
+          if (payload.user) query.set('user', payload.user)
+          query.set('env', payload.env)
+          query.set('group', payload.group)
+          query.set('tags', payload.tags)
+          if (payload.secret) query.set('secret', payload.secret)
+          if (payload.privateKeyPath) query.set('privateKeyPath', payload.privateKeyPath)
+          if (protocol === 'ssh') query.set('jump', payload.jump)
+          query.set('note', payload.note)
+          query.set('disabled', payload.disabled ? '1' : '0')
+
+          const data = await writeApi(API.hostSave, payload, query)
           applyHostData(data)
-          // 保存成功即选中该主机：新建后立刻能跑命令，闭环不断。
           setSelected(alias)
           setHostForm(null)
         } catch (failure) {
@@ -4335,13 +4898,79 @@ window.__ModuleLoader__.load({
         setHostActionError(null)
         setNotice(null)
         try {
-          const data = await callApi(`${API.hostDelete}?alias=${encodeURIComponent(alias)}`, { headers: WRITE_HEADERS })
+          const data = await writeApi(API.hostDelete, { alias }, { alias })
           applyHostData(data)
           setHostForm((previous) => (previous && previous.alias === alias ? null : previous))
         } catch (failure) {
           setHostActionError(failure.message)
         } finally {
           setHostBusy(false)
+        }
+      }
+
+      const resetHost = async (alias) => {
+        if (!canWrite || hostBusy) return
+        setHostBusy(true)
+        setHostActionError(null)
+        try {
+          const data = await writeApi(API.hostReset, { alias }, { alias })
+          applyHostData(data)
+        } catch (failure) {
+          setHostActionError(failure.message)
+        } finally {
+          setHostBusy(false)
+        }
+      }
+
+      const adoptPatchHosts = async () => {
+        if (!canWrite || hostBusy) return
+        setHostBusy(true)
+        setHostActionError(null)
+        try {
+          const data = await writeApi(API.hostAdopt, { overwrite: false }, { overwrite: '0' })
+          applyHostData(data)
+          setNotice(t('adoptDone', data.adoptedCount || 0))
+        } catch (failure) {
+          setHostActionError(failure.message)
+        } finally {
+          setHostBusy(false)
+        }
+      }
+
+      const openImportModal = () => {
+        if (!canWrite) return
+        setImportModal({ path: '', overwrite: false, busy: false, error: null, preview: null })
+      }
+
+      const previewImportSsh = async () => {
+        if (!importModal || importModal.busy) return
+        setImportModal((prev) => (prev ? { ...prev, busy: true, error: null } : prev))
+        try {
+          const payload = { overwrite: Boolean(importModal.overwrite), dryRun: true }
+          if (importModal.path.trim()) payload.path = importModal.path.trim()
+          const query = new URLSearchParams({ overwrite: payload.overwrite ? '1' : '0', dryRun: '1' })
+          if (payload.path) query.set('path', payload.path)
+          const res = await writeApi(API.hostImportSsh, payload, query)
+          setImportModal((prev) => (prev ? { ...prev, busy: false, preview: res } : prev))
+        } catch (failure) {
+          setImportModal((prev) => (prev ? { ...prev, busy: false, error: failure.message } : prev))
+        }
+      }
+
+      const confirmImportSsh = async () => {
+        if (!importModal || importModal.busy) return
+        setImportModal((prev) => (prev ? { ...prev, busy: true, error: null } : prev))
+        try {
+          const payload = { overwrite: Boolean(importModal.overwrite), dryRun: false }
+          if (importModal.path.trim()) payload.path = importModal.path.trim()
+          const query = new URLSearchParams({ overwrite: payload.overwrite ? '1' : '0', dryRun: '0' })
+          if (payload.path) query.set('path', payload.path)
+          const res = await writeApi(API.hostImportSsh, payload, query)
+          applyHostData(res)
+          setNotice(t('importSshDone', res.importedCount || 0, res.skippedCount || 0))
+          setImportModal(null)
+        } catch (failure) {
+          setImportModal((prev) => (prev ? { ...prev, busy: false, error: failure.message } : prev))
         }
       }
 
@@ -4426,13 +5055,31 @@ window.__ModuleLoader__.load({
       h(HostList, {
         hosts, selected, onSelect: setSelected, configError, source, notice,
         canWrite, editHint,
+        hasPatchBase, hiddenPatchAliases,
+        hostTests, testingAlias,
+        searchQuery, onSearchChange: setSearchQuery, envFilter, onEnvFilterChange: setEnvFilter,
         deleteConfirm, actionError: hostActionError,
         onNew: openCreate, onEdit: openEdit, onDelete: requestDelete,
+        onCancelDelete: () => setDeleteConfirm(null),
+        onTestHost: testHostAlias,
+        onResetHost: resetHost,
+        onAdoptPatch: adoptPatchHosts,
+        onOpenImport: openImportModal,
       }),
       hostForm
         ? h(HostFormModal, {
           form: hostForm, error: hostFormError, busy: hostBusy, protocols,
           onChange: changeHostForm, onSubmit: submitHost, onCancel: () => setHostForm(null),
+          onTestDraft: testDraftHost, draftTesting, draftTest,
+        })
+        : null,
+      importModal
+        ? h(ImportSshModal, {
+          modal: importModal,
+          onChange: (k, v) => setImportModal((prev) => (prev ? { ...prev, [k]: v, preview: k === 'overwrite' ? null : prev.preview } : prev)),
+          onPreview: previewImportSsh,
+          onConfirm: confirmImportSsh,
+          onCancel: () => setImportModal(null),
         })
         : null,
       h('section', {
@@ -4509,7 +5156,23 @@ window.__ModuleLoader__.load({
               style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: !selected || guiBusy ? 0.55 : 1 },
             }, guiBusy ? t('starting') : t('openDesktop')) : null),
         capabilities.gui ? h('span', { style: { fontSize: '10px', color: T.muted } }, t('protoLocalClient', protocolLabel)) : null),
-        capabilities.exec ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        capabilities.exec ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h('button', {
+            type: 'button',
+            className: 'remote-cluster-toggle',
+            'aria-pressed': clusterMode,
+            onClick: () => {
+              setClusterMode((prev) => !prev)
+              setClusterHosts((prev) => (prev.length > 0 ? prev : (selected ? [selected] : [])))
+            },
+            style: {
+              ...buttonStyle(clusterMode),
+              height: '26px',
+              fontSize: '11px',
+              padding: '0 8px',
+              background: clusterMode ? T.surface2 : 'transparent',
+            },
+          }, t('clusterModeBtn')),
           h('label', { style: { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: T.muted } },
             t('timeoutLabel'),
             h('input', {
@@ -4532,10 +5195,48 @@ window.__ModuleLoader__.load({
             t('secondsUnit')),
           h('button', {
             type: 'button',
+            className: 'remote-exec-run-btn',
             onClick: run,
-            disabled: running || !selected,
-            style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: running || !selected ? 0.55 : 1 },
-          }, running ? t('executing') : t('executeBtn'))) : null,
+            disabled: running || (clusterMode ? clusterHosts.length === 0 : !selected),
+            style: { ...buttonStyle(true), height: '28px', padding: '0 12px', opacity: running || (clusterMode ? clusterHosts.length === 0 : !selected) ? 0.55 : 1 },
+          }, running ? (clusterMode ? t('clusterRunning') : t('executing')) : (clusterMode ? t('clusterRun', clusterHosts.length) : t('executeBtn')))) : null,
+        capabilities.exec && clusterMode
+          ? h('div', {
+            className: 'remote-cluster-picker',
+            style: {
+              display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center',
+              padding: '6px 8px', borderRadius: '6px', border: '1px solid ' + T.border, background: T.surface,
+              fontSize: '11px',
+            },
+          },
+          h('span', { style: { color: T.muted } }, t('clusterSelectHint')),
+          hosts.filter((hItem) => !hItem.disabled && (hItem.protocol || 'ssh') === 'ssh').map((hItem) => {
+            const checked = clusterHosts.includes(hItem.alias)
+            return h('label', { key: hItem.alias, style: { display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox',
+                checked,
+                onChange: (e) => {
+                  if (e.target.checked) {
+                    setClusterHosts((prev) => (prev.includes(hItem.alias) ? prev : [...prev, hItem.alias].slice(0, 10)))
+                  } else {
+                    setClusterHosts((prev) => prev.filter((a) => a !== hItem.alias))
+                  }
+                },
+              }),
+              hItem.alias)
+          }),
+          h('button', {
+            type: 'button',
+            onClick: () => setClusterHosts(hosts.filter((x) => !x.disabled && (x.protocol || 'ssh') === 'ssh').slice(0, 10).map((x) => x.alias)),
+            style: smallButtonStyle(false),
+          }, t('clusterSelectAll')),
+          h('button', {
+            type: 'button',
+            onClick: () => setClusterHosts([]),
+            style: smallButtonStyle(false),
+          }, t('clusterClear')))
+          : null,
       // 桌面模式在这条链里让位给下面常挂的 DesktopPanel（见其注释）。
       execMode === 'desktop' && (capabilities.exec || capabilities.pty)
         ? null
@@ -4701,7 +5402,23 @@ window.__ModuleLoader__.load({
           error
             ? h('p', { role: 'alert', style: { margin: 0, fontSize: '11px', color: T.error, wordBreak: 'break-word' } }, error)
             : null,
-          h(ExecOutput, { result })),
+          clusterResult
+            ? h('div', {
+              className: 'remote-cluster-results',
+              style: { display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', flex: '1 1 auto', minHeight: 0 },
+            },
+            h('div', { style: { fontSize: '11px', color: T.muted } }, t('clusterSummary', clusterResult.succeeded || 0, clusterResult.total || 0, clusterResult.durationMs || 0)),
+            (clusterResult.results || []).map((item) => h('div', {
+              key: item.host,
+              style: { border: '1px solid ' + T.border, borderRadius: '6px', background: T.surface, padding: '6px 8px', fontSize: '11px' },
+            },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' } },
+              h('strong', null, item.host),
+              h('span', { style: { color: item.exitCode === 0 && !item.error ? T.success : T.error } },
+                item.error ? item.error : ('exit ' + item.exitCode + ' · ' + (item.durationMs || 0) + 'ms'))),
+            item.stdout ? h('pre', { style: { margin: 0, fontFamily: T.mono, fontSize: '11px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, item.stdout) : null,
+            item.stderr ? h('pre', { style: { margin: '4px 0 0', fontFamily: T.mono, fontSize: '11px', color: T.error, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, item.stderr) : null)))
+            : h(ExecOutput, { result })),
       // 桌面面板第一次进入后就不再卸载，切到命令/终端只 display:none 隐藏：卸载会触发 RFB.disconnect，
       // 重新挂载还要再握手一次并重拉整屏画面。用「挂住 + 隐藏」换会话连续，代价只是一个隐藏的节点。
       h('div', {

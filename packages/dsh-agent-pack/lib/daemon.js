@@ -265,6 +265,23 @@ export async function startDaemon(options = {}) {
 
   const storageHub = createSqliteStorageHub(dirs.storage)
   const toolRegistry = createToolRegistry()
+  const workbenchSseClients = new Set()
+
+  function broadcastWorkbenchEvent(event) {
+    if (workbenchSseClients.size === 0) return 0
+    const payload = `event: change\ndata: ${JSON.stringify({ ts: Date.now(), ...(event || {}) })}\n\n`
+    let sent = 0
+    for (const client of [...workbenchSseClients]) {
+      try {
+        client.res.write(payload)
+        sent++
+      } catch {
+        clearInterval(client.keepalive)
+        workbenchSseClients.delete(client)
+      }
+    }
+    return sent
+  }
 
   let pluginManager = null
   let lifecycle = null
@@ -597,6 +614,89 @@ export async function startDaemon(options = {}) {
         try {
           const body = await readJsonBody(req)
           sendJson(res, 200, { ok: true, url: mintPanelUrl(body.panel || 'plugins') })
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error?.message || String(error) })
+        }
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/events' && req.method === 'GET') {
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+        })
+        res.write(': connected\n\n')
+        const keepalive = setInterval(() => {
+          try { res.write(': keepalive\n\n') } catch { /* ignore */ }
+        }, 25_000)
+        if (typeof keepalive.unref === 'function') keepalive.unref()
+        const client = { res, keepalive }
+        workbenchSseClients.add(client)
+        const cleanup = () => {
+          clearInterval(keepalive)
+          workbenchSseClients.delete(client)
+        }
+        req.on('close', cleanup)
+        res.on('close', cleanup)
+        res.on('error', cleanup)
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/tools' && req.method === 'GET') {
+        const queryPlugins = url.searchParams.get('plugins')
+        const pluginFilter = queryPlugins
+          ? queryPlugins.split(',').map((s) => s.trim()).filter(Boolean)
+          : null
+        const profileOverride = url.searchParams.get('profile') || null
+        const includeHidden = url.searchParams.get('all') === '1'
+        const visible = mcpHub
+          ? mcpHub.resolveVisibleTools({ pluginFilter, profileOverride: includeHidden ? 'full' : profileOverride })
+          : []
+        sendJson(res, 200, {
+          ok: true,
+          tools: visible.map((v) => ({
+            name: v.mcpTool.name,
+            pluginId: v.pluginId,
+            isMeta: Boolean(v.isMeta),
+            description: v.mcpTool.description,
+            inputSchema: v.mcpTool.inputSchema,
+            annotations: v.mcpTool.annotations,
+          })),
+        })
+        return true
+      }
+
+      if (pathname === '/api/agent-pack/tools/call' && req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req)
+          const toolName = String(body.name || '').trim()
+          if (!toolName) {
+            sendJson(res, 400, { ok: false, code: 'INVALID_PARAM', error: 'name is required' })
+            return true
+          }
+          const rpcReply = await mcpHub.handleJsonRpcMessage({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: {
+              name: toolName,
+              arguments: body.arguments && typeof body.arguments === 'object' ? body.arguments : {},
+            },
+          }, { profileOverride: body.profile || 'full' })
+          const result = rpcReply?.result || {}
+          const isError = Boolean(result.isError)
+          let parsed = result.structuredContent
+          if (parsed === undefined && Array.isArray(result.content) && result.content[0]?.text) {
+            try { parsed = JSON.parse(result.content[0].text) } catch { parsed = result.content[0].text }
+          }
+          sendJson(res, isError ? 400 : 200, {
+            ok: !isError,
+            name: toolName,
+            result: parsed,
+            content: result.content,
+          })
         } catch (error) {
           sendJson(res, 400, { ok: false, error: error?.message || String(error) })
         }
@@ -1004,6 +1104,12 @@ export async function startDaemon(options = {}) {
     }
 
     // 6. Web Workbench static shell files (NEVER auto-mints auth cookies on GET /)
+    if (req.method === 'GET' && pathname === '/favicon.ico') {
+      res.writeHead(204, { 'cache-control': 'public, max-age=86400' })
+      res.end()
+      return true
+    }
+
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       if (serveStaticFile(res, join(WEB_DIR, 'index.html'))) return true
     }
@@ -1030,6 +1136,11 @@ export async function startDaemon(options = {}) {
     stopped = true
     try {
       if (lifecycle) lifecycle.stopScheduler()
+      for (const client of [...workbenchSseClients]) {
+        clearInterval(client.keepalive)
+        try { client.res.end() } catch { /* ignore */ }
+        workbenchSseClients.delete(client)
+      }
       if (mcpHub) mcpHub.closeAllStreams()
       if (pluginManager) await pluginManager.disposeAll()
     } finally {
@@ -1071,6 +1182,7 @@ export async function startDaemon(options = {}) {
       persistConfig: options.persistConfig !== false,
       onChange: (ev) => {
         if (mcpHub) mcpHub.notifyListChanged(ev || {})
+        broadcastWorkbenchEvent({ type: 'plugin-change', ...(ev || {}) })
       },
     })
 
@@ -1089,6 +1201,9 @@ export async function startDaemon(options = {}) {
       httpGateway,
       getDaemonInfo,
       mintPanelUrl,
+      onToolMutation: (ev) => {
+        broadcastWorkbenchEvent({ type: 'tool-mutation', ...(ev || {}) })
+      },
       circuitThreshold: options.circuitThreshold,
       circuitCooldownMs: options.circuitCooldownMs,
     })

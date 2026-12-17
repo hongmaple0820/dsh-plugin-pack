@@ -9,6 +9,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { resolveBundles } from '../packages/dsh-agent-pack/lib/adapters.js'
+import { buildPluginDocFiles } from '../packages/dsh-agent-pack/lib/plugin-docs.js'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const selfTest = process.argv.includes('--self-test')
@@ -59,6 +61,17 @@ function loadCtx(root) {
   const pages = {}
   for (const doc of manifest.docs || []) {
     pages[doc.slug] = evalWindow(root, `docs/pages/${doc.slug}.js`).DSH_DOC_PAGES?.[doc.slug]
+  }
+  // 平台插件文档（plugins/<name>/README* 与预览图）也并入内存文件表，便于 --self-test 注入篡改验证。
+  try {
+    for (const bundle of resolveBundles()) {
+      for (const rel of Object.keys(buildPluginDocFiles(bundle).files)) {
+        const full = `plugins/${bundle.name}/${rel}`
+        if (files[full] === undefined) files[full] = read(root, full)
+      }
+    }
+  } catch {
+    // 生成器异常由 validate() 明确报错，这里只负责装载。
   }
   return { root, files, manifest, pages }
 }
@@ -199,6 +212,35 @@ function validate(ctx) {
     if (!existsSync(join(ctx.root, 'packages', name, 'LICENSE'))) fail('PKG_LICENSE', `packages/${name}/LICENSE 缺失`)
   }
 
+  // 平台侧插件说明文档（plugins/<name>/）：与生成器逐字节一致，且必备国际化互链、预览图、
+  // 作者署名、协议与温和 Star 引导；防止发版后忘记 sync-marketplace 导致文档过期或退化成英文简版。
+  let pluginBundles = []
+  try { pluginBundles = resolveBundles() } catch (err) { fail('PLUGIN_DOC', `无法解析插件包列表: ${err.message}`) }
+  for (const bundle of pluginBundles) {
+    const dirRel = `plugins/${bundle.name}`
+    let expected = {}
+    try { expected = buildPluginDocFiles(bundle).files } catch (err) { fail('PLUGIN_DOC', `${dirRel}: ${err.message}`); continue }
+    for (const [rel, content] of Object.entries(expected)) {
+      const relPath = `${dirRel}/${rel}`
+      const actual = normalizeEol(f[relPath] || '')
+      if (!actual) fail('PLUGIN_DOC_MISSING', `缺少 ${relPath}（请运行 npm run sync:marketplace）`)
+      else if (actual !== normalizeEol(content)) fail('PLUGIN_DOC_STALE', `${relPath} 与 plugin-docs.js 生成结果不一致（请运行 npm run sync:marketplace）`)
+    }
+    for (const name of ['README.md', 'README.zh-CN.md']) {
+      const text = f[`${dirRel}/${name}`] || ''
+      if (!text) continue
+      if (!/\]\(assets\/preview-(?:en|zh)\.svg\)/.test(text)) fail('PLUGIN_DOC_IMAGE', `${dirRel}/${name} 缺少预览图引用`)
+      if (!/鸿枫 \/ \[hongmaple\]\(/.test(text)) fail('PLUGIN_DOC_AUTHOR', `${dirRel}/${name} 缺少作者署名 鸿枫 / hongmaple`)
+      if (!/DSH Plugin Pack Community License v2\.0/.test(text)) fail('PLUGIN_DOC_LICENSE', `${dirRel}/${name} 缺少协议信息`)
+      if (!/\*\*Star/.test(text) || !/\[[^\]]*Star[^\]]*\]\(https:\/\/github\.com\/hongmaple0820\/dsh-plugin-pack\)/.test(text)) {
+        fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 缺少温和 Star 引导`)
+      }
+      if (!/\[English\]\(README\.md\)/.test(text) || !/\[简体中文\]\(README\.zh-CN\.md\)/.test(text)) {
+        fail('PLUGIN_DOC_I18N', `${dirRel}/${name} 缺少双语互链`)
+      }
+    }
+  }
+
   // 留言与统计：真实契约存在，计数端点主备齐全且异步注入。
   if (!site.includes('[Guestbook]')) fail('GUESTBOOK_FILTER', 'site.js 缺少 [Guestbook] 标题前缀筛选')
   if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
@@ -222,11 +264,14 @@ function negativeCheck() {
   badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md'].replace('dsh-agent-pack doctor', 'dsh-agent-pack frobnicate')
   const badMeta = loadCtx(ROOT)
   badMeta.files['packages/dsh-aihot/package.json'] = a.files['packages/dsh-aihot/package.json'].replace(/\n\s*"license":\s*"[^"]+",?/, '\n')
+  const badPluginDoc = loadCtx(ROOT)
+  badPluginDoc.files['plugins/dsh-aihot/README.md'] = '# Outdated plugin doc\n'
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m
+  const pd = validate(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd
 }
 
 const errors = validate(loadCtx(ROOT))

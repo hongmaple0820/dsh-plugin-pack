@@ -67665,6 +67665,20 @@ async function createRemoteManager({ home, data, credentials }) {
 var name = "local-user-data-backup";
 var inject = ["connection", "settings", "agents"];
 var sessionId = (relative2) => relative2.split("/")[0].replace(/\.(?:jsonl|json)$/, "");
+function remoteTargetLabel(cfg) {
+  if (!cfg) return null;
+  if (cfg.kind === "github") return `${cfg.repo}@${cfg.branch}/${cfg.prefix}`;
+  if (cfg.kind === "s3") return `${cfg.bucket}/${cfg.prefix}`;
+  return `${cfg.endpoint.replace(/\/+$/, "")}/${cfg.prefix}`;
+}
+function remoteNotConfiguredError() {
+  return Object.assign(new Error("Configure a remote destination first"), {
+    code: "REMOTE_NOT_CONFIGURED",
+    retryable: false,
+    fixHint: "Configure a GitHub, WebDAV, or S3 remote destination in the Local User Data Backup panel before syncing or testing connectivity.",
+    suggestedNextTool: "backup_status"
+  });
+}
 function registerBackupTools(tools, manager, remote) {
   if (!tools || typeof tools.register !== "function") return () => {
   };
@@ -67699,13 +67713,73 @@ function registerBackupTools(tools, manager, remote) {
           configured: cfg !== null,
           kind: cfg?.kind ?? null,
           githubMode: cfg?.githubMode ?? null,
-          target: cfg ? cfg.kind === "github" ? `${cfg.repo}@${cfg.branch}/${cfg.prefix}` : cfg.kind === "s3" ? `${cfg.bucket}/${cfg.prefix}` : `${cfg.endpoint.replace(/\/+$/, "")}/${cfg.prefix}` : null,
+          target: remoteTargetLabel(cfg),
           keep: cfg?.keep ?? null,
           intervalMinutes: cfg?.intervalMs ? Math.round(cfg.intervalMs / 6e4) : 0,
           busy: remoteStatus.busy,
           last: remoteStatus.last,
           nextAt: remoteStatus.nextAt ? new Date(remoteStatus.nextAt).toISOString() : null
         }
+      };
+    }
+  }));
+  disposers.push(tools.register({
+    name: "backup_recoveries",
+    description: "\u5217\u51FA\u5F53\u524D DSH \u914D\u7F6E\u4E0B\u53EF\u7528\u4E8E\u56DE\u6EDA\u7684\u672C\u5730\u6062\u590D\u5FEB\u7167\u5217\u8868\uFF08operationId\u3001\u521B\u5EFA\u65F6\u95F4\u3001\u6587\u4EF6\u6570\u3001\u8BBE\u7F6E\u6BB5\u6570\uFF0C\u53EA\u8BFB\u4E14\u4E0D\u542B\u4EFB\u4F55\u5BC6\u94A5\uFF09\u3002",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: "object",
+        properties: {
+          profile: { type: "string" },
+          count: { type: "number" },
+          recoveries: { type: "array", items: { type: "object" } }
+        }
+      },
+      render(_args, value) {
+        return [{ type: "text", text: JSON.stringify(value, null, 2) }];
+      }
+    },
+    async execute() {
+      const summary = await manager.summary();
+      return {
+        profile: summary.profile,
+        count: summary.recoveries.length,
+        recoveries: summary.recoveries
+      };
+    }
+  }));
+  disposers.push(tools.register({
+    name: "backup_remote_test",
+    description: "\u9A8C\u8BC1\u5DF2\u4FDD\u5B58\u7684\u4E91\u7AEF\u540C\u6B65\u76EE\u6807\uFF08GitHub / WebDAV / S3\uFF09\u7684\u8FDE\u901A\u6027\u4E0E\u53EF\u8BFB\u6027\uFF0C\u5E76\u8FD4\u56DE\u8FDC\u7AEF\u5DF2\u6709\u5907\u4EFD\u4EFD\u6570\uFF08\u4E0D\u6CC4\u9732\u4EFB\u4F55\u4EE4\u724C\u6216\u5BC6\u7801\uFF09\u3002",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    output: {
+      schema: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          kind: { type: "string" },
+          githubMode: { type: ["string", "null"] },
+          target: { type: ["string", "null"] },
+          reachable: { type: "boolean" },
+          itemCount: { type: "number" }
+        }
+      },
+      render(_args, value) {
+        return [{ type: "text", text: JSON.stringify(value, null, 2) }];
+      }
+    },
+    async execute() {
+      const cfg = remote.status().config;
+      if (cfg === null) throw remoteNotConfiguredError();
+      const items = await remote.run("test");
+      return {
+        ok: true,
+        kind: cfg.kind,
+        githubMode: cfg.githubMode ?? null,
+        target: remoteTargetLabel(cfg),
+        reachable: true,
+        itemCount: Array.isArray(items) ? items.length : 0
       };
     }
   }));
@@ -67730,6 +67804,7 @@ function registerBackupTools(tools, manager, remote) {
       }
     },
     async execute() {
+      if (remote.status().config === null) throw remoteNotConfiguredError();
       const result = await remote.run("push");
       return {
         name: result.name,

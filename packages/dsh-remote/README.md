@@ -1,4 +1,4 @@
-# @hongmaple0820/dsh-remote (`v2.10.0`)
+# @hongmaple0820/dsh-remote (`v2.11.0`)
 
 DSH bundle：把 SSH / SFTP / 本地端口转发 / 交互式 PTY / 浏览器免客户端 noVNC 桌面能力做成 **DSH 原生工具**，并附带一个支持**中英双语（`zh` / `en`）**的 `远程主机`（`Remote hosts`）整页视图（左侧栏全局面板 + keyed `main` 视图）。
 
@@ -463,7 +463,7 @@ Host 冷启动时 `webServer` 服务晚于插件 `apply()`，v2.7.0 及之前在
 
 ## English Overview
 
-`@hongmaple0820/dsh-remote` (`v2.10.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 13 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP, tunnels, and shell controls).
+`@hongmaple0820/dsh-remote` (`v2.11.0`) is a full-featured DSH remote operations plugin combining SSH, SFTP, local port forwarding, interactive PTY sessions, browser-based noVNC remote desktops, native RDP/VNC launchers, and 23 structured agent tools (`remote_hosts`, `remote_exec`, `remote_cluster_exec`, SFTP read/write/op/search, tunnels, desktop, host overlay save/delete/reset/adopt, and shell controls).
 
 ### Highlights
 - **Multi-Protocol Host Management**: Supports `ssh`, `telnet`, `rdp`, and `vnc` hosts with `env` / `group` / `tags` organization, up to 3-hop SSH bastion `jump` chains, and inline-safe host CRUD (`config.hosts` / `DSH_REMOTE_HOSTS` / local `hosts.json`).

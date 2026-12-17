@@ -202,7 +202,7 @@ try {
     autoUpdateScheduler: false,
   })
 
-  await check('Daemon mounts all 4 plugins unmodified (83 tools, >=130 routes + 3 WS upgrades)', async () => {
+  await check('Daemon mounts all 4 plugins unmodified (89 tools, >=130 routes + 3 WS upgrades)', async () => {
     const list = daemon.pluginManager.listPlugins()
     assert.equal(list.length, 4)
     for (const p of list) {
@@ -210,7 +210,7 @@ try {
       assert.equal(p.hasClient, true, `Plugin ${p.id} missing client.js`)
     }
     const totalTools = list.reduce((sum, p) => sum + p.totalTools, 0)
-    assert.equal(totalTools, 83, `Expected 83 total tools, got ${totalTools}`)
+    assert.equal(totalTools, 89, `Expected 89 total tools, got ${totalTools}`)
     const routes = daemon.httpGateway.listRoutes()
     const upgrades = routes.filter((r) => r.kind === 'upgrade')
     assert.ok(routes.length >= 130, `Expected >= 130 routes, got ${routes.length}`)
@@ -219,7 +219,7 @@ try {
     assert.ok(upgrades.some((u) => u.path === '/api/plugins/cicd/log-ws'), 'Missing cicd log-ws upgrade')
   })
 
-  await check('MCP Streamable HTTP initialize + session validation + core tool budget (24 core + 4 meta = 28)', async () => {
+  await check('MCP Streamable HTTP initialize + session validation + core tool budget (25 core + 6 meta = 31)', async () => {
     const initRes = await mcpPost(daemon.origin, '/mcp', daemon.token, {
       jsonrpc: '2.0',
       id: 1,
@@ -237,7 +237,7 @@ try {
       method: 'tools/list',
     }, { 'mcp-session-id': sid })
     const tools = listRes.body.result.tools
-    assert.equal(tools.length, 28, `Expected 28 tools in core profile, got ${tools.length}`)
+    assert.equal(tools.length, 31, `Expected 31 tools in core profile, got ${tools.length}`)
 
     const remoteExec = tools.find((t) => t.name === 'remote_exec')
     assert.ok(remoteExec, 'remote_exec should be in core profile')
@@ -259,7 +259,7 @@ try {
       id: 3,
       method: 'tools/list',
     })
-    assert.equal(aihotOnly.body.result.tools.length, 9, 'Expected 5 core aihot + 4 meta = 9')
+    assert.equal(aihotOnly.body.result.tools.length, 11, 'Expected 5 core aihot + 6 meta = 11')
 
     const forbiddenRes = await mcpPost(daemon.origin, '/mcp/aihot', daemon.token, {
       jsonrpc: '2.0',
@@ -282,7 +282,7 @@ try {
       id: 5,
       method: 'tools/list',
     })
-    assert.equal(remoteFull.body.result.tools.length, 21, 'Expected 17 full remote + 4 meta = 21')
+    assert.equal(remoteFull.body.result.tools.length, 29, 'Expected 23 full remote + 6 meta = 29')
 
     await mcpPost(daemon.origin, '/mcp', daemon.token, {
       jsonrpc: '2.0',
@@ -670,7 +670,7 @@ try {
     assert.equal(result.replies.length, 3, `Expected 3 JSON-RPC replies, got ${result.replies.length}`)
     assert.equal(result.replies[0].result.serverInfo.name, '@hongmaple0820/dsh-agent-pack')
     const tools = result.replies[1].result.tools
-    assert.equal(tools.length, 17, `Expected 5 aihot + 8 remote + 4 meta = 17, got ${tools.length}`)
+    assert.equal(tools.length, 20, `Expected 5 aihot + 9 remote + 6 meta = 20, got ${tools.length}`)
     assert.equal(result.replies[2].result.isError, undefined)
   })
 
@@ -737,7 +737,7 @@ try {
     assert.equal(result.code, 0, `dsh-remote bin exited ${result.code}; stderr: ${result.stderr}`)
     assert.equal(result.replies.length, 2)
     const tools = result.replies[1].result.tools
-    assert.equal(tools.length, 12, `Expected 8 remote core + 4 meta = 12 tools, got ${tools.length}`)
+    assert.equal(tools.length, 15, `Expected 9 remote core + 6 meta = 15 tools, got ${tools.length}`)
   })
 
   await check('Offline React 18 vendor assets served locally with matching SRI + Workbench ErrorBoundary & heartbeat', async () => {
@@ -1451,7 +1451,7 @@ try {
       assert.equal(orcaStatus.running, true)
       const orcaTools = await rpcHandlers.get('dsh.tools')({})
       assert.equal(orcaTools.ok, true)
-      assert.equal(orcaTools.tools.length, 28, `Expected 28 core tools via Orca dsh.tools, got ${orcaTools.tools.length}`)
+      assert.equal(orcaTools.tools.length, 31, `Expected 31 core tools via Orca dsh.tools, got ${orcaTools.tools.length}`)
       assert.ok(Array.isArray(orcaTools.byPlugin.aihot) && orcaTools.byPlugin.aihot.length >= 5)
       assert.ok(Array.isArray(orcaTools.byPlugin.remote) && orcaTools.byPlugin.remote.length >= 5)
       assert.ok(Array.isArray(orcaTools.byPlugin.wxmp) && orcaTools.byPlugin.wxmp.length >= 5)
@@ -1532,9 +1532,18 @@ try {
       assert.ok(existsSync(join(extOut, 'magpie', 'dsh-pack-all', 'package.json')))
       assert.ok(existsSync(join(extOut, 'opencode', 'dsh-aihot', 'index.mjs')))
 
-      const apiPlat = await fetch(`${daemon.origin}/api/agent-pack/platforms/status`, {
-        headers: { authorization: `Bearer ${daemon.token}` },
-      })
+      // 复用连接可能已被服务端 keep-alive 超时关闭（ECONNRESET），仅对此类瞬时错误重试一次
+      let apiPlat
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          apiPlat = await fetch(`${daemon.origin}/api/agent-pack/platforms/status`, {
+            headers: { authorization: `Bearer ${daemon.token}` },
+          })
+          break
+        } catch (err) {
+          if (attempt === 1 || err?.cause?.code !== 'ECONNRESET') throw err
+        }
+      }
       assert.equal(apiPlat.status, 200)
       const apiPlatJson = await apiPlat.json()
       assert.equal(apiPlatJson.ok, true)
@@ -1769,12 +1778,12 @@ try {
         // Core profile -> full profile switch must be reflected dynamically by dsh.tools
         const coreRemote = await allHandlers.get('dsh.tools')({ pluginId: 'remote' })
         assert.equal(coreRemote.ok, true)
-        assert.equal(coreRemote.tools.length, 12, `Expected 8 core remote + 4 meta = 12, got ${coreRemote.tools.length}`)
+        assert.equal(coreRemote.tools.length, 15, `Expected 9 core remote + 6 meta = 15, got ${coreRemote.tools.length}`)
 
         await daemon.pluginManager.setToolProfile('remote', 'full')
         const fullRemote = await allHandlers.get('dsh.tools')({ pluginId: 'remote' })
         assert.equal(fullRemote.ok, true)
-        assert.equal(fullRemote.tools.length, 21, `Expected 17 full remote + 4 meta = 21, got ${fullRemote.tools.length}`)
+        assert.equal(fullRemote.tools.length, 29, `Expected 23 full remote + 6 meta = 29, got ${fullRemote.tools.length}`)
         await daemon.pluginManager.setToolProfile('remote', 'core')
 
         // Live real plugin tool calls via Orca worker + dsh.update event broadcast
@@ -1968,7 +1977,7 @@ try {
     assert.equal(toolsRes.status, 200)
     const toolsJson = await toolsRes.json()
     assert.equal(toolsJson.ok, true)
-    assert.equal(toolsJson.tools.length, 28)
+    assert.equal(toolsJson.tools.length, 31)
     assert.ok(Array.isArray(toolsJson.byPlugin.aihot) && toolsJson.byPlugin.aihot.length >= 5)
     assert.ok(Array.isArray(toolsJson.byPlugin.remote) && toolsJson.byPlugin.remote.length >= 5)
     assert.ok(Array.isArray(toolsJson.byPlugin.wxmp) && toolsJson.byPlugin.wxmp.length >= 5)
@@ -2083,6 +2092,97 @@ try {
         assert.ok(codexMeta.extensions?.['com.openai']?.interface?.shortDescription, `Codex plugin ${p.name} missing shortDescription`)
       }
     }
+
+    // 平台插件说明文档：双语 README + 自包含预览图，必备阐述/教程/作者/协议/Star/双语互链，
+    // 且仓库已提交文档必须与 exportRepoMarketplace 的重新生成结果逐字节一致（防过期）。
+    for (const p of synced.plugins) {
+      const en = readFileSync(join(ROOT, 'plugins', p.name, 'README.md'), 'utf8')
+      const zh = readFileSync(join(ROOT, 'plugins', p.name, 'README.zh-CN.md'), 'utf8')
+      for (const [label, text] of [['README.md', en], ['README.zh-CN.md', zh]]) {
+        assert.ok(text.includes('](assets/preview-'), `${p.name}/${label} 缺少预览图`)
+        assert.ok(text.includes('鸿枫 / [hongmaple]'), `${p.name}/${label} 缺少作者署名`)
+        assert.ok(text.includes('DSH Plugin Pack Community License v2.0'), `${p.name}/${label} 缺少协议信息`)
+        assert.ok(text.includes('[English](README.md)') && text.includes('[简体中文](README.zh-CN.md)'), `${p.name}/${label} 缺少双语互链`)
+        assert.ok(/\*\*Star/.test(text) && /star\]\(https:\/\/github\.com\/hongmaple0820\/dsh-plugin-pack\)/i.test(text), `${p.name}/${label} 缺少温和 Star 引导`)
+        assert.ok(text.includes(label === 'README.md' ? '## Quick Start' : '## 快速上手'), `${p.name}/${label} 缺少上手教程`)
+        assert.ok(text.includes('```bash'), `${p.name}/${label} 缺少命令行示例`)
+        assert.ok(text.includes('## Internationalization') || text.includes('## 国际化'), `${p.name}/${label} 缺少国际化说明`)
+      }
+      for (const asset of ['assets/preview-en.svg', 'assets/preview-zh.svg']) {
+        const svg = readFileSync(join(ROOT, 'plugins', p.name, asset), 'utf8')
+        assert.ok(svg.startsWith('<svg ') && svg.includes('</svg>'), `${p.name}/${asset} 不是完整 SVG 预览图`)
+      }
+      for (const rel of ['README.md', 'README.zh-CN.md', 'assets/preview-en.svg', 'assets/preview-zh.svg']) {
+        assert.equal(
+          readFileSync(join(ROOT, 'plugins', p.name, rel), 'utf8'),
+          readFileSync(join(repoCheckDir, 'plugins', p.name, rel), 'utf8'),
+          `${p.name}/${rel} 与重新生成结果不一致，请运行 npm run sync:marketplace`,
+        )
+      }
+    }
+    // 导出到各宿主的单插件目录也带同一套双语文档与预览图
+    assert.ok(existsSync(join(tempExport, 'claude-code', 'plugins', 'dsh-wxmp', 'README.zh-CN.md')))
+    assert.ok(existsSync(join(tempExport, 'codex', 'plugins', 'dsh-wxmp', 'assets', 'preview-en.svg')))
+    assert.ok(existsSync(join(tempExport, 'antigravity', 'dsh-wxmp', 'README.md')))
+    assert.ok(existsSync(join(tempExport, 'zcode', 'plugins', 'dsh-wxmp', 'assets', 'preview-zh.svg')))
+  })
+
+  await check('Agent-First MCP Hub: discover/call meta tools, prompts, structuredContent, self-healing errors & SSE events', async () => {
+    const discRes = await mcpPost(daemon.origin, '/mcp/remote', daemon.token, {
+      jsonrpc: '2.0',
+      id: 901,
+      method: 'tools/call',
+      params: { name: 'agent_pack_discover_tools', arguments: { pluginId: 'remote', query: 'file_op' } },
+    })
+    assert.equal(discRes.body.result.isError, undefined)
+    assert.equal(discRes.body.result.structuredContent.total, 1)
+    assert.equal(discRes.body.result.structuredContent.tools[0].name, 'remote_file_op')
+    assert.equal(discRes.body.result.structuredContent.tools[0].exposedInCurrentProfile, false)
+
+    const callHiddenRes = await mcpPost(daemon.origin, '/mcp/remote', daemon.token, {
+      jsonrpc: '2.0',
+      id: 902,
+      method: 'tools/call',
+      params: { name: 'agent_pack_call_tool', arguments: { name: 'remote_host_adopt', arguments: { overwrite: false } } },
+    })
+    assert.equal(callHiddenRes.body.result.isError, undefined)
+    assert.equal(callHiddenRes.body.result.structuredContent.adoptedCount, 0)
+
+    const missingToolRes = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+      jsonrpc: '2.0',
+      id: 903,
+      method: 'tools/call',
+      params: { name: 'remote_file_op', arguments: {} },
+    })
+    assert.equal(missingToolRes.body.result.isError, true)
+    const errObj = JSON.parse(missingToolRes.body.result.content[0].text)
+    assert.equal(errObj.code, 'TOOL_NOT_IN_CORE_PROFILE')
+    assert.equal(errObj.suggestedNextTool, 'agent_pack_call_tool')
+
+    const promptsList = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+      jsonrpc: '2.0',
+      id: 904,
+      method: 'prompts/list',
+    })
+    assert.ok(promptsList.body.result.prompts.length >= 4)
+
+    const promptGet = await mcpPost(daemon.origin, '/mcp', daemon.token, {
+      jsonrpc: '2.0',
+      id: 905,
+      method: 'prompts/get',
+      params: { name: 'remote_diagnose_host', arguments: { host: 'prod' } },
+    })
+    assert.match(promptGet.body.result.messages[0].content.text, /prod/)
+
+    // Verify /api/agent-pack/events SSE endpoint streams connected header and live events
+    const ac = new AbortController()
+    const sseRes = await fetch(`${daemon.origin}/api/agent-pack/events`, {
+      headers: { authorization: `Bearer ${daemon.token}` },
+      signal: ac.signal,
+    })
+    assert.equal(sseRes.status, 200)
+    assert.match(sseRes.headers.get('content-type') || '', /text\/event-stream/)
+    ac.abort()
   })
 } finally {
   if (daemon) await daemon.stop()

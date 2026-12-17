@@ -1,19 +1,33 @@
 {
   "name": "dsh-plugin-pack",
-  "displayName": "DSH Plugin Pack",
-  "description": "Multi-Agent plugins for Antigravity (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) with MCP Apps aux_pane UI and shared local daemon.",
+  "displayName": "DSH Multi-Agent Plugin Pack",
+  "description": "一次安装，为 DeepSeek Harness 装上热点、远程、公众号与 CI/CD 四双眼睛。 / One install gives DeepSeek Harness four pairs of eyes: news, remote ops, WeChat MP and CI/CD.",
   "owner": {
     "name": "hongmaple",
+    "displayName": "鸿枫 / hongmaple",
     "email": "2496155694@qq.com"
   },
   "homepage": "https://hongmaple0820.github.io/dsh-plugin-pack/",
   "repository": "https://github.com/hongmaple0820/dsh-plugin-pack",
+  "license": "DSH Plugin Pack 社区许可协议 v2.0（制品免费·含商用）",
+  "keywords": [
+    "dsh",
+    "mcp",
+    "plugin-pack",
+    "workflow",
+    "agent",
+    "ssh",
+    "novnc",
+    "wechat",
+    "cicd",
+    "i18n"
+  ],
   "plugins": [
     {
       "name": "dsh-aihot",
       "displayName": "AIHot News Radar",
       "version": "2.3.0",
-      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "description": "最新、热门、深度、周报月报，一次看完 AI 圈。 / Latest, trending, deep-dive and digest reports — the whole AI scene in one place.",
       "category": "Productivity",
       "source": "./plugins/dsh-aihot"
     },
@@ -21,31 +35,31 @@
       "name": "dsh-remote",
       "displayName": "Remote SSH, SFTP & noVNC",
       "version": "2.10.0",
-      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "description": "SSH、SFTP、隧道与桌面，一个 Agent 管完远程机器。 / SSH, SFTP, tunnels and desktop — manage remote machines from one agent.",
       "category": "Developer Tools",
       "source": "./plugins/dsh-remote"
     },
     {
       "name": "dsh-wxmp",
-      "displayName": "WeChat MP Radar",
+      "displayName": "WeChat MP Tracker & Hot Radar",
       "version": "1.1.1",
-      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "description": "免登录订阅公众号合集，热文发现与每日简报一站搞定。 / Login-free album subscriptions, hot article discovery and daily briefings in one place.",
       "category": "Productivity",
       "source": "./plugins/dsh-wxmp"
     },
     {
       "name": "dsh-cicd",
-      "displayName": "Local-First CI/CD",
+      "displayName": "Local-First CI/CD Pipelines",
       "version": "3.1.1",
-      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
-      "category": "Software Delivery",
+      "description": "写 pipe.yml 就能跑本地流水线，审批、回滚、审计全都有。 / Write pipe.yml to run local pipelines — with approvals, rollback and audit built in.",
+      "category": "Developer Tools",
       "source": "./plugins/dsh-cicd"
     },
     {
       "name": "dsh-pack-all",
       "displayName": "DSH Agent Pack (All-in-One)",
       "version": "0.3.0",
-      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "description": "一个常驻 Daemon，把四款插件和 14 个宿主一次接好。 / One resident daemon wiring four plugins and 14 hosts together.",
       "category": "Developer Tools",
       "source": "./plugins/dsh-pack-all"
     }

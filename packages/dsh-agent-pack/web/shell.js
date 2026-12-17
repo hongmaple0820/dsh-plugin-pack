@@ -2357,6 +2357,25 @@
       refreshStatus().catch((err) => showToast(err.message, true))
     }, [refreshStatus, showToast])
 
+    // Live SSE subscription: propagates MCP tool mutations & plugin state changes to open panels.
+    useEffect(() => {
+      if (authError || typeof EventSource !== 'function') return undefined
+      const es = new EventSource('/api/agent-pack/events')
+      es.addEventListener('change', (ev) => {
+        let detail = null
+        try { detail = ev.data ? JSON.parse(ev.data) : null } catch { detail = null }
+        if (detail && detail.type === 'plugin-change' && !detail.kind) {
+          refreshStatus().catch(() => {})
+        }
+        try {
+          window.dispatchEvent(new CustomEvent('dsh-agent-pack:change', { detail }))
+        } catch { /* ignore */ }
+      })
+      return () => {
+        try { es.close() } catch { /* ignore */ }
+      }
+    }, [authError, refreshStatus])
+
     // Periodic loopback heartbeat so Workbench detects daemon restarts and auto-recovers.
     useEffect(() => {
       let stopped = false

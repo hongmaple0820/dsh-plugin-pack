@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-wxmp
 
-> **v1.1.1** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
+> **v1.2.0** · 微信公众号订阅、全网热文发现与离线归档工作台（DSH 插件）  
 > **WeChat Official Accounts, Cross-Platform Trend Radar & Offline Archive Workbench for DSH**
 
-[![version](https://img.shields.io/badge/version-1.1.1-07C160.svg)](#)
+[![version](https://img.shields.io/badge/version-1.2.0-07C160.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
@@ -171,7 +171,7 @@ node --test packages/dsh-wxmp/test/*.mjs
 
 ## English Overview
 
-`@hongmaple0820/dsh-wxmp` **v1.1.1** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
+`@hongmaple0820/dsh-wxmp` **v1.2.0** is a zero-dependency Digital Shell (DSH) workbench for tracking WeChat Official Accounts (`微信公众号`), public trend discovery, and offline content archiving.
 
 ### Highlights
 
