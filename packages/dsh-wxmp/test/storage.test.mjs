@@ -184,15 +184,64 @@ test('openStore（preferNodeSqlite=true）：无 storage 时使用 Node 22 原�
   }
 })
 
-test('strict Cordis Proxy：无 storage/timer/dataDir/profileContext 时不抛 inject 异常且 homedir 回退正常', async () => {
+test('strict Cordis Proxy：无 storage/timer/dataDir/profileContext 时零违规访问且 homedir 回退正常', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wxmp-strict-cordis-'))
   const prevUserProfile = process.env.USERPROFILE
   const prevHome = process.env.HOME
   const effects = []
+  const violations = []
   const allowed = new Set(['get', 'inject', 'effect', 'tools', 'logger'])
   const rawCtx = {
     tools: { register: () => () => {} },
     get: () => undefined,
+    inject: () => () => {},
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') effects.push(d); return () => {} },
+    logger: { debug() {}, info() {}, warn() {}, error() {}, success() {} },
+  }
+  const strictCtx = new Proxy(rawCtx, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'symbol') return Reflect.get(target, prop, receiver)
+      if (!allowed.has(prop)) {
+        violations.push(prop)
+        throw new Error(`cannot get property "${prop}" without inject`)
+      }
+      return Reflect.get(target, prop, receiver)
+    },
+  })
+  try {
+    process.env.USERPROFILE = dir
+    process.env.HOME = dir
+    applyWxmp(strictCtx, { pollIntervalMs: 60000 })
+    assert.deepEqual(violations, [], 'strict Cordis Proxy 下不得触碰未声明 inject 的任何属性')
+    // 触发一次工具调用或等待 effect 就绪即可验证未抛 ReferenceError / inject 异常
+    assert.ok(effects.length >= 1)
+    for (const d of effects) d()
+    // 确认未向真实 home 写入，而是落在临时 dir/.dsh-wxmp 或仅初始化内存态
+    assert.equal(existsSync(join(dir, '.dsh-wxmp', 'nope')), false)
+  } finally {
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE = prevUserProfile
+    if (prevHome === undefined) delete process.env.HOME
+    else process.env.HOME = prevHome
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('startPollTimer：Cordis ctx.effect 不应在激活期立即取消定时器，仅在卸载时清理', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxmp-timer-effect-'))
+  const effects = []
+  let timerDisposed = 0
+  let intervalCount = 0
+  const allowed = new Set(['get', 'inject', 'effect', 'tools', 'logger'])
+  const fakeTimer = {
+    setInterval() {
+      intervalCount += 1
+      return () => { timerDisposed += 1 }
+    },
+  }
+  const rawCtx = {
+    tools: { register: () => () => {} },
+    get: (k) => (k === 'timer' ? fakeTimer : undefined),
     inject: () => () => {},
     effect: (fn) => { const d = fn(); if (typeof d === 'function') effects.push(d); return () => {} },
     logger: { debug() {}, info() {}, warn() {}, error() {}, success() {} },
@@ -205,19 +254,12 @@ test('strict Cordis Proxy：无 storage/timer/dataDir/profileContext 时不抛 i
     },
   })
   try {
-    process.env.USERPROFILE = dir
-    process.env.HOME = dir
-    applyWxmp(strictCtx, { pollIntervalMs: 60000 })
-    // 触发一次工具调用或等待 effect 就绪即可验证未抛 ReferenceError / inject 异常
-    assert.ok(effects.length >= 1)
+    applyWxmp(strictCtx, { dataDir: dir, pollIntervalMs: 60000 })
+    assert.equal(intervalCount, 1)
+    assert.equal(timerDisposed, 0, '激活期不应立即触发 timer dispose')
     for (const d of effects) d()
-    // 确认未向真实 home 写入，而是落在临时 dir/.dsh-wxmp 或仅初始化内存态
-    assert.equal(existsSync(join(dir, '.dsh-wxmp', 'nope')), false)
+    assert.equal(timerDisposed, 1, '卸载清理阶段应释放 timer')
   } finally {
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE
-    else process.env.USERPROFILE = prevUserProfile
-    if (prevHome === undefined) delete process.env.HOME
-    else process.env.HOME = prevHome
     rmSync(dir, { recursive: true, force: true })
   }
 })

@@ -106,8 +106,8 @@ export function registerBackupTools(tools, manager, remote) {
         properties: {
           ok: { type: 'boolean' },
           kind: { type: 'string' },
-          githubMode: { type: ['string', 'null'] },
-          target: { type: ['string', 'null'] },
+          githubMode: { oneOf: [{ type: 'string' }, { type: 'null' }] },
+          target: { oneOf: [{ type: 'string' }, { type: 'null' }] },
           reachable: { type: 'boolean' },
           itemCount: { type: 'number' },
         },

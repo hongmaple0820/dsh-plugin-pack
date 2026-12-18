@@ -1,6 +1,6 @@
 {
   "name": "@hongmaple0820/dsh-agent-pack",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "description": "Multi-Agent universal plugin daemon, MCP Hub, stdio bridge, lifecycle manager (install/uninstall/update/auto-update), and visual Web Workbench for Antigravity, Claude Code, Codex, ZCode and DSH plugins (zero runtime dependencies).",
   "license": "SEE LICENSE IN LICENSE",

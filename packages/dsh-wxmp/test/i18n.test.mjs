@@ -54,10 +54,10 @@ function loadClientExports(docLang = 'zh-CN', navLang = 'zh-CN') {
   return { ...sandbox.result, storage: store }
 }
 
-test('package.json v1.2.1：版本、files 清单文件存在性、exports 与零第三方依赖', () => {
+test('package.json v1.2.2：版本、files 清单文件存在性、exports 与零第三方依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-wxmp')
-  assert.equal(pkg.version, '1.2.1')
+  assert.equal(pkg.version, '1.2.2')
   assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@hongmaple0820/dsh-agent-pack'])
   assert.equal(pkg.bin?.['dsh-wxmp'], 'bin/mcp.mjs')
   assert.ok(pkg.description.includes('21 个 Agent 工具'))

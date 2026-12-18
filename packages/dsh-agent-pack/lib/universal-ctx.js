@@ -179,6 +179,7 @@ export function createPluginContext({
     },
     get(name) {
       if (name === 'webServerOrigin') return httpGateway.getOrigin()
+      if (name === 'notifyChange') return ctx.notifyChange
       return Object.prototype.hasOwnProperty.call(resolvedServices, name)
         ? resolvedServices[name]
         : undefined

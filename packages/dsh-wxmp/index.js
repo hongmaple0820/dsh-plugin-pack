@@ -148,7 +148,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 export const inject = ['tools']
 
-/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+/** Safely read an optional Cordis service/property without ever invoking Cordis's Proxy `get` trap on uninjected keys. */
 function readCtxProp(ctx, key) {
   if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
   if (typeof ctx.get === 'function') {
@@ -156,6 +156,7 @@ function readCtxProp(ctx, key) {
       const value = ctx.get(key)
       if (value !== undefined) return value
     } catch { /* ignore */ }
+    if (typeof ctx.inject === 'function') return undefined
   }
   try {
     return ctx[key]
@@ -1314,7 +1315,7 @@ export function apply(ctx, config = {}) {
     }
     if (dispose) {
       pollState.nextPollAt = Date.now() + pollIntervalMs
-      try { ctx.effect(() => { try { dispose() } catch { /* 忽略 */ } }) } catch { /* 测试 ctx 无 effect */ }
+      try { ctx.effect(() => () => { try { dispose() } catch { /* 忽略 */ } }) } catch { /* 测试 ctx 无 effect */ }
     } else {
       ctx.logger?.debug?.('dsh-wxmp 未找到 timer 服务，定时轮询未注册（手动同步仍可用）')
     }

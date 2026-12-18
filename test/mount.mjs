@@ -24,12 +24,13 @@ const CORDIS_CORE_MEMBERS = new Set([
   'then', 'toString', 'valueOf', 'constructor',
 ])
 
-/** 模拟 DSH 严格 Cordis v4 Proxy：未在 inject 中声明的属性直接访问将抛出 cannot get property "<prop>" without inject。 */
-function wrapStrictCordisProxy(rawCtx, allowedProps) {
+/** 模拟 DSH 严格 Cordis v4 Proxy：未在 inject 中声明的属性直接访问将记录违规并抛出 cannot get property "<prop>" without inject。 */
+function wrapStrictCordisProxy(rawCtx, allowedProps, violations) {
   return new Proxy(rawCtx, {
     get(target, prop, receiver) {
       if (typeof prop === 'symbol') return Reflect.get(target, prop, receiver)
       if (!CORDIS_CORE_MEMBERS.has(prop) && !allowedProps.has(prop)) {
+        violations.push(prop)
         throw new Error(`cannot get property "${prop}" without inject`)
       }
       return Reflect.get(target, prop, receiver)
@@ -42,6 +43,7 @@ function fakeCtx(declaredInject = []) {
   const registered = []
   const effects = []
   const routes = []
+  const violations = []
   const baseAllowed = new Set(Array.isArray(declaredInject) ? declaredInject : [])
   const rawCtx = {
     tools: {
@@ -67,7 +69,7 @@ function fakeCtx(declaredInject = []) {
       if (Array.isArray(deps)) {
         for (const dep of deps) childAllowed.add(dep)
       }
-      const scope = wrapStrictCordisProxy(rawCtx, childAllowed)
+      const scope = wrapStrictCordisProxy(rawCtx, childAllowed, violations)
       const disposer = typeof fn === 'function' ? fn(scope) : undefined
       if (typeof disposer === 'function') effects.push(disposer)
       return () => { if (typeof disposer === 'function') disposer() }
@@ -101,8 +103,8 @@ function fakeCtx(declaredInject = []) {
     command() {},
   }
   rawCtx.logger = Object.assign(() => {}, rawCtx.logger)
-  const ctx = wrapStrictCordisProxy(rawCtx, baseAllowed)
-  return { ctx, registered, effects, routes }
+  const ctx = wrapStrictCordisProxy(rawCtx, baseAllowed, violations)
+  return { ctx, registered, effects, routes, violations }
 }
 
 function checkJson(file) {
@@ -221,11 +223,14 @@ try {
     // 只有真的注册了工具的包才必须声明依赖（下面 registered 循环之后校验）。
     if (mod.inject !== undefined && !Array.isArray(mod.inject)) fail(`${pkgName}: inject 必须是数组`)
 
-    const { ctx, registered, routes, effects } = fakeCtx(Array.isArray(mod.inject) ? mod.inject : [])
+    const { ctx, registered, routes, effects, violations } = fakeCtx(Array.isArray(mod.inject) ? mod.inject : [])
     try {
       await mod.apply(ctx, {})
     } catch (error) {
       fail(`${pkgName}: apply() 抛错 ${error.message}`); continue
+    }
+    if (violations.length > 0) {
+      fail(`${pkgName}: 触发了未声明 inject 的严格 Cordis 属性访问：${[...new Set(violations)].join(', ')}`)
     }
 
     for (const item of registered) {

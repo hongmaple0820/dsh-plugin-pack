@@ -474,7 +474,7 @@ check('面板提供「流水线」跳转入口（v2.6）', () => {
 
 check('package.json 清单完整', () => {
   assert.equal(manifest.name, '@hongmaple0820/dsh-remote')
-  assert.equal(manifest.version, '2.11.1')
+  assert.equal(manifest.version, '2.11.2')
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.private, undefined)
   assert.equal(manifest.publishConfig?.access, 'public')

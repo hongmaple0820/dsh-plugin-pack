@@ -1,7 +1,7 @@
 {
   "name": "dsh-aihot",
   "displayName": "AIHot News Radar",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
   "author": {
     "name": "hongmaple",

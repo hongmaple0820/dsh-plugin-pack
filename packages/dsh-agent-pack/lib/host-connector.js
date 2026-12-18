@@ -24,15 +24,15 @@ const PLUGIN_PACKAGE_MAP = Object.freeze({
 })
 
 const DSH_BUNDLE_TARGETS = Object.freeze({
-  'dsh-aihot': [{ id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.3.0' }],
-  'dsh-remote': [{ id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.10.0' }],
-  'dsh-wxmp': [{ id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.1.1' }],
-  'dsh-cicd': [{ id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.1.1' }],
+  'dsh-aihot': [{ id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.4.2' }],
+  'dsh-remote': [{ id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.11.2' }],
+  'dsh-wxmp': [{ id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.2.2' }],
+  'dsh-cicd': [{ id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.2.2' }],
   'dsh-pack-all': [
-    { id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.3.0' },
-    { id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.10.0' },
-    { id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.1.1' },
-    { id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.1.1' },
+    { id: 'dsh-aihot', packageName: '@hongmaple0820/dsh-aihot', packageSlug: 'dsh-aihot', fallbackVersion: '2.4.2' },
+    { id: 'dsh-remote', packageName: '@hongmaple0820/dsh-remote', packageSlug: 'dsh-remote', fallbackVersion: '2.11.2' },
+    { id: 'dsh-wxmp', packageName: '@hongmaple0820/dsh-wxmp', packageSlug: 'dsh-wxmp', fallbackVersion: '1.2.2' },
+    { id: 'dsh-cicd', packageName: '@hongmaple0820/dsh-cicd', packageSlug: 'dsh-cicd', fallbackVersion: '3.2.2' },
   ],
 })
 

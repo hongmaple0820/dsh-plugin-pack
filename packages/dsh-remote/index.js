@@ -134,7 +134,7 @@ export function wrapBracketedPaste(text) {
 
 const ROUTE_PREFIX = '/api/plugins/remote'
 
-/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+/** Safely read an optional Cordis service/property without ever invoking Cordis's Proxy `get` trap on uninjected keys. */
 function readCtxProp(ctx, key) {
   if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
   if (typeof ctx.get === 'function') {
@@ -142,6 +142,7 @@ function readCtxProp(ctx, key) {
       const value = ctx.get(key)
       if (value !== undefined) return value
     } catch { /* ignore */ }
+    if (typeof ctx.inject === 'function') return undefined
   }
   try {
     return ctx[key]

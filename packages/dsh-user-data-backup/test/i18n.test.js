@@ -24,10 +24,10 @@ function flattenKeys(obj, prefix = '') {
   return out.sort((a, b) => a[0].localeCompare(b[0]))
 }
 
-test('package.json v1.1.0：构建产物与清单文件齐全', () => {
+test('package.json v1.1.1：构建产物与清单文件齐全', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-user-data-backup')
-  assert.equal(pkg.version, '1.1.0')
+  assert.equal(pkg.version, '1.1.1')
   assert.equal(pkg.dependencies, undefined)
   assert.ok(existsSync(join(PKG_DIR, 'lib', 'client.js')))
   assert.ok(existsSync(join(PKG_DIR, 'lib', 'host.js')))
