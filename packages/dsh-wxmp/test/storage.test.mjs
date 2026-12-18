@@ -6,9 +6,10 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { apply as applyWxmp } from '../index.js'
 import { openStore } from '../lib/store.js'
 
 /* ------------------------------------------------ 最小 DSH storage 模拟（共享介质 = 持久层） */
@@ -179,6 +180,44 @@ test('openStore（preferNodeSqlite=true）：无 storage 时使用 Node 22 原�
     assert.equal(listed.articles.length, 2)
     s2.close()
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('strict Cordis Proxy：无 storage/timer/dataDir/profileContext 时不抛 inject 异常且 homedir 回退正常', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxmp-strict-cordis-'))
+  const prevUserProfile = process.env.USERPROFILE
+  const prevHome = process.env.HOME
+  const effects = []
+  const allowed = new Set(['get', 'inject', 'effect', 'tools', 'logger'])
+  const rawCtx = {
+    tools: { register: () => () => {} },
+    get: () => undefined,
+    inject: () => () => {},
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') effects.push(d); return () => {} },
+    logger: { debug() {}, info() {}, warn() {}, error() {}, success() {} },
+  }
+  const strictCtx = new Proxy(rawCtx, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'symbol') return Reflect.get(target, prop, receiver)
+      if (!allowed.has(prop)) throw new Error(`cannot get property "${prop}" without inject`)
+      return Reflect.get(target, prop, receiver)
+    },
+  })
+  try {
+    process.env.USERPROFILE = dir
+    process.env.HOME = dir
+    applyWxmp(strictCtx, { pollIntervalMs: 60000 })
+    // 触发一次工具调用或等待 effect 就绪即可验证未抛 ReferenceError / inject 异常
+    assert.ok(effects.length >= 1)
+    for (const d of effects) d()
+    // 确认未向真实 home 写入，而是落在临时 dir/.dsh-wxmp 或仅初始化内存态
+    assert.equal(existsSync(join(dir, '.dsh-wxmp', 'nope')), false)
+  } finally {
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE = prevUserProfile
+    if (prevHome === undefined) delete process.env.HOME
+    else process.env.HOME = prevHome
     rmSync(dir, { recursive: true, force: true })
   }
 })

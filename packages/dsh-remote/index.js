@@ -134,6 +134,22 @@ export function wrapBracketedPaste(text) {
 
 const ROUTE_PREFIX = '/api/plugins/remote'
 
+/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+function readCtxProp(ctx, key) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
+  if (typeof ctx.get === 'function') {
+    try {
+      const value = ctx.get(key)
+      if (value !== undefined) return value
+    } catch { /* ignore */ }
+  }
+  try {
+    return ctx[key]
+  } catch {
+    return undefined
+  }
+}
+
 /** Coerce the user patch's config object into the runtime options this plugin understands. */
 export function normalizeConfig(config = {}, ctx = null) {
   const source = config && typeof config === 'object' ? config : {}
@@ -142,11 +158,10 @@ export function normalizeConfig(config = {}, ctx = null) {
     if (!Number.isFinite(number)) return fallback
     return Math.min(max, Math.max(min, Math.floor(number)))
   }
-  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
-    ? ctx.dataDir.trim()
-    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
-      ? ctx.get('dataDir').trim()
-      : null)
+  const rawCtxDataDir = readCtxProp(ctx, 'dataDir')
+  const ctxDataDir = typeof rawCtxDataDir === 'string' && rawCtxDataDir.trim()
+    ? rawCtxDataDir.trim()
+    : null
   const explicitHostsPath = typeof source.packageHostsPath === 'string' && source.packageHostsPath.trim()
     ? source.packageHostsPath.trim()
     : null
@@ -184,7 +199,10 @@ function createRuntime(config = {}, ctx = null) {
 
   const notifyChange = (kind, extra = {}) => {
     try {
-      ctx?.notifyChange?.({ pluginId: 'remote', kind, ...extra, ts: Date.now() })
+      const notify = readCtxProp(ctx, 'notifyChange')
+      if (typeof notify === 'function') {
+        notify.call(ctx, { pluginId: 'remote', kind, ...extra, ts: Date.now() })
+      }
     } catch { /* ignore listener errors */ }
   }
 

@@ -57,6 +57,22 @@ const windowParam = (def) => ({ type: 'string', enum: [...WINDOWS], default: def
 
 export const inject = ['tools']
 
+/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+function readCtxProp(ctx, key) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
+  if (typeof ctx.get === 'function') {
+    try {
+      const value = ctx.get(key)
+      if (value !== undefined) return value
+    } catch { /* ignore */ }
+  }
+  try {
+    return ctx[key]
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Host 插件入口。
  * @param {import('cordis').Context} ctx 插件上下文
@@ -70,11 +86,10 @@ export function apply(ctx, config = {}) {
   const cacheTtlMs = Number.isFinite(config.cacheTtlMs) && config.cacheTtlMs >= 0 ? config.cacheTtlMs : 120000
   const staleMaxAgeMs = Number.isFinite(config.staleMaxAgeMs) && config.staleMaxAgeMs >= 0 ? config.staleMaxAgeMs : 24 * 60 * 60 * 1000
   const fetchImpl = typeof config.fetch === 'function' ? config.fetch : globalThis.fetch
-  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
-    ? ctx.dataDir.trim()
-    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
-      ? ctx.get('dataDir').trim()
-      : null)
+  const rawCtxDataDir = readCtxProp(ctx, 'dataDir')
+  const ctxDataDir = typeof rawCtxDataDir === 'string' && rawCtxDataDir.trim()
+    ? rawCtxDataDir.trim()
+    : null
   const cacheDir = typeof config.cacheDir === 'string' && config.cacheDir.trim()
     ? config.cacheDir.trim()
     : (ctxDataDir ? join(ctxDataDir, 'cache') : null)
@@ -293,7 +308,7 @@ export function apply(ctx, config = {}) {
   const registerRoutes = (ctx) => {
     // 这里的 ctx 是注入作用域的 ctx（与外层同名是有意的）：下面所有 ctx.effect 都挂到该作用域，
     // webServer 被替换或卸载时，路由随作用域一起 dispose，不会残留或重复注册。
-    const web = ctx.get?.('webServer') ?? ctx.webServer
+    const web = readCtxProp(ctx, 'webServer')
     if (!web || typeof web.register !== 'function') {
       throw new Error('AIHOT 路由需要 webServer 服务：webServer.register 不可用')
     }

@@ -57,6 +57,7 @@
 - 修复 `dsh-remote` 编辑已配置密码的 `patch` 主机时密码留空被误拒为 400 的问题；修复 Workbench 缺失 `/favicon.ico` 产生的控制台 404 报错。
 - 修复 `dsh-aihot` 全部 HTTP JSON 与 SSR 路由未传递 `cacheDir` / `onStaleFallback` 导致上游瞬断直接报 502 的缺陷，现统一降级返回 `stale: true` 本地缓存副本并在界面提示与重试。
 - 修复 `dsh-sidebar-layout` 在宽屏分栏下错误抬升左下角提醒栈高度的水平重叠判定，以及动态切换 `<html lang>` 时导航标题与搜索占位词未即时刷新的问题。
+- 修复 DSH 严格 Cordis 运行时下 `dsh-remote`（`2.11.1`）、`dsh-wxmp`（`1.2.1`）、`dsh-aihot`（`2.4.1`）与 `dsh-cicd`（`3.2.1`）直接访问 `ctx.dataDir` 等未声明 `inject` 属性导致激活失败并报 `Error: cannot get property "dataDir" without inject` 的问题（统一通过 `readCtxProp` 优先 `ctx.get(...)` 安全读取，并在 `test/mount.mjs` 增加严格 Cordis Proxy 校验），同时补齐 `dsh-wxmp` 缺失的 `homedir` 导入及 `storage`/`timer`/`setInterval`/`webServer` 安全读取。
 
 ---
 

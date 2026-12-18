@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-aihot
 
-> **v2.4.0** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
+> **v2.4.1** · AIHOT AI 资讯工作台（DSH 插件 · 中英双语）  
 > **AIHOT Curated AI News, Story Timelines, Quota Reset Tracker & Agent Integration for DSH**
 
-[![version](https://img.shields.io/badge/version-2.4.0-blue.svg)](#)
+[![version](https://img.shields.io/badge/version-2.4.1-blue.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 
@@ -252,7 +252,7 @@ curl.exe -sS "https://aihot.news/api/v1/agent/daily" | head -c 400
 
 ## English Overview
 
-`@hongmaple0820/dsh-aihot` **v2.4.0** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
+`@hongmaple0820/dsh-aihot` **v2.4.1** integrates [AIHOT](https://aihot.news) into DeepSeek Harness (DSH) with **8 read-only `aihot_*` agent tools** and a **9-tab bilingual workbench** (`Selected`, `Hot`, `Daily/Weekly/Monthly`, `Resets`, `Saved`, `Leaderboard`, `Free Tokens`, `Calendar`, `Connect`).
 
 - **Zero API Key & Zero Direct CORS**: All upstream requests go through 12 Host-side read-only proxy routes under `/api/plugins/aihot/*` with in-memory TTL caching (default 120s) and `Retry-After` / single-retry resilience.
 - **Full Bilingual UI (`zh` / `en`)**: Includes DSH `locale/zh.json` and `locale/en.json`, `<html lang>` auto-detection via `MutationObserver`, referentially stable `t()` translation callbacks, and a topbar `EN / 中文` switcher persisted in `localStorage` (`dsh.aihot.lang`).

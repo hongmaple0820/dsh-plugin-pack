@@ -69,10 +69,10 @@ function loadClientModule() {
   return { mod, sandboxDoc, storage }
 }
 
-test('dsh-remote package manifest v2.11.0 and files exist', () => {
+test('dsh-remote package manifest v2.11.1 and files exist', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-remote')
-  assert.equal(pkg.version, '2.11.0')
+  assert.equal(pkg.version, '2.11.1')
   assert.deepEqual(Object.keys(pkg.dependencies || {}).sort(), ['@hongmaple0820/dsh-agent-pack', 'ssh2'])
   assert.equal(pkg.bin?.['dsh-remote'], 'bin/mcp.mjs')
   for (const entry of ['index.js', 'client.js', 'locale/', 'lib/', 'vendor/', 'README.md']) {
@@ -147,9 +147,9 @@ test('apply() registers localized sidebar label reflecting <html lang> and local
   assert.equal(sidebarEntry.label(), '远程主机')
 })
 
-test('README documents v2.11.0, i18n support, and bilingual overview', () => {
+test('README documents v2.11.1, i18n support, and bilingual overview', () => {
   const readme = fs.readFileSync(path.join(PKG_DIR, 'README.md'), 'utf8')
-  assert.match(readme, /v2\.11\.0/)
+  assert.match(readme, /v2\.11\.1/)
   assert.match(readme, /<path-to-repo>\/packages\/dsh-remote/)
   assert.match(readme, /## 国际化（中英双语）/)
   assert.match(readme, /## English Overview/)

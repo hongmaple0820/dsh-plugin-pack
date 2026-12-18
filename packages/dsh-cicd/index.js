@@ -159,13 +159,28 @@ function intParam(params, name, { fallback, min, max }) {
   return { value }
 }
 
+/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+function readCtxProp(ctx, key) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
+  if (typeof ctx.get === 'function') {
+    try {
+      const value = ctx.get(key)
+      if (value !== undefined) return value
+    } catch { /* ignore */ }
+  }
+  try {
+    return ctx[key]
+  } catch {
+    return undefined
+  }
+}
+
 function normalizeConfig(config = {}, ctx) {
   const baseConfig = config && typeof config === 'object' ? config : {}
-  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
-    ? ctx.dataDir.trim()
-    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
-      ? ctx.get('dataDir').trim()
-      : null)
+  const rawCtxDataDir = readCtxProp(ctx, 'dataDir')
+  const ctxDataDir = typeof rawCtxDataDir === 'string' && rawCtxDataDir.trim()
+    ? rawCtxDataDir.trim()
+    : null
   const workDir = typeof baseConfig.workDir === 'string' && baseConfig.workDir.trim()
     ? baseConfig.workDir.trim()
     : (ctxDataDir || DEFAULT_WORK_DIR)
@@ -470,7 +485,8 @@ function createRuntime(ctx, config) {
   const options = normalizeConfig(config, ctx)
   const notifyChange = (kind, detail = {}) => {
     try {
-      ctx?.notifyChange?.({ pluginId: 'cicd', kind, ...detail })
+      const notify = readCtxProp(ctx, 'notifyChange')
+      if (typeof notify === 'function') notify.call(ctx, { pluginId: 'cicd', kind, ...detail })
     } catch { /* best effort */ }
   }
   let store = createStore({ dir: options.workDir, busyTimeoutMs: options.projects[0]?.busyTimeoutMs })

@@ -16,7 +16,7 @@
       },
       "category": "Productivity",
       "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
-      "version": "2.4.0"
+      "version": "2.4.1"
     },
     {
       "name": "dsh-remote",
@@ -30,7 +30,7 @@
       },
       "category": "Developer Tools",
       "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
-      "version": "2.11.0"
+      "version": "2.11.1"
     },
     {
       "name": "dsh-wxmp",
@@ -44,7 +44,7 @@
       },
       "category": "Productivity",
       "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
-      "version": "1.2.0"
+      "version": "1.2.1"
     },
     {
       "name": "dsh-cicd",
@@ -58,7 +58,7 @@
       },
       "category": "Developer Tools",
       "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
-      "version": "3.2.0"
+      "version": "3.2.1"
     },
     {
       "name": "dsh-pack-all",

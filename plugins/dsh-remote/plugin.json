@@ -1,7 +1,7 @@
 {
   "name": "dsh-remote",
   "displayName": "Remote SSH, SFTP & noVNC",
-  "version": "2.11.0",
+  "version": "2.11.1",
   "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
   "author": {
     "name": "hongmaple",

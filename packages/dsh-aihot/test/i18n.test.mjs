@@ -50,10 +50,10 @@ function loadClientI18n(docLang = 'zh-CN', navLang = 'zh-CN') {
   return { ...sandbox.result, storage: store }
 }
 
-test('package.json v2.4.0：版本、files 清单存在性与零第三方运行依赖', () => {
+test('package.json v2.4.1：版本、files 清单存在性与零第三方运行依赖', () => {
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@hongmaple0820/dsh-aihot')
-  assert.equal(pkg.version, '2.4.0')
+  assert.equal(pkg.version, '2.4.1')
   assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@hongmaple0820/dsh-agent-pack'])
   assert.equal(pkg.bin?.['dsh-aihot'], 'bin/mcp.mjs')
   for (const rel of pkg.files) {

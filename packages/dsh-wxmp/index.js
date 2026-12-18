@@ -10,6 +10,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import http from 'node:http'
 import https from 'node:https'
@@ -147,6 +148,22 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 export const inject = ['tools']
 
+/** Safely read an optional Cordis service/property without triggering strict `cannot get property without inject`. */
+function readCtxProp(ctx, key) {
+  if (!ctx || (typeof ctx !== 'object' && typeof ctx !== 'function')) return undefined
+  if (typeof ctx.get === 'function') {
+    try {
+      const value = ctx.get(key)
+      if (value !== undefined) return value
+    } catch { /* ignore */ }
+  }
+  try {
+    return ctx[key]
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Host 插件入口。
  * @param {import('cordis').Context} ctx
@@ -172,16 +189,16 @@ export function apply(ctx, config = {}) {
   const listWebhooks = () => [...webhookUrls]
   const notifyChange = (kind, detail = {}) => {
     try {
-      ctx?.notifyChange?.({ pluginId: 'wxmp', kind, ...detail })
+      const notify = readCtxProp(ctx, 'notifyChange')
+      if (typeof notify === 'function') notify.call(ctx, { pluginId: 'wxmp', kind, ...detail })
     } catch { /* best effort */ }
   }
 
-  const ctxDataDir = typeof ctx?.dataDir === 'string' && ctx.dataDir.trim()
-    ? ctx.dataDir.trim()
-    : (typeof ctx?.get === 'function' && typeof ctx.get('dataDir') === 'string' && ctx.get('dataDir').trim()
-      ? ctx.get('dataDir').trim()
-      : null)
-  const profileCtx = typeof ctx?.get === 'function' ? ctx.get('profileContext') : undefined
+  const rawCtxDataDir = readCtxProp(ctx, 'dataDir')
+  const ctxDataDir = typeof rawCtxDataDir === 'string' && rawCtxDataDir.trim()
+    ? rawCtxDataDir.trim()
+    : null
+  const profileCtx = readCtxProp(ctx, 'profileContext')
   const profileDir = typeof profileCtx?.dir === 'string' && profileCtx.dir.trim() ? profileCtx.dir.trim() : null
   const dataDir = (typeof config.dataDir === 'string' && config.dataDir.trim())
     || ctxDataDir
@@ -236,7 +253,7 @@ export function apply(ctx, config = {}) {
   }
   const auth = createAuth({ dataDir, fetchImpl, timeoutMs })
   // 优先 DSH storage 域持久化；取不到时 openStore 内部退回 sqlite/内存（独立无 inject 宿主具备 dataDir/profileContext 或显式配置时启用内置 node:sqlite）。
-  const storage = (typeof ctx.get === 'function' ? ctx.get('storage') : undefined) ?? ctx.storage ?? undefined
+  const storage = readCtxProp(ctx, 'storage')
   const preferNodeSqlite = typeof config.preferNodeSqlite === 'boolean'
     ? config.preferNodeSqlite
     : (!storage && typeof ctx.inject !== 'function' && Boolean(ctxDataDir || profileDir))
@@ -247,7 +264,7 @@ export function apply(ctx, config = {}) {
   // 冷启动时 storage 服务可能晚于 apply 可用：到货后把内存后端升级为 storage 域后端。
   if (typeof ctx.inject === 'function' && store.backend === 'memory') {
     ctx.inject(['storage'], (scope) => {
-      store.upgrade((typeof scope.get === 'function' ? scope.get('storage') : undefined) ?? scope.storage ?? undefined)
+      store.upgrade(readCtxProp(scope, 'storage'))
     })
   }
 
@@ -1283,13 +1300,14 @@ export function apply(ctx, config = {}) {
     let dispose = null
     try {
       // DSH timer 服务（若提供）：setInterval(ms, fn) 风格
-      const timer = ctx.get?.('timer') ?? ctx.timer
+      const timer = readCtxProp(ctx, 'timer')
+      const ctxSetInterval = timer ? null : readCtxProp(ctx, 'setInterval')
       if (timer && typeof timer.setInterval === 'function') {
         dispose = timer.setInterval(pollIntervalMs, () => pollOnce({ manual: false }))
         pollState.timerService = true
-      } else if (typeof ctx.setInterval === 'function') {
+      } else if (typeof ctxSetInterval === 'function') {
         // Cordis ctx.setInterval：插件卸载时自动清理
-        dispose = ctx.setInterval(pollIntervalMs, () => pollOnce({ manual: false }))
+        dispose = ctxSetInterval.call(ctx, pollIntervalMs, () => pollOnce({ manual: false }))
       }
     } catch (error) {
       ctx.logger?.warn?.('dsh-wxmp 定时轮询注册失败：' + (error?.message || error))
@@ -1773,7 +1791,7 @@ export function apply(ctx, config = {}) {
   /* -------------------------------------------------------------- 路由 */
 
   const registerRoutes = (ctx) => {
-    const web = ctx.get?.('webServer') ?? ctx.webServer
+    const web = readCtxProp(ctx, 'webServer')
     if (!web || typeof web.register !== 'function') {
       throw new Error('dsh-wxmp 路由需要 webServer 服务：webServer.register 不可用')
     }
