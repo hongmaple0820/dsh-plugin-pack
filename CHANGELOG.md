@@ -12,6 +12,7 @@
 ## Unreleased - 2026-12-17
 
 ### 新增 / Added
+- **官网快速上到顶 / 快速下到底**：页面右下角新增固定悬浮的「顶部 / 底部」按钮（`#quickJump` / `#jumpTop` / `#jumpBottom`），点击平滑滚动直达页面首尾；到达边界自动弱化，尊重 `prefers-reduced-motion`，支持键盘聚焦与中英双语 `aria-label` / `title`，移动端仅显示图标、打印时隐藏，并纳入 `docs:health` 门禁与负向自测。
 - **`dsh-remote` 与 `dsh-cicd` 配置叠加层（Layer Overlay）与双轨写路由**：`cordis.patch.yml` 中的 `dsh-remote` 内联 `config.hosts` 与 `dsh-cicd` 的 `runners.joinToken` 改为只读基线 + 本地可写叠加层（支持新增、覆盖、软隐藏 `_deleted`、一键重置恢复基线及一键迁出为独立文件），面板与 Agent 均可直接闭环写入；`dsh-remote` 支持 `POST` JSON 优先与 GET-only 宿主 `405` 自动回退双轨传输，新增 6 个工具至 23 个（含 SFTP 写入/文件操作/检索、远程桌面代理、Host 叠加层重置/迁出与集群并发执行 `remote_cluster_exec`）。
 - **`dsh-agent-pack` Agent-First 全栈能力**：MCP Hub 新增 `agent_pack_discover_tools` / `agent_pack_call_tool`（保持 `core` 档轻量上下文）、7 个内置 Prompts（覆盖 `remote_*`、`agent_pack_health_check`、`cicd_ship_check`、`wxmp_daily_digest`、`aihot_briefing`）、`structuredContent` 与含 `code`/`retryable`/`fixHint`/`suggestedNextTool` 的自愈错误契约；Daemon 新增 `/api/agent-pack/events` SSE 事件总线实现 Agent 调用与浏览器 Workbench 实时同步；CLI 新增非交互 `tools --json` / `call --json` / `doctor --json`，并为 5 个业务/运维插件补齐 `SKILL.md`。
 - **`dsh-user-data-backup` 工具扩展**：新增只读恢复快照列表工具 `backup_recoveries` 与云端目标连通性验证工具 `backup_remote_test`（共 4 个 Agent 工具，绝不泄露密钥），并补全 `REMOTE_NOT_CONFIGURED` 自愈错误提示。

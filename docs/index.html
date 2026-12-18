@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261218a" />
+  <link rel="stylesheet" href="./site.css?v=20261218b" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -521,9 +521,21 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
-  <script src="./guides.js?v=20261218a"></script>
-  <script src="./releases.js?v=20261218a"></script>
-  <script src="./docs-manifest.js?v=20261218a"></script>
-  <script src="./site.js?v=20261218a"></script>
+  <!-- Quick jump top / bottom: fixed, keyboard reachable, respects reduced motion -->
+  <nav id="quickJump" class="quick-jump" aria-label="Quick jump">
+    <button id="jumpTop" type="button" class="quick-jump-btn" title="Quick jump back to top" aria-label="Quick jump back to top">
+      <span class="quick-jump-icon mono" aria-hidden="true">↑</span>
+      <span class="quick-jump-label" data-i18n="jumpTop">Top</span>
+    </button>
+    <button id="jumpBottom" type="button" class="quick-jump-btn" title="Quick jump to bottom" aria-label="Quick jump to bottom">
+      <span class="quick-jump-icon mono" aria-hidden="true">↓</span>
+      <span class="quick-jump-label" data-i18n="jumpBottom">Bottom</span>
+    </button>
+  </nav>
+
+  <script src="./guides.js?v=20261218b"></script>
+  <script src="./releases.js?v=20261218b"></script>
+  <script src="./docs-manifest.js?v=20261218b"></script>
+  <script src="./site.js?v=20261218b"></script>
 </body>
 </html>

@@ -38,6 +38,7 @@ const REQUIRED_IDS = [
   'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',
   'guestNotice', 'guestRefresh', 'guestStatus', 'guestList',
   'sitePulse', 'pulseStatus', 'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
+  'quickJump', 'jumpTop', 'jumpBottom',
 ]
 
 const REQUIRED_ANCHORS = ['#tutorials', '#faq', '#roadmap', '#changelog', '#docs', '#guestbook']
@@ -246,6 +247,27 @@ function validate(ctx) {
   if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
   if (!site.includes('events.vercount.one/js') || !site.includes('cn.vercount.one/js')) fail('VERCOUNT_ENDPOINT', 'Vercount 主备端点缺失')
 
+  // 快速上到顶 / 快速下到底：固定悬浮按钮、键盘可达、双语标签、减动效兼容与打印隐藏。
+  for (const id of ['quickJump', 'jumpTop', 'jumpBottom']) {
+    if (!html.includes(`id="${id}"`)) fail('QUICK_JUMP_DOM', `index.html 缺少 id="${id}"`)
+  }
+  for (const key of ['jumpTop', 'jumpBottom']) {
+    if (!html.includes(`data-i18n="${key}"`)) fail('QUICK_JUMP_I18N', `index.html 缺少 data-i18n="${key}"`)
+  }
+  for (const token of ['jumpTopAria', 'jumpBottomAria', 'prefers-reduced-motion: reduce', 'window.scrollTo']) {
+    if (!site.includes(token)) fail('QUICK_JUMP_LOGIC', `site.js 缺少快速跳转逻辑：${token}`)
+  }
+  if (!site.includes("scrollToEdge('top')") || !site.includes("scrollToEdge('bottom')")) {
+    fail('QUICK_JUMP_BIND', 'site.js 未绑定顶部 / 底部按钮事件')
+  }
+  const css = f['docs/site.css'] || ''
+  for (const cls of ['.quick-jump', '.quick-jump-btn', '.quick-jump-btn.is-at-edge']) {
+    if (!css.includes(cls)) fail('QUICK_JUMP_STYLE', `docs/site.css 缺少 ${cls}`)
+  }
+  if (!/@media print\s*\{[\s\S]*?\.quick-jump\s*\{\s*display:\s*none/i.test(css)) {
+    fail('QUICK_JUMP_PRINT', 'docs/site.css 缺少打印时隐藏 .quick-jump')
+  }
+
   return errors
 }
 
@@ -266,12 +288,15 @@ function negativeCheck() {
   badMeta.files['packages/dsh-aihot/package.json'] = a.files['packages/dsh-aihot/package.json'].replace(/\n\s*"license":\s*"[^"]+",?/, '\n')
   const badPluginDoc = loadCtx(ROOT)
   badPluginDoc.files['plugins/dsh-aihot/README.md'] = '# Outdated plugin doc\n'
+  const badQuickJump = loadCtx(ROOT)
+  badQuickJump.files['docs/index.html'] = a.files['docs/index.html'].replace('id="jumpBottom"', 'id="jumpBottomRemoved"')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
   const pd = validate(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd
+  const qj = validate(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj
 }
 
 const errors = validate(loadCtx(ROOT))
