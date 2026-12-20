@@ -215,6 +215,10 @@ export async function verifyCloudflareTokenAndAccount({
   const acctRes = await fetchImpl(`${CLOUDFLARE_API_BASE}/accounts?page=1&per_page=20`, { headers })
   const acctJson = await acctRes.json().catch(() => ({}))
   const accounts = Array.isArray(acctJson?.result) ? acctJson.result : []
+  const ipErr = (acctJson?.errors || []).find((e) => e?.code === 9109 || /access token from location/i.test(String(e?.message || '')))
+  if (ipErr) {
+    throw new Error(`该 Token 设置了 Client IP 地址限制（${ipErr.message}）。GitHub Actions 出口 IP 与本机不同，CI 中会认证失败；请新建不限制 Client IP 的 Token。`)
+  }
   if (!acctRes.ok || !acctJson?.success || accounts.length === 0) {
     throw new Error(`无法读取 Cloudflare Account 列表（请确认勾选 Account Settings -> Read）: HTTP ${acctRes.status}`)
   }
@@ -336,7 +340,8 @@ function printTokenGuide() {
   - Zone → DNS → Edit（可选，自动加自定义域名时需要）
   - Zone → Zone → Read（可选）
   ⚠️ 切勿设置 Client IP Address Filtering（IP 白名单）：GitHub Actions 出口 IP 与本机不同，
-     设了 IP 限制会导致 Token 在本机可用但 CI 报 Authentication error [code: 10000]。`)
+     设了 IP 限制会导致 Token 在本机可用（setup 能过）但 CI 报 Authentication error [code: 10000]
+     或 9109 Cannot use the access token from location。请新建不限制 Client IP 的 Token 再重跑本脚本。`)
 }
 
 export async function runSetupSecrets(argv = process.argv.slice(2)) {

@@ -52,6 +52,18 @@ test('verifyCloudflareTokenAndAccount checks token status and resolves account i
     () => verifyCloudflareTokenAndAccount({ token: 'bad', fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ success: false }) }) }),
     /校验失败/,
   )
+
+  const ipRestrictedFetch = async (url) => {
+    if (String(url).includes('/tokens/verify')) return { ok: true, status: 200, json: async () => ({ success: true, result: { status: 'active' } }) }
+    return {
+      ok: false, status: 403,
+      json: async () => ({ success: false, errors: [{ code: 9109, message: 'Cannot use the access token from location: 3.42.157.143' }] }),
+    }
+  }
+  await assert.rejects(
+    () => verifyCloudflareTokenAndAccount({ token: 'ip-restricted', fetchImpl: ipRestrictedFetch }),
+    /Client IP 地址限制/,
+  )
 })
 
 test('fetchGithubAdminAndPublicKey requires admin permission and returns public key', async () => {

@@ -56,12 +56,18 @@ jobs:
           verify=$(api "https://api.cloudflare.com/client/v4/user/tokens/verify")
           show "$verify"
           if [ "$(printf '%s' "$verify" | tail -n1)" != "200" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN 在 CI 环境校验失败。若本机可用而 CI 不可用，多半是 Token 设置了 Client IP 地址限制。"
+            echo "::error::CLOUDFLARE_API_TOKEN 在 CI 环境校验失败（Token 无效或已过期）。"
             exit 1
           fi
 
-          echo "-- token 可访问的账号 --"
-          show "$(api "https://api.cloudflare.com/client/v4/accounts?per_page=20")"
+          # /user/tokens/verify 不受 Client IP 限制，必须用受限制的 /accounts 端点验证 CI 出口 IP 是否被放行。
+          echo "-- token 可访问的账号（同时验证 Client IP 限制）--"
+          acct=$(api "https://api.cloudflare.com/client/v4/accounts?per_page=20")
+          show "$acct"
+          if [ "$(printf '%s' "$acct" | tail -n1)" != "200" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN 设置了 Client IP 地址限制（错误 9109），GitHub Actions 出口 IP 被 Cloudflare 拒绝。请在 Cloudflare 新建一个不限制 Client IP 的 API Token（Pages:Edit + Account Settings:Read，可选 DNS:Edit/Zone:Read），重跑 setup-secrets 更新 Secret。"
+            exit 1
+          fi
           echo "-- 用 Secrets 里的 Account ID 访问 Pages 项目（wrangler 失败的同一端点）--"
           show "$(api "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack")"
           echo "-- 列出该项目已有域名 --"
