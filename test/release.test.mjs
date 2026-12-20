@@ -243,6 +243,62 @@ await check('isValidGitTag matches the CI validator (no slash, no leading dash)'
   }
 })
 
+await check('R12 CI-First: waitCi defaults on for split/github, explicit flags override', async () => {
+  const { parseArgs } = await import('../scripts/release.mjs')
+  assert.equal(parseArgs(['--mode', 'split']).waitCi, true, 'split must wait CI by default')
+  assert.equal(parseArgs(['--mode', 'github']).waitCi, true, 'github must wait CI by default')
+  assert.equal(parseArgs(['--mode', 'npm-only']).waitCi, false)
+  assert.equal(parseArgs(['--mode', 'pack']).waitCi, false)
+  assert.equal(parseArgs(['--mode', 'split', '--no-wait-ci']).waitCi, false, '--no-wait-ci overrides default')
+  assert.equal(parseArgs(['--mode', 'pack', '--wait-ci']).waitCi, true, '--wait-ci explicit enable')
+  assert.equal(parseArgs(['--mode', 'split']).skipReleaseVerify, false)
+  assert.equal(parseArgs(['--mode', 'split', '--skip-release-verify']).skipReleaseVerify, true)
+  assert.throws(() => parseArgs(['--unknown-r12-flag']))
+})
+
+await check('R12 verifyGithubReleaseAssets passes with all assets, blocks on missing / HTTP 404', async () => {
+  const { REQUIRED_RELEASE_ASSETS, verifyGithubReleaseAssets } = await import('../scripts/release.mjs')
+  const version = '9.9.9'
+  const expected = REQUIRED_RELEASE_ASSETS(version)
+  assert.ok(expected.includes('dsh-plugin-pack-v9.9.9-offline.zip'))
+  assert.ok(expected.includes('dsh-plugin-pack-v9.9.9-offline.tar.gz'))
+  assert.ok(expected.includes('SHA256SUMS.txt'))
+  assert.ok(expected.includes('hongmaple0820-dsh-agent-pack-9.9.9.tgz'))
+
+  const sumsBody = expected
+    .filter((n) => n.endsWith('.zip') || n.endsWith('.tar.gz'))
+    .map((n) => `${'a'.repeat(64)}  ${n}`)
+    .join('\n')
+  const assetList = expected.map((name) => ({ name, browser_download_url: `https://example.test/${name}` }))
+  const okFetch = async (url) => {
+    if (String(url).includes('/releases/tags/')) return { ok: true, status: 200, json: async () => ({ assets: assetList }) }
+    return { ok: true, status: 200, text: async () => sumsBody }
+  }
+  const ok = await verifyGithubReleaseAssets({ version, fetchImpl: okFetch })
+  assert.equal(ok.ok, true)
+  assert.equal(ok.required, expected.length)
+
+  // Missing a required asset must block.
+  const missingFetch = async (url) => {
+    if (String(url).includes('/releases/tags/')) {
+      return { ok: true, status: 200, json: async () => ({ assets: assetList.filter((a) => a.name !== 'SHA256SUMS.txt') }) }
+    }
+    return { ok: true, status: 200, text: async () => sumsBody }
+  }
+  await assert.rejects(() => verifyGithubReleaseAssets({ version, fetchImpl: missingFetch }), /缺少必需资产/)
+
+  // HTTP 404 must block.
+  const notFoundFetch = async () => ({ ok: false, status: 404 })
+  await assert.rejects(() => verifyGithubReleaseAssets({ version, fetchImpl: notFoundFetch }), /HTTP 404/)
+
+  // Malformed SHA256SUMS.txt must block.
+  const badSumsFetch = async (url) => {
+    if (String(url).includes('/releases/tags/')) return { ok: true, status: 200, json: async () => ({ assets: assetList }) }
+    return { ok: true, status: 200, text: async () => 'not-a-checksum\n' }
+  }
+  await assert.rejects(() => verifyGithubReleaseAssets({ version, fetchImpl: badSumsFetch }), /缺少合法摘要/)
+})
+
 console.log('--- Release & Offline Pack 验收通过 ---')
 for (const p of passed) console.log('  ✓ ' + p)
 if (failed.length > 0) {

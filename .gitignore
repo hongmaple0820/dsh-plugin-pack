@@ -14,8 +14,11 @@ packages/*/r.txt
 /*.py
 /*.sh
 !release.sh
+!deploy-site.sh
 /*.ps1
 !release.ps1
+!deploy-site.ps1
+!release-and-deploy.ps1
 /*.bat
 /deploy22/
 /-w

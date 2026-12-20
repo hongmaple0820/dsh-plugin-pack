@@ -26,6 +26,8 @@ const WATCHED = [
   'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js',
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
   'docs/docs-manifest.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
+  'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/release.mjs',
+  'release.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
   ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(join(ROOT, 'packages', e.name, 'package.json')))
     .map((e) => `packages/${e.name}/package.json`),
@@ -268,7 +270,41 @@ function validate(ctx) {
     fail('QUICK_JUMP_PRINT', 'docs/site.css 缺少打印时隐藏 .quick-jump')
   }
 
+  // 发布面 R12 双托管部署：GitHub Pages + Cloudflare / 自定义域名 + Secrets + CI-First 发版防线。
+  validateDualDeploy(f, pkg, fail)
+
   return errors
+}
+
+/** R12 双托管部署门禁（可在负向自测中复用）。 */
+export function validateDualDeploy(f, pkg, fail) {
+  const need = (text, needles, label) => {
+    for (const needle of needles) if (!text.includes(needle)) fail('DUAL_DEPLOY', `${label} 缺少契约: ${needle}`)
+  }
+  const deploySite = f['scripts/deploy-site.mjs'] || ''
+  const setupSecrets = f['scripts/setup-secrets.mjs'] || ''
+  const cfWorkflow = f['.github/workflows/deploy-cloudflare-pages.yml'] || ''
+  const releaseScript = f['scripts/release.mjs'] || ''
+  const releasePs1 = f['release.ps1'] || ''
+  const pagesWorkflow = f['.github/workflows/pages.yml'] || ''
+
+  for (const [name, text] of Object.entries({ deploySite, setupSecrets, cfWorkflow, releaseScript, releasePs1, pagesWorkflow })) {
+    if (!text) fail('DUAL_DEPLOY', `缺少部署契约文件: ${name}`)
+  }
+  need(deploySite, ['github-pages', 'cloudflare', 'both', '--dry-run', '--domain', '--pages-domain', 'CNAME', 'detectCloudflareTool', 'cf', 'wrangler', 'verifyHttps200'], 'deploy-site.mjs')
+  need(setupSecrets, ['--dry-run', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'admin', 'SealedBox'], 'setup-secrets.mjs')
+  need(cfWorkflow, ['wrangler-action@v3', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'pages deploy docs --project-name=dsh-plugin-pack', 'pages domain add', 'exit 1'], 'deploy-cloudflare-pages.yml')
+  need(releaseScript, ['waitCi', 'verifyGithubReleaseAssets', 'SHA256SUMS.txt', '--no-wait-ci', '--skip-release-verify', 'REQUIRED_RELEASE_ASSETS'], 'release.mjs')
+  need(releasePs1, ['NoWaitCi', 'SkipReleaseVerify'], 'release.ps1')
+  for (const script of ['deploy:github', 'deploy:cloudflare', 'deploy:both', 'deploy:dry', 'secrets:dry']) {
+    if (!Object.prototype.hasOwnProperty.call(pkg.scripts || {}, script)) fail('DUAL_DEPLOY', `package.json 缺少脚本: ${script}`)
+  }
+  for (const rel of [
+    'deploy-site.ps1', 'deploy-site.sh', 'deploy-site.cmd', 'release-and-deploy.ps1', 'release-and-deploy.cmd',
+    'scripts/release-both.cmd', 'scripts/setup-secrets.cmd', 'scripts/setup-secrets.test.mjs', 'scripts/deploy-site.test.mjs',
+  ]) {
+    if (!existsSync(join(ROOT, rel))) fail('DUAL_DEPLOY', `缺少文件: ${rel}`)
+  }
 }
 
 function report(errors) {
@@ -290,13 +326,16 @@ function negativeCheck() {
   badPluginDoc.files['plugins/dsh-aihot/README.md'] = '# Outdated plugin doc\n'
   const badQuickJump = loadCtx(ROOT)
   badQuickJump.files['docs/index.html'] = a.files['docs/index.html'].replace('id="jumpBottom"', 'id="jumpBottomRemoved"')
+  const badDualDeploy = loadCtx(ROOT)
+  badDualDeploy.files['scripts/deploy-site.mjs'] = a.files['scripts/deploy-site.mjs'].replaceAll('--pages-domain', '--mirror-domain')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
   const pd = validate(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
   const qj = validate(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj
+  const dd = validate(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd
 }
 
 const errors = validate(loadCtx(ROOT))

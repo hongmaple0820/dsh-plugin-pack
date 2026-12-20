@@ -16,6 +16,8 @@ param(
     [switch]$SkipSync,
     [switch]$SkipGit,
     [switch]$WaitCi,
+    [switch]$NoWaitCi,
+    [switch]$SkipReleaseVerify,
     [switch]$AllowDirty,
     [switch]$KeepDist,
     [string]$Otp = "",
@@ -31,6 +33,8 @@ if ($SkipTests)  { $argsList += "--skip-tests" }
 if ($SkipSync)   { $argsList += "--skip-sync" }
 if ($SkipGit)    { $argsList += "--skip-git" }
 if ($WaitCi)     { $argsList += "--wait-ci" }
+if ($NoWaitCi)   { $argsList += "--no-wait-ci" }
+if ($SkipReleaseVerify) { $argsList += "--skip-release-verify" }
 if ($AllowDirty) { $argsList += "--allow-dirty" }
 if ($KeepDist)   { $argsList += "--keep-dist" }
 if ($Otp)        { $argsList += @("--otp", $Otp) }

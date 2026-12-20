@@ -251,7 +251,66 @@ npm run changelog:check
 
 ---
 
-## 11. 文件职责
+## 11. 双托管部署（GitHub Pages + Cloudflare Pages）
+
+官网 `docs/` 是零构建静态站，可**同时**发布到两个托管方：
+
+| 托管方 | 角色 | 入口 |
+| :--- | :--- | :--- |
+| GitHub Pages | 镜像站（`hongmaple0820.github.io/dsh-plugin-pack/`） | `.github/workflows/pages.yml`（push main 自动触发） |
+| Cloudflare Pages | 自定义域名主站（`https://dsh.hongmaple.top/`） | `.github/workflows/deploy-cloudflare-pages.yml`（push main / 手动触发） |
+
+本项目自定义域名为 **`dsh.hongmaple.top`**（`hongmaple.top` 的子域名，DNS 加一条 `CNAME dsh → dsh-plugin-pack.pages.dev` 即可），绑定在 Cloudflare 主站；GitHub Pages 镜像保持默认 `github.io` 地址，不另绑域名。
+
+部署脚本 `scripts/deploy-site.mjs` 支持 `--target github-pages|cloudflare|both`：
+- `--domain` **专指 Cloudflare 主站**自定义域名（本项目固定 `dsh.hongmaple.top`）；`--pages-domain` 单独给 GitHub Pages 镜像写 `docs/CNAME`。**双端不要把同一个域名绑到两端**（会冲突）。
+- 两端**统一通过 GitHub Actions 工作流触发**（`gh workflow run`）：Cloudflare 端触发 `deploy-cloudflare-pages.yml`，由远端 `wrangler-action` 完成部署 + 域名绑定 + HTTPS 核验；**不再依赖本机 `cf` / `wrangler` CLI 的版本与登录态**（本机 `cf` v0.15+ 已无 `cf pages deploy` 子命令，且 Windows 下 npm 的 `.cmd` shim 会触发 `spawnSync cf ENOENT`）。脚本保留 `detectCloudflareTool()` 仅作本地工具自检提示。
+- 实发后对各目标 URL 做 HTTPS 200 核验；`--dry-run` 只打印计划、不写 `CNAME`、不触发工作流。
+
+前置条件：安装 [gh CLI](https://cli.github.com/) 并 `gh auth login`（两端部署只需它）；首次启用 Cloudflare Actions 部署需先初始化 Secrets（见下）。本机**无需**安装 `cf` / `wrangler`。
+
+一键命令（把 `<project-root>` 换成仓库实际路径；Windows PowerShell）：
+
+```powershell
+# 预览双端部署计划（不写盘、不触发 CI）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\deploy-site.ps1" -Target both -Domain dsh.hongmaple.top -DryRun -Json
+
+# 仅 GitHub Pages 镜像（默认 github.io 地址）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\deploy-site.ps1" -Target github-pages
+
+# 仅 Cloudflare Pages 主站（自定义域名 dsh.hongmaple.top）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\deploy-site.ps1" -Target cloudflare -Domain dsh.hongmaple.top
+
+# 双端同时部署
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\deploy-site.ps1" -Target both -Domain dsh.hongmaple.top
+
+# 一键「发版 + 双端部署」（先按 CI-First 发版，再部署两端，任一步失败即中止）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Domain dsh.hongmaple.top
+```
+
+macOS / Linux / Git Bash：`sh "<project-root>/deploy-site.sh" --target both --domain dsh.hongmaple.top`；或 `node "<project-root>/scripts/deploy-site.mjs" --target both --domain dsh.hongmaple.top --dry-run`。
+
+### 初始化 Cloudflare Actions Secrets（首次部署必做）
+
+`wrangler` OAuth 授权缺少「Create API Token」权限，因此采用一次性 Custom API Token + PyNaCl 加密写入 Actions Secrets：
+
+```powershell
+# 只演练（校验 GitHub 权限 + 公钥 + 加密，绝不上传）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\scripts\setup-secrets.cmd" --dry-run --json
+
+# 真实初始化（隐藏输入 Token；自动写两项 Secrets 并触发部署工作流）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\scripts\setup-secrets.cmd"
+```
+
+Token 最小权限：`Account → Cloudflare Pages → Edit`（必需）、`Account → Account Settings → Read`（必需）、`Zone → DNS → Edit` / `Zone → Zone → Read`（绑定自定义域名时需要）。域名 `dsh.hongmaple.top` 已作为工作流默认值内置；`gh workflow run` 传入的 `-f domain=<fqdn>` 优先级最高，其次是仓库 Variables `CLOUDFLARE_PAGES_DOMAIN`，最后回退默认值。**Cloudflare 工作流缺少 Secrets 时直接失败退出，不会静默跳过。**
+
+### CI-First 发版顺序（R12）
+
+`release.mjs` 在 `split` / `github` 模式下默认为：本地轻量预检 → 推 Tag 触发 CI → **默认等待云端绿灯**（缺 `gh` CLI 拒绝盲发 npm）→ 拉取 Release 的 `SHA256SUMS.txt` 核验 `REQUIRED_RELEASE_ASSETS` 全量资产（缺项 / 404 阻断）→ 最后发 npm。仅 `--no-wait-ci` / `--skip-release-verify` 可应急跳过（不推荐），`release.ps1` 对应 `-NoWaitCi` / `-SkipReleaseVerify`。
+
+---
+
+## 12. 文件职责
 
 | 文件 | 职责 |
 | :--- | :--- |
@@ -263,14 +322,21 @@ npm run changelog:check
 | [`scripts/publish-npm.mjs`](../scripts/publish-npm.mjs) | 受保护的 npm-only 快捷入口（拒绝 `--mode` / `--skip-tests` 等越权参数） |
 | [`scripts/pack-offline.mjs`](../scripts/pack-offline.mjs) | 7 个 `.tgz` + `.zip` + `.tar.gz`（含 `BUNDLE-SHA256SUMS.txt` 与离线向导）+ `SHA256SUMS.txt` + 离线自检 |
 | [`scripts/offline-setup.mjs`](../scripts/offline-setup.mjs) | 离线整包内断网安装与校验向导（`--verify-only` / 交互向导 / `--yes --json`） |
-| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、更新日志草稿与版本校验、离线包校验和与断网接入、标签校验） |
+| [`test/release.test.mjs`](../test/release.test.mjs) | 发版脚本自测（参数解析、tarball 校验、更新日志草稿与版本校验、离线包校验和与断网接入、标签校验、R12 CI-First 与资产核验） |
+| [`deploy-site.ps1` / `.sh` / `.cmd`](../deploy-site.ps1) | 双托管部署入口（Windows PowerShell / sh / cmd） |
+| [`release-and-deploy.ps1` / `.cmd`](../release-and-deploy.ps1) | 一键「发版 + 双端部署」 |
+| [`scripts/deploy-site.mjs`](../scripts/deploy-site.mjs) | 双托管部署编排器：`--target` / `--domain` / `--pages-domain` / `--dry-run` / HTTPS 200 核验 |
+| [`scripts/setup-secrets.mjs`](../scripts/setup-secrets.mjs) | Cloudflare Actions Secrets 初始化（GCM admin 校验 + 隐藏输入 + PyNaCl 加密 + 触发部署） |
+| [`scripts/deploy-site.test.mjs`](../scripts/deploy-site.test.mjs) / [`scripts/setup-secrets.test.mjs`](../scripts/setup-secrets.test.mjs) | 部署与 Secrets 脚本零依赖单测 |
+| [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) / [`deploy-cloudflare-pages.yml`](../.github/workflows/deploy-cloudflare-pages.yml) | 两端静态站 CI：GitHub Pages 镜像 + Cloudflare Pages 主站（缺 Secrets 失败退出 + 域名绑定 + HTTPS 核验） |
 
 ---
 
-## 12. 修订记录
+## 13. 修订记录
 
 | 版本 | 变更 |
 | :--- | :--- |
+| v2.4.0 | R12 CI-First 发版防线（默认等 CI + Release 资产核验）+ 双托管部署（GitHub Pages 镜像 + Cloudflare Pages 自定义域名）+ Cloudflare Secrets 一键初始化 + `dual-deploy` 门禁 |
 | v2.3.0 | 离线整包内嵌 `BUNDLE-SHA256SUMS.txt` 与断网引导向导 `offline-setup.mjs`（`install-offline.cmd/.sh`），支持零网络 SHA-256 自检、篡改拦截与 14 宿主本地接入 |
 | v2.2.0 | 新增 `scripts/changelog-draft.mjs`（更新日志草稿生成 / 写入 / 发版前版本一致性校验），接入 `release.mjs`、`release:check` 与 `prerelease` |
 | v2.1.0 | 新增 `-Mode verify` 只读核对；授权流程加强（非交互终端提前报错、15 分钟超时、失败给出可执行指引）；**git 自动继承 Windows 系统代理**（修复 `git push` exit=128）；补充 LICENSE / 元数据自检与排查表；`dsh-sidebar-layout` 升至 2.1.0 |

@@ -24,6 +24,23 @@ export const REPO_ROOT = resolve(HERE, '..')
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org/'
 export const GITHUB_REPO = 'hongmaple0820/dsh-plugin-pack'
 
+/**
+ * R12：GitHub Release 必需资产，SHA256SUMS.txt 先核验通过后才允许发 npm。
+ * 每个 npm 子包有各自独立版本，因此按 {version} 占位符 + 每个包的实际版本动态展开。
+ */
+export function REQUIRED_RELEASE_ASSETS(agentVersion, pkgVersions = {}) {
+  const names = [
+    `dsh-plugin-pack-v${agentVersion}-offline.zip`,
+    `dsh-plugin-pack-v${agentVersion}-offline.tar.gz`,
+    'SHA256SUMS.txt',
+  ]
+  for (const dirName of RELEASE_PACKAGES) {
+    const v = pkgVersions[dirName] || agentVersion
+    names.push(`hongmaple0820-${dirName}-${v}.tgz`)
+  }
+  return names
+}
+
 const MODE_ALIAS = {
   split: 'split',
   all: 'split',
@@ -47,6 +64,7 @@ export function isValidGitTag(tag) {
 }
 
 export function parseArgs(argv = []) {
+  let explicitWaitCi = false
   const opts = {
     mode: 'split',
     packages: [...RELEASE_PACKAGES],
@@ -56,6 +74,7 @@ export function parseArgs(argv = []) {
     skipSync: false,
     skipGit: false,
     waitCi: false,
+    skipReleaseVerify: false,
     allowDirty: false,
     keepDist: false,
     otp: '',
@@ -80,7 +99,9 @@ export function parseArgs(argv = []) {
     else if (a === '--skip-tests') opts.skipTests = true
     else if (a === '--skip-sync') opts.skipSync = true
     else if (a === '--skip-git') opts.skipGit = true
-    else if (a === '--wait-ci') opts.waitCi = true
+    else if (a === '--wait-ci') { opts.waitCi = true; explicitWaitCi = true }
+    else if (a === '--no-wait-ci') { opts.waitCi = false; explicitWaitCi = true }
+    else if (a === '--skip-release-verify') opts.skipReleaseVerify = true
     else if (a === '--allow-dirty') opts.allowDirty = true
     else if (a === '--keep-dist') opts.keepDist = true
     else if (a === '--otp') opts.otp = nextVal()
@@ -95,6 +116,8 @@ export function parseArgs(argv = []) {
     throw new Error(`--mode 仅支持 split | github | npm-only | pack | verify（兼容 all | ci | local | check），收到: ${opts.mode}`)
   }
   opts.mode = canonical
+  // R12：split / github 默认等待 CI；仅显式 --no-wait-ci 允许应急跳过。
+  if (!explicitWaitCi) opts.waitCi = opts.mode === 'split' || opts.mode === 'github'
 
   if (opts.packages.length === 0) {
     throw new Error('--packages 不能为空')
@@ -341,6 +364,49 @@ async function publishTarball(pkgMeta, tgzPath, opts) {
   return { spec: pkgMeta.spec, status: 'published' }
 }
 
+/**
+ * R12 发布资产核验：从 GitHub Release 拉取 SHA256SUMS.txt，逐项确认全部必需资产存在且摘要格式合法。
+ * 缺项或 HTTP 404 立即阻断 npm 发布；仅 --skip-release-verify 可应急跳过。
+ */
+export async function verifyGithubReleaseAssets({
+  version,
+  tag = `v${version}`,
+  fetchImpl = globalThis.fetch,
+  pkgVersions = {},
+} = {}) {
+  if (!version) throw new Error('verifyGithubReleaseAssets 需要 version')
+  const api = `https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${encodeURIComponent(tag)}`
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'dsh-plugin-pack-release-verify',
+    'X-GitHub-Api-Version': '2022-11-28',
+  }
+  const res = await fetchImpl(api, { headers })
+  if (res.status === 404) throw new Error(`GitHub Release ${tag} 尚不存在（HTTP 404），阻断 npm 发布`)
+  if (!res.ok) throw new Error(`查询 GitHub Release ${tag} 失败: HTTP ${res.status}`)
+  const data = await res.json()
+  const assets = Array.isArray(data?.assets) ? data.assets : []
+  const names = new Set(assets.map((a) => String(a?.name || '')))
+  const expected = REQUIRED_RELEASE_ASSETS(version, pkgVersions)
+  const missing = expected.filter((n) => !names.has(n))
+  if (missing.length) throw new Error(`GitHub Release ${tag} 缺少必需资产: ${missing.join(', ')}`)
+
+  const sumsAsset = assets.find((a) => a?.name === 'SHA256SUMS.txt')
+  const sumsRes = await fetchImpl(sumsAsset.browser_download_url, {
+    headers: { Accept: 'application/octet-stream', 'User-Agent': 'dsh-plugin-pack-release-verify' },
+  })
+  if (!sumsRes.ok) throw new Error(`拉取 SHA256SUMS.txt 失败: HTTP ${sumsRes.status}`)
+  const sumsText = await sumsRes.text()
+  const checksums = new Map(
+    [...String(sumsText).matchAll(/^([0-9a-f]{64})\s+\*?(\S+)$/gim)].map((m) => [m[2], m[1].toLowerCase()]),
+  )
+  const badSums = expected
+    .filter((n) => n.endsWith('.zip') || n.endsWith('.tar.gz'))
+    .filter((n) => !/^[0-9a-f]{64}$/.test(checksums.get(n) || ''))
+  if (badSums.length) throw new Error(`SHA256SUMS.txt 缺少合法摘要: ${badSums.join(', ')}`)
+  return { ok: true, tag, assets: names.size, required: expected.length, checksums: checksums.size }
+}
+
 async function triggerGithubRelease(tag, waitCi, dryRun, root = REPO_ROOT) {
   const branchRes = runCmd('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
     cwd: root,
@@ -386,23 +452,29 @@ async function triggerGithubRelease(tag, waitCi, dryRun, root = REPO_ROOT) {
   if (waitCi && !tagAlreadyOnOrigin) {
     const ghCmd = process.platform === 'win32' ? 'gh.exe' : 'gh'
     const ghCheck = runCmd(ghCmd, ['--version'], { inherit: false, allowFail: true })
-    if (ghCheck.status === 0) {
-      await new Promise((r) => setTimeout(r, 3000))
-      const listRes = runCmd(
-        ghCmd,
-        ['run', 'list', '--workflow=release.yml', '--limit=5', '--json', 'databaseId,headBranch,url'],
-        { cwd: root, inherit: false, allowFail: true },
+    // R12 防线：split 发 npm 前缺 gh CLI 直接拒绝盲发；仅 --no-wait-ci 可跳过。
+    if (ghCheck.status !== 0) {
+      throw new Error(
+        'R12 防线：split/github 发版默认等待 CI，但未检测到可用的 gh CLI。请先安装并 `gh auth login`，或显式使用 `--no-wait-ci` 应急跳过。',
       )
-      if (listRes.status === 0 && listRes.stdout) {
-        const runs = JSON.parse(listRes.stdout)
-        const match = runs.find((r) => r.headBranch === tag) || runs[0]
-        if (match?.databaseId) {
-          console.log(`==> [CI] 等待云端构建完成 (#${match.databaseId}): ${match.url}`)
-          runCmd(ghCmd, ['run', 'watch', String(match.databaseId), '--exit-status'], { cwd: root })
-        }
+    }
+    await new Promise((r) => setTimeout(r, 3000))
+    const listRes = runCmd(
+      ghCmd,
+      ['run', 'list', '--workflow=release.yml', '--limit=5', '--json', 'databaseId,headBranch,url'],
+      { cwd: root, inherit: false, allowFail: true },
+    )
+    if (listRes.status === 0 && listRes.stdout) {
+      const runs = JSON.parse(listRes.stdout)
+      const match = runs.find((r) => r.headBranch === tag) || runs[0]
+      if (match?.databaseId) {
+        console.log(`==> [CI] 等待云端构建完成 (#${match.databaseId}): ${match.url}`)
+        runCmd(ghCmd, ['run', 'watch', String(match.databaseId), '--exit-status'], { cwd: root })
+      } else {
+        throw new Error('R12 防线：未找到 Release 工作流运行记录，拒绝继续发布。')
       }
     } else {
-      console.log('  未安装 gh CLI，跳过等待；可在上方 GitHub Actions 链接查看实时进度。')
+      throw new Error('R12 防线：无法读取 Release 工作流运行状态，拒绝盲发。')
     }
   }
 }
@@ -430,7 +502,9 @@ DSH Plugin Pack 一键双轨发版与纯 GitHub 离线分发工具（npm 浏览�
   --skip-tests        跳过单元测试与插件校验
   --skip-sync         跳过原生多平台插件市场同步
   --skip-git          split 模式下跳过 git push / 打标签
-  --wait-ci           推送标签后在终端等待 GitHub Actions 完成再退出
+  --wait-ci           推送标签后在终端等待 GitHub Actions 完成再退出（split/github 默认已开启）
+  --no-wait-ci        应急跳过 CI 等待（R12：默认等待，缺 gh CLI 时拒绝盲发 npm）
+  --skip-release-verify  应急跳过 SHA256SUMS.txt 全资产核验（R12：默认强制核验后才发 npm）
   --allow-dirty       允许工作区存在未提交改动
   --keep-dist         保留临时 dist/release/ 构建目录（默认发布完自动清理）
   --otp <code6>       npm 2FA 验证码（非交互终端备用；本机终端留空自动走浏览器授权）
@@ -549,6 +623,15 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
 
   if ((opts.mode === 'split' || opts.mode === 'github') && !opts.skipGit) {
     await triggerGithubRelease(releaseTag, opts.waitCi, opts.dryRun, root)
+
+    // R12：先推 Tag 触发 CI → 核验 Release 资产齐备，最后才发 npm。
+    if (!opts.dryRun && !opts.skipReleaseVerify) {
+      const pkgVersions = Object.fromEntries(catalog.map((p) => [p.dirName, p.version]))
+      const verified = await verifyGithubReleaseAssets({ version: agentPkg.version, tag: releaseTag, pkgVersions })
+      console.log(`\n✓ Release 资产核验通过: ${verified.required} 项必需资产 + ${verified.checksums} 条 SHA-256 摘要`)
+    } else if (opts.skipReleaseVerify) {
+      console.log('\n⚠ 已显式 --skip-release-verify，跳过 Release 资产核验（应急通道）')
+    }
   }
 
   console.log('\n=== 发版汇总 ===')
