@@ -44,6 +44,22 @@ jobs:
           fi
           echo "Cloudflare Secrets present."
 
+      - name: Verify Cloudflare Token validity & permissions
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          echo "::group::Cloudflare token self-check"
+          verify=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/user/tokens/verify")
+          code=$(printf '%s' "$verify" | tail -n1)
+          body=$(printf '%s' "$verify" | sed '$d')
+          echo "verify HTTP $code: $body"
+          if [ "$code" != "200" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN 在 CI 环境校验失败（HTTP $code）。若本机可用而 CI 不可用，多半是 Token 设置了 Client IP 地址限制，需新建一个不限制 IP 的 API Token。"
+            exit 1
+          fi
+          echo "::endgroup::"
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:

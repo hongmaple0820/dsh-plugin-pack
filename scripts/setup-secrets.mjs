@@ -334,7 +334,9 @@ function printTokenGuide() {
   - Account → Cloudflare Pages → Edit（必需）
   - Account → Account Settings → Read（必需）
   - Zone → DNS → Edit（可选，自动加自定义域名时需要）
-  - Zone → Zone → Read（可选）`)
+  - Zone → Zone → Read（可选）
+  ⚠️ 切勿设置 Client IP Address Filtering（IP 白名单）：GitHub Actions 出口 IP 与本机不同，
+     设了 IP 限制会导致 Token 在本机可用但 CI 报 Authentication error [code: 10000]。`)
 }
 
 export async function runSetupSecrets(argv = process.argv.slice(2)) {
