@@ -296,11 +296,13 @@ macOS / Linux / Git Bash：`sh "<project-root>/deploy-site.sh" --target both --d
 
 ```powershell
 # 只演练（校验 GitHub 权限 + 公钥 + 加密，绝不上传）
-powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\scripts\setup-secrets.cmd" --dry-run --json
+cmd /c "<project-root>\scripts\setup-secrets.cmd" --dry-run --json
 
 # 真实初始化（隐藏输入 Token；自动写两项 Secrets 并触发部署工作流）
-powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\scripts\setup-secrets.cmd"
+cmd /c "<project-root>\scripts\setup-secrets.cmd"
 ```
+
+> 注意：`setup-secrets.cmd` / `deploy-site.cmd` / `release-both.cmd` 是批处理文件，须用 `cmd /c`（或 PowerShell 调用运算符 `&`）执行；**不要**用 `powershell -File`，它只接受 `.ps1`。`.ps1` 文件才用 `powershell -NoProfile -ExecutionPolicy Bypass -File`。也可绕过包装器直接 `node "<project-root>\scripts\setup-secrets.mjs"`。
 
 Token 最小权限：`Account → Cloudflare Pages → Edit`（必需）、`Account → Account Settings → Read`（必需）、`Zone → DNS → Edit` / `Zone → Zone → Read`（绑定自定义域名时需要）。域名 `dsh.hongmaple.top` 已作为工作流默认值内置；`gh workflow run` 传入的 `-f domain=<fqdn>` 优先级最高，其次是仓库 Variables `CLOUDFLARE_PAGES_DOMAIN`，最后回退默认值。**Cloudflare 工作流缺少 Secrets 时直接失败退出，不会静默跳过。**
 
