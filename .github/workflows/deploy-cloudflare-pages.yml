@@ -47,17 +47,25 @@ jobs:
       - name: Verify Cloudflare Token validity & permissions
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           echo "::group::Cloudflare token self-check"
-          verify=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $CF_TOKEN" \
-            "https://api.cloudflare.com/client/v4/user/tokens/verify")
-          code=$(printf '%s' "$verify" | tail -n1)
-          body=$(printf '%s' "$verify" | sed '$d')
-          echo "verify HTTP $code: $body"
-          if [ "$code" != "200" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN 在 CI 环境校验失败（HTTP $code）。若本机可用而 CI 不可用，多半是 Token 设置了 Client IP 地址限制，需新建一个不限制 IP 的 API Token。"
+          api() { curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "$1"; }
+          show() { local r="$1"; echo "HTTP $(printf '%s' "$r" | tail -n1): $(printf '%s' "$r" | sed '$d' | head -c 600)"; }
+
+          verify=$(api "https://api.cloudflare.com/client/v4/user/tokens/verify")
+          show "$verify"
+          if [ "$(printf '%s' "$verify" | tail -n1)" != "200" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN 在 CI 环境校验失败。若本机可用而 CI 不可用，多半是 Token 设置了 Client IP 地址限制。"
             exit 1
           fi
+
+          echo "-- token 可访问的账号 --"
+          show "$(api "https://api.cloudflare.com/client/v4/accounts?per_page=20")"
+          echo "-- 用 Secrets 里的 Account ID 访问 Pages 项目（wrangler 失败的同一端点）--"
+          show "$(api "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack")"
+          echo "-- 列出该项目已有域名 --"
+          show "$(api "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack/domains")"
           echo "::endgroup::"
 
       - name: Deploy to Cloudflare Pages
