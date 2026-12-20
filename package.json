@@ -49,7 +49,10 @@
     "deploy:both": "node scripts/deploy-site.mjs --target both --domain dsh.hongmaple.top",
     "deploy:dry": "node scripts/deploy-site.mjs --target both --domain dsh.hongmaple.top --dry-run --json",
     "secrets": "node scripts/setup-secrets.mjs",
-    "secrets:dry": "node scripts/setup-secrets.mjs --dry-run --json"
+    "secrets:dry": "node scripts/setup-secrets.mjs --dry-run --json",
+    "domain:bind": "node scripts/bind-domain.mjs",
+    "domain:dry": "node scripts/bind-domain.mjs --dry-run --json",
+    "domain:verify": "node scripts/bind-domain.mjs --verify-only"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

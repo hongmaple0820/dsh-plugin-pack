@@ -26,7 +26,7 @@ const WATCHED = [
   'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js',
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
   'docs/docs-manifest.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
-  'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/release.mjs',
+  'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/bind-domain.mjs', 'scripts/release.mjs',
   'release.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
   ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(join(ROOT, 'packages', e.name, 'package.json')))
@@ -272,6 +272,7 @@ function validate(ctx) {
 
   // 发布面 R12 双托管部署：GitHub Pages + Cloudflare / 自定义域名 + Secrets + CI-First 发版防线。
   validateDualDeploy(f, pkg, fail)
+  validateBindDomain(f, pkg, fail)
 
   return errors
 }
@@ -307,6 +308,21 @@ export function validateDualDeploy(f, pkg, fail) {
   }
 }
 
+/** 域名挂载门禁：Token 只从环境变量读、幂等绑定 + CNAME + verify-only。 */
+export function validateBindDomain(f, pkg, fail) {
+  const text = f['scripts/bind-domain.mjs'] || ''
+  if (!text) { fail('BIND_DOMAIN', '缺少 scripts/bind-domain.mjs'); return }
+  const need = (needle) => { if (!text.includes(needle)) fail('BIND_DOMAIN', `bind-domain.mjs 缺少契约: ${needle}`) }
+  for (const needle of [
+    'CLOUDFLARE_API_TOKEN', 'process.env', 'verify-only', '--domain', 'dsh.hongmaple.top',
+    'pages/projects', '/domains', 'dns_records', 'proxied: true', 'verifyHttps', 'inferApexZone',
+  ]) need(needle)
+  for (const script of ['domain:bind', 'domain:dry', 'domain:verify']) {
+    if (!Object.prototype.hasOwnProperty.call(pkg.scripts || {}, script)) fail('BIND_DOMAIN', `package.json 缺少脚本: ${script}`)
+  }
+  if (!existsSync(join(ROOT, 'scripts/bind-domain.test.mjs'))) fail('BIND_DOMAIN', '缺少 scripts/bind-domain.test.mjs')
+}
+
 function report(errors) {
   if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
@@ -328,14 +344,17 @@ function negativeCheck() {
   badQuickJump.files['docs/index.html'] = a.files['docs/index.html'].replace('id="jumpBottom"', 'id="jumpBottomRemoved"')
   const badDualDeploy = loadCtx(ROOT)
   badDualDeploy.files['scripts/deploy-site.mjs'] = a.files['scripts/deploy-site.mjs'].replaceAll('--pages-domain', '--mirror-domain')
+  const badBindDomain = loadCtx(ROOT)
+  badBindDomain.files['scripts/bind-domain.mjs'] = a.files['scripts/bind-domain.mjs'].replaceAll('proxied: true', 'proxied: false')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
   const pd = validate(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
   const qj = validate(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
   const dd = validate(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd
+  const bd = validate(badBindDomain).some((e) => e.code === 'BIND_DOMAIN')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd
 }
 
 const errors = validate(loadCtx(ROOT))

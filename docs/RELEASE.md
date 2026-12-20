@@ -306,6 +306,27 @@ cmd /c "<project-root>\scripts\setup-secrets.cmd"
 
 Token 最小权限：`Account → Cloudflare Pages → Edit`（必需）、`Account → Account Settings → Read`（必需）、`Zone → DNS → Edit` / `Zone → Zone → Read`（绑定自定义域名时需要）。域名 `dsh.hongmaple.top` 已作为工作流默认值内置；`gh workflow run` 传入的 `-f domain=<fqdn>` 优先级最高，其次是仓库 Variables `CLOUDFLARE_PAGES_DOMAIN`，最后回退默认值。**Cloudflare 工作流缺少 Secrets 时直接失败退出，不会静默跳过。**
 
+### 域名挂载与证书生效（bind-domain）
+
+若站点已部署到 `dsh-plugin-pack.pages.dev`，但自定义域名 `dsh.hongmaple.top` 尚未挂载 / TLS 握手失败，用 `scripts/bind-domain.mjs` 直接调 Cloudflare API 完成挂载——**Token 只从环境变量读取，不经命令行参数、不回显**：
+
+```powershell
+# 只打印挂载计划（不调用 API、不改 DNS、无需 Token）
+cmd /c "<project-root>\scripts\bind-domain.cmd" --dry-run --json
+
+# Token 设到当前会话环境变量（Pages:Edit + Account Settings:Read；加 Zone:Read + DNS:Edit 可自动建 CNAME）
+$env:CLOUDFLARE_API_TOKEN = "<你的 Cloudflare API Token>"
+# 执行幂等挂载：绑定域名 + 自动建/修正 CNAME(Proxied) + HTTPS 200 验收
+node "<project-root>\scripts\bind-domain.mjs"
+
+# 仅验收（可脱离 Token 单独运行）
+node "<project-root>\scripts\bind-domain.mjs" --verify-only https://dsh.hongmaple.top
+```
+
+脚本行为：① 校验 Token 并自动识别 Account ID（可用 `--account-id` 或 `CLOUDFLARE_ACCOUNT_ID` 指定）；② Pages 域名幂等绑定（已绑则跳过）；③ DNS 区 `hongmaple.top` 下 `CNAME dsh → dsh-plugin-pack.pages.dev`（Proxied、ttl 1），缺失则建、错误则修正，遇到非 CNAME 记录为防误覆盖而跳过；④ HTTPS 200 验收（带重试）。手动等价操作：Cloudflare Dashboard → Workers & Pages → `dsh-plugin-pack` → Custom domains → 添加 `dsh.hongmaple.top`，并在 DNS 加上述 CNAME（橙云代理、SSL `Full strict`），等待证书 Active。
+
+> 若本机 curl/node 实测 TLS 握手失败，先确认是否为**本机代理问题**——同时对 `https://dsh-plugin-pack.pages.dev/` 做基线探测；若基线也失败，则是代理/网络问题而非域名未绑定，应换用可直连 Cloudflare API 的网络环境再执行挂载或验收。
+
 ### CI-First 发版顺序（R12）
 
 `release.mjs` 在 `split` / `github` 模式下默认为：本地轻量预检 → 推 Tag 触发 CI → **默认等待云端绿灯**（缺 `gh` CLI 拒绝盲发 npm）→ 拉取 Release 的 `SHA256SUMS.txt` 核验 `REQUIRED_RELEASE_ASSETS` 全量资产（缺项 / 404 阻断）→ 最后发 npm。仅 `--no-wait-ci` / `--skip-release-verify` 可应急跳过（不推荐），`release.ps1` 对应 `-NoWaitCi` / `-SkipReleaseVerify`。
@@ -329,7 +350,8 @@ Token 最小权限：`Account → Cloudflare Pages → Edit`（必需）、`Acco
 | [`release-and-deploy.ps1` / `.cmd`](../release-and-deploy.ps1) | 一键「发版 + 双端部署」 |
 | [`scripts/deploy-site.mjs`](../scripts/deploy-site.mjs) | 双托管部署编排器：`--target` / `--domain` / `--pages-domain` / `--dry-run` / HTTPS 200 核验 |
 | [`scripts/setup-secrets.mjs`](../scripts/setup-secrets.mjs) | Cloudflare Actions Secrets 初始化（GCM admin 校验 + 隐藏输入 + PyNaCl 加密 + 触发部署） |
-| [`scripts/deploy-site.test.mjs`](../scripts/deploy-site.test.mjs) / [`scripts/setup-secrets.test.mjs`](../scripts/setup-secrets.test.mjs) | 部署与 Secrets 脚本零依赖单测 |
+| [`scripts/bind-domain.mjs`](../scripts/bind-domain.mjs) | 自定义域名一键挂载：Token 只走环境变量、幂等绑定 Pages 域名 + 自动建/修正 CNAME + `--verify-only` 验收 |
+| [`scripts/deploy-site.test.mjs`](../scripts/deploy-site.test.mjs) / [`scripts/setup-secrets.test.mjs`](../scripts/setup-secrets.test.mjs) / [`scripts/bind-domain.test.mjs`](../scripts/bind-domain.test.mjs) | 部署、Secrets 与域名挂载脚本零依赖单测 |
 | [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) / [`deploy-cloudflare-pages.yml`](../.github/workflows/deploy-cloudflare-pages.yml) | 两端静态站 CI：GitHub Pages 镜像 + Cloudflare Pages 主站（缺 Secrets 失败退出 + 域名绑定 + HTTPS 核验） |
 
 ---
