@@ -82,11 +82,27 @@ jobs:
           command: pages deploy docs --project-name=dsh-plugin-pack
 
       - name: Bind custom domain
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages domain add ${{ env.CF_CUSTOM_DOMAIN }} --project-name=dsh-plugin-pack
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_DOMAIN: ${{ env.CF_CUSTOM_DOMAIN }}
+        run: |
+          echo "::group::Bind custom domain ${CF_DOMAIN}"
+          # 新版 wrangler(3.90+) 已移除 `pages domain add`，改用 Pages API 幂等绑定（与 scripts/bind-domain.mjs 同源）。
+          API="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack/domains"
+          existing=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" "$API")
+          if printf '%s' "$existing" | grep -q "\"name\":\"${CF_DOMAIN}\""; then
+            echo "Domain ${CF_DOMAIN} already bound."
+          else
+            r=$(curl -sS -w '\n%{http_code}' -X POST -H "Authorization: Bearer $CF_TOKEN" \
+              -H 'Content-Type: application/json' -d "{\"name\":\"${CF_DOMAIN}\"}" "$API")
+            echo "bind HTTP $(printf '%s' "$r" | tail -n1): $(printf '%s' "$r" | sed '$d')"
+            if [ "$(printf '%s' "$r" | tail -n1)" != "200" ]; then
+              echo "::error::绑定自定义域名 ${CF_DOMAIN} 失败；请在 Cloudflare 控制台 Pages -> dsh-plugin-pack -> Custom domains 手动添加。"
+              exit 1
+            fi
+          fi
+          echo "::endgroup::"
 
       - name: Verify HTTPS 200
         env:

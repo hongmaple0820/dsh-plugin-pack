@@ -294,7 +294,7 @@ export function validateDualDeploy(f, pkg, fail) {
   }
   need(deploySite, ['github-pages', 'cloudflare', 'both', '--dry-run', '--domain', '--pages-domain', 'CNAME', 'detectCloudflareTool', 'cf', 'wrangler', 'verifyHttps200'], 'deploy-site.mjs')
   need(setupSecrets, ['--dry-run', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'admin', 'SealedBox'], 'setup-secrets.mjs')
-  need(cfWorkflow, ['wrangler-action@v3', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'pages deploy docs --project-name=dsh-plugin-pack', 'pages domain add', 'exit 1'], 'deploy-cloudflare-pages.yml')
+  need(cfWorkflow, ['wrangler-action@v3', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'pages deploy docs --project-name=dsh-plugin-pack', 'pages/projects/dsh-plugin-pack/domains', 'exit 1'], 'deploy-cloudflare-pages.yml')
   need(releaseScript, ['waitCi', 'verifyGithubReleaseAssets', 'SHA256SUMS.txt', '--no-wait-ci', '--skip-release-verify', 'REQUIRED_RELEASE_ASSETS'], 'release.mjs')
   need(releasePs1, ['NoWaitCi', 'SkipReleaseVerify'], 'release.ps1')
   for (const script of ['deploy:github', 'deploy:cloudflare', 'deploy:both', 'deploy:dry', 'secrets:dry']) {
