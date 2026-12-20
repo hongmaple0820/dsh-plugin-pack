@@ -26,6 +26,8 @@ packages/*/r.txt
 /examples/demo-site/dist/
 /dist/
 
+# Cloudflare CLI 本机账户缓存（含账号 ID，不入库）
+/.cloudflare/
 # 本机实验/截图/临时验证产物（GEMINI.md 约定：.debug/ 不入库）
 /.debug/
 # Agent 协作工具的本地记忆/会话数据，不属于插件包本体

@@ -279,6 +279,17 @@ export async function dispatchGithubWorkflow({
   return { workflow, ref, triggered: true }
 }
 
+/**
+ * 决定 CF Token 来源：优先复用当前终端已设置的 CLOUDFLARE_API_TOKEN（不回显、不经 argv），
+ * 否则回退到隐藏输入。返回 { token, source }。
+ */
+export function resolveCfToken(envToken, hiddenInputFn) {
+  const fromEnv = String(envToken || '').trim()
+  if (fromEnv) return { token: fromEnv, source: 'env' }
+  const fromInput = String(hiddenInputFn?.() ?? '').trim()
+  return { token: fromInput, source: 'hidden-input' }
+}
+
 export function readHiddenInput(promptText) {
   // 无回显读取：Token 不经 argv 传参，也不在终端回显，避免泄漏到 history / 日志。
   return new Promise((resolve, reject) => {
@@ -367,12 +378,23 @@ export async function runSetupSecrets(argv = process.argv.slice(2)) {
     return summary
   }
 
-  printTokenGuide()
-  const cfToken = await readHiddenInput('请粘贴 Cloudflare API Token（隐藏输入，回车确认）: ')
-  const cfInfo = await verifyCloudflareTokenAndAccount({ token: cfToken, accountId: opts.accountId })
+  // 优先复用当前终端已设置的 CLOUDFLARE_API_TOKEN（不经 argv、不回显）；否则隐藏输入。
+  const { token: cfToken, source: tokenSource } = resolveCfToken(
+    process.env.CLOUDFLARE_API_TOKEN,
+    undefined,
+  )
+  if (tokenSource === 'env') {
+    console.log(`[setup-secrets] 复用当前终端环境变量 CLOUDFLARE_API_TOKEN（不回显 Token 值）`)
+  } else {
+    printTokenGuide()
+  }
+  const finalToken = tokenSource === 'env'
+    ? cfToken
+    : await readHiddenInput('请粘贴 Cloudflare API Token（隐藏输入，回车确认）: ')
+  const cfInfo = await verifyCloudflareTokenAndAccount({ token: finalToken, accountId: opts.accountId })
 
   const pyCmd = findPyNaClCommand()
-  const encToken = encryptSecretWithPyNaCl({ publicKeyBase64: publicKey, secretValue: cfToken, pyCmd })
+  const encToken = encryptSecretWithPyNaCl({ publicKeyBase64: publicKey, secretValue: finalToken, pyCmd })
   const encAccount = encryptSecretWithPyNaCl({ publicKeyBase64: publicKey, secretValue: cfInfo.accountId, pyCmd })
 
   await putGithubRepoSecret({ repo, name: 'CLOUDFLARE_API_TOKEN', encryptedValue: encToken, keyId, ghToken })

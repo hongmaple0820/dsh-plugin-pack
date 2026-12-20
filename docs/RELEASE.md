@@ -298,9 +298,11 @@ macOS / Linux / Git Bash：`sh "<project-root>/deploy-site.sh" --target both --d
 # 只演练（校验 GitHub 权限 + 公钥 + 加密，绝不上传）
 cmd /c "<project-root>\scripts\setup-secrets.cmd" --dry-run --json
 
-# 真实初始化（隐藏输入 Token；自动写两项 Secrets 并触发部署工作流）
+# 真实初始化（自动写两项 Secrets 并触发部署工作流）
 cmd /c "<project-root>\scripts\setup-secrets.cmd"
 ```
+
+Token 来源二选一：① 若当前终端已设 `$env:CLOUDFLARE_API_TOKEN`，脚本**优先复用该环境变量**（不回显、不经 argv），无需再次粘贴；② 否则脚本进入隐藏输入提示。没有 Token 时挂载/部署均无法进行。
 
 > 注意：`setup-secrets.cmd` / `deploy-site.cmd` / `release-both.cmd` 是批处理文件，须用 `cmd /c`（或 PowerShell 调用运算符 `&`）执行；**不要**用 `powershell -File`，它只接受 `.ps1`。`.ps1` 文件才用 `powershell -NoProfile -ExecutionPolicy Bypass -File`。也可绕过包装器直接 `node "<project-root>\scripts\setup-secrets.mjs"`。
 

@@ -7,6 +7,7 @@ import {
   parseArgs,
   parseGithubRepoFromRemote,
   putGithubRepoSecret,
+  resolveCfToken,
   verifyCloudflareTokenAndAccount,
 } from './setup-secrets.mjs'
 
@@ -21,6 +22,15 @@ test('parseArgs handles defaults and explicit flags', () => {
   assert.equal(custom.accountId, 'acct_1')
   assert.equal(custom.dryRun, true)
   assert.equal(custom.json, true)
+})
+
+test('resolveCfToken prefers env token over hidden input', () => {
+  const fromEnv = resolveCfToken('  env-token  ', () => 'hidden-token')
+  assert.equal(fromEnv.token, 'env-token')
+  assert.equal(fromEnv.source, 'env')
+  const fromInput = resolveCfToken('   ', () => 'hidden-token')
+  assert.equal(fromInput.token, 'hidden-token')
+  assert.equal(fromInput.source, 'hidden-input')
 })
 
 test('parseGithubRepoFromRemote handles https, ssh, and rejects non-github remotes', () => {
