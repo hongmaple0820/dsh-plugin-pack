@@ -296,6 +296,22 @@
       authRequiredBody: '为保护本机 SSH、CI/CD 与插件管理权限，请通过 CLI 启动认证工作台，或在任意 Agent 中调用 agent_pack_open_panel：',
       loadingWorkbench: '正在连接本地工作台…',
       loadingPanel: '正在加载插件前端模块…',
+      bootKickerApp: 'DSH WORKBENCH · 启动序列',
+      bootKickerPanel: 'PLUGIN PANEL · 正在挂载',
+      bootStageInit: '正在初始化本地运行时…',
+      bootStageConnect: '正在连接本地 Daemon…',
+      bootStageManifest: '正在扫描插件与面板清单…',
+      bootStagePaint: '正在准备骨架屏与面板资源…',
+      bootStageReady: '准备完成，正在进入…',
+      bootStageWaiting: '等待本地服务响应，可继续等待或跳过…',
+      bootSkip: '跳过动画',
+      bootSkipHint: '首次启动展示完整动画 · 5 秒后自动进入 · Esc 也可跳过',
+      bootStepRuntime: '运行时',
+      bootStepDaemon: 'Daemon',
+      bootStepPlugins: '插件清单',
+      bootStepPanels: '面板资源',
+      bootPanelFallback: '插件面板',
+      bootPanelSub: '正在挂载可视化视图与本地数据通道',
       panelDisabledHint: '该插件当前未启用，请先在插件中心打开开关。',
       panelNoUiHint: '该插件为纯 MCP / 后端工具插件，未提供独立可视化面板。',
       panelNotFoundHint: '未找到该插件，可能已被卸载。',
@@ -460,6 +476,22 @@
       authRequiredBody: 'To protect local SSH, CI/CD, and plugin administration, open Workbench via CLI or call agent_pack_open_panel from any Agent:',
       loadingWorkbench: 'Connecting to local Workbench…',
       loadingPanel: 'Loading plugin UI bundle…',
+      bootKickerApp: 'DSH WORKBENCH · BOOT SEQUENCE',
+      bootKickerPanel: 'PLUGIN PANEL · MOUNTING',
+      bootStageInit: 'Initializing local runtime…',
+      bootStageConnect: 'Connecting to local Daemon…',
+      bootStageManifest: 'Scanning plugins and panel manifests…',
+      bootStagePaint: 'Preparing skeletons and panel assets…',
+      bootStageReady: 'Ready — entering Workbench…',
+      bootStageWaiting: 'Waiting for the local service. Keep waiting or skip…',
+      bootSkip: 'Skip animation',
+      bootSkipHint: 'Full animation on first boot · auto-enters after 5s · Esc also skips',
+      bootStepRuntime: 'Runtime',
+      bootStepDaemon: 'Daemon',
+      bootStepPlugins: 'Plugins',
+      bootStepPanels: 'Panels',
+      bootPanelFallback: 'Plugin Panel',
+      bootPanelSub: 'Mounting the visual view and its local data channel',
       panelDisabledHint: 'This plugin is disabled. Enable it in Plugins & Updates first.',
       panelNoUiHint: 'This plugin provides MCP/backend tools only and has no visual panel.',
       panelNotFoundHint: 'Plugin not found (it may have been uninstalled).',
@@ -540,6 +572,185 @@
     const legacyMatch = /^#\/([a-z0-9_-]+)/i.exec(hash)
     if (legacyMatch) return legacyMatch[1]
     return 'plugins'
+  }
+
+  // ---- 3.5 Boot sequence: 5s skippable splash + skeleton transitions ----
+  const BOOT_MIN_MS = 5200
+  const PANEL_FIRST_MIN_MS = 560
+  const PANEL_REVISIT_MIN_MS = 220
+  const BOOT_STORAGE_PREFIX = 'dsh.agentPack.booted.'
+  const bootOrigin = (typeof window !== 'undefined' && Number(window.__DSH_BOOT_STARTED_AT__)) || Date.now()
+
+  function readBooted(key) {
+    try { return window.sessionStorage.getItem(BOOT_STORAGE_PREFIX + key) === '1' } catch { return false }
+  }
+
+  function markBooted(key) {
+    try { window.sessionStorage.setItem(BOOT_STORAGE_PREFIX + key, '1') } catch { /* private mode */ }
+  }
+
+  function useBootGate(key, ready, minMs) {
+    const revisit = useMemo(() => readBooted(key), [key])
+    const effectiveMin = revisit ? Math.min(minMs, PANEL_REVISIT_MIN_MS) : minMs
+    const startRef = useRef(key === 'app' ? bootOrigin : Date.now())
+    const [, tick] = useState(0)
+    const [skipped, setSkipped] = useState(() => key === 'app' && !!window.__DSH_BOOT_SKIPPED__)
+    const [finished, setFinished] = useState(effectiveMin <= 0)
+    const elapsed = Math.max(0, Date.now() - startRef.current)
+    const progress = effectiveMin <= 0 ? 1 : Math.min(1, elapsed / effectiveMin)
+    const timeUp = elapsed >= effectiveMin
+    const pctDone = progress >= 1
+
+    useEffect(() => {
+      if (finished || skipped || pctDone) return undefined
+      const id = setInterval(() => tick((n) => n + 1), 80)
+      return () => clearInterval(id)
+    }, [finished, skipped, pctDone])
+
+    useEffect(() => {
+      if (finished || skipped) return
+      if (timeUp && ready) {
+        setFinished(true)
+        markBooted(key)
+      }
+    }, [finished, skipped, timeUp, ready, key])
+
+    const skip = useCallback(() => {
+      setSkipped(true)
+      setFinished(true)
+      markBooted(key)
+      if (key === 'app' && typeof window !== 'undefined') window.__DSH_BOOT_SKIPPED__ = true
+    }, [key])
+
+    return { visible: !skipped && !finished && !(timeUp && ready), progress, skip, timeUp, revisit }
+  }
+
+  function bootStageText(progress, ready, lang) {
+    const t = I18N[lang] || I18N.zh
+    if (progress >= 1) return ready ? t.bootStageReady : t.bootStageWaiting
+    if (progress < 0.28) return t.bootStageInit
+    if (progress < 0.58) return t.bootStageConnect
+    if (progress < 0.82) return t.bootStageManifest
+    return t.bootStagePaint
+  }
+
+  function BootScreen({ variant, progress, ready, lang, onSkip, leaving }) {
+    const t = I18N[lang] || I18N.zh
+    const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100)
+    const stage = bootStageText(progress, ready, lang)
+    const steps = [t.bootStepRuntime, t.bootStepDaemon, t.bootStepPlugins, t.bootStepPanels]
+    const isApp = variant !== 'panel'
+    return h('div', {
+      className: `ap-boot ap-boot-${isApp ? 'app' : 'panel'}${leaving ? ' is-leaving' : ''}`,
+      role: 'status',
+      'aria-live': 'polite',
+    },
+      h('div', { className: 'ap-boot-stage' },
+        h('div', { className: 'ap-boot-visual', 'aria-hidden': 'true' },
+          h('span', { className: 'ap-boot-orbit' }),
+          h('span', { className: 'ap-boot-orbit' }),
+          h('span', { className: 'ap-boot-orbit' }),
+          h('span', { className: 'ap-boot-spark' }),
+          h('div', { className: 'ap-boot-mark' }, 'AP'),
+        ),
+        h('div', { className: 'ap-boot-copy' },
+          h('div', { className: 'ap-boot-kicker' }, isApp ? t.bootKickerApp : t.bootKickerPanel),
+          h('h1', { className: 'ap-boot-title' }, isApp ? 'DSH Agent Pack' : t.bootPanelFallback),
+          h('p', { className: 'ap-boot-sub' }, isApp ? t.brandSub : t.bootPanelSub),
+          h('div', {
+            className: 'ap-boot-progress',
+            role: 'progressbar',
+            'aria-valuemin': 0,
+            'aria-valuemax': 100,
+            'aria-valuenow': pct,
+            'aria-label': stage,
+          }, h('i', { style: { width: `${pct}%` } })),
+          h('div', { className: 'ap-boot-meta' },
+            h('span', null, stage),
+            h('span', { className: 'ap-boot-pct' }, `${pct}%`),
+          ),
+          h('div', { className: 'ap-boot-steps', 'aria-hidden': 'true' },
+            steps.map((label, i) => {
+              const from = i / steps.length
+              const to = (i + 1) / steps.length
+              const state = progress >= to ? ' is-done' : progress >= from ? ' is-active' : ''
+              return h('span', { key: label, className: 'ap-boot-step' + state },
+                h('b', null, String(i + 1).padStart(2, '0')),
+                label,
+              )
+            }),
+          ),
+          h('button', { type: 'button', className: 'ap-btn ap-btn-primary ap-boot-skip', onClick: onSkip }, `${t.bootSkip} →`),
+          h('div', { className: 'ap-boot-hint' }, t.bootSkipHint),
+        ),
+      ),
+      h('div', { className: 'ap-boot-skeleton', 'aria-hidden': 'true' },
+        h('div', { className: 'ap-sk ap-sk-head' }),
+        h('div', { className: 'ap-sk-row' },
+          h('div', { className: 'ap-sk ap-sk-card' }),
+          h('div', { className: 'ap-sk ap-sk-card' }),
+          h('div', { className: 'ap-sk ap-sk-card' }),
+        ),
+        h('div', { className: 'ap-sk-row ap-sk-row-wide' },
+          h('div', { className: 'ap-sk ap-sk-line' }),
+          h('div', { className: 'ap-sk ap-sk-line' }),
+          h('div', { className: 'ap-sk ap-sk-line short' }),
+        ),
+      ),
+    )
+  }
+
+  function PanelSkeleton({ label }) {
+    return h('div', { className: 'ap-panel-skeleton', role: 'status', 'aria-live': 'polite' },
+      h('div', { className: 'ap-panel-skeleton-head' },
+        h('div', { className: 'ap-sk ap-sk-avatar' }),
+        h('div', null,
+          h('div', { className: 'ap-sk ap-sk-title' }),
+          h('div', { className: 'ap-sk ap-sk-sub' }),
+        ),
+      ),
+      h('div', { className: 'ap-sk-row' },
+        h('div', { className: 'ap-sk ap-sk-card' }),
+        h('div', { className: 'ap-sk ap-sk-card' }),
+        h('div', { className: 'ap-sk ap-sk-card' }),
+      ),
+      h('div', { className: 'ap-panel-skeleton-body' },
+        h('div', { className: 'ap-sk ap-sk-line' }),
+        h('div', { className: 'ap-sk ap-sk-line' }),
+        h('div', { className: 'ap-sk ap-sk-line short' }),
+        h('div', { className: 'ap-sk ap-sk-line' }),
+        h('div', { className: 'ap-sk ap-sk-line short' }),
+      ),
+      h('div', { className: 'ap-panel-skeleton-label' }, label || ''),
+    )
+  }
+
+  function PanelGate({ gateKey, ready, lang, label, children }) {
+    const gate = useBootGate(gateKey, ready, PANEL_FIRST_MIN_MS)
+    const [covered, setCovered] = useState(gate.visible)
+    const [leaving, setLeaving] = useState(false)
+
+    useEffect(() => {
+      if (gate.visible) {
+        setCovered(true)
+        setLeaving(false)
+        return undefined
+      }
+      if (!covered) return undefined
+      setLeaving(true)
+      const id = setTimeout(() => {
+        setCovered(false)
+        setLeaving(false)
+      }, 360)
+      return () => clearTimeout(id)
+    }, [gate.visible, covered])
+
+    return h('div', { className: 'ap-panel-stage' },
+      h('div', { className: 'ap-panel-content ' + (covered ? 'is-behind' : 'is-live') }, children),
+      covered ? h('div', { className: 'ap-panel-cover' + (leaving ? ' is-leaving' : '') },
+        h(PanelSkeleton, { label }),
+      ) : null,
+    )
   }
 
   // ---- 4. Reusable UI Primitives ----
@@ -2426,6 +2637,9 @@
       if (window.location.hash !== desired) window.location.hash = desired
     }, [])
 
+    const appReady = !!status || authError || !daemonOnline
+    const appGate = useBootGate('app', appReady, BOOT_MIN_MS)
+
     useEffect(() => {
       if (authError || !status || activePanel === 'plugins') return
       const plugin = (status.plugins || []).find((p) => p.id === activePanel)
@@ -2439,6 +2653,16 @@
         .finally(() => { if (!cancelled) setLoadingPanel(false) })
       return () => { cancelled = true }
     }, [authError, activePanel, status, slotVersion])
+
+    if (appGate.visible) {
+      return h(BootScreen, {
+        variant: 'app',
+        progress: appGate.progress,
+        ready: appReady,
+        lang,
+        onSkip: appGate.skip,
+      })
+    }
 
     if (authError) {
       return h('div', { className: 'ap-hub', style: { maxWidth: '640px', margin: '56px auto' } },
@@ -2492,20 +2716,27 @@
           h('div', null, h('button', { type: 'button', className: 'ap-btn', onClick: () => selectPanel('plugins') }, t.backToHub)),
         ),
       )
-    } else if (loadingPanel || !ActivePluginComponent) {
-      mainContent = h('div', { className: 'ap-hub' }, h('div', { className: 'ap-empty' }, t.loadingPanel))
     } else {
-      mainContent = h('div', { className: 'ap-plugin-host', key: `${activePanel}:${panelRetryKey}` },
-        h(PluginErrorBoundary, {
-          pluginId: activePanel,
-          lang,
-          onReload: () => {
-            unloadPluginClient(activePanel)
-            setPanelRetryKey((k) => k + 1)
-          },
-          onBack: () => selectPanel('plugins'),
-        }, h(ActivePluginComponent)),
-      )
+      const panelReady = !!ActivePluginComponent && !loadingPanel
+      mainContent = h(PanelGate, {
+        key: `${activePanel}:${panelRetryKey}`,
+        gateKey: `panel:${activePanel}`,
+        ready: panelReady,
+        lang,
+        label: panelReady ? '' : t.loadingPanel,
+      }, panelReady
+        ? h('div', { className: 'ap-plugin-host' },
+          h(PluginErrorBoundary, {
+            pluginId: activePanel,
+            lang,
+            onReload: () => {
+              unloadPluginClient(activePanel)
+              setPanelRetryKey((k) => k + 1)
+            },
+            onBack: () => selectPanel('plugins'),
+          }, h(ActivePluginComponent)),
+        )
+        : null)
     }
 
     const commandItems = useMemo(() => {

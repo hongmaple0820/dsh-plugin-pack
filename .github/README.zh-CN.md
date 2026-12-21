@@ -134,6 +134,8 @@ dsh-agent-pack start --open
 
 详细架构与打包规范见 [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) 与 [`docs/proposals/multi-agent-platform.md`](../docs/proposals/multi-agent-platform.md)。
 
+工作台自带 **开机启动动画（5.2s，可按「跳过动画」或 `Esc` 跳过）** 与 **面板骨架屏过渡**：静态首屏在 React 加载前即绘制，所有插件面板切换都经骨架屏淡入，已看过的启动会被记住、复访不再重复等待，并尊重系统 `prefers-reduced-motion`。
+
 ---
 
 ## 3. 静态官网与在线文档

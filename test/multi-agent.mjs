@@ -774,6 +774,12 @@ try {
     assert.ok(shellCode.includes('missingDependencies'), 'shell.js must render missing dependency banner')
     assert.ok(shellCode.includes('npx -y @hongmaple0820/dsh-agent-pack open'), 'shell.js auth hint must use portable npx command')
     assert.ok(!shellCode.includes('node packages/dsh-agent-pack/bin/daemon.mjs open'), 'shell.js must not hardcode monorepo path')
+    assert.ok(shellCode.includes('function BootScreen'), 'shell.js must render a boot splash')
+    assert.ok(shellCode.includes('const BOOT_MIN_MS = 5200'), 'boot splash must honour the 5s minimum')
+    assert.ok(shellCode.includes('function PanelGate'), 'shell.js must transition plugin panels through a skeleton gate')
+    assert.ok(shellCode.includes('__DSH_BOOT_STARTED_AT__'), 'boot clock must be shared with the static splash')
+    assert.ok(html.includes('id="bootSplash"'), 'index.html must paint a static boot splash before React')
+    assert.ok(html.includes('id="bootSkip"'), 'boot splash must expose a skip control')
 
     // Verify 100% zh/en I18N key parity in shell.js
     const i18nStart = shellCode.indexOf('const I18N = {')
@@ -785,7 +791,7 @@ try {
     const cssRes = await fetch(`${daemon.origin}/shell/shell.css`)
     assert.equal(cssRes.status, 200)
     const cssText = await cssRes.text()
-    for (const cls of ['.ap-cmdk', '.ap-dep-banner', '.ap-onboarding', '.ap-host-grid', '.ap-doctor-row']) {
+    for (const cls of ['.ap-cmdk', '.ap-dep-banner', '.ap-onboarding', '.ap-host-grid', '.ap-doctor-row', '.ap-boot', '.ap-sk', '.ap-panel-cover']) {
       assert.ok(cssText.includes(cls), `shell.css missing ${cls}`)
     }
   })

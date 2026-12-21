@@ -134,6 +134,8 @@ dsh-agent-pack start --open
 
 See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) and [`docs/proposals/multi-agent-platform.md`](../docs/proposals/multi-agent-platform.md) for details.
 
+The Workbench ships a **boot sequence (5.2s, skippable via the Skip button or `Esc`)** and **skeleton transitions**: the static first paint renders before React loads, every plugin panel fades in through a skeleton screen, a completed boot is remembered so repeat visits never wait again, and it honours the system `prefers-reduced-motion` setting.
+
 ---
 
 ## 3. Static Documentation Website

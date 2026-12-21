@@ -9,10 +9,87 @@
 </head>
 <body>
   <div id="root">
-    <div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font:13px sans-serif">
-      Loading DSH Agent Pack Workbench…
+    <div class="ap-boot ap-boot-app" id="bootSplash" role="status" aria-live="polite">
+      <div class="ap-boot-stage">
+        <div class="ap-boot-visual" aria-hidden="true">
+          <span class="ap-boot-orbit"></span>
+          <span class="ap-boot-orbit"></span>
+          <span class="ap-boot-orbit"></span>
+          <span class="ap-boot-spark"></span>
+          <div class="ap-boot-mark">AP</div>
+        </div>
+        <div class="ap-boot-copy">
+          <div class="ap-boot-kicker">DSH WORKBENCH · BOOT SEQUENCE</div>
+          <h1 class="ap-boot-title">DSH Agent Pack</h1>
+          <p class="ap-boot-sub">多 Agent 插件化工作台</p>
+          <div class="ap-boot-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="启动进度">
+            <i id="bootBarFill" style="width:0%"></i>
+          </div>
+          <div class="ap-boot-meta">
+            <span id="bootStage">正在初始化本地运行时…</span>
+            <span class="ap-boot-pct" id="bootPct">0%</span>
+          </div>
+          <div class="ap-boot-steps" aria-hidden="true">
+            <span class="ap-boot-step is-active"><b>01</b>运行时</span>
+            <span class="ap-boot-step"><b>02</b>Daemon</span>
+            <span class="ap-boot-step"><b>03</b>插件清单</span>
+            <span class="ap-boot-step"><b>04</b>面板资源</span>
+          </div>
+          <button id="bootSkip" class="ap-btn ap-btn-primary ap-boot-skip" type="button">跳过动画 →</button>
+          <div class="ap-boot-hint">首次启动展示完整动画 · 5 秒后自动进入 · Esc 也可跳过</div>
+        </div>
+      </div>
+      <div class="ap-boot-skeleton" aria-hidden="true">
+        <div class="ap-sk ap-sk-head"></div>
+        <div class="ap-sk-row">
+          <div class="ap-sk ap-sk-card"></div>
+          <div class="ap-sk ap-sk-card"></div>
+          <div class="ap-sk ap-sk-card"></div>
+        </div>
+        <div class="ap-sk-row ap-sk-row-wide">
+          <div class="ap-sk ap-sk-line"></div>
+          <div class="ap-sk ap-sk-line"></div>
+          <div class="ap-sk ap-sk-line short"></div>
+        </div>
+      </div>
     </div>
   </div>
+  <script>
+    // Static boot splash: paints instantly, then React takes over with the same clock.
+    (function staticBoot() {
+      const started = Date.now()
+      window.__DSH_BOOT_STARTED_AT__ = started
+      window.__DSH_BOOT_SKIPPED__ = false
+      const splash = document.getElementById('bootSplash')
+      const fill = document.getElementById('bootBarFill')
+      const pctEl = document.getElementById('bootPct')
+      const stageEl = document.getElementById('bootStage')
+      const barEl = splash ? splash.querySelector('.ap-boot-progress') : null
+      const timer = setInterval(() => {
+        if (!splash || !document.body.contains(splash)) { clearInterval(timer); return }
+        const p = Math.min(1, (Date.now() - started) / 5200)
+        const pct = Math.round(p * 100)
+        if (fill) fill.style.width = pct + '%'
+        if (pctEl) pctEl.textContent = pct + '%'
+        if (barEl) barEl.setAttribute('aria-valuenow', String(pct))
+        if (stageEl) {
+          stageEl.textContent = p >= 1
+            ? '准备完成，正在进入…'
+            : p < 0.28 ? '正在初始化本地运行时…'
+              : p < 0.58 ? '正在连接本地 Daemon…'
+                : p < 0.82 ? '正在扫描插件与面板清单…'
+                  : '正在准备骨架屏与面板资源…'
+        }
+      }, 80)
+      const skip = document.getElementById('bootSkip')
+      const doSkip = () => {
+        window.__DSH_BOOT_SKIPPED__ = true
+        if (splash) splash.classList.add('is-leaving')
+      }
+      if (skip) skip.addEventListener('click', doSkip)
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') doSkip() })
+    })()
+  </script>
   <script>
     // Load React 18 UMD from local vendor first (offline-safe), falling back to SRI-verified mirrors.
     (function bootReact() {
