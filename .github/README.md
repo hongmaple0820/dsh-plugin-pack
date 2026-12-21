@@ -2,17 +2,18 @@
 
 > **Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **Upstream:** [github.com/hongmaple0820/dsh-plugin-pack](https://github.com/hongmaple0820/dsh-plugin-pack)
 > **License:** [DSH Plugin Pack Community License v2.0](../LICENSE) (published artifacts free, including commercial use; commercial use of the source code requires a paid license)
-> **Website / Docs:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **Issues:** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **Commercial licensing:** 2496155694@qq.com
+> **Website / Docs:** <https://dsh.hongmaple.top/> (Cloudflare main site) · **Mirror:** <https://hongmaple0820.github.io/dsh-plugin-pack/> (GitHub Pages) · **Issues:** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **Commercial licensing:** 2496155694@qq.com
 
-**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Tutorials](../docs/TUTORIALS.md)** · **[FAQ](../docs/FAQ.md)** · **[Changelog](../CHANGELOG.md)** · **[Roadmap](../ROADMAP.md)** · **[Contributing](../CONTRIBUTING.md)**
+**[English](README.md) · [简体中文](README.zh-CN.md)** · **[Live Docs Website](https://dsh.hongmaple.top/)** · **[Mirror](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[Tutorials](../docs/TUTORIALS.md)** · **[FAQ](../docs/FAQ.md)** · **[Changelog](../CHANGELOG.md)** · **[Roadmap](../ROADMAP.md)** · **[Contributing](../CONTRIBUTING.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(Artifacts%20free)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
 [![i18n](https://img.shields.io/badge/i18n-en%20%7C%20zh-0ea5e9.svg)](#4-unified-internationalization-en--zh)
-[![Docs Site](https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
+[![Docs Site](https://img.shields.io/badge/Website-Cloudflare%20Pages-6366f1.svg)](https://dsh.hongmaple.top/)
+[![Mirror](https://img.shields.io/badge/Mirror-GitHub%20Pages-181717.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-f59e0b.svg)](../CONTRIBUTING.md)
 
-Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harness (DSH)** published on npm under **`@hongmaple0820/dsh-*`**, with built-in **bilingual (`en` / `zh`) internationalization** and a zero-build static documentation site at [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/).
+Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harness (DSH)** published on npm under **`@hongmaple0820/dsh-*`**, with built-in **bilingual (`en` / `zh`) internationalization** and a zero-build static documentation site on two interchangeable entries: the Cloudflare main site at [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) and the GitHub Pages mirror at [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/). Both serve the same `docs/` sources — if one host is unreachable, switch to the other.
 
 ---
 
@@ -137,13 +138,15 @@ See [`packages/dsh-agent-pack/README.md`](../packages/dsh-agent-pack/README.md) 
 
 ## 3. Static Documentation Website
 
-- **Live Website (GitHub Pages)**: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
+- **Live Website (Cloudflare Pages, custom domain)**: [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/)
+- **Mirror (GitHub Pages)**: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
+- **Dual-host note**: both entries are published from the same `docs/` sources. The site footer lists both so users can switch if one host is down; see [`docs/RELEASE.md`](../docs/RELEASE.md) section 11 for deployment and domain details.
 - **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English-default with live `中文 / EN` toggle, Dark/Light themes, interactive `cordis.patch.yml` & `npm install` config builder, and in-page plugin documentation drawer).
-- **Roadmap**: [Website #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
-- **Changelog**: [Website #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **Roadmap**: [Website #roadmap](https://dsh.hongmaple.top/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
+- **Changelog**: [Website #changelog](https://dsh.hongmaple.top/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
 - **Data source**: versions, roadmap and changelog entries live in [`docs/releases.js`](../docs/releases.js); the current version binds to `package.json` via `[data-version]`.
-- **Tutorials**: [Website #tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) (5-minute start / 12 hosts / lifecycle / doctor & offline).
-- **FAQ**: [Website #faq](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [`docs/FAQ.md`](../docs/FAQ.md) (license, Node versions, updates, uninstall safety, offline use).
+- **Tutorials**: [Website #tutorials](https://dsh.hongmaple.top/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) (5-minute start / 12 hosts / lifecycle / doctor & offline).
+- **FAQ**: [Website #faq](https://dsh.hongmaple.top/#faq) · [`docs/FAQ.md`](../docs/FAQ.md) (license, Node versions, updates, uninstall safety, offline use).
 - **Local Preview**: open `docs/index.html` directly or run `npx serve docs`.
 
 ---
@@ -228,7 +231,7 @@ Copyright (c) 2026 鸿枫 (hongmaple). Bundled third-party components (such as `
 
 > This project refers to "author, knowledge base, products, sponsorship and the community" as one block — **Community**. Site navigation, section titles, docs and any external comms use that single name (the license terms themselves live in §7).
 
-**Author:** 鸿枫 (hongmaple) · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+**Author:** 鸿枫 (hongmaple) · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs (main): [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) · Mirror: [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
 
 DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions** with full bilingual UI and 480+ automated checks. If these plugins saved you time or boosted your workflow, a voluntary sponsorship is warmly appreciated to fund ongoing maintenance and new plugins.
 
@@ -283,7 +286,8 @@ More open-source products, components and tools — see the author's website: **
 | X (Twitter) | https://x.com/hongmaple0820 |
 | Bilibili | https://space.bilibili.com/435181713 |
 | Author Website (more products) | https://scale-os.hongmaple.top/ |
-| Project Docs Site | https://hongmaple0820.github.io/dsh-plugin-pack/ |
+| Project Docs Site (Cloudflare main) | https://dsh.hongmaple.top/ |
+| Project Docs Mirror (GitHub Pages) | https://hongmaple0820.github.io/dsh-plugin-pack/ |
 | Public Knowledge Base | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub Upstream | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee Mirror | https://gitee.com/hongmaple/dsh-plugin-pack |
@@ -292,10 +296,10 @@ More open-source products, components and tools — see the author's website: **
 
 ## 📖 Tutorials & FAQ
 
-- **Tutorials**: [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [Website tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
-- **FAQ**: [`docs/FAQ.md`](../docs/FAQ.md) · [Website FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
-- **In-site docs center**: [Website docs](https://hongmaple0820.github.io/dsh-plugin-pack/#docs) (19 documents — tutorials, FAQ, all three READMEs, the 7 plugin READMEs, changelog, roadmap, license — rendered in-site with `#doc/<slug>` deep links and a sidebar table of contents; plugin cards and section buttons open in-site too)
-- **Guestbook & visit stats**: [Website guestbook](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook) (backed by GitHub Issues with a `[Guestbook]` title prefix) · page views served by Vercount
+- **Tutorials**: [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [Website tutorials](https://dsh.hongmaple.top/#tutorials)
+- **FAQ**: [`docs/FAQ.md`](../docs/FAQ.md) · [Website FAQ](https://dsh.hongmaple.top/#faq)
+- **In-site docs center**: [Website docs](https://dsh.hongmaple.top/#docs) (19 documents — tutorials, FAQ, all three READMEs, the 7 plugin READMEs, changelog, roadmap, license — rendered in-site with `#doc/<slug>` deep links and a sidebar table of contents; plugin cards and section buttons open in-site too)
+- **Guestbook & visit stats**: [Website guestbook](https://dsh.hongmaple.top/#guestbook) (backed by GitHub Issues with a `[Guestbook]` title prefix) · page views served by Vercount
 
 Step-by-step guides carry copyable commands for real workflows; the FAQ covers licensing boundaries, Node versions, host setup, updates, uninstall data safety and offline use. The website docs are pre-rendered from the repo's `.md` files and `LICENSE` by `scripts/docs-pages.mjs`, and `scripts/docs-health.mjs` verifies their hashes and release sync on every release.
 
@@ -303,8 +307,8 @@ Step-by-step guides carry copyable commands for real workflows; the FAQ covers l
 
 ## 🗺️ Changelog & Roadmap
 
-- **Roadmap**: [`ROADMAP.md`](../ROADMAP.md) · [Website roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap)
-- **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md) · [Website changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog)
+- **Roadmap**: [`ROADMAP.md`](../ROADMAP.md) · [Website roadmap](https://dsh.hongmaple.top/#roadmap)
+- **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md) · [Website changelog](https://dsh.hongmaple.top/#changelog)
 
 The roadmap is grouped into `Now / Next / Later` and expresses direction, not a commitment; completed items are always written back to `CHANGELOG.md` (Keep a Changelog format, versions aligned with `package.json`).
 
@@ -317,5 +321,5 @@ The roadmap is grouped into `Now / Next / Later` and expresses direction, not a 
 ---
 
 <p align="center">
-  <sub>DSH Plugin Pack · Built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">Website</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
+  <sub>DSH Plugin Pack · Built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://dsh.hongmaple.top/">Website (main)</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">Website mirror</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
 </p>

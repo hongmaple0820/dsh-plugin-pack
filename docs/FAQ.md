@@ -1,9 +1,9 @@
 # 常见问题 · FAQ
 
-> 中英双语。点开官网 [FAQ 章节](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) 可折叠阅读；这里保留完整版本便于搜索。
-> Bilingual. The website has a collapsible [FAQ section](https://hongmaple0820.github.io/dsh-plugin-pack/#faq); this file keeps the full searchable copy.
+> 中英双语。点开官网 [FAQ 章节](https://dsh.hongmaple.top/#faq)（备用镜像：[GitHub Pages](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)）可折叠阅读；这里保留完整版本便于搜索。
+> Bilingual. The website has a collapsible [FAQ section](https://dsh.hongmaple.top/#faq) (mirror: [GitHub Pages](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)); this file keeps the full searchable copy.
 
-**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **官网 / Website:** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **教程 / Tutorials:** [`TUTORIALS.md`](TUTORIALS.md) · **路线图 / Roadmap:** [`ROADMAP.md`](../ROADMAP.md)
+**作者 / Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **官网 / Website:** <https://dsh.hongmaple.top/>（主站）· <https://hongmaple0820.github.io/dsh-plugin-pack/>（备用镜像） · **教程 / Tutorials:** [`TUTORIALS.md`](TUTORIALS.md) · **路线图 / Roadmap:** [`ROADMAP.md`](../ROADMAP.md)
 
 ---
 
@@ -85,6 +85,12 @@
 
 **English**: The site's *Docs* center opens this page, `TUTORIALS.md`, `README`, `CHANGELOG.md`, `ROADMAP.md`, `LICENSE` and other repository sources in-site, with `#doc/<slug>` deep links — no GitHub round-trip needed. Messages are published through GitHub Issues: submitting opens a prefilled GitHub page, nothing is public until you submit there, then come back and refresh. Reads use the public GitHub API with explicit loading / empty / failed states. Footer page / site views and visitors come from third-party Vercount aggregate counters, loaded asynchronously; they show `—` on failure and never collect guestbook content.
 
+### 14. 官网有两个入口吗？主站打不开怎么办？ / Are there two website entries? What if the main site is down?
+
+**中文**：有。官网同时部署在 Cloudflare Pages 自定义域名主站 [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) 与 GitHub Pages 备用镜像 [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)，两站发布同一套 `docs/` 静态资源，内容与功能一致。官网页脚的「站点入口」同时列出两个地址；主站不可达时直接切到镜像即可，文档中心、教程、FAQ、路线图、更新日志与留言板在两个入口下都能访问。部署与域名细节见 [`RELEASE.md`](RELEASE.md) 第 11 节。
+
+**English**: Yes. The site is published both to the Cloudflare Pages main site at [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) and to the GitHub Pages mirror at [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/). Both serve the same `docs/` sources, so content and features are identical. The footer "Site entries" row lists both addresses; if the main site is unreachable, switch to the mirror — the docs center, tutorials, FAQ, roadmap, changelog and guestbook all work on either entry. Deployment and domain details are in [`RELEASE.md`](RELEASE.md) section 11.
+
 ---
 
-相关链接 / Links：[教程 Tutorials](TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [官网站内文档](https://hongmaple0820.github.io/dsh-plugin-pack/#docs) · [官网留言](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook) · [发版指南](RELEASE.md) · [协议](../LICENSE)
+相关链接 / Links：[教程 Tutorials](TUTORIALS.md) · [官网教程](https://dsh.hongmaple.top/#tutorials) · [官网 FAQ](https://dsh.hongmaple.top/#faq) · [官网站内文档](https://dsh.hongmaple.top/#docs) · [官网留言](https://dsh.hongmaple.top/#guestbook) · [备用镜像](https://hongmaple0820.github.io/dsh-plugin-pack/) · [发版指南](RELEASE.md) · [协议](../LICENSE)

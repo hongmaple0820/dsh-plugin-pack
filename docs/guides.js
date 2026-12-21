@@ -136,6 +136,11 @@ window.DSH_GUIDES = {
       en: { q: 'How do I report issues or request a commercial license?', a: 'Use GitHub Issues for bugs and ideas; QQ group 628043364 is for technical discussion only. Commercial source licensing goes to 2496155694@qq.com, the author website or WeChat mapleCx330; sponsorship is not a license.' },
     },
     {
+      id: 'site-entries',
+      zh: { q: '官网有两个入口吗？主站打不开怎么办？', a: '有。Cloudflare 主站 https://dsh.hongmaple.top/ 与 GitHub Pages 备用镜像 https://hongmaple0820.github.io/dsh-plugin-pack/ 发布同一套 docs/ 静态资源，内容与功能一致。页脚「站点入口」同时列出两个地址，主站不可达时切到镜像即可；文档中心、教程、FAQ、路线图、更新日志与留言板都能访问。' },
+      en: { q: 'Are there two website entries? What if the main site is down?', a: 'Yes. The Cloudflare main site https://dsh.hongmaple.top/ and the GitHub Pages mirror https://hongmaple0820.github.io/dsh-plugin-pack/ serve the same docs/ sources with identical content. The footer "Site entries" row lists both: switch to the mirror if the main site is unreachable. Docs, tutorials, FAQ, roadmap, changelog and guestbook all work on either entry.' },
+    },
+    {
       id: 'site-features',
       zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、FAQ、三份 README、7 份插件 README、CHANGELOG.md、ROADMAP.md、LICENSE 等 19 篇原文，插件卡片与各章节按钮也直接站内阅读，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；页脚计数来自 Vercount，失败显示 —，不采集留言内容。' },
       en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens all 19 source documents in-site — TUTORIALS.md, FAQ, all three READMEs, the 7 plugin READMEs, CHANGELOG.md, ROADMAP.md and LICENSE — and plugin cards plus section buttons open them in-site too, with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. Footer counters come from Vercount, show — on failure and never collect guestbook content.' },

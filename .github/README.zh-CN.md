@@ -2,17 +2,18 @@
 
 > **作者：** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **上游仓库：** [github.com/hongmaple0820/dsh-plugin-pack](https://github.com/hongmaple0820/dsh-plugin-pack)
 > **许可证：** [DSH Plugin Pack 社区许可协议 v2.0](../LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权）
-> **官网 / 文档：** <https://hongmaple0820.github.io/dsh-plugin-pack/> · **问题反馈：** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **商业授权：** 2496155694@qq.com
+> **官网 / 文档：** <https://dsh.hongmaple.top/>（Cloudflare 主站）· **备用镜像：** <https://hongmaple0820.github.io/dsh-plugin-pack/>（GitHub Pages）· **问题反馈：** <https://github.com/hongmaple0820/dsh-plugin-pack/issues> · **商业授权：** 2496155694@qq.com
 
-**[简体中文](README.zh-CN.md) · [English](README.md)** · **[在线静态官网](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[教程](../docs/TUTORIALS.md)** · **[常见问题](../docs/FAQ.md)** · **[更新日志](../CHANGELOG.md)** · **[路线图](../ROADMAP.md)** · **[参与开源](../CONTRIBUTING.zh-CN.md)**
+**[简体中文](README.zh-CN.md) · [English](README.md)** · **[在线静态官网](https://dsh.hongmaple.top/)** · **[备用镜像](https://hongmaple0820.github.io/dsh-plugin-pack/)** · **[教程](../docs/TUTORIALS.md)** · **[常见问题](../docs/FAQ.md)** · **[更新日志](../CHANGELOG.md)** · **[路线图](../ROADMAP.md)** · **[参与开源](../CONTRIBUTING.zh-CN.md)**
 
 [![License](https://img.shields.io/badge/License-Community%20v2.0%20(制品免费)-10b981.svg)](../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/)
 [![i18n](https://img.shields.io/badge/i18n-en%20%7C%20zh-0ea5e9.svg)](#4-统一国际化设计)
-[![Docs Site](https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
+[![Docs Site](https://img.shields.io/badge/Website-Cloudflare%20Pages-6366f1.svg)](https://dsh.hongmaple.top/)
+[![Mirror](https://img.shields.io/badge/Mirror-GitHub%20Pages-181717.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-f59e0b.svg)](../CONTRIBUTING.zh-CN.md)
 
-面向 **DeepSeek Harness (DSH)** 的 6 款开箱即用原生扩展插件套件（零额外第三方运行时依赖），全部已发布至 npm 公共作用域 **`@hongmaple0820/dsh-*`**，完整支持**中英双语国际化（`en` / `zh`）**，并在 [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) 提供零构建双语静态官网。
+面向 **DeepSeek Harness (DSH)** 的 6 款开箱即用原生扩展插件套件（零额外第三方运行时依赖），全部已发布至 npm 公共作用域 **`@hongmaple0820/dsh-*`**，完整支持**中英双语国际化（`en` / `zh`）**，并通过 Cloudflare 主站 [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) 与 GitHub Pages 备用镜像 [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) 双入口提供零构建双语静态官网；两站内容同源、互为备份，任一不可达时切换另一入口即可。
 
 ---
 
@@ -137,13 +138,15 @@ dsh-agent-pack start --open
 
 ## 3. 静态官网与在线文档
 
-- **在线官网（GitHub Pages）**：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
+- **在线官网（Cloudflare 主站，自定义域名）**：[https://dsh.hongmaple.top/](https://dsh.hongmaple.top/)
+- **备用镜像（GitHub Pages）**：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/)
+- **双站说明**：两站由同一套 `docs/` 静态资源发布，内容同源；官网页脚同时展示两个入口，任一托管方异常时仍可从另一个入口访问。部署与域名细节见 [`docs/RELEASE.md`](../docs/RELEASE.md) 第 11 节。
 - **源码位置**：[`docs/index.html`](../docs/index.html)、[`docs/site.css`](../docs/site.css)、[`docs/site.js`](../docs/site.js)（零构建、默认英文支持一键切换中文、暗/亮主题、交互式安装配置生成器与页内插件文档抽屉）。
-- **更新路线图**：[官网 #roadmap](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
-- **更新日志**：[官网 #changelog](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **更新路线图**：[官网 #roadmap](https://dsh.hongmaple.top/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
+- **更新日志**：[官网 #changelog](https://dsh.hongmaple.top/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
 - **数据来源**：版本、路线图与更新日志集中在 [`docs/releases.js`](../docs/releases.js)，当前版本通过 `[data-version]` 与 `package.json` 绑定。
-- **教程**：[官网 #tutorials](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md)（5 分钟上手 / 14 宿主接入 / 安装更新卸载 / 体检离线）。
-- **常见问题 FAQ**：[官网 #faq](https://hongmaple0820.github.io/dsh-plugin-pack/#faq) · [`docs/FAQ.md`](../docs/FAQ.md)（协议、Node 版本、更新与卸载安全、离线等）。
+- **教程**：[官网 #tutorials](https://dsh.hongmaple.top/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md)（5 分钟上手 / 14 宿主接入 / 安装更新卸载 / 体检离线）。
+- **常见问题 FAQ**：[官网 #faq](https://dsh.hongmaple.top/#faq) · [`docs/FAQ.md`](../docs/FAQ.md)（协议、Node 版本、更新与卸载安全、离线等）。
 - **本地预览**：直接打开 `docs/index.html`，或执行 `npx serve docs`。
 
 ---
@@ -228,7 +231,7 @@ npm 包（`@hongmaple0820/dsh-*`）、GitHub Release 离线包、插件包与静
 
 > 本项目把「作者、知识库、产品、赞赏、社群」这一块统一称为 **社区 / Community**——官网导航、章节标题、文档与对外沟通一律用这个名称（协议条款本身见第 7 节）。
 
-**作者：** 鸿枫（hongmaple） · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+**作者：** 鸿枫（hongmaple） · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网（主站）：[https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) · 备用镜像：[https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
 
 DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 插件**，内置完整中英双语与 480+ 项自动化校验。如果这套工具为你节省了时间或提升了效率，欢迎自愿赞赏支持持续迭代与社区维护。
 
@@ -283,7 +286,8 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 | X (Twitter) | https://x.com/hongmaple0820 |
 | B站 | https://space.bilibili.com/435181713 |
 | 作者官网（更多产品） | https://scale-os.hongmaple.top/ |
-| 项目官网 | https://hongmaple0820.github.io/dsh-plugin-pack/ |
+| 项目官网（Cloudflare 主站） | https://dsh.hongmaple.top/ |
+| 项目官网备用镜像（GitHub Pages） | https://hongmaple0820.github.io/dsh-plugin-pack/ |
 | 公开知识库 | https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb |
 | GitHub 上游 | https://github.com/hongmaple0820/dsh-plugin-pack |
 | Gitee 镜像 | https://gitee.com/hongmaple/dsh-plugin-pack |
@@ -292,10 +296,10 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 
 ## 📖 教程与常见问题
 
-- **教程（Tutorials）**：[`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [官网教程](https://hongmaple0820.github.io/dsh-plugin-pack/#tutorials)
-- **常见问题（FAQ）**：[`docs/FAQ.md`](../docs/FAQ.md) · [官网 FAQ](https://hongmaple0820.github.io/dsh-plugin-pack/#faq)
-- **站内文档中心**：[官网文档中心](https://hongmaple0820.github.io/dsh-plugin-pack/#docs)（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议等 19 篇文档在线预览，插件卡片与章节按钮同样站内打开，支持 `#doc/<slug>` 深链与侧栏目录）
-- **在线留言与访问统计**：[官网留言板](https://hongmaple0820.github.io/dsh-plugin-pack/#guestbook)（基于 GitHub Issues，标题前缀 `[Guestbook]`）· 访问量由 Vercount 提供
+- **教程（Tutorials）**：[`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [官网教程](https://dsh.hongmaple.top/#tutorials)
+- **常见问题（FAQ）**：[`docs/FAQ.md`](../docs/FAQ.md) · [官网 FAQ](https://dsh.hongmaple.top/#faq)
+- **站内文档中心**：[官网文档中心](https://dsh.hongmaple.top/#docs)（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议等 19 篇文档在线预览，插件卡片与章节按钮同样站内打开，支持 `#doc/<slug>` 深链与侧栏目录）
+- **在线留言与访问统计**：[官网留言板](https://dsh.hongmaple.top/#guestbook)（基于 GitHub Issues，标题前缀 `[Guestbook]`）· 访问量由 Vercount 提供
 
 教程按真实场景给出可复制命令；FAQ 覆盖协议与商用边界、Node 版本、宿主接入、更新、卸载数据保留与离线使用。官网文档由 `scripts/docs-pages.mjs` 从仓库 `.md` 与 `LICENSE` 预渲染，`scripts/docs-health.mjs` 校验哈希与发版同步，发版时自动更新。
 
@@ -303,8 +307,8 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 
 ## 🗺️ 更新日志与路线图
 
-- **更新路线图（Roadmap）**：[`ROADMAP.md`](../ROADMAP.md) · [官网路线图](https://hongmaple0820.github.io/dsh-plugin-pack/#roadmap)
-- **更新日志（Changelog）**：[`CHANGELOG.md`](../CHANGELOG.md) · [官网更新日志](https://hongmaple0820.github.io/dsh-plugin-pack/#changelog)
+- **更新路线图（Roadmap）**：[`ROADMAP.md`](../ROADMAP.md) · [官网路线图](https://dsh.hongmaple.top/#roadmap)
+- **更新日志（Changelog）**：[`CHANGELOG.md`](../CHANGELOG.md) · [官网更新日志](https://dsh.hongmaple.top/#changelog)
 
 路线图按 `Now / Next / Later` 分阶段，代表方向而非承诺；已完成项一律回写 `CHANGELOG.md`（遵循 Keep a Changelog，版本号与 `package.json` 对齐）。
 
@@ -317,5 +321,5 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 ---
 
 <p align="center">
-  <sub>DSH Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">官网</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
+  <sub>DSH Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/dsh-plugin-pack">GitHub</a> · <a href="https://dsh.hongmaple.top/">官网主站</a> · <a href="https://hongmaple0820.github.io/dsh-plugin-pack/">官网镜像</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
 </p>

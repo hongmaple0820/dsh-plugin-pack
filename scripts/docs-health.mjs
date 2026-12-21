@@ -40,7 +40,7 @@ const REQUIRED_IDS = [
   'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',
   'guestNotice', 'guestRefresh', 'guestStatus', 'guestList',
   'sitePulse', 'pulseStatus', 'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
-  'quickJump', 'jumpTop', 'jumpBottom',
+  'siteEntries', 'quickJump', 'jumpTop', 'jumpBottom',
 ]
 
 const REQUIRED_ANCHORS = ['#tutorials', '#faq', '#roadmap', '#changelog', '#docs', '#guestbook']
@@ -273,6 +273,7 @@ function validate(ctx) {
   // 发布面 R12 双托管部署：GitHub Pages + Cloudflare / 自定义域名 + Secrets + CI-First 发版防线。
   validateDualDeploy(f, pkg, fail)
   validateBindDomain(f, pkg, fail)
+  validateSiteEntries(f, fail)
 
   return errors
 }
@@ -305,6 +306,32 @@ export function validateDualDeploy(f, pkg, fail) {
     'scripts/release-both.cmd', 'scripts/setup-secrets.cmd', 'scripts/setup-secrets.test.mjs', 'scripts/deploy-site.test.mjs',
   ]) {
     if (!existsSync(join(ROOT, rel))) fail('DUAL_DEPLOY', `缺少文件: ${rel}`)
+  }
+}
+
+/** 双站入口门禁：文档与官网页脚都必须同时给出 Cloudflare 主站与 GitHub Pages 镜像。 */
+export function validateSiteEntries(f, fail) {
+  const PRIMARY = 'https://dsh.hongmaple.top/'
+  const MIRROR = 'https://hongmaple0820.github.io/dsh-plugin-pack/'
+  const html = f['docs/index.html'] || ''
+  const footer = /<footer class="site-footer"[\s\S]*?<\/footer>/.exec(html)?.[0] || ''
+  for (const entry of [PRIMARY, MIRROR]) {
+    if (!footer.includes(`href="${entry}"`)) fail('SITE_ENTRIES', `页脚缺少站点入口: ${entry}`)
+  }
+  if (!footer.includes('id="siteEntries"')) fail('SITE_ENTRIES', '页脚缺少 #siteEntries 双站入口区块')
+  const site = f['docs/site.js'] || ''
+  for (const key of ['footerSiteLabel', 'footerPrimarySite', 'footerMirrorSite']) {
+    if (!site.includes(`${key}:`)) fail('SITE_ENTRIES', `site.js 缺少 i18n 键: ${key}`)
+  }
+  // 所有对外文档统一口径：主站 + 镜像并列，避免单点失联。
+  for (const rel of [
+    'README.md', '.github/README.md', '.github/README.zh-CN.md',
+    'docs/RELEASE.md', 'docs/FAQ.md', 'docs/guides.js',
+  ]) {
+    const text = f[rel] || ''
+    for (const entry of [PRIMARY, MIRROR]) {
+      if (!text.includes(entry)) fail('SITE_ENTRIES', `${rel} 缺少站点入口: ${entry}`)
+    }
   }
 }
 
@@ -346,6 +373,8 @@ function negativeCheck() {
   badDualDeploy.files['scripts/deploy-site.mjs'] = a.files['scripts/deploy-site.mjs'].replaceAll('--pages-domain', '--mirror-domain')
   const badBindDomain = loadCtx(ROOT)
   badBindDomain.files['scripts/bind-domain.mjs'] = a.files['scripts/bind-domain.mjs'].replaceAll('proxied: true', 'proxied: false')
+  const badSiteEntries = loadCtx(ROOT)
+  badSiteEntries.files['docs/index.html'] = a.files['docs/index.html'].replace('href="https://dsh.hongmaple.top/"', 'href="https://example.invalid/"')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
@@ -353,8 +382,9 @@ function negativeCheck() {
   const qj = validate(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
   const dd = validate(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
   const bd = validate(badBindDomain).some((e) => e.code === 'BIND_DOMAIN')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd
+  const se = validate(badSiteEntries).some((e) => e.code === 'SITE_ENTRIES')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se
 }
 
 const errors = validate(loadCtx(ROOT))

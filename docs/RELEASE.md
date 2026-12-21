@@ -255,12 +255,12 @@ npm run changelog:check
 
 官网 `docs/` 是零构建静态站，可**同时**发布到两个托管方：
 
-| 托管方 | 角色 | 入口 |
-| :--- | :--- | :--- |
-| GitHub Pages | 镜像站（`hongmaple0820.github.io/dsh-plugin-pack/`） | `.github/workflows/pages.yml`（push main 自动触发） |
-| Cloudflare Pages | 自定义域名主站（`https://dsh.hongmaple.top/`） | `.github/workflows/deploy-cloudflare-pages.yml`（push main / 手动触发） |
+| 托管方 | 角色 | 访问入口（对外域名） | 发布工作流 |
+| :--- | :--- | :--- | :--- |
+| Cloudflare Pages | 自定义域名主站 | **https://dsh.hongmaple.top/** | `.github/workflows/deploy-cloudflare-pages.yml`（push main / 手动触发） |
+| GitHub Pages | 镜像站（主站不可达时的备用入口） | **https://hongmaple0820.github.io/dsh-plugin-pack/** | `.github/workflows/pages.yml`（push main 自动触发） |
 
-本项目自定义域名为 **`dsh.hongmaple.top`**（`hongmaple.top` 的子域名，DNS 加一条 `CNAME dsh → dsh-plugin-pack.pages.dev` 即可），绑定在 Cloudflare 主站；GitHub Pages 镜像保持默认 `github.io` 地址，不另绑域名。
+本项目自定义域名为 **`dsh.hongmaple.top`**（`hongmaple.top` 的子域名，DNS 加一条 `CNAME dsh → dsh-plugin-pack.pages.dev` 即可），绑定在 Cloudflare 主站；GitHub Pages 镜像保持默认 `github.io` 地址，不另绑域名。**两个入口同时在官网页脚展示**（标为「站点入口（双站互备）」），任一托管方故障时用户仍可从另一入口访问，避免失联；文档中的「官网 / 文档」链接统一指向主站，镜像地址在同一段落并列给出。
 
 部署脚本 `scripts/deploy-site.mjs` 支持 `--target github-pages|cloudflare|both`：
 - `--domain` **专指 Cloudflare 主站**自定义域名（本项目固定 `dsh.hongmaple.top`）；`--pages-domain` 单独给 GitHub Pages 镜像写 `docs/CNAME`。**双端不要把同一个域名绑到两端**（会冲突）。

@@ -1147,6 +1147,29 @@ input {
   color: var(--text);
 }
 
+.footer-sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: 100%;
+}
+
+.footer-sites > span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.footer-sites a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.footer-sites a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 /* ============================================================
    FIELD-MANUAL COMPONENTS
    Numbered chapters, mono stamps, hairline rules, one accent.
