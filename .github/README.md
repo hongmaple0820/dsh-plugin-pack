@@ -247,6 +247,18 @@ DSH Plugin Pack ships **6 production-grade, zero-extra-dependency DSH extensions
   <img src="../docs/assets/wxmp.png" alt="WeChat Official Account: 鸿枫技术栈" width="220" />
 </p>
 
+### Sponsor (this release)
+
+> The sponsor slot pays for multi-host testing and maintenance. It only features tools that genuinely fit this project's toolchain — and that I would use myself. Sponsorship changes neither the code nor the license, and bundles no feature.
+
+**[OpenDesign Router · Go plan](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** — one key for 100+ multimodal models (language, image, video, audio) with no per-seat pricing; configs import through CC Switch / Magpie and drop straight into coding agents such as Claude Code, Codex, Cursor and OpenCode.
+
+- **Fits:** you drive several agents at once, need more than one model family, and want a single invoice for the team's model budget.
+- **Skip it:** you standardise on one model, already run your own gateway, or just want to get the plugins running — they have zero extra runtime dependencies and start without any paid API.
+- **Disclosure:** the links above carry an affiliate code. Buying through them never costs you more; we may receive a small commission that funds maintenance. Pricing and terms are set by the vendor, and we do not vouch for their performance.
+
+Full write-up (disclosure plus the fits / skip-it comparison): [Sponsor page · main site](https://dsh.hongmaple.top/#sponsor) · [mirror](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor)
+
 ### Knowledge Planet: 枫琳agent社群
 
 > **Community:** 枫琳agent社群 (Host: 夏韵鸿枫 / 鸿枫) · **Annual Fee:** `¥99/year` · **Join Link:** [https://t.zsxq.com/6T5Eq](https://t.zsxq.com/6T5Eq)

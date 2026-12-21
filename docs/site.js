@@ -3,6 +3,7 @@
   const NPM_BASE = 'https://www.npmjs.com/package/'
   const STORAGE_LANG = 'dsh.pack.site.lang'
   const STORAGE_THEME = 'dsh.pack.site.theme'
+  const STORAGE_PARTNER = 'dsh.pack.site.partnerDismissed'
 
   const ICONS = {
     'dsh-wxmp': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="currentColor" d="M6.5 2C3.9 2 2 3.9 2 6.2c0 1.3.6 2.4 1.6 3.2l-.4 1.7 1.9-.9c.4.1.9.2 1.4.2h.4A3.6 3.6 0 0 1 7 9.4c0-2.2 2-4 4.5-4h.3C11.4 3.5 9.2 2 6.5 2zm-1.6 3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zm3.2 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zM11.5 6.5C9.6 6.5 8 7.8 8 9.4s1.6 2.9 3.5 2.9c.4 0 .8-.1 1.1-.2l1.5.7-.3-1.4c.7-.5 1.2-1.2 1.2-2 0-1.6-1.6-2.9-3.5-2.9zm-1.2 2.3a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3zm2.4 0a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3z"/></svg>`,
@@ -415,6 +416,23 @@
       footerFaq: '常见问题',
       navDocs: '文档中心',
       navGuestbook: '留言',
+      sponsorNav: '赞助',
+      partnerFlag: '赞助',
+      partnerCloseAria: '关闭赞助商横幅',
+      sponsorTitle: '赞助与推荐',
+      sponsorDesc: '本项目长期靠自愿赞赏维持。赞助位只放与本项目工具链真正相关的东西，收益用于多宿主测试与日常维护——不改变代码与许可证，也不捆绑任何功能。',
+      sponsorBackCommunity: '赞赏与许可',
+      sponsorFitYesTag: '适合',
+      sponsorFitYesTitle: '想把模型额度集中管理的团队',
+      sponsorFitYesBody: '同时用 Claude Code、Codex、Cursor 等多个 Agent，或需要语言 + 图像 + 视频多种模型；不想逐个平台充值、逐个管密钥；希望一张账单看清团队用量。',
+      sponsorFitNoTag: '可以先不买',
+      sponsorFitNoTitle: '这几种情况真的不必考虑',
+      sponsorFitNoBody: '只固定用一个模型、或已有自建网关；对数据出境有硬性合规要求；或者只想先把插件跑通——插件本身零额外运行时依赖，不接任何付费 API 也能启动。',
+      sponsorInviteTag: '成为赞助商',
+      sponsorInviteTitle: '想出现在这里？',
+      sponsorInviteDesc: '只接受与本项目工作流相关、并且我自己会用的工具。不做纯广告位，不接受用赞助换功能取舍；所有赞助内容都会明确标注「赞助」。',
+      sponsorInviteBtn: '邮件联系作者',
+      footerSponsor: '赞助商',
       tutorialsFigure: '本地优先链路：CLI 只发起动作，Daemon 统一承载通信，个人数据始终留在本机。',
       docReadBtn: '站内阅读 ↗',
       docClose: '关闭',
@@ -620,6 +638,23 @@
       footerFaq: 'FAQ',
       navDocs: 'Docs',
       navGuestbook: 'Guestbook',
+      sponsorNav: 'Sponsor',
+      partnerFlag: 'SPONSOR',
+      partnerCloseAria: 'Dismiss the sponsor banner',
+      sponsorTitle: 'Sponsors & recommendations',
+      sponsorDesc: 'This project runs on voluntary support. The sponsor slot only features tools that genuinely fit our toolchain; the revenue pays for multi-host testing and maintenance — it never changes the code or the license, and bundles no feature.',
+      sponsorBackCommunity: 'Support & license',
+      sponsorFitYesTag: 'FITS',
+      sponsorFitYesTitle: 'Teams that want one bill per model budget',
+      sponsorFitYesBody: 'You drive several agents at once (Claude Code, Codex, Cursor…), or need language plus image and video models; you would rather not top up five platforms and rotate five key sets; you want one invoice that shows team usage.',
+      sponsorFitNoTag: 'SKIP IT',
+      sponsorFitNoTitle: 'Skip it if any of these is true',
+      sponsorFitNoBody: 'You standardise on one model or already run your own gateway; you have hard data-residency rules; or you just want to try the plugins — they have zero extra runtime dependencies and start without any paid API.',
+      sponsorInviteTag: 'BECOME A SPONSOR',
+      sponsorInviteTitle: 'Want to appear here?',
+      sponsorInviteDesc: 'Only tools that fit this project workflow — and that I would use myself. No pure ad slots, no sponsorship that buys feature decisions, and every sponsored item is labelled as sponsored.',
+      sponsorInviteBtn: 'Email the author',
+      footerSponsor: 'Sponsors',
       tutorialsFigure: 'Local-first flow: the CLI only starts actions, one daemon carries traffic, and personal data stays on this machine.',
       docReadBtn: 'Read in site ↗',
       docClose: 'Close',
@@ -784,6 +819,10 @@
     document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
       const key = el.getAttribute('data-i18n-ph')
       if (key && typeof t[key] === 'string') el.setAttribute('placeholder', t[key])
+    })
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-aria')
+      if (key && typeof t[key] === 'string') el.setAttribute('aria-label', t[key])
     })
     const searchEl = document.getElementById('pluginSearch')
     if (searchEl) searchEl.placeholder = t.searchPh
@@ -1433,6 +1472,152 @@
     load(0)
   }
 
+  // ---- Sponsors (single source: docs/partners.js) ----
+  // 赞助内容统一从这里渲染：横幅轮播 + 赞助页卡片 + 合规披露。
+  let partnerTimer = null
+  let partnerIndex = 0
+
+  function partnerData() {
+    const data = window.DSH_PARTNERS
+    if (!data || !Array.isArray(data.items)) return { disclosure: {}, items: [] }
+    return data
+  }
+
+  function partnerItems() {
+    return partnerData().items.filter((item) => item && item.url && item[state.lang])
+  }
+
+  function partnerBadge(item) {
+    if (!item.badge) return ''
+    return item.badge[state.lang] || item.badge.en || ''
+  }
+
+  function dismissedPartnerIds() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_PARTNER) || '[]')
+      return Array.isArray(raw) ? raw : []
+    } catch {
+      return []
+    }
+  }
+
+  function dismissPartners() {
+    const seen = new Set(dismissedPartnerIds())
+    partnerItems().forEach((item) => item.id && seen.add(item.id))
+    try { localStorage.setItem(STORAGE_PARTNER, JSON.stringify([...seen])) } catch {}
+  }
+
+  // 只有「当前所有赞助商都已关闭」才隐藏整条横幅：新增赞助商会自动重新出现。
+  function partnersAllDismissed() {
+    const items = partnerItems()
+    if (!items.length) return true
+    const seen = dismissedPartnerIds()
+    return items.every((item) => seen.includes(item.id))
+  }
+
+  function partnerSlides() {
+    return Array.from(document.querySelectorAll('.partner-slide'))
+  }
+
+  function setPartnerIndex(next) {
+    const slides = partnerSlides()
+    if (!slides.length) return
+    partnerIndex = ((next % slides.length) + slides.length) % slides.length
+    slides.forEach((el, i) => el.classList.toggle('is-active', i === partnerIndex))
+    document.querySelectorAll('[data-partner-dot]').forEach((dot, i) => {
+      dot.classList.toggle('is-active', i === partnerIndex)
+      dot.setAttribute('aria-selected', String(i === partnerIndex))
+    })
+  }
+
+  function schedulePartnerRotation() {
+    clearInterval(partnerTimer)
+    partnerTimer = null
+    const count = partnerSlides().length
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (count < 2 || reduced) return
+    partnerTimer = setInterval(() => setPartnerIndex(partnerIndex + 1), 7000)
+  }
+
+  function renderPartnerStrip() {
+    const strip = document.getElementById('partnerStrip')
+    const track = document.getElementById('partnerTrack')
+    const dots = document.getElementById('partnerDots')
+    if (!strip || !track) return
+    const items = partnerItems()
+    if (!items.length || partnersAllDismissed()) {
+      strip.hidden = true
+      track.innerHTML = ''
+      if (dots) dots.innerHTML = ''
+      clearInterval(partnerTimer)
+      partnerTimer = null
+      return
+    }
+    strip.hidden = false
+    track.innerHTML = items.map((item, i) => {
+      const loc = item[state.lang]
+      const tags = (loc.tags || []).map((tag) => `<span class="partner-tag">${esc(tag)}</span>`).join('')
+      return `
+        <a class="partner-slide${i === 0 ? ' is-active' : ''}" href="${esc(item.url)}" target="_blank" rel="sponsored noopener" data-partner-index="${i}">
+          <span class="partner-mark" aria-hidden="true">${esc(item.mark || '★')}</span>
+          <span class="partner-body">
+            <span class="partner-head"><span class="partner-name">${esc(loc.name)}</span></span>
+            <span class="partner-line">${esc(loc.short || loc.tagline || '')}</span>
+          </span>
+          ${tags ? `<span class="partner-tags">${tags}</span>` : ''}
+          <span class="partner-cta">${esc(loc.cta || '')}</span>
+        </a>`
+    }).join('')
+    if (dots) {
+      dots.innerHTML = items.length > 1
+        ? items.map((item, i) => `<button type="button" class="partner-dot${i === 0 ? ' is-active' : ''}" data-partner-dot="${i}" role="tab" aria-label="${esc(item[state.lang].name)}" aria-selected="${i === 0}"></button>`).join('')
+        : ''
+    }
+    partnerIndex = 0
+    setPartnerIndex(0)
+    schedulePartnerRotation()
+  }
+
+  function renderSponsors() {
+    const list = document.getElementById('sponsorList')
+    const disclosureEl = document.getElementById('sponsorDisclosure')
+    const data = partnerData()
+    if (disclosureEl) {
+      disclosureEl.textContent = (data.disclosure && data.disclosure[state.lang]) || ''
+      disclosureEl.hidden = !disclosureEl.textContent
+    }
+    if (!list) return
+    const items = partnerItems()
+    list.innerHTML = items.map((item) => {
+      const loc = item[state.lang]
+      const badge = partnerBadge(item)
+      const tags = (loc.tags || []).map((tag) => `<span class="partner-tag">${esc(tag)}</span>`).join('')
+      return `
+        <article class="partner-card">
+          <div class="partner-card-head">
+            <span class="partner-mark partner-mark-lg" aria-hidden="true">${esc(item.mark || '★')}</span>
+            <div class="partner-card-title">
+              ${badge ? `<span class="partner-badge">${esc(badge)}</span>` : ''}
+              <h3>${esc(loc.name)}</h3>
+              <p class="partner-tagline">${esc(loc.tagline || '')}</p>
+            </div>
+          </div>
+          <ul class="partner-why">
+            ${(loc.why || []).map((line) => `<li>${esc(line)}</li>`).join('')}
+          </ul>
+          <div class="partner-card-foot">
+            ${tags ? `<span class="partner-tags">${tags}</span>` : '<span></span>'}
+            <a class="btn btn-primary btn-sm" href="${esc(item.url)}" target="_blank" rel="sponsored noopener">${esc(loc.cta || '')}</a>
+          </div>
+        </article>`
+    }).join('')
+  }
+
+  function renderPartners() {
+    renderPartnerStrip()
+    renderSponsors()
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderVersion()
@@ -1444,11 +1629,45 @@
     renderRoadmap()
     renderChangelog()
     renderDocsGrid()
+    renderPartners()
     if (state.docOpen && DOC_PAGES[state.docOpen]) renderDocBody(state.docOpen)
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 
   function init() {
+    // 赞助商横幅：可关闭并记忆（localStorage），悬停/聚焦暂停轮播，圆点可点。
+    const partnerStrip = document.getElementById('partnerStrip')
+    const partnerCloseBtn = document.getElementById('partnerClose')
+    if (partnerCloseBtn && partnerStrip) {
+      partnerCloseBtn.addEventListener('click', () => {
+        dismissPartners()
+        partnerStrip.classList.add('is-closing')
+        const finish = () => {
+          partnerStrip.hidden = true
+          partnerStrip.classList.remove('is-closing')
+        }
+        const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (reduced) finish()
+        else setTimeout(finish, 220)
+      })
+    }
+    if (partnerStrip) {
+      const pause = () => { clearInterval(partnerTimer); partnerTimer = null }
+      partnerStrip.addEventListener('mouseenter', pause)
+      partnerStrip.addEventListener('focusin', pause)
+      partnerStrip.addEventListener('mouseleave', schedulePartnerRotation)
+      partnerStrip.addEventListener('focusout', schedulePartnerRotation)
+      partnerStrip.addEventListener('click', (e) => {
+        const dot = e.target.closest('[data-partner-dot]')
+        if (!dot) return
+        const next = Number(dot.getAttribute('data-partner-dot'))
+        if (Number.isFinite(next)) {
+          setPartnerIndex(next)
+          schedulePartnerRotation()
+        }
+      })
+    }
+
     // 快速上到顶 / 快速下到底：固定悬浮按钮；到达边界弱化，尊重减动效偏好。
     const jumpTopBtn = document.getElementById('jumpTop')
     const jumpBottomBtn = document.getElementById('jumpBottom')

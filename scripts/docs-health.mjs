@@ -23,7 +23,7 @@ const matches = (text, re) => Array.from(text.matchAll(re))
 const WATCHED = [
   'package.json', 'CHANGELOG.md', 'ROADMAP.md', 'README.md', 'LICENSE',
   '.github/README.md', '.github/README.zh-CN.md', 'CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md',
-  'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js',
+  'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js', 'docs/partners.js',
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
   'docs/docs-manifest.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
   'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/bind-domain.mjs', 'scripts/release.mjs',
@@ -274,8 +274,65 @@ function validate(ctx) {
   validateDualDeploy(f, pkg, fail)
   validateBindDomain(f, pkg, fail)
   validateSiteEntries(f, fail)
+  validateSponsors(f, fail)
 
   return errors
+}
+
+/**
+ * 赞助商门禁：数据源单一、zh/en 文案对齐、外链必须披露 rel="sponsored"、横幅可关闭。
+ * 不做「不许出现赞助商」的洁癖限制，但要求赞助内容可控、可关、且不伪装成正文推荐。
+ */
+export function validateSponsors(f, fail) {
+  const html = f['docs/index.html'] || ''
+  const site = f['docs/site.js'] || ''
+  const css = f['docs/site.css'] || ''
+  const src = f['docs/partners.js']
+  if (!src) { fail('SPONSOR', '缺少 docs/partners.js 赞助商数据源'); return }
+  if (!/partners\.js\?v=/.test(html)) fail('SPONSOR', 'index.html 未加载 partners.js')
+
+  let data = {}
+  try {
+    const sandbox = { window: {} }
+    vm.runInNewContext(src, sandbox, { filename: 'docs/partners.js' })
+    data = sandbox.window.DSH_PARTNERS || {}
+  } catch (error) {
+    fail('SPONSOR', `partners.js 无法执行: ${error.message}`)
+    return
+  }
+  const items = Array.isArray(data.items) ? data.items : []
+  if (!items.length) fail('SPONSOR', 'partners.js 没有任何赞助商条目')
+  if (!data.disclosure?.zh || !data.disclosure?.en) fail('SPONSOR', 'partners.js 缺少 zh/en 披露文案 disclosure')
+
+  const ids = new Set()
+  for (const item of items) {
+    const label = item?.id || '(no id)'
+    if (!item?.id) fail('SPONSOR', '赞助商条目缺少 id')
+    else if (ids.has(item.id)) fail('SPONSOR', `赞助商 id 重复: ${item.id}`)
+    else ids.add(item.id)
+    if (!/^https:\/\//.test(item?.url || '')) fail('SPONSOR', `${label} 的 url 必须是 https 外链`)
+    if (!item?.mark) fail('SPONSOR', `${label} 缺少文字标记 mark`)
+    const zhKeys = Object.keys(item?.zh || {}).sort()
+    const enKeys = Object.keys(item?.en || {}).sort()
+    if (!zhKeys.length || zhKeys.join(',') !== enKeys.join(',')) {
+      fail('SPONSOR', `${label} 的 zh/en 文案键不一致 zh=${zhKeys.join(',') || '-'} en=${enKeys.join(',') || '-'}`)
+    }
+    for (const key of ['name', 'tagline', 'cta']) {
+      if (!item?.zh?.[key] || !item?.en?.[key]) fail('SPONSOR', `${label} 缺少文案 ${key}`)
+    }
+    if (!Array.isArray(item?.zh?.why) || item.zh.why.length < 2) fail('SPONSOR', `${label} 的推荐理由 why 至少 2 条`)
+  }
+
+  for (const token of ['rel="sponsored noopener"', 'partnerDismissed', 'renderPartnerStrip', 'renderSponsors', 'prefers-reduced-motion: reduce']) {
+    if (!site.includes(token)) fail('SPONSOR', `site.js 缺少赞助契约: ${token}`)
+  }
+  for (const id of ['partnerStrip', 'partnerTrack', 'partnerDots', 'partnerClose', 'sponsor', 'sponsorList', 'sponsorDisclosure']) {
+    if (!html.includes(`id="${id}"`)) fail('SPONSOR_DOM', `index.html 缺少 id="${id}"`)
+  }
+  if (!html.includes('href="#sponsor"')) fail('SPONSOR_DOM', 'index.html 缺少赞助页入口 #sponsor')
+  for (const cls of ['.partner-strip', '.partner-slide', '.partner-pill', '.partner-card', '.partner-disclosure']) {
+    if (!css.includes(cls)) fail('SPONSOR_STYLE', `docs/site.css 缺少 ${cls}`)
+  }
 }
 
 /** R12 双托管部署门禁（可在负向自测中复用）。 */
@@ -375,6 +432,10 @@ function negativeCheck() {
   badBindDomain.files['scripts/bind-domain.mjs'] = a.files['scripts/bind-domain.mjs'].replaceAll('proxied: true', 'proxied: false')
   const badSiteEntries = loadCtx(ROOT)
   badSiteEntries.files['docs/index.html'] = a.files['docs/index.html'].replace('href="https://dsh.hongmaple.top/"', 'href="https://example.invalid/"')
+  const badSponsor = loadCtx(ROOT)
+  badSponsor.files['docs/partners.js'] = a.files['docs/partners.js'].replace("cta: '看看 Go 计划 ↗',", '')
+  const badSponsorRel = loadCtx(ROOT)
+  badSponsorRel.files['docs/site.js'] = a.files['docs/site.js'].replaceAll('rel="sponsored noopener"', 'rel="noopener"')
   const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = validate(badMeta).some((e) => e.code === 'PKG_META')
@@ -383,8 +444,10 @@ function negativeCheck() {
   const dd = validate(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
   const bd = validate(badBindDomain).some((e) => e.code === 'BIND_DOMAIN')
   const se = validate(badSiteEntries).some((e) => e.code === 'SITE_ENTRIES')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd && se
+  const sp = validate(badSponsor).some((e) => e.code === 'SPONSOR')
+  const spr = validate(badSponsorRel).some((e) => e.code === 'SPONSOR')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se && sp && spr
 }
 
 const errors = validate(loadCtx(ROOT))

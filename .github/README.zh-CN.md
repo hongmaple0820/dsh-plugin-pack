@@ -247,6 +247,18 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
   <img src="../docs/assets/wxmp.png" alt="微信公众号：鸿枫技术栈" width="220" />
 </p>
 
+### 赞助商（本期 / This release's sponsor）
+
+> 赞助位用于支付多宿主测试与日常维护。只放与本项目工具链真正相关、并且我自己会用的东西；赞助不改变代码与许可证，也不捆绑任何功能。
+
+**[OpenDesign Router · Go 计划](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** —— 一个 Key 打 100+ 多模态模型（语言 / 图像 / 视频 / 音频），团队不按席位收费；配置支持 CC Switch / Magpie 导入，也能直接喂给 Claude Code、Codex、Cursor、OpenCode 这类编码 Agent。
+
+- **适合：** 同时驱动多个 Agent、需要多种模型、想用一张账单管住团队模型预算。
+- **不必买：** 只固定用一个模型、已有自建网关，或单纯想先跑通插件——本项目插件零额外运行时依赖，不接任何付费 API 也能启动。
+- **披露：** 以上链接含推广码，通过它购买不会让你多花钱，我们可能获得少量返佣用于项目维护；价格与权益以对方官网为准，我们不对其性能背书。
+
+完整说明（含披露与「适合 / 不必买」对比）：[官网赞助页 · 主站](https://dsh.hongmaple.top/#sponsor) · [镜像](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor)
+
 ### 知识星球：枫琳agent社群
 
 > **社群名称：** 枫琳agent社群（星主：夏韵鸿枫 / 鸿枫） · **年费：** `¥99/年` · **加入链接：** [https://t.zsxq.com/6T5Eq](https://t.zsxq.com/6T5Eq)
