@@ -264,6 +264,8 @@
       navChangelog: '更新日志',
       navTutorials: '教程',
       navFaq: '常见问题',
+      navMore: '更多',
+      navToggleAria: '展开导航菜单',
       langLabel: 'EN',
       themeDark: '暗色',
       themeLight: '亮色',
@@ -507,6 +509,8 @@
       navChangelog: 'Changelog',
       navTutorials: 'Tutorials',
       navFaq: 'FAQ',
+      navMore: 'More',
+      navToggleAria: 'Toggle navigation menu',
       langLabel: '中文',
       themeDark: 'Dark',
       themeLight: 'Light',
@@ -784,7 +788,11 @@
     const btn = document.getElementById('themeToggle')
     if (btn) {
       const t = UI[state.lang]
-      btn.textContent = state.theme === 'dark' ? `☀ ${t.themeLight}` : `☾ ${t.themeDark}`
+      const icon = state.theme === 'dark' ? '☀' : '☾'
+      const label = state.theme === 'dark' ? t.themeLight : t.themeDark
+      // 文案拆成 span：窄屏只留符号，省出汉堡与搜索的位置。
+      btn.innerHTML = `${icon} <span class="icon-btn-label">${esc(label)}</span>`
+      btn.setAttribute('aria-label', label)
     }
   }
 
@@ -2080,6 +2088,82 @@
     else searchRenderQuick()
   }
 
+  // ---- Navigation: 桌面「更多」二级菜单 + 窄屏汉堡面板 ----
+  let navEscapeHandler = null
+
+  function initNav() {
+    const header = document.querySelector('.site-header')
+    const nav = document.getElementById('navLinks')
+    const navBtn = document.getElementById('navToggle')
+    const moreBtn = document.getElementById('navMoreBtn')
+    const moreMenu = document.getElementById('navMoreMenu')
+    if (!header || !nav || !navBtn || !moreBtn || !moreMenu) return null
+
+    const compactQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 1120px)') : null
+    const isCompact = () => (compactQuery ? compactQuery.matches : window.innerWidth <= 1120)
+    const menuLinks = () => Array.prototype.slice.call(moreMenu.querySelectorAll('a'))
+
+    const setMore = (open, focusFirst) => {
+      moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
+      moreMenu.hidden = !open
+      if (open && focusFirst) {
+        const first = menuLinks()[0]
+        if (first) { try { first.focus() } catch (e) {} }
+      }
+    }
+    const setNav = (open) => {
+      nav.classList.toggle('is-open', open)
+      navBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
+      if (!open) setMore(false)
+    }
+    const isNavOpen = () => nav.classList.contains('is-open')
+    const isMoreOpen = () => moreBtn.getAttribute('aria-expanded') === 'true'
+
+    navBtn.addEventListener('click', () => setNav(!isNavOpen()))
+    moreBtn.addEventListener('click', () => setMore(!isMoreOpen(), false))
+    moreBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setMore(true, true) }
+    })
+    moreMenu.addEventListener('keydown', (e) => {
+      const links = menuLinks()
+      const at = links.indexOf(document.activeElement)
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        const next = at < 0 ? 0 : (at + step + links.length) % links.length
+        links[next].focus()
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        const target = e.key === 'Home' ? links[0] : links[links.length - 1]
+        if (target) target.focus()
+      }
+    })
+    moreMenu.addEventListener('click', (e) => { if (e.target.closest('a')) setMore(false) })
+    nav.addEventListener('click', (e) => {
+      if (e.target.closest('a') && isCompact()) setNav(false)
+    })
+    // 点「更多」与页头之外的地方收起；Esc 由统一的键盘处理入口负责（避免顺手关掉阅读器 / 抽屉）。
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.nav-more')) setMore(false)
+      if (!e.target.closest('.site-header')) setNav(false)
+    })
+    if (compactQuery && typeof compactQuery.addEventListener === 'function') {
+      compactQuery.addEventListener('change', () => { setMore(false); setNav(false) })
+    }
+    // 视口变化只收拾窄屏面板：桌面「更多」不因 resize 自动收起，
+    // 免得拖动窗口 / 开合 DevTools 打断正在点的下拉菜单。
+    window.addEventListener('resize', () => { if (!isCompact() && isNavOpen()) setNav(false) })
+
+    return () => {
+      if (!isNavOpen() && !isMoreOpen()) return false
+      const restore = isNavOpen() ? navBtn : moreBtn
+      setMore(false)
+      setNav(false)
+      try { restore.focus() } catch (e) {}
+      return true
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderVersion()
@@ -2098,6 +2182,9 @@
   }
 
   function init() {
+    // 导航：桌面二级菜单 + 窄屏汉堡面板（Esc 由统一键盘入口回收）。
+    navEscapeHandler = initNav()
+
     // 赞助商横幅：可关闭并记忆（localStorage），悬停/聚焦暂停轮播，圆点可点。
     const partnerStrip = document.getElementById('partnerStrip')
     const partnerCloseBtn = document.getElementById('partnerClose')
@@ -2332,6 +2419,7 @@
         return
       }
       if (e.key === 'Escape') {
+        if (navEscapeHandler && navEscapeHandler()) return
         const searchModalOpen = document.getElementById('searchModal')
         if (searchModalOpen && searchModalOpen.classList.contains('is-open')) { searchClose(); return }
         if (state.docOpen) closeDoc()

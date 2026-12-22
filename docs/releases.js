@@ -167,6 +167,7 @@ window.DSH_RELEASES = {
       zh: {
         tag: '进行中',
         added: [
+          '官网顶部导航折叠 + 二级菜单 + 全断点自适应：顶层由 12 项收敛为 5 项直达（概览 / 插件目录 / 安装配置 / 教程 / 文档中心）加「更多」下拉（知识库 / 常见问题 / 路线图 / 更新日志 / 社区 / 留言 / 参与共建），支持 ↑ ↓ Home End 键盘遍历、点击外部收起；<= 1120px 收起为汉堡按钮，两列 grid 一次铺开全部 12 个入口（二级菜单用 display: contents 复用同一套 DOM，不复制导航也不会漏项），Esc 按「导航 → 搜索 → 阅读器 → 抽屉 → 灯箱」优先级消费；<= 640px 与 <= 430px 分档让出品牌名 / GitHub 文字 / 主题文案 / 版本号，390px 下零横向溢出。docs:health 新增 nav 门禁与 2 项负向自测。',
           '官网新增全站搜索（Ctrl / ⌘ + K）：页头搜索按钮 + 命令面板式浮层，输入即搜，↑ ↓ 选择、Enter 跳转、Esc 关闭；结果按「文档 / 插件 / 页面章节 / 教程 / FAQ / 路线图 / 更新日志 / 赞助商」分组并高亮命中词，文档直达 #doc/<slug> 小节锚点、插件直接打开详情抽屉。索引由 docs-pages.mjs 在构建期按 h2/h3 切块生成 docs/search-index.js（19 篇 / 343 块），首次打开搜索才按需注入；docs:health 新增 search 门禁与负向自测，索引版本与文档清单版本不一致即失败。',
           '官网新增「更新路线图（#roadmap）」与「更新日志（#changelog）」章节并进入顶部导航；版本、路线图与日志数据集中在 docs/releases.js，当前版本通过 [data-version] 与 package.json 绑定。',
           '官网路线图支持按状态筛选（全部 / 已发布 / 进行中 / 计划中），中英双语，空列自动隐藏；复用 docs/releases.js 的 status 字段，无新增数据源。',
@@ -196,7 +197,7 @@ window.DSH_RELEASES = {
         ],
         fixed: [
           '修复官网顶部导航与文档中缺少路线图 / 更新日志入口的问题。',
-          '修复窄屏（<= 980px）下顶部导航锚点被隐藏、无法跳转的问题：改为第二行横向滚动。',
+          '修复窄屏下顶部导航入口不可达的老问题：不再用「横向滚动 + 隐藏」把菜单项推到屏幕外，改为 <= 1120px 收起为汉堡面板、两列一次铺开全部 12 个入口；桌面顶层同时收敛为 6 项并加「更多」二级菜单，任意宽度下所有入口都能点到。',
           '修复站内阅读器 Markdown 链接含行内代码时显示占位符的问题。',
           '修复插件卡片「查看文档」同时触发抽屉与阅读器导致文档打不开的问题，改为卡片快速查看 + 站内阅读完整 README。',
           '修复 Markdown 中 LICENSE 链接仍跳转 GitHub、含括号的徽章图片解析错位、阅读器内锚点链接关闭阅读器的问题。',
@@ -206,6 +207,7 @@ window.DSH_RELEASES = {
       en: {
         tag: 'In progress',
         added: [
+          'The website top navigation collapses into a two-level menu and adapts across every breakpoint: the desktop bar keeps five direct links (Overview / Plugins / Install / Tutorials / Docs) plus a "More" dropdown (Knowledge / FAQ / Roadmap / Changelog / Community / Guestbook / Contribute) with ↑ ↓ Home End keyboard traversal and click-outside dismissal. Below 1121px it collapses into a hamburger button whose panel lays out all 12 entries in a two-column grid (the submenu reuses the same DOM via display: contents, so nothing is duplicated or lost), and Esc is consumed in the order nav → search → doc reader → drawer → lightbox. At 640px and 430px the brand name, GitHub label, theme label and version pill step aside, leaving zero horizontal overflow at 390px. docs:health gains a nav gate with two negative self-tests.',
           'The website gains site-wide search (Ctrl / ⌘ + K): a header button opens a command-palette overlay that searches as you type, with ↑ ↓ to move, Enter to open and Esc to close. Results are grouped by Docs / Plugins / Sections / Tutorials / FAQ / Roadmap / Changelog / Sponsor with query terms highlighted; doc hits deep-link to #doc/<slug> section anchors and plugin hits open the detail drawer. docs-pages.mjs builds docs/search-index.js at build time by chunking each page on h2/h3 (19 docs / 343 chunks), injected on demand the first time search opens. docs:health gains a search gate with negative self-tests, and it fails when the index version drifts from the docs manifest version.',
           'The website gains Roadmap (#roadmap) and Changelog (#changelog) sections linked from the top navigation; versions, roadmap and log data live in docs/releases.js and the current version binds to package.json via [data-version].',
           'The roadmap can be filtered by status (All / Released / In progress / Planned) in both languages, with empty columns hidden; it reuses the status field in docs/releases.js with no new data source.',
@@ -235,7 +237,7 @@ window.DSH_RELEASES = {
         ],
         fixed: [
           'Fixed the missing roadmap / changelog entry points in the website navigation and docs.',
-          'Fixed top navigation anchors being hidden on narrow screens (<= 980px) and unreachable: they now wrap to a horizontally scrollable second row.',
+          'Fixed top navigation entries being unreachable on narrow screens: instead of hiding links behind a horizontal scroll strip, the nav collapses into a hamburger panel below 1121px that lays out all 12 entries in two columns, while the desktop bar is trimmed to six items plus a "More" submenu so every entry stays clickable at any width.',
           'Fixed placeholder text appearing for Markdown links containing inline code inside the in-site reader.',
           'Fixed plugin card "Read docs" firing both the drawer and a reader for an unregistered slug; cards now offer Quick view plus in-site README.',
           'Fixed LICENSE links still jumping to GitHub, badge images with parentheses parsing incorrectly, and in-document anchor links closing the reader.',

@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261222b" />
+  <link rel="stylesheet" href="./site.css?v=20261222c" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -32,19 +32,27 @@
         <span class="version-pill" data-version></span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
+      <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
         <a href="#top" data-i18n="navOverview">Overview</a>
         <a href="#plugins" data-i18n="navPlugins">Plugins</a>
         <a href="#install" data-i18n="navInstall">Install</a>
         <a href="#tutorials" data-i18n="navTutorials">Tutorials</a>
         <a href="#docs" data-i18n="navDocs">Docs</a>
-        <a href="#resources" data-i18n="navResources">Knowledge</a>
-        <a href="#faq" data-i18n="navFaq">FAQ</a>
-        <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
-        <a href="#changelog" data-i18n="navChangelog">Changelog</a>
-        <a href="#community" data-i18n="navCommunity">Community</a>
-        <a href="#guestbook" data-i18n="navGuestbook">Guestbook</a>
-        <a href="#contributing" data-i18n="navContrib">Contribute</a>
+        <div class="nav-more" id="navMore">
+          <button id="navMoreBtn" class="nav-more-btn" type="button" aria-expanded="false" aria-controls="navMoreMenu" aria-haspopup="true">
+            <span data-i18n="navMore">More</span>
+            <svg class="nav-more-caret" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <div id="navMoreMenu" class="nav-more-menu" hidden>
+            <a href="#resources" data-i18n="navResources">Knowledge</a>
+            <a href="#faq" data-i18n="navFaq">FAQ</a>
+            <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
+            <a href="#changelog" data-i18n="navChangelog">Changelog</a>
+            <a href="#community" data-i18n="navCommunity">Community</a>
+            <a href="#guestbook" data-i18n="navGuestbook">Guestbook</a>
+            <a href="#contributing" data-i18n="navContrib">Contribute</a>
+          </div>
+        </div>
       </nav>
 
       <div class="header-actions">
@@ -54,7 +62,10 @@
         <a class="partner-pill" href="#sponsor" data-i18n="sponsorNav">赞助</a>
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ 暗色</button>
-        <a class="icon-btn icon-btn-solid" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="icon-btn icon-btn-solid icon-btn-github" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub ↗</a>
+        <button id="navToggle" class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Menu" data-i18n-aria="navToggleAria">
+          <svg class="nav-toggle-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 6h14M3 10h14M3 14h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -617,6 +628,6 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
   <script src="./partners.js?v=20261222a"></script>
   <script src="./releases.js?v=20261218b"></script>
   <script src="./docs-manifest.js?v=20261218b"></script>
-  <script src="./site.js?v=20261222b"></script>
+  <script src="./site.js?v=20261222c"></script>
 </body>
 </html>

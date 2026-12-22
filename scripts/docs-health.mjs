@@ -279,8 +279,52 @@ function validate(ctx, opts = {}) {
   validateSiteEntries(f, fail)
   validateSponsors(f, fail)
   validateSearch(f, ctx.manifest, fail)
+  validateNav(f, fail)
 
   return errors
+}
+
+/**
+ * 导航门禁：顶层项收敛 + 窄屏不再靠横向滚动藏菜单。
+ * 用户明确反馈过「菜单都挤在一起」「屏幕缩小菜单看不到」，这两条是回归红线。
+ */
+export function validateNav(f, fail) {
+  const html = f['docs/index.html'] || ''
+  const site = f['docs/site.js'] || ''
+  const css = f['docs/site.css'] || ''
+  const nav = /<nav class="nav-links"[\s\S]*?<\/nav>/.exec(html)?.[0] || ''
+  if (!nav) { fail('NAV', 'index.html 缺少 .nav-links 导航'); return }
+  for (const id of ['navToggle', 'navMoreBtn', 'navMoreMenu']) {
+    if (!html.includes(`id="${id}"`)) fail('NAV_DOM', `index.html 缺少 id="${id}"`)
+  }
+  if (!html.includes('id="navLinks"')) fail('NAV_DOM', '导航缺少 id="navLinks"')
+  if (!/aria-controls="navLinks"/.test(html)) fail('NAV_DOM', '#navToggle 缺少 aria-controls="navLinks"')
+  if (!/aria-controls="navMoreMenu"/.test(html) || !/aria-haspopup="true"/.test(html)) {
+    fail('NAV_DOM', '#navMoreBtn 缺少 aria-controls / aria-haspopup')
+  }
+
+  // 顶层（不含「更多」子菜单）不得超过 6 项，超了就会挤成一行。
+  const submenu = /<div[^>]*id="navMoreMenu"[\s\S]*?<\/div>/.exec(nav)?.[0] || ''
+  const topLevel = matches(nav.replace(submenu, ''), /<a\s[^>]*href="#[^"]+"/g).length
+  if (topLevel > 6) fail('NAV_TOPLEVEL', `顶层导航项 ${topLevel} 个，超过 6 项应移入「更多」`)
+  if (!submenu) fail('NAV_SUBMENU', '「更多」二级菜单为空')
+
+  for (const cls of ['.nav-more', '.nav-more-btn', '.nav-more-menu', '.nav-toggle', '.nav-links.is-open']) {
+    if (!css.includes(cls)) fail('NAV_STYLE', `docs/site.css 缺少 ${cls}`)
+  }
+  const compact = css.indexOf('@media (max-width: 1120px)')
+  if (compact < 0) fail('NAV_STYLE', 'docs/site.css 缺少 1120px 折叠断点')
+  else {
+    const block = css.slice(compact, compact + css.slice(compact).indexOf('\n}\n') + 1)
+    if (/\.nav-links\s*\{[^}]*overflow-x\s*:\s*(auto|scroll)/.test(block)) {
+      fail('NAV_SCROLL', '窄屏导航又退回横向滚动，会把菜单项藏到屏幕外')
+    }
+    if (!/\.nav-toggle\s*\{\s*display:\s*inline-flex/.test(block)) fail('NAV_TOGGLE', '窄屏未显示汉堡按钮')
+    if (!/\.nav-links\.is-open\s*\{\s*display:\s*grid/.test(block)) fail('NAV_TOGGLE', '窄屏菜单缺少展开态样式')
+  }
+  for (const token of ['initNav', "'aria-expanded'", 'navEscapeHandler', "'ArrowDown'", 'is-open']) {
+    if (!site.includes(token)) fail('NAV_LOGIC', `site.js 缺少导航逻辑: ${token}`)
+  }
 }
 
 /**
@@ -485,7 +529,7 @@ export function validateBindDomain(f, pkg, fail) {
 }
 
 function report(errors) {
-  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search'); return }
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search / nav'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
   console.error(`docs:health FAILED — ${errors.length} error(s)`)
 }
@@ -507,6 +551,8 @@ function negativeCheck() {
   const badSponsorRel = tamper('docs/site.js', a.files['docs/site.js'].replaceAll('rel="sponsored noopener"', 'rel="noopener"'))
   const badSearchDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="searchInput"', 'id="searchInputRemoved"'))
   const badSearchIndex = tamper('docs/search-index.js', a.files['docs/search-index.js'].replace('"version":"', '"version":"stale-'))
+  const badNavDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="navToggle"', 'id="navToggleRemoved"'))
+  const badNavScroll = tamper('docs/site.css', a.files['docs/site.css'].replace('.nav-links.is-open { display: grid; }', '.nav-links { overflow-x: auto; }\n  .nav-links.is-open { display: grid; }'))
   const v = run(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = run(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = run(badMeta).some((e) => e.code === 'PKG_META')
@@ -519,8 +565,10 @@ function negativeCheck() {
   const spr = run(badSponsorRel).some((e) => e.code === 'SPONSOR')
   const sd = run(badSearchDom).some((e) => e.code === 'SEARCH_DOM')
   const si = run(badSearchIndex).some((e) => e.code === 'SEARCH_INDEX_STALE')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si
+  const nd = run(badNavDom).some((e) => e.code === 'NAV_DOM')
+  const ns = run(badNavScroll).some((e) => e.code === 'NAV_SCROLL')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'} navDom=${nd ? 'DETECTED' : 'MISSED'} navScroll=${ns ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si && nd && ns
 }
 
 const errors = validate(loadCtx(ROOT))

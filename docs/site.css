@@ -181,6 +181,71 @@ input {
   color: var(--text);
 }
 
+/* 顶层只留 6 项，其余收进「更多」二级菜单，避免菜单项挤成一行。 */
+.nav-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.nav-more-btn:hover,
+.nav-more-btn[aria-expanded='true'] { color: var(--text); }
+
+.nav-more-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+.nav-more-caret {
+  width: 11px;
+  height: 11px;
+  transition: transform 0.16s ease;
+}
+
+.nav-more-btn[aria-expanded='true'] .nav-more-caret { transform: rotate(180deg); }
+
+.nav-more-menu {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  min-width: 188px;
+  padding: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+
+.nav-more-menu[hidden] { display: none; }
+
+.nav-more-menu a {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.nav-more-menu a:hover {
+  background: var(--bg-card-hover);
+  color: var(--text);
+}
+
+.icon-btn.nav-toggle { display: none; }
+.nav-toggle-icon { width: 18px; height: 18px; }
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -1873,9 +1938,31 @@ input {
   .hero-grid { grid-template-columns: 1fr; }
   .plugin-grid, .pillars-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contrib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .header-inner { height: auto; flex-wrap: wrap; row-gap: 0; padding-top: 10px; padding-bottom: 8px; }
-  .nav-links { order: 3; display: flex; width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 16px; padding: 8px 0 2px; border-top: 1px solid var(--border); scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-  .nav-links a { flex: 0 0 auto; white-space: nowrap; }
+  .header-inner { height: 58px; flex-wrap: nowrap; padding-top: 0; padding-bottom: 0; }
+  .icon-btn.nav-toggle { display: inline-flex; }
+  /* 窄屏不再把导航挤成横向滚动条：收起为汉堡面板，12 个入口一次铺开。 */
+  .nav-links {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 2px;
+    max-height: calc(100vh - 58px);
+    overflow-y: auto;
+    padding: 10px 14px 16px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    font-size: 14px;
+  }
+  .nav-links.is-open { display: grid; }
+  .nav-links > a, .nav-more-menu > a { padding: 9px 10px; border-radius: var(--radius-sm); }
+  .nav-links > a:hover, .nav-more-menu > a:hover { background: var(--bg-card-hover); color: var(--text); }
+  .nav-more, .nav-more-menu, .nav-more-menu[hidden] { display: contents; }
+  .nav-more-btn { display: none; }
   .header-actions { margin-left: auto; }
   .docs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guestbook-layout { grid-template-columns: 1fr; }
@@ -1889,8 +1976,23 @@ input {
   .tutorials-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 430px) {
+  .version-pill { display: none; }
+  .partner-pill { padding: 0 9px; font-size: 12px; }
+  .header-inner { gap: 10px; }
+  .header-actions { gap: 6px; }
+  .nav-links { padding: 8px 10px 14px; }
+  .nav-links > a, .nav-more-menu > a { padding: 10px 8px; font-size: 13.5px; }
+}
+
 @media (max-width: 640px) {
   .hero { padding: 44px 0 28px; }
+  /* 窄屏让位给搜索 / 汉堡：收起品牌名、GitHub 文字按钮与主题文案，全部入口仍可达。 */
+  .brand-name { display: none; }
+  .icon-btn-github { display: none; }
+  .icon-btn-label { display: none; }
+  #langToggle, #themeToggle { padding: 0 8px; }
+  .icon-btn.nav-toggle { width: 34px; padding: 0; }
   .metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .plugin-grid, .pillars-grid, .contrib-grid { grid-template-columns: 1fr; }
   .search-input { width: 100%; }
