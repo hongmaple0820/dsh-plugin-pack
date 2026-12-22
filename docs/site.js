@@ -433,6 +433,27 @@
       sponsorInviteDesc: '只接受与本项目工作流相关、并且我自己会用的工具。不做纯广告位，不接受用赞助换功能取舍；所有赞助内容都会明确标注「赞助」。',
       sponsorInviteBtn: '邮件联系作者',
       footerSponsor: '赞助商',
+      searchOpenAria: '搜索全站（Ctrl / ⌘ + K）',
+      searchCloseAria: '关闭搜索',
+      searchTitle: '全站搜索',
+      searchPh: '搜索插件、文档、命令…',
+      searchLoading: '正在加载文档索引…',
+      searchEmpty: '输入关键词，搜索插件、文档章节、教程与 FAQ',
+      searchNoResult: '没有匹配结果，换个关键词试试',
+      searchIndexFailed: '文档索引加载失败，先只搜索页面内容',
+      searchResultCount: '找到 {n} 条结果',
+      searchQuickTitle: '快速前往',
+      searchGroupDocs: '文档',
+      searchGroupPlugins: '插件',
+      searchGroupSections: '页面章节',
+      searchGroupTutorials: '教程',
+      searchGroupFaq: '常见问题',
+      searchGroupRoadmap: '路线图',
+      searchGroupChangelog: '更新日志',
+      searchGroupSponsor: '赞助商',
+      searchNavHint: '切换',
+      searchEnterHint: '打开',
+      searchEscHint: '关闭',
       tutorialsFigure: '本地优先链路：CLI 只发起动作，Daemon 统一承载通信，个人数据始终留在本机。',
       docReadBtn: '站内阅读 ↗',
       docClose: '关闭',
@@ -655,6 +676,27 @@
       sponsorInviteDesc: 'Only tools that fit this project workflow — and that I would use myself. No pure ad slots, no sponsorship that buys feature decisions, and every sponsored item is labelled as sponsored.',
       sponsorInviteBtn: 'Email the author',
       footerSponsor: 'Sponsors',
+      searchOpenAria: 'Search the site (Ctrl / ⌘ + K)',
+      searchCloseAria: 'Close search',
+      searchTitle: 'Search the site',
+      searchPh: 'Search plugins, docs, commands…',
+      searchLoading: 'Loading the document index…',
+      searchEmpty: 'Type to search plugins, doc sections, tutorials and FAQ',
+      searchNoResult: 'No matches — try another keyword',
+      searchIndexFailed: 'Document index failed to load; searching page content only',
+      searchResultCount: '{n} results',
+      searchQuickTitle: 'Jump to',
+      searchGroupDocs: 'Docs',
+      searchGroupPlugins: 'Plugins',
+      searchGroupSections: 'Sections',
+      searchGroupTutorials: 'Tutorials',
+      searchGroupFaq: 'FAQ',
+      searchGroupRoadmap: 'Roadmap',
+      searchGroupChangelog: 'Changelog',
+      searchGroupSponsor: 'Sponsors',
+      searchNavHint: 'move',
+      searchEnterHint: 'open',
+      searchEscHint: 'close',
       tutorialsFigure: 'Local-first flow: the CLI only starts actions, one daemon carries traffic, and personal data stays on this machine.',
       docReadBtn: 'Read in site ↗',
       docClose: 'Close',
@@ -1618,6 +1660,426 @@
     renderSponsors()
   }
 
+  // ---- Global search (Ctrl / ⌘ + K) ----
+  // 数据来源两层：页面内已在内存的数据（插件/教程/FAQ/路线图/日志/赞助商/章节）+ 按需加载的文档索引。
+  const SEARCH_PER_GROUP = 6
+  const SEARCH_TOTAL_MAX = 24
+  const SEARCH_GROUP_ORDER = ['docs', 'plugins', 'sections', 'tutorials', 'faq', 'roadmap', 'changelog', 'sponsor']
+  const SEARCH_GROUP_LABEL = {
+    docs: 'searchGroupDocs',
+    plugins: 'searchGroupPlugins',
+    sections: 'searchGroupSections',
+    tutorials: 'searchGroupTutorials',
+    faq: 'searchGroupFaq',
+    roadmap: 'searchGroupRoadmap',
+    changelog: 'searchGroupChangelog',
+    sponsor: 'searchGroupSponsor',
+  }
+  const SEARCH_SECTION_IDS = ['overview', 'plugins', 'install', 'tutorials', 'docs', 'architecture', 'resources', 'faq', 'roadmap', 'changelog', 'contributing', 'community', 'sponsor', 'guestbook']
+  let searchDocsPromise = null
+  let searchDocCache = null
+  let searchLocalCache = null
+  let searchLocalLang = null
+  let searchResults = []
+  let searchActive = -1
+  let searchTimer = null
+  let searchLastFocus = null
+
+  function searchNorm(value) {
+    return String(value == null ? '' : value).toLowerCase()
+  }
+
+  function searchCount(haystack, needle) {
+    if (!needle) return 0
+    let count = 0
+    let at = 0
+    while (count < 8) {
+      const found = haystack.indexOf(needle, at)
+      if (found < 0) break
+      count += 1
+      at = found + needle.length
+    }
+    return count
+  }
+
+  function searchSectionInfo(id) {
+    const el = document.getElementById(id)
+    if (!el) return null
+    const title = el.querySelector('.section-title') || el.querySelector('h1, h2')
+    const desc = el.querySelector('.section-desc')
+    return {
+      title: title ? title.textContent.trim() : id,
+      desc: desc ? desc.textContent.trim() : '',
+    }
+  }
+
+  function searchBuildLocal() {
+    if (searchLocalCache && searchLocalLang === state.lang) return searchLocalCache
+    const t = UI[state.lang]
+    const out = []
+    for (const plugin of PLUGINS) {
+      const loc = plugin[state.lang] || plugin.en || {}
+      out.push({
+        group: 'plugins',
+        title: loc.title || plugin.id,
+        meta: `${plugin.pkg} · v${plugin.version}`,
+        text: [loc.summary || '', ...(loc.highlights || []), loc.configSample || ''].join(' '),
+        target: { type: 'plugin', id: plugin.id },
+      })
+    }
+    const guides = window.DSH_GUIDES || {}
+    for (const item of guides.tutorials || []) {
+      const loc = item[state.lang] || item.en || {}
+      out.push({
+        group: 'tutorials',
+        title: loc.title || item.id,
+        meta: t.searchGroupTutorials,
+        text: [loc.desc || '', ...(loc.steps || []), ...(loc.commands || [])].join(' '),
+        target: { type: 'scroll', id: 'tutorials' },
+      })
+    }
+    for (const item of guides.faq || []) {
+      const loc = item[state.lang] || item.en || {}
+      out.push({
+        group: 'faq',
+        title: loc.q || item.id,
+        meta: t.searchGroupFaq,
+        text: [loc.a || '', ...(loc.points || [])].join(' '),
+        target: { type: 'scroll', id: 'faq' },
+      })
+    }
+    const releases = window.DSH_RELEASES || {}
+    for (const bucket of ['now', 'next', 'later']) {
+      for (const item of (releases.roadmap && releases.roadmap[bucket]) || []) {
+        const loc = item[state.lang] || item.en || {}
+        out.push({
+          group: 'roadmap',
+          title: loc.title || item.id,
+          meta: t.searchGroupRoadmap,
+          text: loc.desc || '',
+          target: { type: 'scroll', id: 'roadmap' },
+        })
+      }
+    }
+    for (const entry of releases.changelog || []) {
+      const loc = entry[state.lang] || entry.en || {}
+      out.push({
+        group: 'changelog',
+        title: `${entry.version} · ${entry.date}`,
+        meta: t.searchGroupChangelog,
+        text: [loc.tag || '', ...(loc.added || []), ...(loc.changed || []), ...(loc.fixed || [])].join(' '),
+        target: { type: 'scroll', id: 'changelog' },
+      })
+    }
+    const partners = window.DSH_PARTNERS
+    if (partners && Array.isArray(partners.items)) {
+      for (const item of partners.items) {
+        const loc = item[state.lang]
+        if (!loc) continue
+        out.push({
+          group: 'sponsor',
+          title: loc.name,
+          meta: t.searchGroupSponsor,
+          text: [loc.tagline || '', loc.short || '', ...(loc.why || []), ...(loc.tags || [])].join(' '),
+          target: { type: 'scroll', id: 'sponsor' },
+        })
+      }
+    }
+    for (const id of SEARCH_SECTION_IDS) {
+      const info = searchSectionInfo(id)
+      if (!info) continue
+      out.push({
+        group: 'sections',
+        title: info.title,
+        meta: `#${id}`,
+        text: info.desc,
+        target: { type: 'scroll', id },
+      })
+    }
+    searchLocalCache = out
+    searchLocalLang = state.lang
+    return out
+  }
+
+  function searchBuildDocEntries(index) {
+    if (!index || !Array.isArray(index.docs)) return []
+    if (searchDocCache && searchDocCache.index === index) return searchDocCache.entries
+    const entries = []
+    for (const doc of index.docs) {
+      for (const chunk of doc.chunks || []) {
+        entries.push({
+          group: 'docs',
+          title: doc.title,
+          heading: chunk.h || '',
+          meta: chunk.h || doc.source,
+          text: chunk.t || '',
+          target: { type: 'doc', slug: doc.slug, anchor: chunk.a || '' },
+        })
+      }
+    }
+    searchDocCache = { index, entries }
+    return entries
+  }
+
+  function searchEnsureIndex() {
+    if (window.DSH_SEARCH_INDEX) return Promise.resolve(window.DSH_SEARCH_INDEX)
+    if (searchDocsPromise) return searchDocsPromise
+    const version = (DOCS_MANIFEST && DOCS_MANIFEST.version) || '1'
+    searchDocsPromise = new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = `./search-index.js?v=${encodeURIComponent(version)}`
+      script.async = true
+      script.onload = () => resolve(window.DSH_SEARCH_INDEX || null)
+      script.onerror = () => { searchDocsPromise = null; resolve(null) }
+      document.head.appendChild(script)
+    })
+    return searchDocsPromise
+  }
+
+  function searchHighlight(text, terms) {
+    let out = esc(text == null ? '' : text)
+    for (const term of terms) {
+      if (!term) continue
+      const safe = esc(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      out = out.replace(new RegExp(safe, 'gi'), (match) => `<mark>${match}</mark>`)
+    }
+    return out
+  }
+
+  function searchSnippet(entry, terms) {
+    const text = String(entry.text || '')
+    const limit = terms.length ? 160 : 120
+    let at = -1
+    if (terms.length) {
+      const lower = text.toLowerCase()
+      for (const term of terms) {
+        const found = lower.indexOf(term)
+        if (found >= 0 && (at < 0 || found < at)) at = found
+      }
+    }
+    const start = at < 0 ? 0 : Math.max(0, at - 40)
+    const end = Math.min(text.length, start + limit)
+    return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+  }
+
+  function searchGroupLabel(group) {
+    const key = SEARCH_GROUP_LABEL[group]
+    return (key && UI[state.lang][key]) || group
+  }
+
+  function searchStatusText(text) {
+    const el = document.getElementById('searchStatus')
+    if (el) el.textContent = text || ''
+  }
+
+  function searchItemHtml(hit, index, terms) {
+    const entry = hit.entry
+    const meta = entry.group === 'docs' ? (entry.heading || entry.meta || '') : (entry.meta || '')
+    const snippet = searchSnippet(entry, terms)
+    return `<button type="button" class="search-item" role="option" id="search-opt-${index}" data-search-index="${index}" aria-selected="false">
+      <span class="search-item-head">
+        <span class="search-item-title">${searchHighlight(entry.title, terms)}</span>
+        ${meta ? `<span class="search-item-meta">${searchHighlight(meta, terms)}</span>` : ''}
+      </span>
+      ${snippet ? `<span class="search-item-snippet">${searchHighlight(snippet, terms)}</span>` : ''}
+    </button>`
+  }
+
+  function searchHighlightActive() {
+    const items = Array.prototype.slice.call(document.querySelectorAll('#searchResults .search-item'))
+    items.forEach((el, i) => {
+      const on = i === searchActive
+      el.classList.toggle('is-active', on)
+      el.setAttribute('aria-selected', on ? 'true' : 'false')
+    })
+    const input = document.getElementById('searchInput')
+    if (input) {
+      if (searchActive >= 0 && items[searchActive]) input.setAttribute('aria-activedescendant', items[searchActive].id)
+      else input.removeAttribute('aria-activedescendant')
+    }
+    if (searchActive >= 0 && items[searchActive]) items[searchActive].scrollIntoView({ block: 'nearest' })
+  }
+
+  function searchRenderQuick() {
+    const t = UI[state.lang]
+    const box = document.getElementById('searchResults')
+    if (!box) return
+    const ids = ['plugins', 'install', 'tutorials', 'docs', 'faq', 'sponsor']
+    searchResults = []
+    for (const id of ids) {
+      const info = searchSectionInfo(id)
+      if (!info) continue
+      searchResults.push({
+        entry: { group: 'sections', title: info.title, meta: `#${id}`, text: info.desc, target: { type: 'scroll', id } },
+        score: 0,
+        terms: [],
+      })
+    }
+    box.innerHTML = `<div class="search-group"><div class="search-group-title mono">${esc(t.searchQuickTitle)}</div>${searchResults.map((hit, i) => searchItemHtml(hit, i, [])).join('')}</div>`
+    searchActive = -1
+    searchHighlightActive()
+  }
+
+  function searchRenderResults(terms) {
+    const t = UI[state.lang]
+    const box = document.getElementById('searchResults')
+    if (!box) return
+    if (!searchResults.length) {
+      box.innerHTML = `<p class="search-empty">${esc(t.searchNoResult)}</p>`
+      searchStatusText('')
+      return
+    }
+    const groups = new Map()
+    searchResults.forEach((hit, index) => {
+      const group = hit.entry.group
+      if (!groups.has(group)) groups.set(group, [])
+      groups.get(group).push({ hit, index })
+    })
+    const html = []
+    // Map 保留插入顺序 = searchResults 顺序，DOM 下标与 data-search-index 始终一致。
+    for (const [group, list] of groups) {
+      html.push(`<div class="search-group"><div class="search-group-title mono">${esc(searchGroupLabel(group))}</div>${list.map(({ hit, index }) => searchItemHtml(hit, index, terms)).join('')}</div>`)
+    }
+    box.innerHTML = html.join('')
+    searchActive = -1
+    searchHighlightActive()
+    searchStatusText(t.searchResultCount.replace('{n}', String(searchResults.length)))
+  }
+
+  function searchRun(query) {
+    const terms = searchNorm(query).split(/\s+/).filter(Boolean).slice(0, 6)
+    if (!terms.length) { searchRenderQuick(); searchStatusText(''); return }
+    const entries = searchBuildLocal().concat(searchBuildDocEntries(window.DSH_SEARCH_INDEX))
+    const scored = []
+    for (const entry of entries) {
+      const title = searchNorm(entry.title)
+      const heading = searchNorm(entry.heading)
+      const text = searchNorm(entry.text)
+      let score = 0
+      let matchedAll = true
+      for (const term of terms) {
+        const inTitle = title.indexOf(term) >= 0
+        const inHeading = heading.indexOf(term) >= 0
+        const hits = searchCount(text, term)
+        if (!inTitle && !inHeading && !hits) { matchedAll = false; break }
+        score += (inTitle ? 14 : 0) + (inHeading ? 9 : 0) + Math.min(hits, 5) * 2
+      }
+      if (!matchedAll || !score) continue
+      scored.push({ entry, score, terms })
+    }
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score
+      return SEARCH_GROUP_ORDER.indexOf(a.entry.group) - SEARCH_GROUP_ORDER.indexOf(b.entry.group)
+    })
+    const perGroup = new Map()
+    const perDoc = new Map()
+    const picked = []
+    for (const hit of scored) {
+      const group = hit.entry.group
+      const used = perGroup.get(group) || 0
+      if (used >= SEARCH_PER_GROUP) continue
+      if (group === 'docs') {
+        const slug = hit.entry.target.slug
+        const docUsed = perDoc.get(slug) || 0
+        if (docUsed >= 2) continue
+        perDoc.set(slug, docUsed + 1)
+      }
+      perGroup.set(group, used + 1)
+      picked.push(hit)
+      if (picked.length >= SEARCH_TOTAL_MAX) break
+    }
+    // 分组顺序按该组最高分排：最相关的一类排在最前，组内保持分数顺序。
+    // 这样输入插件名时不会被 6 条文档结果压到折叠线以下；同分时退回固定顺序，保证可预测。
+    const bestScore = new Map()
+    for (const hit of picked) bestScore.set(hit.entry.group, Math.max(bestScore.get(hit.entry.group) || 0, hit.score))
+    picked.sort((a, b) => {
+      const ga = a.entry.group
+      const gb = b.entry.group
+      if (ga === gb) return 0
+      const diff = (bestScore.get(gb) || 0) - (bestScore.get(ga) || 0)
+      if (diff) return diff
+      return SEARCH_GROUP_ORDER.indexOf(ga) - SEARCH_GROUP_ORDER.indexOf(gb)
+    })
+    searchResults = picked
+    searchRenderResults(terms)
+  }
+
+  function searchDebounced() {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      const input = document.getElementById('searchInput')
+      searchRun(input ? input.value : '')
+    }, 90)
+  }
+
+  function searchActivate(index) {
+    const hit = searchResults[index]
+    if (!hit) return
+    const target = hit.entry.target
+    searchClose()
+    if (!target) return
+    if (target.type === 'doc') {
+      openDoc(target.slug, { anchor: target.anchor })
+      return
+    }
+    if (target.type === 'plugin') {
+      openDrawer(target.id)
+      return
+    }
+    if (target.type === 'scroll') {
+      const el = document.getElementById(target.id)
+      if (!el) return
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+      if (window.history && typeof window.history.replaceState === 'function') window.history.replaceState(null, '', `#${target.id}`)
+    }
+  }
+
+  function searchOpenPanel() {
+    const modal = document.getElementById('searchModal')
+    const input = document.getElementById('searchInput')
+    if (!modal || !input) return
+    searchLastFocus = document.activeElement
+    modal.classList.add('is-open')
+    modal.setAttribute('aria-hidden', 'false')
+    document.body.classList.add('modal-open')
+    input.value = ''
+    searchRenderQuick()
+    searchStatusText(UI[state.lang].searchLoading)
+    window.setTimeout(() => { try { input.focus() } catch (e) {} }, 30)
+    searchEnsureIndex().then((index) => {
+      const live = document.getElementById('searchModal')
+      if (!live || !live.classList.contains('is-open')) return
+      if (!index) { searchStatusText(UI[state.lang].searchIndexFailed); return }
+      const value = input.value || ''
+      if (value.trim()) searchRun(value)
+      else searchStatusText('')
+    })
+  }
+
+  function searchClose() {
+    const modal = document.getElementById('searchModal')
+    if (!modal || !modal.classList.contains('is-open')) return
+    modal.classList.remove('is-open')
+    modal.setAttribute('aria-hidden', 'true')
+    document.body.classList.remove('modal-open')
+    searchActive = -1
+    if (searchLastFocus && typeof searchLastFocus.focus === 'function') {
+      try { searchLastFocus.focus() } catch (e) {}
+    }
+  }
+
+  function searchRefreshIfOpen() {
+    const modal = document.getElementById('searchModal')
+    if (!modal || !modal.classList.contains('is-open')) return
+    searchLocalCache = null
+    searchDocCache = null
+    const input = document.getElementById('searchInput')
+    const value = input ? input.value : ''
+    if (value.trim()) searchRun(value)
+    else searchRenderQuick()
+  }
+
   function renderAll() {
     renderStaticCopy()
     renderVersion()
@@ -1630,6 +2092,7 @@
     renderChangelog()
     renderDocsGrid()
     renderPartners()
+    searchRefreshIfOpen()
     if (state.docOpen && DOC_PAGES[state.docOpen]) renderDocBody(state.docOpen)
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
@@ -1743,6 +2206,47 @@
       })
     }
 
+    // 全站搜索：按钮 / Ctrl+⌘K 唤起，↑↓ 选择，Enter 跳转，Esc 关闭。
+    const searchOpenBtn = document.getElementById('searchOpen')
+    if (searchOpenBtn) searchOpenBtn.addEventListener('click', searchOpenPanel)
+    const searchModalEl = document.getElementById('searchModal')
+    if (searchModalEl) {
+      const searchInputEl = document.getElementById('searchInput')
+      const searchCloseBtn = document.getElementById('searchClose')
+      if (searchCloseBtn) searchCloseBtn.addEventListener('click', searchClose)
+      if (searchInputEl) {
+        searchInputEl.addEventListener('input', searchDebounced)
+      }
+      searchModalEl.addEventListener('click', (e) => {
+        if (e.target === searchModalEl) { searchClose(); return }
+        const hit = e.target.closest('[data-search-index]')
+        if (hit) searchActivate(Number(hit.getAttribute('data-search-index')))
+      })
+      searchModalEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!searchResults.length) return
+          e.preventDefault()
+          const step = e.key === 'ArrowDown' ? 1 : -1
+          const total = searchResults.length
+          searchActive = searchActive < 0
+            ? (step > 0 ? 0 : total - 1)
+            : (searchActive + step + total) % total
+          searchHighlightActive()
+          return
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (searchActive >= 0) searchActivate(searchActive)
+          else if (searchResults.length) searchActivate(0)
+          return
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          searchClose()
+        }
+      })
+    }
+
     document.querySelectorAll('[data-install-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.installTab = btn.getAttribute('data-install-tab') || 'patch-npm'
@@ -1816,7 +2320,20 @@
     if (guestRefresh) guestRefresh.addEventListener('click', loadGuestbook)
 
     document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+        const open = document.getElementById('searchModal')
+        e.preventDefault()
+        if (open && open.classList.contains('is-open')) {
+          const input = document.getElementById('searchInput')
+          if (input) input.focus()
+        } else {
+          searchOpenPanel()
+        }
+        return
+      }
       if (e.key === 'Escape') {
+        const searchModalOpen = document.getElementById('searchModal')
+        if (searchModalOpen && searchModalOpen.classList.contains('is-open')) { searchClose(); return }
         if (state.docOpen) closeDoc()
         else if (state.activePluginId) closeDrawer()
         closeLightbox()

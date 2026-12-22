@@ -25,7 +25,7 @@ const WATCHED = [
   '.github/README.md', '.github/README.zh-CN.md', 'CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md',
   'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js', 'docs/partners.js',
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
-  'docs/docs-manifest.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
+  'docs/docs-manifest.js', 'docs/search-index.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
   'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/bind-domain.mjs', 'scripts/release.mjs',
   'release.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
   ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
@@ -107,7 +107,7 @@ function cliCommands(daemon) {
   return cmds
 }
 
-function validate(ctx) {
+function validate(ctx, opts = {}) {
   const errors = []
   const fail = (code, msg) => errors.push({ code, msg })
   const f = ctx.files
@@ -116,10 +116,13 @@ function validate(ctx) {
   const pkg = JSON.parse(f['package.json'] || '{}')
 
   // 语法：浏览器端与生成物都要能被 Node 直接解析。
-  for (const rel of ['docs/site.js', 'docs/guides.js', 'docs/releases.js', 'docs/docs-manifest.js', ...matches(f['docs/docs-manifest.js'] || '', /"slug": "([a-z0-9-]+)"/g).map((m) => `docs/pages/${m[1]}.js`)]) {
-    if (!existsSync(join(ctx.root, rel))) { fail('SYNTAX', `缺少文件 ${rel}`); continue }
-    const r = spawnSync(process.execPath, ['--check', join(ctx.root, rel)], { encoding: 'utf8' })
-    if (r.status !== 0) fail('SYNTAX', `${rel}: ${(r.stderr || '').split('\n')[0]}`)
+  // 负向自测只篡改内存里的文件副本，磁盘语法不可能变化，因此跳过每个文件一次的子进程校验（否则 13 遍要跑几分钟）。
+  if (!opts.skipSyntax) {
+    for (const rel of ['docs/site.js', 'docs/guides.js', 'docs/releases.js', 'docs/docs-manifest.js', ...matches(f['docs/docs-manifest.js'] || '', /"slug": "([a-z0-9-]+)"/g).map((m) => `docs/pages/${m[1]}.js`)]) {
+      if (!existsSync(join(ctx.root, rel))) { fail('SYNTAX', `缺少文件 ${rel}`); continue }
+      const r = spawnSync(process.execPath, ['--check', join(ctx.root, rel)], { encoding: 'utf8' })
+      if (r.status !== 0) fail('SYNTAX', `${rel}: ${(r.stderr || '').split('\n')[0]}`)
+    }
   }
 
   // i18n：两侧键集合完全相等，HTML 内所有 data-i18n* 引用都能解析。
@@ -275,8 +278,82 @@ function validate(ctx) {
   validateBindDomain(f, pkg, fail)
   validateSiteEntries(f, fail)
   validateSponsors(f, fail)
+  validateSearch(f, ctx.manifest, fail)
 
   return errors
+}
+
+/**
+ * 全站搜索门禁：面板 / 快捷键 / 索引同版本 / 样式契约。
+ * 关键是索引版本必须等于文档清单版本——改完 md 忘记 npm run docs:pages 会在这里失败，
+ * 否则线上搜索会静默返回旧正文，比 404 更难发现。
+ */
+export function validateSearch(f, manifest, fail) {
+  const html = f['docs/index.html'] || ''
+  const site = f['docs/site.js'] || ''
+  const css = f['docs/site.css'] || ''
+  for (const id of ['searchOpen', 'searchModal', 'searchTitle', 'searchInput', 'searchClose', 'searchStatus', 'searchResults']) {
+    if (!html.includes(`id="${id}"`)) fail('SEARCH_DOM', `index.html 缺少 id="${id}"`)
+  }
+  if (!/role="combobox"/.test(html)) fail('SEARCH_DOM', '搜索输入框缺少 role="combobox"')
+  if (!/role="listbox"/.test(html)) fail('SEARCH_DOM', '搜索结果缺少 role="listbox"')
+  for (const token of [
+    'searchEnsureIndex', 'searchOpenPanel', 'searchDebounced', 'searchActivate', 'searchHighlightActive',
+    "'ArrowDown'", "'ArrowUp'", 'metaKey', './search-index.js?v=', 'searchRefreshIfOpen',
+  ]) {
+    if (!site.includes(token)) fail('SEARCH_LOGIC', `site.js 缺少搜索逻辑: ${token}`)
+  }
+  for (const cls of ['.search-modal', '.search-panel', '.search-field', '.search-item', '.search-item.is-active', '.search-item-snippet', '.search-empty', '.search-foot']) {
+    if (!css.includes(cls)) fail('SEARCH_STYLE', `docs/site.css 缺少 ${cls}`)
+  }
+  if (!/@media print\s*\{[\s\S]*?\.search-modal[\s\S]*?display:\s*none/i.test(css)) {
+    fail('SEARCH_PRINT', 'docs/site.css 缺少打印时隐藏 .search-modal')
+  }
+
+  const src = f['docs/search-index.js'] || ''
+  if (!src) { fail('SEARCH_INDEX', '缺少 docs/search-index.js（请运行 npm run docs:pages）'); return }
+  const index = parseSearchIndex(src)
+  if (!index) { fail('SEARCH_INDEX', 'docs/search-index.js 无法执行或缺少 window.DSH_SEARCH_INDEX'); return }
+  if (index.generatedBy !== 'npm run docs:pages') fail('SEARCH_INDEX', `索引 generatedBy 异常: ${index.generatedBy || '-'}`)
+  if (!manifest?.version || index.version !== manifest.version) {
+    fail('SEARCH_INDEX_STALE', `索引版本 ${index.version || '-'} ≠ 文档清单版本 ${manifest?.version || '-'}（请运行 npm run docs:pages）`)
+  }
+  const docs = Array.isArray(index.docs) ? index.docs : []
+  if (docs.length < 6) fail('SEARCH_INDEX', `索引文档过少: ${docs.length}`)
+  const known = new Set((manifest?.docs || []).map((d) => d.slug))
+  for (const doc of docs) {
+    const label = doc?.slug || '(no slug)'
+    if (!doc?.slug || !doc?.title) { fail('SEARCH_INDEX', `索引条目缺少 slug/title: ${label}`); continue }
+    if (!known.has(doc.slug)) fail('SEARCH_INDEX_ORPHAN', `索引里有未登记文档: ${doc.slug}`)
+    const chunks = Array.isArray(doc.chunks) ? doc.chunks : []
+    if (!chunks.length) { fail('SEARCH_INDEX', `${label} 没有任何可检索分块`); continue }
+    for (let i = 0; i < chunks.length; i += 1) {
+      const chunk = chunks[i]
+      const hasHeading = typeof chunk?.h === 'string' && !!chunk.h.trim()
+      const hasText = typeof chunk?.t === 'string' && !!chunk.t.trim()
+      // 只有图片 / 空白的小节正文为空，靠标题仍可命中，但两块都空就是切分逻辑坏了。
+      if (!hasHeading && !hasText) { fail('SEARCH_INDEX', `${label} 第 ${i + 1} 块既无标题也无正文`); break }
+      // 首块是标题前的导语，锚点允许为空（打开文档顶部）；其余分块必须能定位到小节。
+      if (typeof chunk?.a !== 'string') { fail('SEARCH_INDEX', `${label} 的分块缺少锚点字段 a`); break }
+      if (!chunk.a && i > 0) { fail('SEARCH_INDEX', `${label} 第 ${i + 1} 块缺少锚点`); break }
+    }
+  }
+}
+
+let searchIndexCache = null
+
+function parseSearchIndex(src) {
+  if (searchIndexCache && searchIndexCache.src === src) return searchIndexCache.data
+  let data = null
+  try {
+    const sandbox = { window: {} }
+    vm.runInNewContext(src, sandbox, { filename: 'docs/search-index.js' })
+    data = sandbox.window.DSH_SEARCH_INDEX || null
+  } catch {
+    data = null
+  }
+  searchIndexCache = { src, data }
+  return data
 }
 
 /**
@@ -408,46 +485,42 @@ export function validateBindDomain(f, pkg, fail) {
 }
 
 function report(errors) {
-  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest'); return }
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
   console.error(`docs:health FAILED — ${errors.length} error(s)`)
 }
 
 function negativeCheck() {
   const a = loadCtx(ROOT)
-  const badVersion = loadCtx(ROOT)
-  badVersion.files['docs/releases.js'] = a.files['docs/releases.js'].replace(/current: '[^']+'/, "current: '0.0.1'")
-  const badCommand = loadCtx(ROOT)
-  badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md']
-  badCommand.files['docs/TUTORIALS.md'] = a.files['docs/TUTORIALS.md'].replace('dsh-agent-pack doctor', 'dsh-agent-pack frobnicate')
-  const badMeta = loadCtx(ROOT)
-  badMeta.files['packages/dsh-aihot/package.json'] = a.files['packages/dsh-aihot/package.json'].replace(/\n\s*"license":\s*"[^"]+",?/, '\n')
-  const badPluginDoc = loadCtx(ROOT)
-  badPluginDoc.files['plugins/dsh-aihot/README.md'] = '# Outdated plugin doc\n'
-  const badQuickJump = loadCtx(ROOT)
-  badQuickJump.files['docs/index.html'] = a.files['docs/index.html'].replace('id="jumpBottom"', 'id="jumpBottomRemoved"')
-  const badDualDeploy = loadCtx(ROOT)
-  badDualDeploy.files['scripts/deploy-site.mjs'] = a.files['scripts/deploy-site.mjs'].replaceAll('--pages-domain', '--mirror-domain')
-  const badBindDomain = loadCtx(ROOT)
-  badBindDomain.files['scripts/bind-domain.mjs'] = a.files['scripts/bind-domain.mjs'].replaceAll('proxied: true', 'proxied: false')
-  const badSiteEntries = loadCtx(ROOT)
-  badSiteEntries.files['docs/index.html'] = a.files['docs/index.html'].replace('href="https://dsh.hongmaple.top/"', 'href="https://example.invalid/"')
-  const badSponsor = loadCtx(ROOT)
-  badSponsor.files['docs/partners.js'] = a.files['docs/partners.js'].replace("cta: '看看 Go 计划 ↗',", '')
-  const badSponsorRel = loadCtx(ROOT)
-  badSponsorRel.files['docs/site.js'] = a.files['docs/site.js'].replaceAll('rel="sponsored noopener"', 'rel="noopener"')
-  const v = validate(badVersion).some((e) => e.code === 'SITE_VERSION')
-  const c = validate(badCommand).some((e) => e.code === 'CLI_COMMAND')
-  const m = validate(badMeta).some((e) => e.code === 'PKG_META')
-  const pd = validate(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
-  const qj = validate(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
-  const dd = validate(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
-  const bd = validate(badBindDomain).some((e) => e.code === 'BIND_DOMAIN')
-  const se = validate(badSiteEntries).some((e) => e.code === 'SITE_ENTRIES')
-  const sp = validate(badSponsor).some((e) => e.code === 'SPONSOR')
-  const spr = validate(badSponsorRel).some((e) => e.code === 'SPONSOR')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd && se && sp && spr
+  // 基线只装载一次，每个用例只替换被篡改的那一个文件（浅拷贝），避免 13 次读盘/求值。
+  const tamper = (rel, patch) => ({ ...a, files: { ...a.files, [rel]: patch } })
+  const run = (ctx) => validate(ctx, { skipSyntax: true })
+  const badVersion = tamper('docs/releases.js', a.files['docs/releases.js'].replace(/current: '[^']+'/, "current: '0.0.1'"))
+  const badCommand = tamper('docs/TUTORIALS.md', a.files['docs/TUTORIALS.md'].replace('dsh-agent-pack doctor', 'dsh-agent-pack frobnicate'))
+  const badMeta = tamper('packages/dsh-aihot/package.json', a.files['packages/dsh-aihot/package.json'].replace(/\n\s*"license":\s*"[^"]+",?/, '\n'))
+  const badPluginDoc = tamper('plugins/dsh-aihot/README.md', '# Outdated plugin doc\n')
+  const badQuickJump = tamper('docs/index.html', a.files['docs/index.html'].replace('id="jumpBottom"', 'id="jumpBottomRemoved"'))
+  const badDualDeploy = tamper('scripts/deploy-site.mjs', a.files['scripts/deploy-site.mjs'].replaceAll('--pages-domain', '--mirror-domain'))
+  const badBindDomain = tamper('scripts/bind-domain.mjs', a.files['scripts/bind-domain.mjs'].replaceAll('proxied: true', 'proxied: false'))
+  const badSiteEntries = tamper('docs/index.html', a.files['docs/index.html'].replace('href="https://dsh.hongmaple.top/"', 'href="https://example.invalid/"'))
+  const badSponsor = tamper('docs/partners.js', a.files['docs/partners.js'].replace("cta: '看看 Go 计划 ↗',", ''))
+  const badSponsorRel = tamper('docs/site.js', a.files['docs/site.js'].replaceAll('rel="sponsored noopener"', 'rel="noopener"'))
+  const badSearchDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="searchInput"', 'id="searchInputRemoved"'))
+  const badSearchIndex = tamper('docs/search-index.js', a.files['docs/search-index.js'].replace('"version":"', '"version":"stale-'))
+  const v = run(badVersion).some((e) => e.code === 'SITE_VERSION')
+  const c = run(badCommand).some((e) => e.code === 'CLI_COMMAND')
+  const m = run(badMeta).some((e) => e.code === 'PKG_META')
+  const pd = run(badPluginDoc).some((e) => e.code === 'PLUGIN_DOC_STALE' || e.code === 'PLUGIN_DOC_IMAGE')
+  const qj = run(badQuickJump).some((e) => e.code === 'QUICK_JUMP_DOM')
+  const dd = run(badDualDeploy).some((e) => e.code === 'DUAL_DEPLOY')
+  const bd = run(badBindDomain).some((e) => e.code === 'BIND_DOMAIN')
+  const se = run(badSiteEntries).some((e) => e.code === 'SITE_ENTRIES')
+  const sp = run(badSponsor).some((e) => e.code === 'SPONSOR')
+  const spr = run(badSponsorRel).some((e) => e.code === 'SPONSOR')
+  const sd = run(badSearchDom).some((e) => e.code === 'SEARCH_DOM')
+  const si = run(badSearchIndex).some((e) => e.code === 'SEARCH_INDEX_STALE')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si
 }
 
 const errors = validate(loadCtx(ROOT))

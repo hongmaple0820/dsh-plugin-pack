@@ -30,6 +30,7 @@ packages/*/r.txt
 /.cloudflare/
 # 本机实验/截图/临时验证产物（GEMINI.md 约定：.debug/ 不入库）
 /.debug/
+/.data/
 # Agent 协作工具的本地记忆/会话数据，不属于插件包本体
 /.workbuddy/
 /.workbuddy-ai/

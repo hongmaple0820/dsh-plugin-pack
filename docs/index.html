@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261222a" />
+  <link rel="stylesheet" href="./site.css?v=20261222b" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -48,6 +48,9 @@
       </nav>
 
       <div class="header-actions">
+        <button id="searchOpen" class="icon-btn icon-btn-search" type="button" aria-label="Search" data-i18n-aria="searchOpenAria" title="Ctrl / ⌘ + K">
+          <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M13.6 13.6 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
         <a class="partner-pill" href="#sponsor" data-i18n="sponsorNav">赞助</a>
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ 暗色</button>
@@ -576,6 +579,28 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
+  <!-- 全局搜索：Ctrl / ⌘ + K 打开，索引按需加载（docs/search-index.js） -->
+  <div id="searchModal" class="search-modal" role="dialog" aria-modal="true" aria-labelledby="searchTitle" aria-hidden="true">
+    <div class="search-panel" role="document">
+      <h2 id="searchTitle" class="sr-only" data-i18n="searchTitle">全站搜索</h2>
+      <div class="search-field">
+        <span class="search-field-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" focusable="false"><circle cx="9" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M13.6 13.6 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </span>
+        <input id="searchInput" class="search-field-input" type="search" role="combobox" aria-expanded="true" aria-controls="searchResults" aria-autocomplete="list" aria-describedby="searchStatus" autocomplete="off" spellcheck="false" placeholder="搜索插件、文档、命令…" data-i18n-ph="searchPh" />
+        <button id="searchClose" class="search-close" type="button" aria-label="Close search" data-i18n-aria="searchCloseAria">✕</button>
+      </div>
+      <p id="searchStatus" class="search-status" role="status" aria-live="polite"></p>
+      <div id="searchResults" class="search-results" role="listbox" aria-labelledby="searchTitle"></div>
+      <div class="search-foot">
+        <span class="search-hint"><kbd>↑</kbd><kbd>↓</kbd> <span data-i18n="searchNavHint">切换</span></span>
+        <span class="search-hint"><kbd>↵</kbd> <span data-i18n="searchEnterHint">打开</span></span>
+        <span class="search-hint"><kbd>Esc</kbd> <span data-i18n="searchEscHint">关闭</span></span>
+        <span class="search-hint search-hint-right"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+      </div>
+    </div>
+  </div>
+
   <!-- Quick jump top / bottom: fixed, keyboard reachable, respects reduced motion -->
   <nav id="quickJump" class="quick-jump" aria-label="Quick jump">
     <button id="jumpTop" type="button" class="quick-jump-btn" title="Quick jump back to top" aria-label="Quick jump back to top">
@@ -592,6 +617,6 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
   <script src="./partners.js?v=20261222a"></script>
   <script src="./releases.js?v=20261218b"></script>
   <script src="./docs-manifest.js?v=20261218b"></script>
-  <script src="./site.js?v=20261222a"></script>
+  <script src="./site.js?v=20261222b"></script>
 </body>
 </html>

@@ -167,6 +167,7 @@ window.DSH_RELEASES = {
       zh: {
         tag: '进行中',
         added: [
+          '官网新增全站搜索（Ctrl / ⌘ + K）：页头搜索按钮 + 命令面板式浮层，输入即搜，↑ ↓ 选择、Enter 跳转、Esc 关闭；结果按「文档 / 插件 / 页面章节 / 教程 / FAQ / 路线图 / 更新日志 / 赞助商」分组并高亮命中词，文档直达 #doc/<slug> 小节锚点、插件直接打开详情抽屉。索引由 docs-pages.mjs 在构建期按 h2/h3 切块生成 docs/search-index.js（19 篇 / 343 块），首次打开搜索才按需注入；docs:health 新增 search 门禁与负向自测，索引版本与文档清单版本不一致即失败。',
           '官网新增「更新路线图（#roadmap）」与「更新日志（#changelog）」章节并进入顶部导航；版本、路线图与日志数据集中在 docs/releases.js，当前版本通过 [data-version] 与 package.json 绑定。',
           '官网路线图支持按状态筛选（全部 / 已发布 / 进行中 / 计划中），中英双语，空列自动隐藏；复用 docs/releases.js 的 status 字段，无新增数据源。',
           'dsh-agent-pack 交互式 CLI 新增品牌横幅（版本、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议）与分步向导：setup / connect 支持编号选择宿主、插件包、安装模式，带默认项标记、计划摘要与结果总结。',
@@ -205,6 +206,7 @@ window.DSH_RELEASES = {
       en: {
         tag: 'In progress',
         added: [
+          'The website gains site-wide search (Ctrl / ⌘ + K): a header button opens a command-palette overlay that searches as you type, with ↑ ↓ to move, Enter to open and Esc to close. Results are grouped by Docs / Plugins / Sections / Tutorials / FAQ / Roadmap / Changelog / Sponsor with query terms highlighted; doc hits deep-link to #doc/<slug> section anchors and plugin hits open the detail drawer. docs-pages.mjs builds docs/search-index.js at build time by chunking each page on h2/h3 (19 docs / 343 chunks), injected on demand the first time search opens. docs:health gains a search gate with negative self-tests, and it fails when the index version drifts from the docs manifest version.',
           'The website gains Roadmap (#roadmap) and Changelog (#changelog) sections linked from the top navigation; versions, roadmap and log data live in docs/releases.js and the current version binds to package.json via [data-version].',
           'The roadmap can be filtered by status (All / Released / In progress / Planned) in both languages, with empty columns hidden; it reuses the status field in docs/releases.js with no new data source.',
           'The dsh-agent-pack interactive CLI now shows a branded banner (version, author 鸿枫 / hongmaple, author site, project site, license) and a numbered wizard: setup / connect let you pick hosts, plugin bundle and install mode by number with default markers, a plan summary and a result recap.',

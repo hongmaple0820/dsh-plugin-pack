@@ -146,6 +146,7 @@ dsh-agent-pack start --open
 - **源码位置**：[`docs/index.html`](../docs/index.html)、[`docs/site.css`](../docs/site.css)、[`docs/site.js`](../docs/site.js)（零构建、默认英文支持一键切换中文、暗/亮主题、交互式安装配置生成器与页内插件文档抽屉）。
 - **更新路线图**：[官网 #roadmap](https://dsh.hongmaple.top/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
 - **更新日志**：[官网 #changelog](https://dsh.hongmaple.top/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **站内搜索**：页头搜索按钮或 `Ctrl` / `⌘ + K` 唤起命令面板（`↑` `↓` 选择、`Enter` 打开、`Esc` 关闭），一次检索文档正文、插件、章节、教程、FAQ、路线图、更新日志与赞助页；文档结果直达对应小节。索引由 [`scripts/docs-pages.mjs`](../scripts/docs-pages.mjs) 在构建期生成 `docs/search-index.js`，首次打开搜索才按需加载。
 - **数据来源**：版本、路线图与更新日志集中在 [`docs/releases.js`](../docs/releases.js)，当前版本通过 `[data-version]` 与 `package.json` 绑定。
 - **教程**：[官网 #tutorials](https://dsh.hongmaple.top/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md)（5 分钟上手 / 14 宿主接入 / 安装更新卸载 / 体检离线）。
 - **常见问题 FAQ**：[官网 #faq](https://dsh.hongmaple.top/#faq) · [`docs/FAQ.md`](../docs/FAQ.md)（协议、Node 版本、更新与卸载安全、离线等）。

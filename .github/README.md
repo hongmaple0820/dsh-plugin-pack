@@ -146,8 +146,9 @@ The Workbench ships a **boot sequence (5.2s, skippable via the Skip button or `E
 - **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English-default with live `中文 / EN` toggle, Dark/Light themes, interactive `cordis.patch.yml` & `npm install` config builder, and in-page plugin documentation drawer).
 - **Roadmap**: [Website #roadmap](https://dsh.hongmaple.top/#roadmap) · [`ROADMAP.md`](../ROADMAP.md)
 - **Changelog**: [Website #changelog](https://dsh.hongmaple.top/#changelog) · [`CHANGELOG.md`](../CHANGELOG.md)
+- **Site search**: the header button or `Ctrl` / `⌘ + K` opens a command palette (`↑` `↓` to move, `Enter` to open, `Esc` to close) that searches doc bodies, plugins, sections, tutorials, FAQ, roadmap, changelog and the sponsor page at once; doc hits jump straight to the matching section. The index is generated at build time by [`scripts/docs-pages.mjs`](../scripts/docs-pages.mjs) into `docs/search-index.js` and only loads the first time search opens.
 - **Data source**: versions, roadmap and changelog entries live in [`docs/releases.js`](../docs/releases.js); the current version binds to `package.json` via `[data-version]`.
-- **Tutorials**: [Website #tutorials](https://dsh.hongmaple.top/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) (5-minute start / 12 hosts / lifecycle / doctor & offline).
+- **Tutorials**: [Website #tutorials](https://dsh.hongmaple.top/#tutorials) · [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) (5-minute start / 14 hosts / lifecycle / doctor & offline).
 - **FAQ**: [Website #faq](https://dsh.hongmaple.top/#faq) · [`docs/FAQ.md`](../docs/FAQ.md) (license, Node versions, updates, uninstall safety, offline use).
 - **Local Preview**: open `docs/index.html` directly or run `npx serve docs`.
 
