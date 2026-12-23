@@ -2076,7 +2076,50 @@ body.modal-open { overflow: hidden; }
 .guest-item a { font-size: 12px; color: var(--accent); }
 
 /* Third-party aggregate counters: stable width, no layout jump. */
-.pulse-row { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; font-size: 12px; color: var(--text-muted); }
+/* Visit counters HUD: fixed bottom-right above the quick-jump buttons, collapsible. */
+.site-hud {
+  position: fixed;
+  right: 18px;
+  bottom: 102px;
+  z-index: 60;
+  width: 186px;
+  max-width: calc(100vw - 36px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+}
+.site-hud.is-collapsed { width: auto; }
+.site-hud-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+.site-hud-toggle:hover { color: var(--text); background: var(--bg-card-hover); }
+.site-hud-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.site-hud-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+.site-hud.is-unavailable .site-hud-dot { background: var(--amber); }
+.site-hud-title { flex: 1 1 auto; white-space: nowrap; }
+.site-hud-caret { width: 10px; height: 10px; flex: 0 0 auto; transition: transform 0.16s ease; }
+.site-hud-toggle[aria-expanded='true'] .site-hud-caret { transform: rotate(180deg); }
+.site-hud-body { display: grid; gap: 4px; padding: 8px 10px 9px; border-top: 1px solid var(--border); }
+.site-hud.is-collapsed .site-hud-body { display: none; }
+.site-hud-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.site-hud-row .pulse-value { min-width: 0; text-align: right; }
+.site-hud .pulse-note { display: block; margin-top: 2px; width: auto; font-size: 10.5px; line-height: 1.5; }
 .pulse-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-width: 4ch; color: var(--text); font-weight: 600; }
 .pulse-note { width: 100%; font-size: 11.5px; color: var(--text-subtle); }
 .pulse-note.is-unavailable { color: var(--amber); }
@@ -2384,10 +2427,12 @@ body.modal-open { overflow: hidden; }
   .quick-jump { right: 10px; bottom: 12px; gap: 5px; }
   .quick-jump-btn { min-width: 34px; width: 34px; padding: 0; }
   .quick-jump-label { display: none; }
+  .site-hud { right: 10px; bottom: 92px; width: 168px; max-width: calc(100vw - 20px); }
 }
 
 @media print {
   .quick-jump { display: none; }
+  .site-hud { display: none; }
   .partner-strip, .partner-pill { display: none !important; }
   .search-modal, .icon-btn-search { display: none !important; }
 }

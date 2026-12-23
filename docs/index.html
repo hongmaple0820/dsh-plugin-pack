@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261222c" />
+  <link rel="stylesheet" href="./site.css?v=20261223a" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -535,12 +535,6 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
         <a href="#doc/license" data-open-doc="license">LICENSE</a>
       </div>
     </div>
-    <div id="sitePulse" class="pulse-row" aria-label="Visit counters">
-      <span data-i18n="pulsePage">Page views</span> <span id="vercount_value_page_pv" class="pulse-value">—</span>
-      <span data-i18n="pulseSite">Site views</span> <span id="vercount_value_site_pv" class="pulse-value">—</span>
-      <span data-i18n="pulseVisitors">Visitors</span> <span id="vercount_value_site_uv" class="pulse-value">—</span>
-      <span id="pulseStatus" class="pulse-note"><span data-i18n="pulseNote"></span> <a href="https://vercount.one/" target="_blank" rel="noopener">Vercount ↗</a></span>
-    </div>
   </footer>
 
   <!-- Slide-over plugin docs drawer -->
@@ -612,6 +606,21 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
+  <!-- Visit counters HUD: fixed bottom-right, collapsible, counts stay honest (— when unavailable) -->
+  <aside id="siteHud" class="site-hud" aria-label="Visit counters">
+    <button id="siteHudToggle" class="site-hud-toggle" type="button" aria-expanded="true" aria-controls="siteHudBody" aria-label="Visit counters" data-i18n-aria="hudToggleAria">
+      <span class="site-hud-dot" aria-hidden="true"></span>
+      <span class="site-hud-title" data-i18n="hudTitle">Visits</span>
+      <svg class="site-hud-caret" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <div id="siteHudBody" class="site-hud-body">
+      <div class="site-hud-row"><span data-i18n="pulsePage">Page views</span><span id="vercount_value_page_pv" class="pulse-value">—</span></div>
+      <div class="site-hud-row"><span data-i18n="pulseSite">Site views</span><span id="vercount_value_site_pv" class="pulse-value">—</span></div>
+      <div class="site-hud-row"><span data-i18n="pulseVisitors">Visitors</span><span id="vercount_value_site_uv" class="pulse-value">—</span></div>
+      <div id="pulseStatus" class="pulse-note"><span data-i18n="pulseNote"></span> <a href="https://vercount.one/" target="_blank" rel="noopener">Vercount ↗</a></div>
+    </div>
+  </aside>
+
   <!-- Quick jump top / bottom: fixed, keyboard reachable, respects reduced motion -->
   <nav id="quickJump" class="quick-jump" aria-label="Quick jump">
     <button id="jumpTop" type="button" class="quick-jump-btn" title="Quick jump back to top" aria-label="Quick jump back to top">
@@ -628,6 +637,6 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
   <script src="./partners.js?v=20261222a"></script>
   <script src="./releases.js?v=20261218b"></script>
   <script src="./docs-manifest.js?v=20261218b"></script>
-  <script src="./site.js?v=20261222c"></script>
+  <script src="./site.js?v=20261223a"></script>
 </body>
 </html>

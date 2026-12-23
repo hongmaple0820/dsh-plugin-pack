@@ -39,7 +39,8 @@ const REQUIRED_IDS = [
   'docReaderGithub', 'docReaderClose',
   'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',
   'guestNotice', 'guestRefresh', 'guestStatus', 'guestList',
-  'sitePulse', 'pulseStatus', 'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
+  'siteHud', 'siteHudToggle', 'siteHudBody', 'pulseStatus',
+  'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
   'siteEntries', 'quickJump', 'jumpTop', 'jumpBottom',
 ]
 
@@ -251,6 +252,28 @@ function validate(ctx, opts = {}) {
   if (!site.includes('[Guestbook]')) fail('GUESTBOOK_FILTER', 'site.js 缺少 [Guestbook] 标题前缀筛选')
   if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
   if (!site.includes('events.vercount.one/js') || !site.includes('cn.vercount.one/js')) fail('VERCOUNT_ENDPOINT', 'Vercount 主备端点缺失')
+
+  // 统计 HUD：计数只出现在右下角悬浮 HUD，不再落回页脚；HUD 固定悬浮、可折叠、打印隐藏。
+  const footHtml = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0] || ''
+  if (/vercount_value_|id="siteHud"/.test(footHtml)) fail('HUD_FOOTER', '页面统计不应再出现在页脚，应只在右下角 HUD 展示')
+  for (const id of ['siteHud', 'siteHudToggle', 'siteHudBody']) {
+    if (!html.includes(`id="${id}"`)) fail('HUD_DOM', `index.html 缺少 id="${id}"`)
+  }
+  if (!/aria-controls="siteHudBody"/.test(html) || !/aria-expanded="true"/.test(html)) {
+    fail('HUD_DOM', 'HUD 折叠按钮缺少 aria-controls / aria-expanded 初始态')
+  }
+  const hudCss = f['docs/site.css'] || ''
+  if (!/\.site-hud\s*\{[^}]*position:\s*fixed/.test(hudCss)) fail('HUD_STYLE', 'docs/site.css 的 .site-hud 必须是 fixed 悬浮')
+  if (!/\.site-hud\.is-collapsed\s+\.site-hud-body\s*\{\s*display:\s*none/.test(hudCss)) {
+    fail('HUD_STYLE', 'docs/site.css 缺少 HUD 折叠态样式 .site-hud.is-collapsed .site-hud-body')
+  }
+  if (!/\.site-hud\s*\{\s*display:\s*none/.test(hudCss)) fail('HUD_STYLE', '打印时未隐藏 .site-hud')
+  for (const token of ['function initHud', 'STORAGE_HUD', 'is-collapsed', "'siteHud'"]) {
+    if (!site.includes(token)) fail('HUD_LOGIC', `site.js 缺少 HUD 折叠逻辑：${token}`)
+  }
+  for (const key of ['hudTitle', 'hudToggleAria']) {
+    if (!site.includes(`${key}:`)) fail('HUD_I18N', `site.js 缺少 HUD 双语文案键: ${key}`)
+  }
 
   // 快速上到顶 / 快速下到底：固定悬浮按钮、键盘可达、双语标签、减动效兼容与打印隐藏。
   for (const id of ['quickJump', 'jumpTop', 'jumpBottom']) {
@@ -529,7 +552,7 @@ export function validateBindDomain(f, pkg, fail) {
 }
 
 function report(errors) {
-  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search / nav'); return }
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search / nav / hud'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
   console.error(`docs:health FAILED — ${errors.length} error(s)`)
 }
@@ -553,6 +576,8 @@ function negativeCheck() {
   const badSearchIndex = tamper('docs/search-index.js', a.files['docs/search-index.js'].replace('"version":"', '"version":"stale-'))
   const badNavDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="navToggle"', 'id="navToggleRemoved"'))
   const badNavScroll = tamper('docs/site.css', a.files['docs/site.css'].replace('.nav-links.is-open { display: grid; }', '.nav-links { overflow-x: auto; }\n  .nav-links.is-open { display: grid; }'))
+  const badHudDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="siteHudToggle"', 'id="siteHudToggleRemoved"'))
+  const badHudFooter = tamper('docs/index.html', a.files['docs/index.html'].replace('</footer>', '<div id="sitePulse"><span id="vercount_value_page_pv">—</span></div>\n  </footer>'))
   const v = run(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = run(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = run(badMeta).some((e) => e.code === 'PKG_META')
@@ -567,8 +592,10 @@ function negativeCheck() {
   const si = run(badSearchIndex).some((e) => e.code === 'SEARCH_INDEX_STALE')
   const nd = run(badNavDom).some((e) => e.code === 'NAV_DOM')
   const ns = run(badNavScroll).some((e) => e.code === 'NAV_SCROLL')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'} navDom=${nd ? 'DETECTED' : 'MISSED'} navScroll=${ns ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si && nd && ns
+  const hd = run(badHudDom).some((e) => e.code === 'HUD_DOM')
+  const hf = run(badHudFooter).some((e) => e.code === 'HUD_FOOTER')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'} navDom=${nd ? 'DETECTED' : 'MISSED'} navScroll=${ns ? 'DETECTED' : 'MISSED'} hudDom=${hd ? 'DETECTED' : 'MISSED'} hudFooter=${hf ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si && nd && ns && hd && hf
 }
 
 const errors = validate(loadCtx(ROOT))

@@ -4,6 +4,7 @@
   const STORAGE_LANG = 'dsh.pack.site.lang'
   const STORAGE_THEME = 'dsh.pack.site.theme'
   const STORAGE_PARTNER = 'dsh.pack.site.partnerDismissed'
+  const STORAGE_HUD = 'dsh.pack.site.hudCollapsed'
 
   const ICONS = {
     'dsh-wxmp': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="currentColor" d="M6.5 2C3.9 2 2 3.9 2 6.2c0 1.3.6 2.4 1.6 3.2l-.4 1.7 1.9-.9c.4.1.9.2 1.4.2h.4A3.6 3.6 0 0 1 7 9.4c0-2.2 2-4 4.5-4h.3C11.4 3.5 9.2 2 6.5 2zm-1.6 3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zm3.2 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zM11.5 6.5C9.6 6.5 8 7.8 8 9.4s1.6 2.9 3.5 2.9c.4 0 .8-.1 1.1-.2l1.5.7-.3-1.4c.7-.5 1.2-1.2 1.2-2 0-1.6-1.6-2.9-3.5-2.9zm-1.2 2.3a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3zm2.4 0a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3z"/></svg>`,
@@ -490,6 +491,8 @@
       pulseSite: '全站访问',
       pulseVisitors: '访客数',
       pulseNote: '统计来源：第三方聚合计数，仅展示访问量，不采集留言内容。',
+      hudTitle: '访问统计',
+      hudToggleAria: '折叠或展开访问统计',
       jumpNav: '快速跳转',
       jumpTop: '顶部',
       jumpBottom: '底部',
@@ -735,6 +738,8 @@
       pulseSite: 'Site views',
       pulseVisitors: 'Visitors',
       pulseNote: 'Counts from a third-party aggregate service; guestbook content is never collected.',
+      hudTitle: 'Visits',
+      hudToggleAria: 'Collapse or expand visit counters',
       jumpNav: 'Quick jump',
       jumpTop: 'Top',
       jumpBottom: 'Bottom',
@@ -1495,6 +1500,27 @@
     if (!opened) window.location.href = url
   }
 
+  // 访问统计 HUD：固定右下角，可折叠并记住偏好；窄屏默认收起，避免挡住正文。
+  function initHud() {
+    const hud = document.getElementById('siteHud')
+    const toggle = document.getElementById('siteHudToggle')
+    if (!hud || !toggle) return
+    const narrow = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)') : null
+    let stored = null
+    try { stored = window.localStorage.getItem(STORAGE_HUD) } catch (e) { stored = null }
+    const setCollapsed = (collapsed) => {
+      hud.classList.toggle('is-collapsed', collapsed)
+      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true')
+    }
+    // 没有显式偏好时：窄屏收起，桌面展开。
+    setCollapsed(stored === null ? !!(narrow && narrow.matches) : stored === '1')
+    toggle.addEventListener('click', () => {
+      const next = !hud.classList.contains('is-collapsed')
+      setCollapsed(next)
+      try { window.localStorage.setItem(STORAGE_HUD, next ? '1' : '0') } catch (e) {}
+    })
+  }
+
   function initPulse() {
     const ids = ['vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv']
     const endpoints = ['https://events.vercount.one/js', 'https://cn.vercount.one/js']
@@ -1507,8 +1533,11 @@
         const el = document.getElementById(id)
         if (el && !/^\d/.test(String(el.textContent || '').trim())) el.textContent = '—'
       })
+      // 拿不到真实计数就把 HUD 标成降级态：小圆点转琥珀色，数字保持 —，绝不写死。
       const status = document.getElementById('pulseStatus')
       if (status) status.classList.add('is-unavailable')
+      const hud = document.getElementById('siteHud')
+      if (hud) hud.classList.add('is-unavailable')
     }
     const load = (index) => {
       if (index >= endpoints.length) { unavailable(); return }
@@ -2464,6 +2493,7 @@
     renderAll()
     syncDocFromHash()
     loadGuestbook()
+    initHud()
     initPulse()
   }
 

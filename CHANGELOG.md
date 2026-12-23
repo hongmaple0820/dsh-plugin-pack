@@ -33,7 +33,7 @@
 - 官网新增「站内文档中心（`#docs`）」：把 `docs/TUTORIALS.md`、`docs/FAQ.md`、三份 README、7 份插件 `packages/*/README.md`、`CHANGELOG.md`、`ROADMAP.md`、`LICENSE`、`docs/RELEASE.md`、`CONTRIBUTING*.md`、`docs/SPEC.md` 共 19 篇文档预渲染为 `docs/pages/*.js`（按需加载，首屏不打包全部文档），站内全屏阅读器支持 `#doc/<slug>` 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。
 - 插件卡片新增「站内阅读」按钮、抽屉内 README 改为站内打开，教程卡片直达对应章节；各章节按钮、贡献区、社区协议区与页脚 LICENSE 全部改为站内阅读，不再跳转 GitHub。
 - 官网新增「在线留言（`#guestbook`）」：读取仓库真实 GitHub Issues（标题前缀 `[Guestbook]`，自动排除 PR）并支持加载中 / 空 / 失败三态；发布走预填 GitHub new-issue，不使用任何本地假数据。
-- 官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
+- 官网右下角悬浮 HUD 展示 Vercount 访问统计（页面 PV、站点 PV、访客 UV），可折叠并记住偏好、窄屏默认收起、打印隐藏；主备端点异步注入，不可用时显示 `—` 并标注，不写死数字。
 - 新增 `scripts/docs-pages.mjs`（文档预渲染）与 `scripts/docs-health.mjs`（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与 `releases.current` 同步、`CHANGELOG.md` 标题格式，并支持 `--self-test` 负向验证；已接入 `release:check`、`prerelease`、`build` 与 GitHub Pages 工作流。
 - 教程新增本地优先运行链路 SVG 图（`docs/assets/install-flow.svg`），并补齐前置条件、命令、预期结果与回滚说明。
 - `doctor` 体检增强：新增插件数据目录读写权限检查、Daemon 端口占用探测、已连接宿主的配置备份检查（`*.dsh-backup.*`，`--fix` 可补建）；更新源连通性改为默认探测并支持 `--offline` 跳过；`--fix` 仍只修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。

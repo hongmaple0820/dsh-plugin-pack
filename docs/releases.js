@@ -52,11 +52,11 @@ window.DSH_RELEASES = {
         status: 'released',
         zh: {
           title: '站内文档中心、在线留言与访问统计',
-          desc: '19 篇仓库文档预渲染为 docs/pages/*.js 并按需加载，官网 #docs 章节与插件卡片支持站内阅读、侧栏目录与 #doc/<slug> 深链；#guestbook 基于真实 GitHub Issues 留言；页脚接入 Vercount 访问统计；docs:health 门禁接入发版流程。',
+          desc: '19 篇仓库文档预渲染为 docs/pages/*.js 并按需加载，官网 #docs 章节与插件卡片支持站内阅读、侧栏目录与 #doc/<slug> 深链；#guestbook 基于真实 GitHub Issues 留言；右下角悬浮 HUD 接入 Vercount 访问统计；docs:health 门禁接入发版流程。',
         },
         en: {
           title: 'In-site docs center, guestbook & visit stats',
-          desc: '19 repository documents pre-rendered into docs/pages/*.js and lazy-loaded, readable in-site from the #docs section and plugin cards with a sidebar TOC and #doc/<slug> deep links; #guestbook backed by real GitHub Issues; Vercount visit stats in the footer; docs:health wired into the release gate.',
+          desc: '19 repository documents pre-rendered into docs/pages/*.js and lazy-loaded, readable in-site from the #docs section and plugin cards with a sidebar TOC and #doc/<slug> deep links; #guestbook backed by real GitHub Issues; Vercount visit stats in a floating bottom-right HUD; docs:health wired into the release gate.',
         },
       },
       {
@@ -178,7 +178,7 @@ window.DSH_RELEASES = {
           '官网新增「站内文档中心（#docs）」：19 篇仓库文档（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议、发版指南、贡献指南、技术规范）预渲染为 docs/pages/*.js 并按需加载，站内阅读器支持 #doc/<slug> 深链、侧栏目录、源文件路径、GitHub 原文链接、代码块复制与图片灯箱。',
           '插件卡片新增站内阅读入口、教程卡片直达对应章节；各章节按钮、贡献区、社区协议区与页脚 LICENSE 全部站内打开，不再跳转 GitHub。',
           '官网新增「在线留言（#guestbook）」：读取真实 GitHub Issues（标题前缀 [Guestbook]，自动排除 PR）并支持加载中 / 空 / 失败三态；发布走预填 GitHub new-issue，不使用本地假数据。',
-          '官网页脚接入 Vercount 访问统计（页面 PV、站点 PV、访客 UV），主备端点异步注入，不可用时显示 — 并标注，不写死数字。',
+          '官网右下角悬浮 HUD 展示 Vercount 访问统计（页面 PV、站点 PV、访客 UV），可折叠并记住偏好、窄屏默认收起，主备端点异步注入，不可用时显示 — 并标注，不写死数字。',
           '新增 scripts/docs-pages.mjs（文档预渲染）与 scripts/docs-health.mjs（文档健康门禁）：校验语法、i18n 键对齐、DOM 契约、CLI 命令与源码一致、Node 版本、文档哈希与版本同步、CHANGELOG 标题格式，支持 --self-test 负向验证，并接入 release:check / prerelease / build 与 Pages 工作流。',
           '教程新增本地优先运行链路 SVG 图（docs/assets/install-flow.svg），并补齐前置条件、命令、预期结果与回滚说明。',
           '新增 scripts/changelog-draft.mjs（更新日志自动化）：从 Conventional Commits 生成 Keep a Changelog 草稿，--write 写入 CHANGELOG.md 并同步头部版本/日期，--check 发版前校验根 package.json、docs/releases.js 与 CHANGELOG.md 版本一致且子包版本号合法；接入 release.mjs、release:check、prerelease 与 npm scripts（changelog:draft / changelog:write / changelog:check）。',
@@ -218,7 +218,7 @@ window.DSH_RELEASES = {
           'The website gains an in-site docs center (#docs): 19 repository documents (tutorials, FAQ, all three READMEs, the 7 plugin READMEs, changelog, roadmap, license, release guide, contributing guides, spec) are pre-rendered into docs/pages/*.js and lazy-loaded, readable in an in-site reader with #doc/<slug> deep links, a sidebar TOC, source path, GitHub source link, code copy buttons and an image lightbox.',
           'Plugin cards gain an in-site read button and tutorial cards jump straight to their section; every section button, the contribute and license blocks and the footer LICENSE now open in-site instead of jumping to GitHub.',
           'The website gains a guestbook (#guestbook) backed by real GitHub Issues (title prefix [Guestbook], PRs excluded) with loading / empty / failure states; posting opens a prefilled GitHub new-issue form, with no local fake data.',
-          'Vercount visit stats (page PV, site PV, unique visitors) in the footer, injected asynchronously from a primary and fallback endpoint; when unavailable the values stay — and are marked unavailable instead of showing hardcoded numbers.',
+          'Vercount visit stats (page PV, site PV, unique visitors) in a collapsible floating HUD in the bottom-right corner (collapsed by default on narrow screens), injected asynchronously from a primary and fallback endpoint; when unavailable the values stay — and are marked unavailable instead of showing hardcoded numbers.',
           'Added scripts/docs-pages.mjs (docs pre-render) and scripts/docs-health.mjs (docs health gate): checks syntax, i18n key parity, DOM contract, CLI commands against source, Node version, doc hashes and version sync, CHANGELOG heading format, with --self-test negative checks, wired into release:check / prerelease / build and the Pages workflow.',
           'The tutorial gains a local-first runtime flow SVG (docs/assets/install-flow.svg) plus prerequisites, commands, expected results and rollback notes.',
           'Added scripts/changelog-draft.mjs (changelog automation): drafts Keep a Changelog entries from Conventional Commits, --write inserts them into CHANGELOG.md and syncs the header version/date, and --check verifies root package.json, docs/releases.js and CHANGELOG.md agree with valid sub-package versions before release; wired into release.mjs, release:check, prerelease and npm scripts (changelog:draft / changelog:write / changelog:check).',

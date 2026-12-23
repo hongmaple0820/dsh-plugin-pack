@@ -15,7 +15,7 @@
 
 - [DONE] **交互式 CLI 体验升级**：`dsh-agent-pack` 的无参数入口、`setup` / `connect` / `install` / `update` / `uninstall` 统一品牌横幅、分步向导、计划摘要与结果总结；非 TTY / `--yes` / `--json` 保持纯 JSON 契约。
 - [DONE] **官网路线图与更新日志**：官网新增 `#roadmap` 与 `#changelog` 章节，版本与路线图数据集中在 `docs/releases.js` 单一数据源，中英双语文案同步。
-- [DONE] **站内文档中心、在线留言与访问统计**：19 篇仓库文档（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议、发版指南、贡献指南、技术规范）预渲染为 `docs/pages/*.js` 并按需加载，官网 `#docs` 章节与插件卡片支持站内阅读、侧栏目录与 `#doc/<slug>` 深链；`#guestbook` 基于真实 GitHub Issues 留言；页脚接入 Vercount 访问统计；`scripts/docs-health.mjs` 接入发版门禁。
+- [DONE] **站内文档中心、在线留言与访问统计**：19 篇仓库文档（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议、发版指南、贡献指南、技术规范）预渲染为 `docs/pages/*.js` 并按需加载，官网 `#docs` 章节与插件卡片支持站内阅读、侧栏目录与 `#doc/<slug>` 深链；`#guestbook` 基于真实 GitHub Issues 留言；右下角悬浮 HUD 接入 Vercount 访问统计；`scripts/docs-health.mjs` 接入发版门禁。
 - [DONE] **文档与发布面持续对齐**：三份 README、官网与 npm 包页面保持同一套作者、协议、安装与社区信息；7 个子包 `package.json` 补齐 `license` / `author` / `bugs` / `repository` 并随包附带 `LICENSE`，子包 README 版本声明与 `package.json` 对齐并统一作者 / 协议 / 社区页脚；`docs:health` 增加子包元数据门禁。
 - [DONE] **更新日志自动化**：`scripts/changelog-draft.mjs` 从 Conventional Commits 生成 Keep a Changelog 草稿（`--write` 写入 `CHANGELOG.md` 并同步头部版本/日期），`--check` 在发版前校验根 `package.json`、`docs/releases.js` 与 `CHANGELOG.md` 版本一致且子包版本号合法，已接入 `release.mjs`、`release:check` 与 `prerelease`。
 - [DONE] **一键自检与修复**：`doctor` 覆盖 Node.js 版本与内置 `node:sqlite`、插件数据目录读写权限、Daemon 锁与端口占用、已连接宿主的配置备份（`*.dsh-backup.*`，`--fix` 可补建）与更新源连通性（默认探测，`--offline` 跳过）；`--fix` 仅修复缺失目录、陈旧锁、旧数据迁移与缺失备份，不覆盖个人数据。
