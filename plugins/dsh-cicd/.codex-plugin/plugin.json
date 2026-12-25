@@ -1,7 +1,7 @@
 {
   "name": "dsh-cicd",
   "version": "3.2.2",
-  "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+  "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
   "author": {
     "name": "hongmaple",
     "email": "2496155694@qq.com"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "Local-First CI/CD",
         "shortDescription": "Local-first CI/CD pipelines",
-        "longDescription": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+        "longDescription": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
         "developerName": "hongmaple",
         "category": "Developer Tools",
         "capabilities": [

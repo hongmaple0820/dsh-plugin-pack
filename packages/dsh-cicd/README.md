@@ -2,6 +2,11 @@
 
 > **Language**: [English](#english) · [中文](#中文)
 
+[![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack)
+[![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/#community)
+
+> **⭐ Enjoying this plugin? [A Star on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack) helps more developers find it** — free, and nothing is locked behind it.
+
 ---
 
 ## English
@@ -532,6 +537,20 @@ Also: a first-deploy health-check failure removes `current` (there is no `previo
 
 ---
 
+### ⭐ Star this project
+
+**Star:** If `@hongmaple0820/dsh-cicd` saves you time, a [Star on the repository](https://github.com/hongmaple0820/dsh-plugin-pack) is the simplest way to say thanks — it makes the project easier to find for the next developer who needs it, and it is the clearest signal of what to keep building. Starring is free and unlocks nothing extra.
+
+After starring, three small things you can do next:
+
+1. **Pick up something to work on** — filter [open issues by `good first issue`](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22), or [open an issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) about what you want it to do; real use cases shape the next release.
+2. **Follow new releases** — choose **Watch → Custom → Releases only** on the repository, or bookmark the [changelog](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md); new versions land there first.
+3. **Pass the support on** — send the [live docs](https://hongmaple0820.github.io/dsh-plugin-pack/) to a teammate or your group chat; for more, the [community section](https://hongmaple0820.github.io/dsh-plugin-pack/#community) covers the [voluntary sponsor / tip options](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor) — always optional, never unlocks features and never changes the license.
+
+> Thank you for using `@hongmaple0820/dsh-cicd` — every Star, issue and idea counts.
+
+---
+
 ## 中文
 
 **@hongmaple0820/dsh-cicd**（`v3.2.2`）是本地优先的轻量 CI/CD 插件：支持**中英双语（`zh` / `en`）**，读仓库里的 `pipe.yml`，构建步骤在本机或远端 Runner 跑，发布/回滚复用 **dsh-remote** SSH 通道（或容器 / K8s 执行器），运行记录落在本地 **SQLite**（Node 22 内置 `node:sqlite`，不需要原生编译），零第三方运行时依赖。
@@ -1054,6 +1073,20 @@ node test/mount.mjs
 - 首次部署：build 144ms + deploy 2326ms，`current -> releases/<runId>`，`curl` 拿到真实页面，`revisions.log` 追加一行。
 - 二次部署（改了内容）：页面新增标记出现 → 回滚到上一条：标记消失、`current` 指回旧 release、`revisions.log` 追加 `rollback:<id>`；再滚回去标记又出现。
 - 回滚一个被 `keep` 清掉的 release → 404 `RELEASE_NOT_FOUND`，不动线上。
+
+---
+
+### ⭐ Star 支持
+
+**Star 支持：** 如果 `@hongmaple0820/dsh-cicd` 帮你省了时间，欢迎给 [GitHub 仓库点一个 Star](https://github.com/hongmaple0820/dsh-plugin-pack) —— 点 Star 免费、不解锁任何功能，只是让更多需要它的开发者找到这个项目，也是我们持续更新的直接动力。
+
+Star 之后，还能顺手做这三件事：
+
+1. **认领一个问题** —— 在 [Issues 里筛 `good first issue`](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) 看看有没有能上手的，或[直接开一条 Issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) 说你想用它做什么——真实的使用场景会直接变成下个版本的路线图。
+2. **订阅新版本** —— 在仓库点 **Watch → Custom → Releases only**，或收藏[更新日志](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md)，新版本发布第一时间知道。
+3. **把支持传下去** —— 把[在线文档](https://hongmaple0820.github.io/dsh-plugin-pack/)转给同事或群友；想更进一步，[官网社区](https://hongmaple0820.github.io/dsh-plugin-pack/#community)里有[赞赏 / 赞助说明](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor)——完全自愿、不解锁任何功能，也不改变协议条款。
+
+> 感谢使用 `@hongmaple0820/dsh-cicd` —— 每一个 Star、Issue 和建议都算数。
 
 ---
 

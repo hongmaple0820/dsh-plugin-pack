@@ -7,7 +7,8 @@
  * 约定：
  * - README.md 为英文默认（面向国际插件市场），README.zh-CN.md 为简体中文，顶部互相切换。
  * - 每篇固定包含：插件阐述、亮点、预览图、工具与界面、快速上手教程、多平台安装、
- *   配置与数据、自检排查、国际化、社区（作者/协议/官网/赞赏/社群 + 温和 Star 引导）。
+ *   配置与数据、自检排查、国际化、Star 支持（顶部徽章 + 顶部号召 + 独立小节，中英成对）、
+ *   社区（作者/协议/官网/赞赏/社群）。
  * - 版本号来自 packages/<slug>/package.json（经 bundle.version 传入），禁止在文案里写死。
  */
 
@@ -165,6 +166,7 @@ const LABELS = {
     navChangelog: 'Changelog',
     navNpm: 'npm',
     navWebsite: 'Live Docs Website',
+    navStar: '⭐ Star',
     previewAlt: 'interface preview',
     previewCaption: 'Interface preview illustration — the live panel follows your host theme and language.',
     what: 'What it does',
@@ -206,7 +208,14 @@ const LABELS = {
     commMore: '**More products:** <' + AUTHOR_URL + '>',
     commChannels: '**Community:** WeChat `mapleCx330` · QQ `2496155694` · QQ Group `628043364` (technical exchange only) · X [@hongmaple0820](https://x.com/hongmaple0820) · Bilibili <https://space.bilibili.com/435181713> · WeChat Official Account 「鸿枫技术栈」',
     commQrAlt: 'WeChat Official Account 「鸿枫技术栈」',
-    star: `**Star:** If ${'${name}'} saves you time, consider giving the [repository a Star](${REPO_URL}) — it helps more teams discover it and keeps updates coming. Thank you!`,
+    starHeading: '⭐ Star this project',
+    starBanner: `**⭐ Star ${'${name}'} if it saves you time** — [one click on GitHub](${REPO_URL}) helps more developers find it and shows us what to keep building. Free, and nothing is locked behind it.`,
+    star: `**Star:** If ${'${name}'} saves you time, a [Star on the repository](${REPO_URL}) is the simplest way to say thanks — it makes the project easier to find for the next developer who needs it, and it is the clearest signal of what to keep building. Starring is free and unlocks nothing extra.`,
+    starNext: 'After starring, three small things you can do next:',
+    starStepIssue: `**Pick up something to work on** — filter [open issues by \`good first issue\`](${ISSUES_URL}?q=is%3Aissue+label%3A%22good+first+issue%22), or [open an issue](${ISSUES_URL}/new) about what you want it to do; real use cases shape the next release.`,
+    starStepWatch: `**Follow new releases** — choose **Watch → Custom → Releases only** on the repository, or bookmark the [changelog](${REPO_URL}/blob/main/CHANGELOG.md); new versions land there first.`,
+    starStepPass: `**Pass the support on** — send the [live docs](${HOMEPAGE_URL}) to a teammate or your group chat; for more, the [community section](${HOMEPAGE_URL}#community) covers the [voluntary sponsor / tip options](${HOMEPAGE_URL}#sponsor) — always optional, never unlocks features and never changes the license.`,
+    starThanks: `Thank you for using ${'${name}'} — every Star, issue and idea counts.`,
   },
   zh: {
     author: '作者',
@@ -221,6 +230,7 @@ const LABELS = {
     navChangelog: '更新日志',
     navNpm: 'npm',
     navWebsite: '在线文档官网',
+    navStar: '⭐ Star 支持',
     previewAlt: '界面预览',
     previewCaption: '界面预览示意图 —— 实际面板会跟随宿主主题与语言自适应。',
     what: '插件阐述',
@@ -262,7 +272,14 @@ const LABELS = {
     commMore: '**更多产品：** <' + AUTHOR_URL + '>',
     commChannels: '**社群：** 微信 `mapleCx330` · QQ `2496155694` · QQ 群 `628043364`（仅限技术交流） · X [@hongmaple0820](https://x.com/hongmaple0820) · B 站 <https://space.bilibili.com/435181713> · 微信公众号「鸿枫技术栈」',
     commQrAlt: '微信公众号「鸿枫技术栈」',
-    star: `**Star 支持：** 如果 ${'${name}'} 帮你省了时间，欢迎在 [GitHub 仓库点一个 Star](${REPO_URL})，让更多团队发现它，也支持后续持续更新。谢谢！`,
+    starHeading: '⭐ Star 支持',
+    starBanner: `**⭐ 如果 ${'${name}'} 帮你省了时间，点个 Star 吧** —— [在 GitHub 点一下](${REPO_URL})，让更多开发者发现它，也告诉我们下一步该继续做什么。免费，且不解锁任何功能。`,
+    star: `**Star 支持：** 如果 ${'${name}'} 帮你省了时间，欢迎给 [GitHub 仓库点一个 Star](${REPO_URL})——它让更多需要它的开发者找到这个项目，也是我们持续更新的直接动力。点 Star 免费、不解锁任何功能，纯粹是一句「值得做下去」的认可。`,
+    starNext: 'Star 之后，还能顺手做这三件事：',
+    starStepIssue: `**认领一个问题** —— 在 [Issues 里筛 \`good first issue\`](${ISSUES_URL}?q=is%3Aissue+label%3A%22good+first+issue%22) 看看有没有能上手的，或[直接开一条 Issue](${ISSUES_URL}/new) 说你想用它做什么——真实的使用场景会直接变成下个版本的路线图。`,
+    starStepWatch: `**订阅新版本** —— 在仓库点 **Watch → Custom → Releases only**，或收藏[更新日志](${REPO_URL}/blob/main/CHANGELOG.md)，新版本发布第一时间知道。`,
+    starStepPass: `**把支持传下去** —— 把[在线文档](${HOMEPAGE_URL})转给同事或群友；想更进一步，[官网社区](${HOMEPAGE_URL}#community)里有[赞赏 / 赞助说明](${HOMEPAGE_URL}#sponsor)——完全自愿、不解锁任何功能，也不改变协议条款。`,
+    starThanks: `感谢使用 ${'${name}'} —— 每一个 Star、Issue 和建议都算数。`,
   },
 }
 
@@ -1235,13 +1252,15 @@ function renderReadme(bundle, lang, pluginId, info) {
     .replaceAll('${langKey}', info.langKey)
 
   const lines = []
+  const starBadge = `[![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](${REPO_URL})`
+  const communityBadge = `[![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](${HOMEPAGE_URL}#community)`
   lines.push(`# ${c.displayName} (\`${bundle.name}\` v${version})`)
   lines.push('')
-  lines.push(`[![version](https://img.shields.io/badge/version-${encodeURIComponent(version)}-${info.accent[0].slice(1)}.svg)](#) [![license](https://img.shields.io/badge/license-Community%20v2.0-10b981.svg)](${LICENSE_URL}) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/) [![i18n](https://img.shields.io/badge/i18n-English%20%7C%20%E4%B8%AD%E6%96%87-0ea5e9.svg)](#${lang === 'en' ? 'internationalization' : '国际化'}) [![MCP Apps](https://img.shields.io/badge/MCP%20Apps-Antigravity%20%C2%B7%20ZCode%20%C2%B7%20Codex-8b5cf6.svg)](#${lang === 'en' ? 'tools--ui' : '工具与界面'})`)
+  lines.push(`${starBadge} ${communityBadge} [![version](https://img.shields.io/badge/version-${encodeURIComponent(version)}-${info.accent[0].slice(1)}.svg)](#) [![license](https://img.shields.io/badge/license-Community%20v2.0-10b981.svg)](${LICENSE_URL}) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg)](https://nodejs.org/) [![i18n](https://img.shields.io/badge/i18n-English%20%7C%20%E4%B8%AD%E6%96%87-0ea5e9.svg)](#${lang === 'en' ? 'internationalization' : '国际化'}) [![MCP Apps](https://img.shields.io/badge/MCP%20Apps-Antigravity%20%C2%B7%20ZCode%20%C2%B7%20Codex-8b5cf6.svg)](#${lang === 'en' ? 'tools--ui' : '工具与界面'})`)
   lines.push('')
   lines.push(`**${c.tagline}**`)
   lines.push('')
-  lines.push(`${langLine} · [${L.navWebsite}](${HOMEPAGE_URL}) · [${L.navDocs}](${docsLink}) · [${L.navTutorials}](${HOMEPAGE_URL}#tutorials) · [${L.navFaq}](${HOMEPAGE_URL}#faq) · [${L.navChangelog}](${REPO_URL}/blob/main/CHANGELOG.md) · [${L.navNpm}](${npmUrl}) · [${L.issues}](${ISSUES_URL})`)
+  lines.push(`${langLine} · [${L.navWebsite}](${HOMEPAGE_URL}) · [${L.navDocs}](${docsLink}) · [${L.navTutorials}](${HOMEPAGE_URL}#tutorials) · [${L.navFaq}](${HOMEPAGE_URL}#faq) · [${L.navChangelog}](${REPO_URL}/blob/main/CHANGELOG.md) · [${L.navNpm}](${npmUrl}) · [${L.issues}](${ISSUES_URL}) · [${L.navStar}](${REPO_URL})`)
   lines.push('')
   // 作者与协议摘要块（顶部）
   const topMeta = lang === 'en'
@@ -1256,6 +1275,8 @@ function renderReadme(bundle, lang, pluginId, info) {
         `> **官网 / 文档：** <${HOMEPAGE_URL}> · **问题反馈：** <${ISSUES_URL}>`,
       ]
   lines.push(...topMeta)
+  lines.push('')
+  lines.push(`> ${fill(L.starBanner)}`)
   lines.push('')
   lines.push(`![${c.displayName} ${L.previewAlt}](assets/preview-${lang}.svg)`)
   lines.push('')
@@ -1427,6 +1448,20 @@ function renderReadme(bundle, lang, pluginId, info) {
   lines.push(fill(L.i18nText))
   lines.push('')
 
+  // Star 支持（独立小节，放在社区之前，避免被埋在末尾 bullet 里）
+  lines.push(`## ${L.starHeading}`)
+  lines.push('')
+  lines.push(fill(L.star))
+  lines.push('')
+  lines.push(L.starNext)
+  lines.push('')
+  lines.push(`1. ${L.starStepIssue}`)
+  lines.push(`2. ${L.starStepWatch}`)
+  lines.push(`3. ${L.starStepPass}`)
+  lines.push('')
+  lines.push(`> ${fill(L.starThanks)}`)
+  lines.push('')
+
   // 社区
   lines.push(`## ${L.community}`)
   lines.push('')
@@ -1437,7 +1472,6 @@ function renderReadme(bundle, lang, pluginId, info) {
   lines.push(`- ${L.commSponsor}`)
   lines.push(`- ${L.commMore}`)
   lines.push(`- ${L.commChannels}`)
-  lines.push(`- ${fill(L.star)}`)
   lines.push('')
   lines.push(`![${L.commQrAlt}](${QR_URL})`)
   lines.push('')

@@ -157,7 +157,7 @@ export function buildCatalogFiles(root) {
     lines.push(`[![License](${badge('License', P.license.label.split('（')[0], '10b981')})](${P.license.url})`)
     lines.push(`[![i18n](${badge('i18n', 'zh | en', '0ea5e9')})](${P.links.docs})`)
     lines.push(`[![Node.js](${badge('Node.js', '>= 22', '339933')})](https://nodejs.org/)`)
-    lines.push(`[![Star](${badge('GitHub Star', P.id, 'f59e0b')})](${P.star.repo})`)
+    lines.push(`[![Star](${badge('GitHub Star', P.id, 'f59e0b')})](${P.star.repo}/stargazers)`)
     lines.push('')
     lines.push(`## ${L ? '这是什么' : 'What it is'}`)
     lines.push('')
@@ -214,7 +214,37 @@ export function buildCatalogFiles(root) {
     lines.push('')
     lines.push(`> ⭐ **${t(P.star.message)}**`)
     lines.push('')
-    lines.push(`> [⭐ Star ${P.id} on GitHub](${P.star.repo})`)
+    lines.push(`> [⭐ Star ${P.id} on GitHub](${P.star.repo}/stargazers)`)
+    lines.push('')
+    const issuesGoodFirst = `${P.links.issues}?q=is%3Aissue+label%3A%22good+first+issue%22`
+    const issuesNew = `${P.links.issues}/new`
+    const roadmapUrl = `${P.star.repo}/blob/main/ROADMAP.md`
+    const changelogUrl = `${P.star.repo}/blob/main/CHANGELOG.md`
+    const communityUrl = `${P.links.homepage}#community`
+    const sponsorUrl = `${P.links.homepage}#sponsor`
+    lines.push(`### ${L ? '为什么值得 Star' : "Why it's worth a Star"}`)
+    lines.push('')
+    if (L) {
+      lines.push('- **让更多开发者搜到它** —— GitHub 搜索与推荐看 Star 数，一次点击会让下一个需要它的人更容易发现')
+      lines.push(`- **告诉作者值得继续做** —— Star 是最直接的「有用」信号，新功能围绕真实需求迭代（[路线图](${roadmapUrl}) 公开）`)
+      lines.push('- **免费且不解锁任何功能** —— 点 Star 不花钱，也不解锁任何东西')
+    } else {
+      lines.push('- **Help more developers find it** — GitHub search and recommendations weigh Stars, so one click makes it easier for the next developer who needs it to discover it')
+      lines.push(`- **Tell the author it's worth continuing** — a Star is the clearest signal that it's useful, and new work follows real demand (the [Roadmap](${roadmapUrl}) is public)`)
+      lines.push('- **Free, and it unlocks nothing** — starring costs nothing and unlocks nothing')
+    }
+    lines.push('')
+    lines.push(`### ${L ? 'Star 之后顺手三件事' : 'Three things to do after starring'}`)
+    lines.push('')
+    if (L) {
+      lines.push(`- **订阅新版本** —— 在仓库点 **Watch → Custom → Releases only**，或收藏 [CHANGELOG.md](${changelogUrl})`)
+      lines.push(`- **参与进来** —— 在 [Issues](${issuesGoodFirst}) 里筛 \`good first issue\`，或[开一条 Issue](${issuesNew}) 说需求`)
+      lines.push(`- **分享出去** —— 把[在线文档](${P.links.docs})转给同事或群友，或到[官网社区](${communityUrl})看看[赞赏 / 赞助说明](${sponsorUrl})（完全自愿、不解锁功能）`)
+    } else {
+      lines.push(`- **Follow new releases** — choose **Watch → Custom → Releases only** on the repo, or bookmark [CHANGELOG.md](${changelogUrl})`)
+      lines.push(`- **Get involved** — filter [Issues](${issuesGoodFirst}) for \`good first issue\`, or [open an issue](${issuesNew}) about what you need`)
+      lines.push(`- **Pass it on** — send the [docs site](${P.links.docs}) to a teammate or your group chat, or check the [community section](${communityUrl}) for the [voluntary sponsor options](${sponsorUrl}) (always optional, never unlocks features)`)
+    }
     lines.push('')
     return lines.join('\n')
   }

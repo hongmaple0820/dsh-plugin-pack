@@ -6,6 +6,26 @@
   const STORAGE_PARTNER = 'dsh.pack.site.partnerDismissed'
   const STORAGE_HUD = 'dsh.pack.site.hudCollapsed'
 
+  // 访问统计分工（混合方案，两套都保留）：
+  // - PV / UV / 本页浏览：Vercount（vercount_value_site_pv / site_uv / page_pv）。
+  // - 在线人数：自建多站点共享计数 Worker（https://stats.hongmaple.top），短 TTL 在线键 + 心跳续活；
+  //   站点 id 必须出现在 Worker 的 SITES 白名单里，所有 KV 键服务端按 <site> 分段互不串账。
+  // - GitHub Star 数：shields / GitHub API 实时读取。
+  const VERCOUNT_API = 'https://events.vercount.one/api/v2/log'
+  const VERCOUNT_IDS = ['vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv']
+  const TELEMETRY_API = 'https://stats.hongmaple.top'
+  const TELEMETRY_SITE = 'dsh-plugin-pack'
+  const TELEMETRY_TIMEOUT_MS = 12000
+  const TELEMETRY_CACHE_TTL_MS = 60 * 1000
+  const TELEMETRY_STARS_TTL_MS = 10 * 60 * 1000
+  const TELEMETRY_VID_KEY = 'dsh-plugin-pack:vid'
+  const TELEMETRY_HIT_KEY = 'dsh-plugin-pack:hit'
+  const TELEMETRY_SNAP_KEY = 'dsh-plugin-pack:snap'
+  const TELEMETRY_STARS_KEY = 'dsh-plugin-pack:stars'
+  let telemetryHeartbeatTimer = 0
+  let vercountFailed = false
+  let workerFailed = false
+
   const ICONS = {
     'dsh-wxmp': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="currentColor" d="M6.5 2C3.9 2 2 3.9 2 6.2c0 1.3.6 2.4 1.6 3.2l-.4 1.7 1.9-.9c.4.1.9.2 1.4.2h.4A3.6 3.6 0 0 1 7 9.4c0-2.2 2-4 4.5-4h.3C11.4 3.5 9.2 2 6.5 2zm-1.6 3a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zm3.2 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zM11.5 6.5C9.6 6.5 8 7.8 8 9.4s1.6 2.9 3.5 2.9c.4 0 .8-.1 1.1-.2l1.5.7-.3-1.4c.7-.5 1.2-1.2 1.2-2 0-1.6-1.6-2.9-3.5-2.9zm-1.2 2.3a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3zm2.4 0a.6.6 0 1 1 0-1.3.6.6 0 0 1 0 1.3z"/></svg>`,
     'dsh-remote': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="iconRemoteBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c6dd0"/><stop offset="1" stop-color="#0a2540"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#iconRemoteBg)"/><circle cx="23" cy="12" r="3.4" fill="#8fd3ff"/><circle cx="41" cy="12" r="3.4" fill="#8fd3ff"/><path d="M23 12h18M32 13.5v4.5" stroke="#8fd3ff" stroke-width="1.7" stroke-linecap="round" opacity="0.75"/><rect x="12" y="18" width="40" height="32" rx="5" fill="#06203a" stroke="#bfe6ff" stroke-width="2.4"/><path d="M20 27l5.5 5.5L20 38" fill="none" stroke="#f4fbff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 39h9" stroke="#7fe0c0" stroke-width="3" stroke-linecap="round"/></svg>`,
@@ -281,6 +301,17 @@
       ctaExplore: '浏览 7 个套件',
       ctaInstall: '生成安装配置',
       ctaKb: '打开知识库 ↗',
+      starLabel: 'Star',
+      starCta: '在 GitHub 点个 Star',
+      starAria: '在 GitHub 上给 dsh-plugin-pack 点 Star',
+      starHint: '如果这套插件帮你省了时间，点个 Star 让更多人发现它 —— 这是对开源维护最实在的鼓励。',
+      starBandTag: '[ 开源 · 免费 ]',
+      starBandTitle: '喜欢这套插件？给它一个 Star',
+      starBandDesc: 'Star 不收费、也不解锁任何功能；它只是让仓库在 GitHub 上更容易被搜到，让更多人少踩一遍同样的坑。',
+      starBandCountLabel: 'GitHub Stars',
+      starBandBtn: '去 GitHub 点 Star',
+      footerStar: 'Star 支持一下',
+      hudStarsAria: '在 GitHub 上给 dsh-plugin-pack 点 Star',
       metricPlugins: '扩展套件',
       metricTools: 'Agent 工具',
       metricRoutes: '同源 HTTP 路由',
@@ -487,12 +518,13 @@
       guestFailed: '读取失败：GitHub API 不可用或触发限流。可直接去 GitHub 查看全部留言。',
       guestGithubBtn: '在 GitHub 查看全部留言 ↗',
       guestValidation: '请先填写留言内容。',
-      pulsePage: '本页浏览',
-      pulseSite: '全站访问',
-      pulseVisitors: '访客数',
-      pulseNote: '统计来源：第三方聚合计数，仅展示访问量，不采集留言内容。',
+      pulseNote: 'PV / UV / 本页由 Vercount 统计 · 在线由自建计数 Worker 提供 · 不采集留言内容',
       hudTitle: '访问统计',
       hudToggleAria: '折叠或展开访问统计',
+      hudOnline: '在线',
+      hudPage: '本页浏览',
+      hudStars: 'Star',
+      hudReadonly: '只读',
       jumpNav: '快速跳转',
       jumpTop: '顶部',
       jumpBottom: '底部',
@@ -528,6 +560,17 @@
       ctaExplore: 'Explore the 7 packages',
       ctaInstall: 'Generate config',
       ctaKb: 'Open knowledge base ↗',
+      starLabel: 'Star',
+      starCta: 'Star on GitHub',
+      starAria: 'Star dsh-plugin-pack on GitHub',
+      starHint: 'If this pack saves you time, a Star helps more people find it — the simplest way to back open-source maintenance.',
+      starBandTag: '[ OPEN SOURCE · FREE ]',
+      starBandTitle: 'Enjoying the pack? Give it a Star',
+      starBandDesc: 'A Star unlocks nothing and costs nothing — it just makes the repo easier to find on GitHub, so fewer people hit the same bumps.',
+      starBandCountLabel: 'GitHub Stars',
+      starBandBtn: 'Star on GitHub',
+      footerStar: 'Star on GitHub',
+      hudStarsAria: 'Star dsh-plugin-pack on GitHub',
       metricPlugins: 'Packages',
       metricTools: 'Agent tools',
       metricRoutes: 'HTTP routes',
@@ -734,12 +777,13 @@
       guestFailed: 'Could not load: GitHub API unavailable or rate-limited. Open GitHub to read all messages directly.',
       guestGithubBtn: 'View all on GitHub ↗',
       guestValidation: 'Please write a message first.',
-      pulsePage: 'Page views',
-      pulseSite: 'Site views',
-      pulseVisitors: 'Visitors',
-      pulseNote: 'Counts from a third-party aggregate service; guestbook content is never collected.',
+      pulseNote: 'PV / UV / Page by Vercount · online via self-hosted Worker · no guestbook content collected',
       hudTitle: 'Visits',
       hudToggleAria: 'Collapse or expand visit counters',
+      hudOnline: 'online',
+      hudPage: 'Page views',
+      hudStars: 'Stars',
+      hudReadonly: 'read-only',
       jumpNav: 'Quick jump',
       jumpTop: 'Top',
       jumpBottom: 'Bottom',
@@ -1521,34 +1565,315 @@
     })
   }
 
-  function initPulse() {
-    const ids = ['vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv']
-    const endpoints = ['https://events.vercount.one/js', 'https://cn.vercount.one/js']
-    const filled = () => ids.some((id) => {
+  // ---- Online presence (self-hosted multi-site Worker) ----
+  // 这里只负责 HUD 的「在线人数」；PV / UV / 本页浏览由 Vercount 提供，互不覆盖。
+  // 读写分离：GET /api/stats?site=<id> 纯读；POST /api/hit?site=<id> 计数并上报在线（body: { vid }）；
+  // heartbeat 驱动 /api/ping?site=<id> 只续在线，不涨 PV / UV。
+  // 隐私边界：无 Cookie · 不采集个人信息；vid 是本机 localStorage 里的随机 UUID，入 KV 前由 Worker 哈希。
+  // 防污染四道闸：本地预览只读不写、预渲染快照不计数、无头浏览器不计数、
+  // 同标签页会话只 hit 一次（其余走 60s 缓存）；POST 失败退化为一次纯 GET，都失败就显示 —，绝不编数字。
+  function isLocalPreview() {
+    const host = window.location.hostname || ''
+    return window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1' || host === '[::1]'
+  }
+
+  function canCountHit() {
+    if (isLocalPreview()) return false
+    if (typeof document !== 'undefined' && document.prerendering) return false
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return false
+    return true
+  }
+
+  function visitorId() {
+    try {
+      const saved = window.localStorage.getItem(TELEMETRY_VID_KEY)
+      if (saved && /^[A-Za-z0-9-]{8,64}$/.test(saved)) return saved
+    } catch (_err) {
+      /* 隐私模式禁用存储时继续生成临时 id */
+    }
+    let vid = ''
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') vid = window.crypto.randomUUID()
+    } catch (_err) {
+      /* 回落到随机段 */
+    }
+    if (!vid) {
+      const rnd = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0')
+      vid = `${rnd()}-${rnd()}-${rnd()}-${rnd()}`
+    }
+    try { window.localStorage.setItem(TELEMETRY_VID_KEY, vid) } catch (_err) {}
+    return vid
+  }
+
+  async function fetchWithTimeout(url, opts, ms) {
+    if (typeof fetch !== 'function') return null
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null
+    const timer = ctrl ? window.setTimeout(() => ctrl.abort(), ms) : 0
+    try {
+      return await fetch(url, Object.assign({}, opts || {}, ctrl ? { signal: ctrl.signal } : {}))
+    } catch (_err) {
+      return null
+    } finally {
+      if (timer) window.clearTimeout(timer)
+    }
+  }
+
+  async function fetchStats(hit) {
+    const opts = hit
+      ? {
+          method: 'POST',
+          mode: 'cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vid: visitorId() }),
+        }
+      : { method: 'GET', mode: 'cors' }
+    const r = await fetchWithTimeout(
+      `${TELEMETRY_API}${hit ? '/api/hit' : '/api/stats'}?site=${encodeURIComponent(TELEMETRY_SITE)}`,
+      opts,
+      TELEMETRY_TIMEOUT_MS,
+    )
+    if (!r || !r.ok) return null
+    let j = null
+    try { j = await r.json() } catch (_err) { return null }
+    // 逐项校验：HTTP 成功、业务 ok===true、回包站点就是我们请求的那个（防止白名单配错串账）
+    if (!j || j.ok !== true) return null
+    if (j.site !== TELEMETRY_SITE) return null
+    return j
+  }
+
+  function readTelemetryCache() {
+    try {
+      const raw = window.sessionStorage.getItem(TELEMETRY_SNAP_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (!parsed || !parsed.t || Date.now() - parsed.t > TELEMETRY_CACHE_TTL_MS) return null
+      return parsed.snap || null
+    } catch (_err) {
+      return null
+    }
+  }
+
+  function writeTelemetryCache(snap) {
+    try {
+      window.sessionStorage.setItem(TELEMETRY_SNAP_KEY, JSON.stringify({ t: Date.now(), snap }))
+    } catch (_err) {
+      /* 缓存失败不影响读数 */
+    }
+  }
+
+  // 在线心跳：快照回报 heartbeat（秒）才启用；只续在线，不涨 PV / UV。老 Worker 不回该字段则跳过。
+  function startHeartbeat(snap) {
+    const seconds = snap && typeof snap.heartbeat === 'number' && snap.heartbeat >= 15 && snap.heartbeat <= 300 ? snap.heartbeat : 0
+    if (!seconds || !canCountHit() || telemetryHeartbeatTimer) return
+    const ping = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void fetchWithTimeout(
+        `${TELEMETRY_API}/api/ping?site=${encodeURIComponent(TELEMETRY_SITE)}`,
+        { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid: visitorId() }) },
+        TELEMETRY_TIMEOUT_MS,
+      )
+    }
+    telemetryHeartbeatTimer = window.setInterval(ping, seconds * 1000)
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') ping()
+      })
+    }
+  }
+
+  function fmtHudNum(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+    return value.toLocaleString(state.lang === 'zh' ? 'zh-CN' : 'en-US')
+  }
+
+  // 两套统计各自独立降级：Vercount 负责 PV / UV / 本页，Worker 只提供在线人数；
+  // 只有两边都失败时才把 HUD 标成不可用，避免一边挂掉牵连另一边。
+  function syncHudDegraded() {
+    const degraded = vercountFailed && workerFailed
+    const hud = document.getElementById('siteHud')
+    const statusEl = document.getElementById('pulseStatus')
+    if (hud) hud.classList.toggle('is-unavailable', degraded)
+    if (statusEl) statusEl.classList.toggle('is-unavailable', degraded)
+  }
+
+  // 只渲染在线人数（Worker 快照），绝不覆盖 Vercount 的 PV / UV / 本页数字。
+  function paintTelemetry(snap, status) {
+    const hud = document.getElementById('siteHud')
+    if (!hud) return
+    const onlineEl = document.getElementById('hud-telemetry-online')
+    const state = status || 'offline'
+    if (!snap) {
+      // 拿不到真实在线人数就显式中性占位 —，绝不写死或编造数字
+      if (onlineEl) onlineEl.textContent = '—'
+      hud.dataset.state = state
+      hud.dataset.online = 'idle'
+      workerFailed = state === 'offline'
+      syncHudDegraded()
+      return
+    }
+    const onlineVal = typeof snap.online === 'number' && Number.isFinite(snap.online) ? snap.online : null
+    if (onlineEl) onlineEl.textContent = snap.onlineCapped === true ? '1000+' : fmtHudNum(onlineVal)
+    hud.dataset.state = 'ready'
+    // 0 人在线时指示灯置灰停动画；没人就不该显得「正在热闹」
+    hud.dataset.online = onlineVal !== null && onlineVal > 0 ? 'live' : 'idle'
+    workerFailed = false
+    syncHudDegraded()
+  }
+
+  // Vercount 累计计数：直接请求 Vercount 官方计数 API（与 vercount.one/js 脚本同源同口径），
+  // 避免第三方脚本 CDN 慢/超时导致的长时间空白；沿用其 cookie（vercount_uv_<host>）与
+  // localStorage 缓存键（visitorCountData）。本地预览不计数，失败退化为缓存，再无则保持 —。
+  function vercountUvCookie() {
+    return `vercount_uv_${(window.location.host || 'unknown-host').replace(/[^a-zA-Z0-9_-]/g, '_')}`
+  }
+
+  function readVercountCache() {
+    try {
+      const d = JSON.parse(window.localStorage.getItem('visitorCountData') || 'null')
+      if (d && ['site_pv', 'site_uv', 'page_pv'].every((k) => typeof d[k] === 'number' && Number.isFinite(d[k]))) return d
+    } catch (_err) {
+      /* 缓存不可用就重新请求 */
+    }
+    return null
+  }
+
+  function paintVercount(d) {
+    const map = {
+      vercount_value_site_pv: d.site_pv,
+      vercount_value_site_uv: d.site_uv,
+      vercount_value_page_pv: d.page_pv,
+    }
+    for (const [id, value] of Object.entries(map)) {
       const el = document.getElementById(id)
-      return el && /^\d/.test(String(el.textContent || '').trim())
-    })
+      if (el) el.textContent = String(value)
+    }
+    vercountFailed = false
+    syncHudDegraded()
+  }
+
+  async function fetchVercount() {
+    const cookie = vercountUvCookie()
+    const isNewUv = !document.cookie.split('; ').some((c) => c.startsWith(`${cookie}=`))
+    try { document.cookie = `${cookie}=1; path=/; max-age=31536000; samesite=lax` } catch (_err) {}
+    const r = await fetchWithTimeout(
+      VERCOUNT_API,
+      { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: window.location.href, isNewUv }) },
+      TELEMETRY_TIMEOUT_MS,
+    )
+    if (!r || !r.ok) return null
+    let j = null
+    try { j = await r.json() } catch (_err) { return null }
+    const d = j && (j.data || j)
+    if (!d || typeof d.site_pv !== 'number' || typeof d.site_uv !== 'number' || typeof d.page_pv !== 'number') return null
+    try { window.localStorage.setItem('visitorCountData', JSON.stringify(d)) } catch (_err) {}
+    return d
+  }
+
+  function initPulse() {
     const unavailable = () => {
-      ids.forEach((id) => {
+      VERCOUNT_IDS.forEach((id) => {
         const el = document.getElementById(id)
         if (el && !/^\d/.test(String(el.textContent || '').trim())) el.textContent = '—'
       })
-      // 拿不到真实计数就把 HUD 标成降级态：小圆点转琥珀色，数字保持 —，绝不写死。
-      const status = document.getElementById('pulseStatus')
-      if (status) status.classList.add('is-unavailable')
-      const hud = document.getElementById('siteHud')
-      if (hud) hud.classList.add('is-unavailable')
+      vercountFailed = true
+      syncHudDegraded()
     }
-    const load = (index) => {
-      if (index >= endpoints.length) { unavailable(); return }
-      const script = document.createElement('script')
-      script.async = true
-      script.src = `${endpoints[index]}?t=${Date.now()}`
-      script.onerror = () => load(index + 1)
-      script.onload = () => window.setTimeout(() => { if (!filled()) load(index + 1) }, 1800)
-      document.head.appendChild(script)
+    if (isLocalPreview()) { unavailable(); return }
+    void Promise.resolve(fetchVercount()).then((d) => {
+      if (d) paintVercount(d)
+      else {
+        const cached = readVercountCache()
+        if (cached) paintVercount(cached)
+        else unavailable()
+      }
+    }).catch(() => {
+      const cached = readVercountCache()
+      if (cached) paintVercount(cached)
+      else unavailable()
+    })
+  }
+
+  // GitHub Star 数：与访问统计互不依赖，各自失败只影响自己那一格（显示 —）。
+  // 主源用 shields 公开 JSON（CDN 缓存、无 IP 级限流），拿不到再回退 GitHub API 取权威值。
+  function parseStarCount(raw) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return raw
+    const s = String(raw == null ? '' : raw).trim().replace(/,/g, '')
+    const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(s)
+    if (!m) return null
+    const unit = m[2].toLowerCase()
+    const mult = unit === 'k' ? 1e3 : unit === 'm' ? 1e6 : 1
+    const n = Math.round(Number(m[1]) * mult)
+    return Number.isFinite(n) ? n : null
+  }
+
+  async function fetchStars() {
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(TELEMETRY_STARS_KEY) || 'null')
+      if (cached && typeof cached.n === 'number' && Date.now() - cached.t < TELEMETRY_STARS_TTL_MS) return cached.n
+    } catch (_err) {
+      /* 读不到缓存就重新拉 */
     }
-    load(0)
+    const slug = REPO_URL.replace('https://github.com/', '')
+    const sources = [
+      { url: `https://img.shields.io/github/stars/${slug}.json`, pick: (j) => j && j.value },
+      { url: `https://api.github.com/repos/${slug}`, pick: (j) => j && j.stargazers_count },
+    ]
+    for (const source of sources) {
+      const r = await fetchWithTimeout(source.url, { method: 'GET', mode: 'cors' }, TELEMETRY_TIMEOUT_MS)
+      if (!r || !r.ok) continue
+      let j = null
+      try { j = await r.json() } catch (_err) { continue }
+      const n = parseStarCount(source.pick(j))
+      if (n === null) continue
+      try { window.localStorage.setItem(TELEMETRY_STARS_KEY, JSON.stringify({ t: Date.now(), n })) } catch (_err) {}
+      return n
+    }
+    return null
+  }
+
+  // Star 数同时渲染到顶部 Star 按钮、Hero 主按钮、社区号召条、页脚与 HUD；拿不到真实值统一显示 —。
+  function paintStars(n) {
+    const ok = typeof n === 'number' && Number.isFinite(n)
+    const text = ok ? n.toLocaleString(state.lang === 'zh' ? 'zh-CN' : 'en-US') : '—'
+    document.querySelectorAll('[data-star-count]').forEach((el) => { el.textContent = text })
+  }
+
+  async function initTelemetry() {
+    // Star 数与访问统计互不依赖：先占位 —，拿到真实值再填；失败保持 —，绝不写死或编造数字。
+    document.querySelectorAll('[data-star-count]').forEach((el) => { el.textContent = '—' })
+    void Promise.resolve(fetchStars()).then(paintStars).catch(() => paintStars(null))
+    const hud = document.getElementById('siteHud')
+    if (!hud) return
+    paintTelemetry(null, 'loading')
+    const readonlyEl = document.getElementById('hudReadonly')
+    if (readonlyEl) readonlyEl.hidden = !isLocalPreview()
+
+    const cachedSnap = readTelemetryCache()
+    if (cachedSnap) {
+      paintTelemetry(cachedSnap, 'ready')
+      startHeartbeat(cachedSnap)
+      return
+    }
+    let hitDone = false
+    try { hitDone = Boolean(window.sessionStorage.getItem(TELEMETRY_HIT_KEY)) } catch (_err) { hitDone = false }
+    let snap = null
+    if (!hitDone && canCountHit()) {
+      // 同一标签页会话只 hit 一次：先占位再请求，避免并发重复计数
+      try { window.sessionStorage.setItem(TELEMETRY_HIT_KEY, '1') } catch (_err) {}
+      snap = await fetchStats(true)
+      // POST 失败（网络 / 跨域 / 5xx）退化为一次纯 GET，绝不重复计数
+      if (!snap) snap = await fetchStats(false)
+    } else {
+      snap = await fetchStats(false)
+    }
+    if (!snap) {
+      paintTelemetry(null, 'offline')
+      return
+    }
+    writeTelemetryCache(snap)
+    paintTelemetry(snap, 'ready')
+    startHeartbeat(snap)
   }
 
   // ---- Sponsors (single source: docs/partners.js) ----
@@ -2495,6 +2820,7 @@
     loadGuestbook()
     initHud()
     initPulse()
+    initTelemetry()
   }
 
   if (document.readyState === 'loading') {

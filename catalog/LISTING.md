@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/License-DSH_Plugin_Pack_%E7%A4%BE%E5%8C%BA%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE_v2.0-10b981.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)
 [![i18n](https://img.shields.io/badge/i18n-zh_%7C_en-0ea5e9.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D_22-339933.svg)](https://nodejs.org/)
-[![Star](https://img.shields.io/badge/GitHub_Star-dsh--plugin--pack-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack)
+[![Star](https://img.shields.io/badge/GitHub_Star-dsh--plugin--pack-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
 
 ## 这是什么
 
@@ -110,4 +110,16 @@ CI/CD 插件提供本地优先的轻量持续交付：pipe.yml 编排与三栏�
 
 > ⭐ **如果这套插件帮你省了时间，欢迎去仓库点一个 Star ⭐ —— 这是作者继续维护的最大动力。**
 
-> [⭐ Star dsh-plugin-pack on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack)
+> [⭐ Star dsh-plugin-pack on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
+
+### 为什么值得 Star
+
+- **让更多开发者搜到它** —— GitHub 搜索与推荐看 Star 数，一次点击会让下一个需要它的人更容易发现
+- **告诉作者值得继续做** —— Star 是最直接的「有用」信号，新功能围绕真实需求迭代（[路线图](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/ROADMAP.md) 公开）
+- **免费且不解锁任何功能** —— 点 Star 不花钱，也不解锁任何东西
+
+### Star 之后顺手三件事
+
+- **订阅新版本** —— 在仓库点 **Watch → Custom → Releases only**，或收藏 [CHANGELOG.md](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md)
+- **参与进来** —— 在 [Issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) 里筛 `good first issue`，或[开一条 Issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) 说需求
+- **分享出去** —— 把[在线文档](https://hongmaple0820.github.io/dsh-plugin-pack/)转给同事或群友，或到[官网社区](https://hongmaple0820.github.io/dsh-plugin-pack/#community)看看[赞赏 / 赞助说明](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor)（完全自愿、不解锁功能）

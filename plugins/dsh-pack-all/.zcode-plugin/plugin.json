@@ -1,7 +1,7 @@
 {
   "name": "dsh-pack-all",
   "version": "0.4.1",
-  "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+  "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
   "author": "hongmaple",
   "components": {
     "skills": "./skills"

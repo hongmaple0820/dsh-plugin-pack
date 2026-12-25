@@ -28,6 +28,7 @@ packages/*/r.txt
 
 # Cloudflare CLI 本机账户缓存（含账号 ID，不入库）
 /.cloudflare/
+/.wrangler/
 # 本机实验/截图/临时验证产物（GEMINI.md 约定：.debug/ 不入库）
 /.debug/
 /.data/

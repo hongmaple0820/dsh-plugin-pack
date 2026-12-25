@@ -8,7 +8,7 @@
   <meta property="og:title" content="DSH Plugin Pack — Field Manual" />
   <meta property="og:description" content="Seven bilingual packages — 5 native plugin platforms (Claude Code, Codex, ZCode, Antigravity, DSH) + WorkBuddy MCP, local/repo-first." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 9h14M9 16h9M9 23h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./site.css?v=20261223a" />
+  <link rel="stylesheet" href="./site.css?v=20261224b" />
   <script>
     /* Applied before first paint so a saved theme or language never flashes. */
     try {
@@ -17,6 +17,7 @@
       if (localStorage.getItem('dsh.pack.site.lang') === 'zh') document.documentElement.lang = 'zh-CN';
     } catch (e) { /* file:// or private mode */ }
   </script>
+  <link rel="stylesheet" href="./assets/maple-portal-kit.css?v=20261225a" />
 </head>
 <body id="top">
   <div class="page-backdrop" aria-hidden="true"></div>
@@ -62,7 +63,11 @@
         <a class="partner-pill" href="#sponsor" data-i18n="sponsorNav">赞助</a>
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ 暗色</button>
-        <a class="icon-btn icon-btn-solid icon-btn-github" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="icon-btn icon-btn-star" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener" aria-label="Star dsh-plugin-pack on GitHub" data-i18n-aria="starAria">
+          <span class="star-glyph" aria-hidden="true">★</span>
+          <span class="icon-btn-label" data-i18n="starLabel">Star</span>
+          <span class="star-count" data-star-count>—</span>
+        </a>
         <button id="navToggle" class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Menu" data-i18n-aria="navToggleAria">
           <svg class="nav-toggle-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 6h14M3 10h14M3 14h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
         </button>
@@ -101,10 +106,19 @@
           </div>
 
           <div class="hero-cta">
+            <a class="btn btn-star" id="heroStarBtn" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">
+              <span class="star-glyph" aria-hidden="true">★</span>
+              <span data-i18n="starCta">Star on GitHub</span>
+              <span class="star-count" data-star-count>—</span>
+            </a>
             <a class="btn btn-primary" href="#plugins" data-i18n="ctaExplore">Explore the 7 packages</a>
             <a class="btn btn-secondary" href="#install" data-i18n="ctaInstall">Generate config</a>
             <a class="btn btn-text" href="#resources" data-i18n="ctaKb">Open knowledge base ↗</a>
           </div>
+          <p class="hero-star-hint">
+            <span class="star-glyph" aria-hidden="true">★</span>
+            <span data-i18n="starHint">If this pack saves you time, a Star helps more people find it — the simplest way to back open-source maintenance.</span>
+          </p>
 
           <div class="metrics-row">
             <div class="metric-chip"><div class="metric-value">7</div><div class="metric-label" data-i18n="metricPlugins">Packages</div></div>
@@ -363,6 +377,25 @@
           </div>
         </div>
 
+        <div id="starBand" class="star-band">
+          <div class="star-band-main">
+            <span class="res-tag mono star-band-tag" data-i18n="starBandTag">[ OPEN SOURCE · FREE ]</span>
+            <h3 class="star-band-title"><span class="star-glyph" aria-hidden="true">★</span> <span data-i18n="starBandTitle">Enjoying the pack? Give it a Star</span></h3>
+            <p class="star-band-desc" data-i18n="starBandDesc">A Star unlocks nothing and costs nothing — it just makes the repo easier to find on GitHub, so fewer people hit the same bumps.</p>
+          </div>
+          <div class="star-band-action">
+            <div class="star-band-count">
+              <span class="star-count-big" data-star-count>—</span>
+              <span class="star-band-count-label" data-i18n="starBandCountLabel">GitHub Stars</span>
+            </div>
+            <a class="btn btn-star" id="bandStarBtn" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">
+              <span class="star-glyph" aria-hidden="true">★</span>
+              <span data-i18n="starBandBtn">Star on GitHub</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+
         <div class="sponsor-grid">
           <div class="sponsor-card">
             <div class="license-head">
@@ -428,7 +461,9 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
           </div>
         </div>
       </div>
-    </section>
+    
+    <div class="container" style="margin-top:18px;margin-bottom:8px;"><div id="mpk-community-qr-slot"></div></div>
+  </section>
     <section class="section" id="sponsor">
       <div class="container">
         <div class="section-head">
@@ -510,6 +545,7 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </section>
   </main>
 
+  <div id="mpk-works-slot"></div>
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
@@ -530,6 +566,7 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
         <a href="#faq" data-i18n="footerFaq">FAQ</a>
         <a href="#sponsor" data-i18n="footerSponsor">Sponsors</a>
         <a href="#guestbook" data-i18n="footerGuestbook">Guestbook</a>
+        <a class="footer-star-link" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener"><span class="star-glyph" aria-hidden="true">★</span> <span data-i18n="footerStar">Star on GitHub</span> <span class="star-count" data-star-count>—</span></a>
         <a href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener">GitHub</a>
         <a href="https://gitee.com/hongmaple/dsh-plugin-pack" target="_blank" rel="noopener">Gitee</a>
         <a href="#doc/license" data-open-doc="license">LICENSE</a>
@@ -606,18 +643,28 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
     </div>
   </div>
 
-  <!-- Visit counters HUD: fixed bottom-right, collapsible, counts stay honest (— when unavailable) -->
-  <aside id="siteHud" class="site-hud" aria-label="Visit counters">
+  <!-- Visit counters HUD: fixed bottom-right, collapsible, hybrid counters (— when unavailable).
+       PV / UV / Page views come from Vercount (vercount_value_* spans); online comes from the
+       self-hosted multi-site Worker (short-TTL presence + heartbeat); Stars from GitHub.
+       data-state: loading → ready | offline; data-online: live | idle. -->
+  <aside id="siteHud" class="site-hud" data-state="loading" data-online="idle" aria-label="Visit counters">
     <button id="siteHudToggle" class="site-hud-toggle" type="button" aria-expanded="true" aria-controls="siteHudBody" aria-label="Visit counters" data-i18n-aria="hudToggleAria">
       <span class="site-hud-dot" aria-hidden="true"></span>
       <span class="site-hud-title" data-i18n="hudTitle">Visits</span>
       <svg class="site-hud-caret" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
     <div id="siteHudBody" class="site-hud-body">
-      <div class="site-hud-row"><span data-i18n="pulsePage">Page views</span><span id="vercount_value_page_pv" class="pulse-value">—</span></div>
-      <div class="site-hud-row"><span data-i18n="pulseSite">Site views</span><span id="vercount_value_site_pv" class="pulse-value">—</span></div>
-      <div class="site-hud-row"><span data-i18n="pulseVisitors">Visitors</span><span id="vercount_value_site_uv" class="pulse-value">—</span></div>
-      <div id="pulseStatus" class="pulse-note"><span data-i18n="pulseNote"></span> <a href="https://vercount.one/" target="_blank" rel="noopener">Vercount ↗</a></div>
+      <div id="hud-telemetry" class="site-hud-metrics">
+        <div class="site-hud-cell"><span class="site-hud-label">PV</span><span id="vercount_value_site_pv" class="pulse-value">—</span></div>
+        <div class="site-hud-cell"><span class="site-hud-label">UV</span><span id="vercount_value_site_uv" class="pulse-value">—</span></div>
+        <div class="site-hud-cell site-hud-cell-online"><span class="site-hud-label"><i class="site-hud-online-dot" aria-hidden="true"></i><span data-i18n="hudOnline">online</span></span><span id="hud-telemetry-online" class="pulse-value">—</span></div>
+      </div>
+      <div class="site-hud-row"><span data-i18n="hudPage">Page views</span><span id="vercount_value_page_pv" class="pulse-value">—</span></div>
+      <a class="site-hud-row site-hud-starrow site-hud-starlink" href="https://github.com/hongmaple0820/dsh-plugin-pack" target="_blank" rel="noopener" aria-label="Star dsh-plugin-pack on GitHub" data-i18n-aria="hudStarsAria">
+        <span><span class="star-glyph" aria-hidden="true">★</span> <span data-i18n="hudStars">Stars</span></span>
+        <span id="hud-telemetry-stars" class="pulse-value" data-star-count>—</span>
+      </a>
+      <div id="pulseStatus" class="pulse-note"><span data-i18n="pulseNote"></span> <a href="https://vercount.one/" target="_blank" rel="noopener">Vercount ↗</a><span id="hudReadonly" class="site-hud-readonly" data-i18n="hudReadonly" hidden></span></div>
     </div>
   </aside>
 
@@ -637,6 +684,9 @@ Licensed under the DSH Plugin Pack Community License v2.0 — see the LICENSE fi
   <script src="./partners.js?v=20261222a"></script>
   <script src="./releases.js?v=20261218b"></script>
   <script src="./docs-manifest.js?v=20261218b"></script>
-  <script src="./site.js?v=20261223a"></script>
+  <script src="./site.js?v=20261224b"></script>
+  <script src="./assets/maple-portal-fallback.js?v=20261225a"></script>
+  <script src="./assets/maple-portal-kit.js?v=20261225a"></script>
+  <script>if(window.MaplePortalKit){window.MaplePortalKit.init({"siteId":"dsh-plugin-pack","siteName":"DSH Plugin Pack","headerSelector":".site-header","enableRail":true,"isSponsorPage":false,"enableNotice":true,"enableWorks":true,"worksTarget":"#mpk-works-slot","qrTarget":"#mpk-community-qr-slot","localWechatQr":"./assets/wechat-group-qr.webp","localZsxqQr":"./assets/knowledge-planet-poster.webp","legacySelectorsToHide":["#partnerStrip"],"aboutGuide":{"href":"#community","name":"DSH Plugin Pack · 社区与关于","nameEn":"DSH Plugin Pack · Community","copy":"加入微信技术交流群、知识星球，查看 6 个零依赖插件与文档路线图","copyEn":"Join WeChat group, Knowledge Planet & explore DSH plugin docs","cta":"关于与社区","ctaEn":"Community"},"sponsorGuide":{"href":"#sponsor","name":"赞助商与伙伴席位","nameEn":"Sponsor & Partner Slot","copy":"查看生态伙伴推荐与合作方式 · 付费或分成合作，联系作者本人","copyEn":"Partner recommendations & paid/revenue-share sponsorship info","cta":"前往赞助区","ctaEn":"Sponsors"}});}</script>
 </body>
 </html>

@@ -12,6 +12,14 @@
 [![Docs Site](https://img.shields.io/badge/Website-Cloudflare%20Pages-6366f1.svg)](https://dsh.hongmaple.top/)
 [![Mirror](https://img.shields.io/badge/Mirror-GitHub%20Pages-181717.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-f59e0b.svg)](../CONTRIBUTING.md)
+[![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
+[![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](https://dsh.hongmaple.top/#community)
+
+> **⭐ If DSH Plugin Pack saves you time, please Star the repo — [one click on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers) helps more developers find it and is the author's biggest motivation to keep maintaining it.**
+>
+> **Why it's worth a Star:** ① **Help more developers find it** — GitHub search and recommendations weigh Stars, so one click makes it easier for the next developer who needs it to discover it; ② **Tell the author it's worth continuing** — a Star is the clearest signal that it's useful, and new work follows real demand (the [Roadmap](../ROADMAP.md) is public); ③ **Free, and it unlocks nothing** — starring costs nothing and unlocks nothing; it's simply a nod that the project is worth keeping alive.
+>
+> **Three things to do after starring:** choose **Watch → Custom → Releases only** on the repo to follow new releases (or bookmark [CHANGELOG.md](../CHANGELOG.md)) · pick a `good first issue` in [Issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) or [open an issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) about what you need · pass the [docs site](https://dsh.hongmaple.top/) on to a teammate or your group chat, or check the [community section](https://dsh.hongmaple.top/#community) for the [voluntary sponsor options](https://dsh.hongmaple.top/#sponsor) (always optional, never unlocks features).
 
 Six production-ready, zero-dependency native plugin bundles for **DeepSeek Harness (DSH)** published on npm under **`@hongmaple0820/dsh-*`**, with built-in **bilingual (`en` / `zh`) internationalization** and a zero-build static documentation site on two interchangeable entries: the Cloudflare main site at [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) and the GitHub Pages mirror at [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/). Both serve the same `docs/` sources — if one host is unreachable, switch to the other.
 
@@ -314,7 +322,7 @@ More open-source products, components and tools — see the author's website: **
 - **Tutorials**: [`docs/TUTORIALS.md`](../docs/TUTORIALS.md) · [Website tutorials](https://dsh.hongmaple.top/#tutorials)
 - **FAQ**: [`docs/FAQ.md`](../docs/FAQ.md) · [Website FAQ](https://dsh.hongmaple.top/#faq)
 - **In-site docs center**: [Website docs](https://dsh.hongmaple.top/#docs) (19 documents — tutorials, FAQ, all three READMEs, the 7 plugin READMEs, changelog, roadmap, license — rendered in-site with `#doc/<slug>` deep links and a sidebar table of contents; plugin cards and section buttons open in-site too)
-- **Guestbook & visit stats**: [Website guestbook](https://dsh.hongmaple.top/#guestbook) (backed by GitHub Issues with a `[Guestbook]` title prefix) · page views served by Vercount
+- **Guestbook & visit stats**: [Website guestbook](https://dsh.hongmaple.top/#guestbook) (backed by GitHub Issues with a `[Guestbook]` title prefix) · hybrid visit stats: PV / UV / page views from Vercount, online from a self-hosted multi-site counting Worker, plus GitHub stars (no guestbook content collected)
 
 Step-by-step guides carry copyable commands for real workflows; the FAQ covers licensing boundaries, Node versions, host setup, updates, uninstall data safety and offline use. The website docs are pre-rendered from the repo's `.md` files and `LICENSE` by `scripts/docs-pages.mjs`, and `scripts/docs-health.mjs` verifies their hashes and release sync on every release.
 

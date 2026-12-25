@@ -1,7 +1,7 @@
 {
   "name": "dsh-wxmp",
   "version": "1.2.2",
-  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+  "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
   "author": {
     "name": "hongmaple",
     "email": "2496155694@qq.com"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "WeChat MP Radar",
         "shortDescription": "WeChat MP radar & briefings",
-        "longDescription": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+        "longDescription": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
         "developerName": "hongmaple",
         "category": "Productivity",
         "capabilities": [

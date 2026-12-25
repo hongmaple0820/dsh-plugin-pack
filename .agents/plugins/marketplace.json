@@ -15,7 +15,7 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity",
-      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+      "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
       "version": "2.4.2"
     },
     {
@@ -29,7 +29,7 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools",
-      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels.",
+      "description": "Remote SSH, SFTP, Tunnels & Desktop — Manage remote SSH hosts, run single/cluster commands, browse/edit SFTP files, open tunnels, and launch visual PTY/noVNC panels. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
       "version": "2.11.2"
     },
     {
@@ -43,7 +43,7 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity",
-      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings.",
+      "description": "WeChat MP Tracker & Hot Radar — Discover trending WeChat MP articles, subscribe via login-free albums, read full Markdown articles, and generate daily briefings. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
       "version": "1.2.2"
     },
     {
@@ -57,7 +57,7 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools",
-      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies.",
+      "description": "Local-First CI/CD Pipelines — Plan, run, inspect logs, approve and rollback local/remote CI/CD pipelines with pipe.yml and zero-downtime release strategies. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
       "version": "3.2.2"
     },
     {
@@ -71,7 +71,7 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools",
-      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench.",
+      "description": "All-in-one DSH Agent Pack bundle (AIHot, Remote SSH/noVNC, WeChat MP, CI/CD) sharing a single local daemon and Web Workbench. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
       "version": "0.4.1"
     }
   ]

@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/License-DSH_Plugin_Pack_%E7%A4%BE%E5%8C%BA%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE_v2.0-10b981.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/LICENSE)
 [![i18n](https://img.shields.io/badge/i18n-zh_%7C_en-0ea5e9.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D_22-339933.svg)](https://nodejs.org/)
-[![Star](https://img.shields.io/badge/GitHub_Star-dsh--plugin--pack-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack)
+[![Star](https://img.shields.io/badge/GitHub_Star-dsh--plugin--pack-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
 
 ## What it is
 
@@ -110,4 +110,16 @@ The all-in-one bundle wraps all four plugins into a unified runtime and visual w
 
 > ⭐ **If these plugins saved you time, a Star ⭐ on the repo is the biggest motivation to keep maintaining them.**
 
-> [⭐ Star dsh-plugin-pack on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack)
+> [⭐ Star dsh-plugin-pack on GitHub](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
+
+### Why it's worth a Star
+
+- **Help more developers find it** — GitHub search and recommendations weigh Stars, so one click makes it easier for the next developer who needs it to discover it
+- **Tell the author it's worth continuing** — a Star is the clearest signal that it's useful, and new work follows real demand (the [Roadmap](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/ROADMAP.md) is public)
+- **Free, and it unlocks nothing** — starring costs nothing and unlocks nothing
+
+### Three things to do after starring
+
+- **Follow new releases** — choose **Watch → Custom → Releases only** on the repo, or bookmark [CHANGELOG.md](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md)
+- **Get involved** — filter [Issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) for `good first issue`, or [open an issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) about what you need
+- **Pass it on** — send the [docs site](https://hongmaple0820.github.io/dsh-plugin-pack/) to a teammate or your group chat, or check the [community section](https://hongmaple0820.github.io/dsh-plugin-pack/#community) for the [voluntary sponsor options](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor) (always optional, never unlocks features)

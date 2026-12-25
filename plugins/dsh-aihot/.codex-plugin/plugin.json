@@ -1,7 +1,7 @@
 {
   "name": "dsh-aihot",
   "version": "2.4.2",
-  "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+  "description": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
   "author": {
     "name": "hongmaple",
     "email": "2496155694@qq.com"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "AIHot News Radar",
         "shortDescription": "AI news, digests & model resets",
-        "longDescription": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars.",
+        "longDescription": "AIHot News & Reset Calendar — Query AIHot latest/hot AI news, daily/weekly/monthly digests, free token offers and model reset calendars. Free & open source — if it helps, a Star on GitHub keeps updates coming.",
         "developerName": "hongmaple",
         "category": "Productivity",
         "capabilities": [

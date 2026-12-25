@@ -142,8 +142,8 @@ window.DSH_GUIDES = {
     },
     {
       id: 'site-features',
-      zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、FAQ、三份 README、7 份插件 README、CHANGELOG.md、ROADMAP.md、LICENSE 等 19 篇原文，插件卡片与各章节按钮也直接站内阅读，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；右下角访问统计 HUD 的计数来自 Vercount，可折叠，失败显示 —，不采集留言内容。' },
-      en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens all 19 source documents in-site — TUTORIALS.md, FAQ, all three READMEs, the 7 plugin READMEs, CHANGELOG.md, ROADMAP.md and LICENSE — and plugin cards plus section buttons open them in-site too, with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. Counters in the bottom-right HUD come from Vercount, show — on failure and never collect guestbook content.' },
+      zh: { q: '文档、留言和访问统计在哪里？', a: '官网「文档中心」站内打开 TUTORIALS.md、FAQ、三份 README、7 份插件 README、CHANGELOG.md、ROADMAP.md、LICENSE 等 19 篇原文，插件卡片与各章节按钮也直接站内阅读，支持 #doc/<slug> 深链；留言走 GitHub Issue 预填发布，读取公开 API，加载/空/失败三态齐全；右下角访问统计 HUD 采用混合计数：PV / UV / 本页浏览由 Vercount 提供、在线人数由自建多站点共享计数 Worker（stats.hongmaple.top）提供，另附 GitHub Star，可折叠、失败显示 —、不采集留言内容。' },
+      en: { q: 'Where are the docs, guestbook and visit stats?', a: 'The site Docs center opens all 19 source documents in-site — TUTORIALS.md, FAQ, all three READMEs, the 7 plugin READMEs, CHANGELOG.md, ROADMAP.md and LICENSE — and plugin cards plus section buttons open them in-site too, with #doc/<slug> deep links. Messages publish through a prefilled GitHub Issue and read via the public API with loading/empty/failed states. The bottom-right HUD uses hybrid counting: PV / UV / page views from Vercount and online from a self-hosted multi-site counting Worker (stats.hongmaple.top), plus GitHub stars; it is collapsible, shows — on failure and never collects guestbook content.' },
     },
   ],
 }

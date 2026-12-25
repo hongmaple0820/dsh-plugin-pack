@@ -23,6 +23,7 @@ const matches = (text, re) => Array.from(text.matchAll(re))
 const WATCHED = [
   'package.json', 'CHANGELOG.md', 'ROADMAP.md', 'README.md', 'LICENSE',
   '.github/README.md', '.github/README.zh-CN.md', 'CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md',
+  'catalog/LISTING.md', 'catalog/LISTING.en.md',
   'docs/index.html', 'docs/site.js', 'docs/site.css', 'docs/guides.js', 'docs/releases.js', 'docs/partners.js',
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
   'docs/docs-manifest.js', 'docs/search-index.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
@@ -30,7 +31,7 @@ const WATCHED = [
   'release.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
   ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(join(ROOT, 'packages', e.name, 'package.json')))
-    .map((e) => `packages/${e.name}/package.json`),
+    .flatMap((e) => [`packages/${e.name}/package.json`, `packages/${e.name}/README.md`]),
 ]
 
 const REQUIRED_IDS = [
@@ -39,8 +40,9 @@ const REQUIRED_IDS = [
   'docReaderGithub', 'docReaderClose',
   'guestbook', 'guestForm', 'guestNick', 'guestSubject', 'guestMessage', 'guestSubmit', 'guestError',
   'guestNotice', 'guestRefresh', 'guestStatus', 'guestList',
-  'siteHud', 'siteHudToggle', 'siteHudBody', 'pulseStatus',
-  'vercount_value_page_pv', 'vercount_value_site_pv', 'vercount_value_site_uv',
+  'siteHud', 'siteHudToggle', 'siteHudBody', 'pulseStatus', 'hud-telemetry',
+  'vercount_value_site_pv', 'vercount_value_site_uv', 'vercount_value_page_pv',
+  'hud-telemetry-online', 'hud-telemetry-stars',
   'siteEntries', 'quickJump', 'jumpTop', 'jumpBottom',
 ]
 
@@ -70,6 +72,11 @@ function loadCtx(root) {
   try {
     for (const bundle of resolveBundles()) {
       for (const rel of Object.keys(buildPluginDocFiles(bundle).files)) {
+        const full = `plugins/${bundle.name}/${rel}`
+        if (files[full] === undefined) files[full] = read(root, full)
+      }
+      // 宿主清单里的 description 来自 adapters.js resolveBundles()：一并装载，支持负向注入自测。
+      for (const rel of ['plugin.json', '.claude-plugin/plugin.json']) {
         const full = `plugins/${bundle.name}/${rel}`
         if (files[full] === undefined) files[full] = read(root, full)
       }
@@ -219,6 +226,55 @@ function validate(ctx, opts = {}) {
     if (!existsSync(join(ctx.root, 'packages', name, 'LICENSE'))) fail('PKG_LICENSE', `packages/${name}/LICENSE 缺失`)
   }
 
+  // npm 包 README（随 npm 发布，用户搜到包先看到它）：顶部金色 Star 徽章 + 顶部号召 + 独立 Star 小节 +
+  // 中英双语 + 「免费且不解锁功能」的诚实说明；防止只留一句埋没在末尾的弱引导。
+  for (const name of pkgDirs) {
+    const rel = `packages/${name}/README.md`
+    const text = f[rel] || ''
+    if (!text) { fail('PKG_README', `缺少 ${rel}`); continue }
+    const head = text.split('\n').slice(0, 30).join('\n')
+    if (!/img\.shields\.io\/badge\/Star-/.test(head)) fail('PKG_README_STAR', `${rel} 顶部缺少金色 Star 徽章`)
+    if (!/\*\*⭐/.test(head)) fail('PKG_README_STAR', `${rel} 顶部缺少求 Star 号召`)
+    if (!/\[[^\]]*Star[^\]]*\]\(https:\/\/github\.com\/hongmaple0820\/dsh-plugin-pack\)/.test(text)) fail('PKG_README_STAR', `${rel} 缺少指向仓库的 Star 链接`)
+    if (!/^#{2,3} ⭐ Star/m.test(text)) fail('PKG_README_STAR', `${rel} 缺少独立 Star 小节`)
+    if (!text.includes('Star 支持') || !text.includes('Star this project')) fail('PKG_README_STAR', `${rel} Star 引导缺少中英双语`)
+    if (!text.includes('不解锁') || !text.includes('unlocks nothing')) fail('PKG_README_STAR', `${rel} 缺少「Star 免费、不解锁功能」的诚实说明`)
+    if (!/img\.shields\.io\/badge\/Community-/.test(head)) fail('PKG_README_STAR', `${rel} 顶部缺少 Community 徽章`)
+    if (!text.includes('?q=is%3Aissue+label%3A%22good+first+issue%22') || !text.includes('/issues/new')) fail('PKG_README_STAR', `${rel} 缺少 Star 后第 1 步（筛 good first issue / 开 Issue）`)
+    if (!text.includes('Releases only') || !text.includes('CHANGELOG.md')) fail('PKG_README_STAR', `${rel} 缺少 Star 后第 2 步（Watch → Releases only / 更新日志）`)
+    if (!text.includes('#community') || !text.includes('#sponsor')) fail('PKG_README_STAR', `${rel} 缺少 Star 后第 3 步（分享 + 官网社区 / 赞赏）`)
+  }
+
+  // 顶层 README（仓库首页 / .github 镜像）：第一屏就要有金色 Star 徽章 + 顶部号召 + 三条理由 +
+  // Star 后三件事；防止只有文末 Star History，引导太弱。
+  for (const rel of ['README.md', '.github/README.md', '.github/README.zh-CN.md']) {
+    const text = f[rel] || ''
+    if (!text) { fail('README_STAR', `缺少 ${rel}`); continue }
+    const head = text.split('\n').slice(0, 64).join('\n')
+    if (!/img\.shields\.io\/badge\/Star-/.test(head)) fail('README_STAR', `${rel} 顶部缺少金色 Star 徽章`)
+    if (!/img\.shields\.io\/badge\/Community-/.test(head)) fail('README_STAR', `${rel} 顶部缺少 Community 徽章`)
+    if (!/\*\*⭐/.test(head)) fail('README_STAR', `${rel} 顶部缺少求 Star 号召`)
+    if (!head.includes('/stargazers')) fail('README_STAR', `${rel} 顶部缺少直达 stargazers 的 Star 链接`)
+    if (!/为什么值得 Star|Why it's worth a Star/.test(head)) fail('README_STAR', `${rel} 顶部缺少「为什么值得 Star」理由块`)
+    if (!/Star 之后顺手三件事|Three things to do after starring/.test(head)) fail('README_STAR', `${rel} 顶部缺少「Star 之后顺手三件事」行动块`)
+    if (!head.includes('Releases only')) fail('README_STAR', `${rel} 顶部三件事缺少 Releases only 订阅指引`)
+    if (!head.includes('good first issue')) fail('README_STAR', `${rel} 顶部三件事缺少 good first issue 入口`)
+    if (!head.includes('CHANGELOG.md') || !/ROADMAP\.md/.test(head)) fail('README_STAR', `${rel} 顶部理由块缺少路线图 / 更新日志链接`)
+    if (!text.includes('#community') || !text.includes('#sponsor')) fail('README_STAR', `${rel} 缺少官网社区 / 赞赏入口`)
+  }
+
+  // 双语展示文档结尾：Star 号召 + 理由块 + 三件事（与 README / 官网口径一致）
+  for (const rel of ['catalog/LISTING.md', 'catalog/LISTING.en.md']) {
+    const text = f[rel] || ''
+    if (!text) { fail('LISTING_STAR', `缺少 ${rel}`); continue }
+    const tail = text.split('\n').slice(-30).join('\n')
+    if (!tail.includes('/stargazers')) fail('LISTING_STAR', `${rel} 结尾缺少直达 stargazers 的 Star 链接`)
+    if (!/为什么值得 Star|Why it's worth a Star/.test(tail)) fail('LISTING_STAR', `${rel} 结尾缺少「为什么值得 Star」理由块`)
+    if (!/Star 之后顺手三件事|Three things to do after starring/.test(tail)) fail('LISTING_STAR', `${rel} 结尾缺少「Star 之后顺手三件事」行动块`)
+    if (!tail.includes('Releases only')) fail('LISTING_STAR', `${rel} 结尾三件事缺少 Releases only 订阅指引`)
+    if (!tail.includes('good first issue')) fail('LISTING_STAR', `${rel} 结尾三件事缺少 good first issue 入口`)
+  }
+
   // 平台侧插件说明文档（plugins/<name>/）：与生成器逐字节一致，且必备国际化互链、预览图、
   // 作者署名、协议与温和 Star 引导；防止发版后忘记 sync-marketplace 导致文档过期或退化成英文简版。
   let pluginBundles = []
@@ -239,28 +295,90 @@ function validate(ctx, opts = {}) {
       if (!/\]\(assets\/preview-(?:en|zh)\.svg\)/.test(text)) fail('PLUGIN_DOC_IMAGE', `${dirRel}/${name} 缺少预览图引用`)
       if (!/鸿枫 \/ \[hongmaple\]\(/.test(text)) fail('PLUGIN_DOC_AUTHOR', `${dirRel}/${name} 缺少作者署名 鸿枫 / hongmaple`)
       if (!/DSH Plugin Pack Community License v2\.0/.test(text)) fail('PLUGIN_DOC_LICENSE', `${dirRel}/${name} 缺少协议信息`)
+      // 求 Star 引导：顶部金色徽章 + 顶部号召 + 独立 Star 小节 + 指向仓库的 Star 链接 +
+      // 「免费且不解锁功能」的诚实说明；防止退化成末尾一句不显眼的 bullet。
+      const head = text.split('\n').slice(0, 24).join('\n')
       if (!/\*\*Star/.test(text) || !/\[[^\]]*Star[^\]]*\]\(https:\/\/github\.com\/hongmaple0820\/dsh-plugin-pack\)/.test(text)) {
         fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 缺少温和 Star 引导`)
+      }
+      if (!/img\.shields\.io\/badge\/Star-/.test(head)) fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 顶部缺少金色 Star 徽章`)
+      if (!/\*\*⭐/.test(head)) fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 顶部缺少求 Star 号召`)
+      if (!/^## ⭐ Star/m.test(text)) fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 缺少独立 Star 小节`)
+      if (name === 'README.md' ? !text.includes('unlocks nothing') : !text.includes('不解锁')) {
+        fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 缺少「Star 免费、不解锁功能」的诚实说明`)
+      }
+      if (!/img\.shields\.io\/badge\/Community-/.test(head)) fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 顶部缺少 Community 徽章`)
+      if (!text.includes('good+first+issue') || !text.includes('Releases only') || !text.includes('#sponsor')) {
+        fail('PLUGIN_DOC_STAR', `${dirRel}/${name} 缺少 Star 后 3 步清单（good first issue / Watch Releases only / 官网社区与赞赏）`)
       }
       if (!/\[English\]\(README\.md\)/.test(text) || !/\[简体中文\]\(README\.zh-CN\.md\)/.test(text)) {
         fail('PLUGIN_DOC_I18N', `${dirRel}/${name} 缺少双语互链`)
       }
     }
+    // plugin.json（及宿主适配清单）description 必须带「免费开源，欢迎 Star」引导句，与 adapters.js 同源。
+    for (const pj of ['plugin.json', '.claude-plugin/plugin.json']) {
+      const relPj = `${dirRel}/${pj}`
+      let desc = ''
+      try { desc = JSON.parse(f[relPj] || '{}').description || '' } catch { /* 解析失败由下方断言报错 */ }
+      if (!/Star on GitHub/.test(desc)) fail('PLUGIN_DESC_STAR', `${relPj} description 缺少「免费开源，欢迎 Star」引导句（请运行 npm run sync:marketplace）`)
+    }
   }
 
-  // 留言与统计：真实契约存在，计数端点主备齐全且异步注入。
+  // 留言与统计：真实契约存在；HUD 为混合计数——Vercount 负责 PV / UV / 本页浏览，
+  // 自建多站点共享计数 Worker（stats.hongmaple.top）只提供在线人数，两者互不覆盖。
   if (!site.includes('[Guestbook]')) fail('GUESTBOOK_FILTER', 'site.js 缺少 [Guestbook] 标题前缀筛选')
   if (!site.includes('issues/new')) fail('GUESTBOOK_PUBLISH', 'site.js 缺少 GitHub 预填 new-issue 链接')
-  if (!site.includes('events.vercount.one/js') || !site.includes('cn.vercount.one/js')) fail('VERCOUNT_ENDPOINT', 'Vercount 主备端点缺失')
+  for (const token of [
+    "TELEMETRY_API = 'https://stats.hongmaple.top'",
+    "TELEMETRY_SITE = 'dsh-plugin-pack'",
+    'TELEMETRY_TIMEOUT_MS = 12000',
+    "'/api/stats'", "'/api/hit'", '/api/ping?site=', '?site=${encodeURIComponent(TELEMETRY_SITE)}', 'encodeURIComponent(TELEMETRY_SITE)',
+    'j.ok !== true', 'j.site !== TELEMETRY_SITE',
+    'function isLocalPreview', 'document.prerendering', 'navigator.webdriver',
+    'sessionStorage.getItem(TELEMETRY_HIT_KEY)', 'TELEMETRY_CACHE_TTL_MS',
+    'onlineCapped', 'heartbeat', 'stargazers_count', 'img.shields.io/github/stars/',
+  ]) {
+    if (!site.includes(token)) fail('TELEMETRY_CONTRACT', `site.js 缺少第一方在线计数契约：${token}`)
+  }
+  // 除 Vercount 外，禁止其它第三方计数脚本（busuanzi / 百度统计 / GA）回流。
+  if (/busuanzi|hm\.baidu\.com|google-analytics|googletagmanager/i.test(`${html}\n${site}`)) {
+    fail('TELEMETRY_THIRD_PARTY', '禁止 busuanzi / 百度统计 / GA 等其它第三方计数脚本回流')
+  }
+  // 混合计数契约：Vercount 的三项占位必须存在且由 initPulse 加载；Worker 只写在线人数，不覆盖 Vercount 数字。
+  for (const id of ['vercount_value_site_pv', 'vercount_value_site_uv', 'vercount_value_page_pv']) {
+    if (!html.includes(`id="${id}"`)) fail('VERCOUNT_CONTRACT', `index.html 缺少 Vercount 计数占位 id="${id}"`)
+    if (!site.includes(`'${id}'`)) fail('VERCOUNT_CONTRACT', `site.js 缺少 Vercount 计数契约：${id}`)
+  }
+  for (const token of [
+    "VERCOUNT_API = 'https://events.vercount.one/api/v2/log'",
+    'VERCOUNT_IDS', 'function initPulse', 'initPulse()', 'function fetchVercount', 'function paintVercount',
+    'visitorCountData', 'vercount_uv_', 'isNewUv',
+  ]) {
+    if (!site.includes(token)) fail('VERCOUNT_CONTRACT', `site.js 缺少 Vercount 计数契约：${token}`)
+  }
+  const paintTelemetrySrc = /function paintTelemetry\(snap, status\)\s*\{[\s\S]*?\n  \}/.exec(site)?.[0] || ''
+  if (!paintTelemetrySrc || !paintTelemetrySrc.includes('hud-telemetry-online') || !paintTelemetrySrc.includes('snap.online')) {
+    fail('VERCOUNT_CONTRACT', 'paintTelemetry 必须只渲染 Worker 的在线人数')
+  }
+  if (/vercount_value_|hud-telemetry-pv|hud-telemetry-uv/.test(paintTelemetrySrc)) {
+    fail('VERCOUNT_CONTRACT', 'paintTelemetry 不得覆盖 Vercount 负责的 PV / UV / 本页数字')
+  }
 
-  // 统计 HUD：计数只出现在右下角悬浮 HUD，不再落回页脚；HUD 固定悬浮、可折叠、打印隐藏。
+  // 统计 HUD：Vercount 三格（PV / UV / 本页）+ 在线（Worker）+ Star，只在右下角悬浮 HUD，不再落回页脚；
+  // 固定悬浮、可折叠、打印隐藏。
   const footHtml = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0] || ''
-  if (/vercount_value_|id="siteHud"/.test(footHtml)) fail('HUD_FOOTER', '页面统计不应再出现在页脚，应只在右下角 HUD 展示')
-  for (const id of ['siteHud', 'siteHudToggle', 'siteHudBody']) {
+  if (/id="siteHud"|hud-telemetry/.test(footHtml)) fail('HUD_FOOTER', '页面统计不应再出现在页脚，应只在右下角 HUD 展示')
+  for (const id of ['siteHud', 'siteHudToggle', 'siteHudBody', 'pulseStatus', 'hud-telemetry', 'vercount_value_site_pv', 'vercount_value_site_uv', 'vercount_value_page_pv', 'hud-telemetry-online', 'hud-telemetry-stars']) {
     if (!html.includes(`id="${id}"`)) fail('HUD_DOM', `index.html 缺少 id="${id}"`)
   }
   if (!/aria-controls="siteHudBody"/.test(html) || !/aria-expanded="true"/.test(html)) {
     fail('HUD_DOM', 'HUD 折叠按钮缺少 aria-controls / aria-expanded 初始态')
+  }
+  if (!/data-state="loading"/.test(html) || !/data-online="idle"/.test(html)) {
+    fail('HUD_DOM', 'HUD 缺少 data-state="loading" / data-online="idle" 初始态')
+  }
+  for (const key of ['hudOnline', 'hudPage', 'hudStars']) {
+    if (!html.includes(`data-i18n="${key}"`)) fail('HUD_DOM', `index.html 缺少 data-i18n="${key}"`)
   }
   const hudCss = f['docs/site.css'] || ''
   if (!/\.site-hud\s*\{[^}]*position:\s*fixed/.test(hudCss)) fail('HUD_STYLE', 'docs/site.css 的 .site-hud 必须是 fixed 悬浮')
@@ -268,11 +386,45 @@ function validate(ctx, opts = {}) {
     fail('HUD_STYLE', 'docs/site.css 缺少 HUD 折叠态样式 .site-hud.is-collapsed .site-hud-body')
   }
   if (!/\.site-hud\s*\{\s*display:\s*none/.test(hudCss)) fail('HUD_STYLE', '打印时未隐藏 .site-hud')
-  for (const token of ['function initHud', 'STORAGE_HUD', 'is-collapsed', "'siteHud'"]) {
-    if (!site.includes(token)) fail('HUD_LOGIC', `site.js 缺少 HUD 折叠逻辑：${token}`)
+  if (!/tabular-nums/.test(hudCss)) fail('HUD_STYLE', 'docs/site.css 缺少 tabular-nums 等宽数字')
+  if (!/\.site-hud\[data-online='idle'\]/.test(hudCss)) fail('HUD_STYLE', 'docs/site.css 缺少在线 0 人时指示灯置灰停动画的 data-online="idle" 样式')
+  for (const token of ['function initHud', 'STORAGE_HUD', 'is-collapsed', "'siteHud'", 'function initTelemetry', 'dataset.state', 'dataset.online', 'function paintTelemetry', 'function fetchStars']) {
+    if (!site.includes(token)) fail('HUD_LOGIC', `site.js 缺少 HUD / 统计逻辑：${token}`)
   }
-  for (const key of ['hudTitle', 'hudToggleAria']) {
+  for (const key of ['hudTitle', 'hudToggleAria', 'hudOnline', 'hudPage', 'hudStars', 'hudReadonly', 'pulseNote', 'hudStarsAria']) {
     if (!site.includes(`${key}:`)) fail('HUD_I18N', `site.js 缺少 HUD 双语文案键: ${key}`)
+  }
+
+  // Star 引导门禁：求 Star 入口要明显（页头常驻 + Hero 主按钮 + 社区号召条 + HUD / 页脚），
+  // 链接必须指向仓库并带新窗口安全属性；Star 数只能由 fetchStars 实时渲染，失败统一显示 —。
+  const starLinks = matches(html, /<a\b[^>]*class="[^"]*(?:btn-star|icon-btn-star|site-hud-starlink|footer-star-link)[^"]*"[^>]*>/g)
+  if (starLinks.length < 4) fail('STAR_CTA', `求 Star 入口过少（${starLinks.length} 处），至少保留页头 / Hero / 社区 / 页脚四处`)
+  for (const [tag] of starLinks) {
+    if (!tag.includes('href="https://github.com/hongmaple0820/dsh-plugin-pack"')) {
+      fail('STAR_CTA', 'Star 入口链接必须指向 GitHub 仓库')
+    }
+    if (!/target="_blank"/.test(tag) || !/rel="noopener"/.test(tag)) {
+      fail('STAR_CTA', 'Star 入口缺少 target="_blank" rel="noopener"')
+    }
+  }
+  for (const id of ['heroStarBtn', 'starBand', 'bandStarBtn']) {
+    if (!html.includes(`id="${id}"`)) fail('STAR_CTA', `index.html 缺少 id="${id}"`)
+  }
+  if (matches(html, /data-star-count\b/g).length < 4) {
+    fail('STAR_CTA', 'index.html 缺少实时 Star 数占位 data-star-count（至少 4 处）')
+  }
+  for (const key of ['starLabel', 'starCta', 'starAria', 'starHint', 'starBandTag', 'starBandTitle', 'starBandDesc', 'starBandCountLabel', 'starBandBtn', 'footerStar', 'hudStarsAria']) {
+    if (!site.includes(`${key}:`)) fail('STAR_CTA_I18N', `site.js 缺少 Star 引导双语文案键: ${key}`)
+  }
+  for (const cls of ['.btn-star', '.star-band', '.star-band-title', '.star-count', '.icon-btn-star', '.hero-star-hint', '.site-hud-starlink', '.footer-star-link']) {
+    if (!hudCss.includes(cls)) fail('STAR_CTA_STYLE', `docs/site.css 缺少 ${cls}`)
+  }
+  if (/\.icon-btn-star\s*\{[^}]*display:\s*none/.test(hudCss)) {
+    fail('STAR_CTA_STYLE', '页头 Star 入口不得在响应式里被隐藏')
+  }
+  const paintStarsSrc = /function paintStars\(n\)\s*\{[\s\S]*?\n  \}/.exec(site)?.[0] || ''
+  if (!paintStarsSrc || !paintStarsSrc.includes("'—'") || !paintStarsSrc.includes('[data-star-count]')) {
+    fail('STAR_CTA_LOGIC', 'paintStars 必须把真实 Star 数渲染到所有 data-star-count，并在失败时显示 —')
   }
 
   // 快速上到顶 / 快速下到底：固定悬浮按钮、键盘可达、双语标签、减动效兼容与打印隐藏。
@@ -552,7 +704,7 @@ export function validateBindDomain(f, pkg, fail) {
 }
 
 function report(errors) {
-  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search / nav / hud'); return }
+  if (!errors.length) { console.log('docs:health OK — syntax / i18n / dom / cli / release-sync / pkg-meta / docs-manifest / search / nav / hud / star-cta / readme-star / pkg-readme-star / listing-star / plugin-desc-star'); return }
   for (const e of errors) console.error(`✗ ${e.code}: ${e.msg}`)
   console.error(`docs:health FAILED — ${errors.length} error(s)`)
 }
@@ -577,7 +729,11 @@ function negativeCheck() {
   const badNavDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="navToggle"', 'id="navToggleRemoved"'))
   const badNavScroll = tamper('docs/site.css', a.files['docs/site.css'].replace('.nav-links.is-open { display: grid; }', '.nav-links { overflow-x: auto; }\n  .nav-links.is-open { display: grid; }'))
   const badHudDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="siteHudToggle"', 'id="siteHudToggleRemoved"'))
-  const badHudFooter = tamper('docs/index.html', a.files['docs/index.html'].replace('</footer>', '<div id="sitePulse"><span id="vercount_value_page_pv">—</span></div>\n  </footer>'))
+  const badHudFooter = tamper('docs/index.html', a.files['docs/index.html'].replace('</footer>', '<div id="siteHud"><span id="hud-telemetry-pv">—</span></div>\n  </footer>'))
+  const badTelemetryThirdParty = tamper('docs/site.js', a.files['docs/site.js'].replace('function initHud()', 'const BAD_STATS = "https://busuanzi.ibruce.info/busuanzi.pure.mini.js";\n  function initHud()'))
+  const badHudMetric = tamper('docs/index.html', a.files['docs/index.html'].replace('id="hud-telemetry-online"', 'id="hudTelemetryOnlineRemoved"'))
+  const badVercountSpan = tamper('docs/index.html', a.files['docs/index.html'].replace('id="vercount_value_site_pv"', 'id="vercountRemoved"'))
+  const badWorkerOverwrite = tamper('docs/site.js', a.files['docs/site.js'].replace('  function paintTelemetry(snap, status) {', '  function paintTelemetry(snap, status) {\n    const pvBad = document.getElementById(\'vercount_value_site_pv\'); if (pvBad) pvBad.textContent = snap.pv;'))
   const v = run(badVersion).some((e) => e.code === 'SITE_VERSION')
   const c = run(badCommand).some((e) => e.code === 'CLI_COMMAND')
   const m = run(badMeta).some((e) => e.code === 'PKG_META')
@@ -594,8 +750,32 @@ function negativeCheck() {
   const ns = run(badNavScroll).some((e) => e.code === 'NAV_SCROLL')
   const hd = run(badHudDom).some((e) => e.code === 'HUD_DOM')
   const hf = run(badHudFooter).some((e) => e.code === 'HUD_FOOTER')
-  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'} navDom=${nd ? 'DETECTED' : 'MISSED'} navScroll=${ns ? 'DETECTED' : 'MISSED'} hudDom=${hd ? 'DETECTED' : 'MISSED'} hudFooter=${hf ? 'DETECTED' : 'MISSED'}`)
-  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si && nd && ns && hd && hf
+  const ht = run(badTelemetryThirdParty).some((e) => e.code === 'TELEMETRY_THIRD_PARTY')
+  const hm = run(badHudMetric).some((e) => e.code === 'HUD_DOM')
+  const bv = run(badVercountSpan).some((e) => e.code === 'VERCOUNT_CONTRACT')
+  const bw = run(badWorkerOverwrite).some((e) => e.code === 'VERCOUNT_CONTRACT')
+  const badStarDom = tamper('docs/index.html', a.files['docs/index.html'].replace('id="heroStarBtn"', 'id="heroStarBtnRemoved"'))
+  const badStarLink = tamper('docs/index.html', a.files['docs/index.html'].replace('id="heroStarBtn" href="https://github.com/hongmaple0820/dsh-plugin-pack"', 'id="heroStarBtn" href="https://example.invalid/star"'))
+  const scd = run(badStarDom).some((e) => e.code === 'STAR_CTA')
+  const scl = run(badStarLink).some((e) => e.code === 'STAR_CTA')
+  const badPluginStar = tamper('plugins/dsh-aihot/README.md', a.files['plugins/dsh-aihot/README.md'].replaceAll('⭐', ''))
+  const badPkgReadmeStar = tamper('packages/dsh-aihot/README.md', a.files['packages/dsh-aihot/README.md'].replaceAll('⭐', ''))
+  const ps = run(badPluginStar).some((e) => e.code === 'PLUGIN_DOC_STAR')
+  const prs = run(badPkgReadmeStar).some((e) => e.code === 'PKG_README_STAR')
+  const badPluginStep = tamper('plugins/dsh-aihot/README.md', a.files['plugins/dsh-aihot/README.md'].replaceAll('Releases only', 'Releases'))
+  const badPkgCommunity = tamper('packages/dsh-aihot/README.md', a.files['packages/dsh-aihot/README.md'].replaceAll('badge/Community-', 'badge/CommunityX-'))
+  const badPluginDesc = tamper('plugins/dsh-aihot/plugin.json', a.files['plugins/dsh-aihot/plugin.json'].replace(/ Star on GitHub[^"]*/, ''))
+  const pst = run(badPluginStep).some((e) => e.code === 'PLUGIN_DOC_STAR')
+  const pcm = run(badPkgCommunity).some((e) => e.code === 'PKG_README_STAR')
+  const pds = run(badPluginDesc).some((e) => e.code === 'PLUGIN_DESC_STAR')
+  const badTopReadmeStar = tamper('README.md', a.files['README.md'].replaceAll('为什么值得 Star', '点个星'))
+  const badTopReadmeWatch = tamper('.github/README.md', a.files['.github/README.md'].replaceAll('Releases only', 'Releases'))
+  const badListingStar = tamper('catalog/LISTING.en.md', a.files['catalog/LISTING.en.md'].replaceAll("Why it's worth a Star", 'Star it'))
+  const rts = run(badTopReadmeStar).some((e) => e.code === 'README_STAR')
+  const rtw = run(badTopReadmeWatch).some((e) => e.code === 'README_STAR')
+  const lts = run(badListingStar).some((e) => e.code === 'LISTING_STAR')
+  console.log(`docs:health negative — version=${v ? 'DETECTED' : 'MISSED'} command=${c ? 'DETECTED' : 'MISSED'} pkgMeta=${m ? 'DETECTED' : 'MISSED'} pluginDoc=${pd ? 'DETECTED' : 'MISSED'} quickJump=${qj ? 'DETECTED' : 'MISSED'} dualDeploy=${dd ? 'DETECTED' : 'MISSED'} bindDomain=${bd ? 'DETECTED' : 'MISSED'} siteEntries=${se ? 'DETECTED' : 'MISSED'} sponsor=${sp ? 'DETECTED' : 'MISSED'} sponsorRel=${spr ? 'DETECTED' : 'MISSED'} searchDom=${sd ? 'DETECTED' : 'MISSED'} searchIndex=${si ? 'DETECTED' : 'MISSED'} navDom=${nd ? 'DETECTED' : 'MISSED'} navScroll=${ns ? 'DETECTED' : 'MISSED'} hudDom=${hd ? 'DETECTED' : 'MISSED'} hudFooter=${hf ? 'DETECTED' : 'MISSED'} telemetryThirdParty=${ht ? 'DETECTED' : 'MISSED'} hudMetric=${hm ? 'DETECTED' : 'MISSED'} vercountSpan=${bv ? 'DETECTED' : 'MISSED'} workerOverwrite=${bw ? 'DETECTED' : 'MISSED'} starCtaDom=${scd ? 'DETECTED' : 'MISSED'} starCtaLink=${scl ? 'DETECTED' : 'MISSED'} pluginStar=${ps ? 'DETECTED' : 'MISSED'} pkgReadmeStar=${prs ? 'DETECTED' : 'MISSED'} pluginStep=${pst ? 'DETECTED' : 'MISSED'} pkgCommunity=${pcm ? 'DETECTED' : 'MISSED'} pluginDesc=${pds ? 'DETECTED' : 'MISSED'} topReadmeStar=${rts ? 'DETECTED' : 'MISSED'} topReadmeWatch=${rtw ? 'DETECTED' : 'MISSED'} listingStar=${lts ? 'DETECTED' : 'MISSED'}`)
+  return v && c && m && pd && qj && dd && bd && se && sp && spr && sd && si && nd && ns && hd && hf && ht && hm && bv && bw && scd && scl && ps && prs && pst && pcm && pds && rts && rtw && lts
 }
 
 const errors = validate(loadCtx(ROOT))

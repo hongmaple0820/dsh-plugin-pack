@@ -1987,9 +1987,8 @@ input {
 
 @media (max-width: 640px) {
   .hero { padding: 44px 0 28px; }
-  /* 窄屏让位给搜索 / 汉堡：收起品牌名、GitHub 文字按钮与主题文案，全部入口仍可达。 */
+  /* 窄屏让位给搜索 / 汉堡：收起品牌名、Star 文字与主题文案；Star 图标 + 数量仍保留在页头。 */
   .brand-name { display: none; }
-  .icon-btn-github { display: none; }
   .icon-btn-label { display: none; }
   #langToggle, #themeToggle { padding: 0 8px; }
   .icon-btn.nav-toggle { width: 34px; padding: 0; }
@@ -2075,14 +2074,14 @@ body.modal-open { overflow: hidden; }
 .guest-item p { margin: 0 0 6px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); }
 .guest-item a { font-size: 12px; color: var(--accent); }
 
-/* Third-party aggregate counters: stable width, no layout jump. */
+/* Self-hosted aggregate counters: stable width, tabular numerals, no layout jump. */
 /* Visit counters HUD: fixed bottom-right above the quick-jump buttons, collapsible. */
 .site-hud {
   position: fixed;
   right: 18px;
   bottom: 102px;
   z-index: 60;
-  width: 186px;
+  width: 204px;
   max-width: calc(100vw - 36px);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -2111,18 +2110,47 @@ body.modal-open { overflow: hidden; }
 .site-hud-toggle:hover { color: var(--text); background: var(--bg-card-hover); }
 .site-hud-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .site-hud-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
-.site-hud.is-unavailable .site-hud-dot { background: var(--amber); }
+.site-hud.is-unavailable .site-hud-dot,
+.site-hud[data-state='offline'] .site-hud-dot { background: var(--amber); }
 .site-hud-title { flex: 1 1 auto; white-space: nowrap; }
 .site-hud-caret { width: 10px; height: 10px; flex: 0 0 auto; transition: transform 0.16s ease; }
 .site-hud-toggle[aria-expanded='true'] .site-hud-caret { transform: rotate(180deg); }
 .site-hud-body { display: grid; gap: 4px; padding: 8px 10px 9px; border-top: 1px solid var(--border); }
 .site-hud.is-collapsed .site-hud-body { display: none; }
+.site-hud-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.site-hud-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.site-hud-label { display: inline-flex; align-items: center; font-size: 9.5px; letter-spacing: 0.04em; color: var(--text-subtle); white-space: nowrap; }
+.site-hud-cell .pulse-value { min-width: 0; font-size: 13px; line-height: 1.25; text-align: left; }
+.site-hud-online-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: hudOnlinePulse 1.8s ease-in-out infinite;
+}
+/* 在线人数为 0（或尚未拿到数据）时指示灯置灰、停止动画：没人在线就别显得在闪。 */
+.site-hud[data-online='idle'] .site-hud-online-dot,
+.site-hud[data-state='loading'] .site-hud-online-dot { background: var(--text-subtle); opacity: 0.55; animation: none; }
+@keyframes hudOnlinePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
 .site-hud-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .site-hud-row .pulse-value { min-width: 0; text-align: right; }
+.site-hud-starrow { padding-top: 3px; border-top: 1px dashed var(--border); }
+.site-hud-readonly { margin-left: 4px; color: var(--text-subtle); }
+.site-hud-readonly[hidden] { display: none; }
 .site-hud .pulse-note { display: block; margin-top: 2px; width: auto; font-size: 10.5px; line-height: 1.5; }
 .pulse-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-width: 4ch; color: var(--text); font-weight: 600; }
 .pulse-note { width: 100%; font-size: 11.5px; color: var(--text-subtle); }
+.pulse-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pulse-note a:hover { color: var(--text); }
 .pulse-note.is-unavailable { color: var(--amber); }
+@media (prefers-reduced-motion: reduce) {
+  .site-hud-online-dot { animation: none; }
+}
 
 /* Quick jump top / bottom: fixed floating controls, keyboard reachable, dimmed at page edges. */
 .quick-jump {
@@ -2427,7 +2455,121 @@ body.modal-open { overflow: hidden; }
   .quick-jump { right: 10px; bottom: 12px; gap: 5px; }
   .quick-jump-btn { min-width: 34px; width: 34px; padding: 0; }
   .quick-jump-label { display: none; }
-  .site-hud { right: 10px; bottom: 92px; width: 168px; max-width: calc(100vw - 20px); }
+  .site-hud { right: 10px; bottom: 92px; width: 190px; max-width: calc(100vw - 20px); }
+}
+
+/* Star CTA: warm gold accent so "star this repo" reads as the loudest action next to the headline. */
+.star-glyph {
+  color: #f5b544;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.btn-star {
+  background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  color: #2b1a00;
+  border-color: rgba(180, 110, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.3);
+  font-weight: 700;
+}
+.btn-star:hover {
+  box-shadow: 0 12px 30px rgba(245, 158, 11, 0.44);
+  transform: translateY(-1px);
+}
+.btn-star .star-glyph { color: #7c3d00; }
+.star-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(43, 26, 0, 0.14);
+  color: inherit;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.icon-btn-star {
+  border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.icon-btn-star:hover {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.icon-btn-star .star-glyph { color: var(--amber); }
+.icon-btn-star .star-count { background: var(--amber-soft); color: var(--amber); }
+.hero-star-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: -14px 0 22px;
+  max-width: 560px;
+  font-size: 12.8px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+.hero-star-hint .star-glyph { margin-top: 1px; font-size: 13px; color: var(--amber); }
+
+.star-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+  padding: 20px 24px;
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent);
+  border-radius: var(--radius-md);
+  background: linear-gradient(120deg, var(--amber-soft), transparent 62%), var(--bg-card);
+}
+.star-band-main { flex: 1 1 340px; min-width: 0; }
+.star-band-tag { color: var(--amber); border-color: var(--amber); }
+.star-band-title {
+  margin: 8px 0 6px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.25;
+  color: var(--text);
+}
+.star-band-title .star-glyph { color: var(--amber); }
+.star-band-desc { margin: 0; max-width: 640px; font-size: 13px; line-height: 1.65; color: var(--text-muted); }
+.star-band-action { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.star-band-count { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.star-count-big {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--amber);
+}
+.star-band-count-label { font-size: 10.5px; letter-spacing: 0.08em; color: var(--text-subtle); text-transform: uppercase; }
+
+.site-hud-starlink {
+  padding: 3px 4px 0;
+  margin: 0 -4px;
+  border-radius: 0 0 4px 4px;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.site-hud-starlink .star-glyph { color: var(--amber); font-size: 10px; }
+.site-hud-starlink:hover { background: var(--amber-soft); color: var(--amber); }
+.site-hud-starlink:hover .pulse-value { color: var(--amber); }
+
+.footer-star-link { display: inline-flex; align-items: center; gap: 5px; color: var(--amber); font-weight: 600; }
+.footer-star-link:hover { text-decoration: underline; }
+.footer-star-link .star-glyph { color: var(--amber); }
+.footer-star-link .star-count { background: var(--amber-soft); color: var(--amber); }
+
+@media (max-width: 640px) {
+  .icon-btn-star { padding: 0 7px; gap: 4px; }
+  .star-band { padding: 16px 18px; gap: 14px; }
+  .star-band-title { font-size: 19px; }
+  .star-band-action { width: 100%; justify-content: space-between; }
+  .star-band-count { align-items: flex-start; }
 }
 
 @media print {

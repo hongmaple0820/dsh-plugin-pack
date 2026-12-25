@@ -6,8 +6,12 @@
 [![version](https://img.shields.io/badge/version-2.1.1-blue.svg)](#)
 [![deps](https://img.shields.io/badge/dependencies-0-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
+[![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack)
+[![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/#community)
 
-[English Overview](#english-overview) · [快速安装](#快速安装) · [v2.1.0 改动](#v210-改了什么) · [核心能力](#核心能力) · [与其他插件共存](#与其他插件共存) · [插件 API](#插件-api) · [测试验证](#测试验证)
+[English Overview](#english-overview) · [快速安装](#快速安装) · [v2.1.0 改动](#v210-改了什么) · [核心能力](#核心能力) · [与其他插件共存](#与其他插件共存) · [插件 API](#插件-api) · [测试验证](#测试验证) · [⭐ Star](https://github.com/hongmaple0820/dsh-plugin-pack)
+
+> **⭐ 觉得好用就点个 Star：** [在 GitHub 点一下](https://github.com/hongmaple0820/dsh-plugin-pack)，让更多开发者发现这个插件 —— 免费，且不解锁任何功能。
 
 ---
 
@@ -133,6 +137,20 @@ node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 
 ---
 
+## ⭐ Star 支持
+
+**Star 支持：** 如果 `@hongmaple0820/dsh-sidebar-layout` 帮你省了时间，欢迎给 [GitHub 仓库点一个 Star](https://github.com/hongmaple0820/dsh-plugin-pack) —— 点 Star 免费、不解锁任何功能，只是让更多需要它的开发者找到这个项目，也是我们持续更新的直接动力。
+
+Star 之后，还能顺手做这三件事：
+
+1. **认领一个问题** —— 在 [Issues 里筛 `good first issue`](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) 看看有没有能上手的，或[直接开一条 Issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) 说你想用它做什么——真实的使用场景会直接变成下个版本的路线图。
+2. **订阅新版本** —— 在仓库点 **Watch → Custom → Releases only**，或收藏[更新日志](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md)，新版本发布第一时间知道。
+3. **把支持传下去** —— 把[在线文档](https://hongmaple0820.github.io/dsh-plugin-pack/)转给同事或群友；想更进一步，[官网社区](https://hongmaple0820.github.io/dsh-plugin-pack/#community)里有[赞赏 / 赞助说明](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor)——完全自愿、不解锁任何功能，也不改变协议条款。
+
+> 感谢使用 `@hongmaple0820/dsh-sidebar-layout` —— 每一个 Star、Issue 和建议都算数。
+
+---
+
 ## English Overview
 
 `@hongmaple0820/dsh-sidebar-layout` **v2.1.1** is a zero-dependency client-side DSH sidebar mission control plugin.
@@ -142,6 +160,20 @@ node --test packages/dsh-sidebar-layout/test/i18n.test.mjs
 - **Composer-safe alerts (`shell.overlay`)**: width bounded to the sidebar column and offset by the measured composer height, so it can never cover the input box or the stop button. Three display modes (`pill` default, `cards`, `off`) cycled from the nav bell. Inline approve/reject, single-question answers, error summaries, and quick-reply prompts.
 - **Coexistence**: every layout rule is scoped to `[data-dswl-owns="1"]` / `[data-dswl-region="1"]`; global rules are gated behind `:root[data-dswl-active="1"]`; the native `listArea` is hidden only while the radar is actually active. `window.dshSidebarLayout.disable('layout' | 'list' | 'alerts')` lets other plugins take over cleanly.
 - **Full bilingual i18n (`zh` / `en`)**: 79 entries, automatic `<html lang>` + `navigator.language` detection, and a live `MutationObserver` on `<html lang>`.
+
+---
+
+### ⭐ Star this project
+
+**Star:** If `@hongmaple0820/dsh-sidebar-layout` saves you time, a [Star on the repository](https://github.com/hongmaple0820/dsh-plugin-pack) is the simplest way to say thanks — it makes the project easier to find for the next developer who needs it, and it is the clearest signal of what to keep building. Starring is free and unlocks nothing extra.
+
+After starring, three small things you can do next:
+
+1. **Pick up something to work on** — filter [open issues by `good first issue`](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22), or [open an issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) about what you want it to do; real use cases shape the next release.
+2. **Follow new releases** — choose **Watch → Custom → Releases only** on the repository, or bookmark the [changelog](https://github.com/hongmaple0820/dsh-plugin-pack/blob/main/CHANGELOG.md); new versions land there first.
+3. **Pass the support on** — send the [live docs](https://hongmaple0820.github.io/dsh-plugin-pack/) to a teammate or your group chat; for more, the [community section](https://hongmaple0820.github.io/dsh-plugin-pack/#community) covers the [voluntary sponsor / tip options](https://hongmaple0820.github.io/dsh-plugin-pack/#sponsor) — always optional, never unlocks features and never changes the license.
+
+> Thank you for using `@hongmaple0820/dsh-sidebar-layout` — every Star, issue and idea counts.
 
 ---
 

@@ -12,6 +12,14 @@
 [![Docs Site](https://img.shields.io/badge/Website-Cloudflare%20Pages-6366f1.svg)](https://dsh.hongmaple.top/)
 [![Mirror](https://img.shields.io/badge/Mirror-GitHub%20Pages-181717.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-f59e0b.svg)](CONTRIBUTING.zh-CN.md)
+[![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)
+[![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](https://dsh.hongmaple.top/#community)
+
+> **⭐ 如果 DSH Plugin Pack 帮你省了时间，请去仓库点个 Star —— [在 GitHub 点一下](https://github.com/hongmaple0820/dsh-plugin-pack/stargazers)，让更多开发者发现它，也是作者持续维护的最大动力。**
+>
+> **为什么值得 Star：** ① **让更多开发者搜到它** —— GitHub 搜索与推荐看 Star 数，一次点击会让下一个需要它的人更容易发现；② **告诉作者值得继续做** —— Star 是最直接的「有用」信号，新功能围绕真实需求迭代（[路线图](ROADMAP.md) 公开）；③ **免费且不解锁任何功能** —— 点 Star 不花钱，也不解锁任何东西，纯粹是一句「值得做下去」的认可。
+>
+> **Star 之后顺手三件事：** 在仓库点 **Watch → Custom → Releases only** 订阅新版本（或收藏 [CHANGELOG.md](CHANGELOG.md)）· 到 [Issues](https://github.com/hongmaple0820/dsh-plugin-pack/issues?q=is%3Aissue+label%3A%22good+first+issue%22) 挑一个 `good first issue` 或[开一条 Issue](https://github.com/hongmaple0820/dsh-plugin-pack/issues/new) 说需求 · 把[在线文档](https://dsh.hongmaple.top/)转给同事或群友，或到[官网社区](https://dsh.hongmaple.top/#community)看看[赞赏 / 赞助说明](https://dsh.hongmaple.top/#sponsor)（完全自愿、不解锁功能）。
 
 面向 **DeepSeek Harness (DSH)** 的 6 款开箱即用原生扩展插件套件（零额外第三方运行时依赖），全部已发布至 npm 公共作用域 **`@hongmaple0820/dsh-*`**，完整支持**中英双语国际化（`en` / `zh`）**，并通过 Cloudflare 主站 [https://dsh.hongmaple.top/](https://dsh.hongmaple.top/) 与 GitHub Pages 备用镜像 [https://hongmaple0820.github.io/dsh-plugin-pack/](https://hongmaple0820.github.io/dsh-plugin-pack/) 双入口提供零构建双语静态官网；两站内容同源、互为备份，任一不可达时切换另一入口即可。
 
@@ -314,7 +322,7 @@ DSH Plugin Pack 提供了 **6 款零额外第三方运行依赖的生产级 DSH 
 - **教程（Tutorials）**：[`docs/TUTORIALS.md`](docs/TUTORIALS.md) · [官网教程](https://dsh.hongmaple.top/#tutorials)
 - **常见问题（FAQ）**：[`docs/FAQ.md`](docs/FAQ.md) · [官网 FAQ](https://dsh.hongmaple.top/#faq)
 - **站内文档中心**：[官网文档中心](https://dsh.hongmaple.top/#docs)（教程、FAQ、三份 README、7 份插件 README、更新日志、路线图、协议等 19 篇文档在线预览，插件卡片与章节按钮同样站内打开，支持 `#doc/<slug>` 深链与侧栏目录）
-- **在线留言与访问统计**：[官网留言板](https://dsh.hongmaple.top/#guestbook)（基于 GitHub Issues，标题前缀 `[Guestbook]`）· 访问量由 Vercount 提供
+- **在线留言与访问统计**：[官网留言板](https://dsh.hongmaple.top/#guestbook)（基于 GitHub Issues，标题前缀 `[Guestbook]`）· 访问统计采用混合计数：PV / UV / 本页浏览由 Vercount 提供，在线人数由自建多站点共享计数 Worker 提供，另附 GitHub Star（不采集留言内容）
 
 教程按真实场景给出可复制命令；FAQ 覆盖协议与商用边界、Node 版本、宿主接入、更新、卸载数据保留与离线使用。官网文档由 `scripts/docs-pages.mjs` 从仓库 `.md` 与 `LICENSE` 预渲染，`scripts/docs-health.mjs` 校验哈希与发版同步，发版时自动更新。
 
