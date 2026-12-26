@@ -1,7 +1,8 @@
-/* Auto-generated offline fallback snapshot from scale-os SSOT (2026-12-25T05:28:08.676Z) */
+/* Auto-generated offline fallback data snapshot from scale-os SSOT (2026-12-26T07:36:05.442Z) */
+/* Data only: sponsors + works + friends (announcements are strictly subsite-local) */
 window.__MAPLE_PORTAL_FALLBACK__ = {
-  "generatedAt": "2026-12-25T05:28:08.676Z",
-  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T07:36:05.442Z",
+  "schemaVersion": 2,
   "sponsors": {
     "ok": true,
     "schemaVersion": "1.0",
@@ -791,90 +792,153 @@ window.__MAPLE_PORTAL_FALLBACK__ = {
       }
     ]
   },
-  "announcements": {
-    "data": {
-      "announcements": [
-        {
-          "id": "scale-os-v13-4-brand-upgrade",
-          "slug": "scale-os-v13-4-brand-upgrade",
-          "title": "鸿枫官网与 SCALE OS v13.4.0 全面升级",
-          "category": "release",
-          "priority": "high",
-          "summary": "全站切换鸿枫 Maple 品牌视觉体系，关于/作品/方法论/FAQ 独立成页，并上线统一分享卡片与站内公告中心。",
-          "contentMd": "## 本次升级核心变更\n\n1. **全新品牌视觉体系**：依据《鸿枫 hongmaple 品牌指南》，统一接入几何枫叶矢量标识与暖纸白 `#FFF9F0` / 枫叶橙 `#F56500` / 森林绿 `#1F4D36` 配色，支持浅色、深色与跟随系统三态切换。\n2. **四大核心栏目独立成页**：`/about`（关于作者）、`/works`（作品矩阵）、`/methodology`（工程方法论）与 `/faq`（常见问题）全面独立路由化，首屏更聚焦、加载更快。\n3. **统一分享卡片工作室**：全站分享按钮与 AI 日报海报支持实时生成带矢量二维码的品牌卡片，一键复制 PNG 图片或下载分享。\n4. **站内公告系统**：支持分类筛选、已读/未读状态同步、Markdown 详情预览与页面一键直达。\n\n欢迎在体验后通过社区或 GitHub 提出改进建议。",
-          "actionLabel": "浏览作品矩阵",
-          "actionUrl": "/works",
-          "pinned": true,
-          "published": true,
-          "publishedAt": "2026-12-19T12:00:00.000Z",
-          "expiresAt": null
-        },
-        {
-          "id": "ai-news-models-2026-12-live",
-          "slug": "ai-news-models-2026-12-live",
-          "title": "2026 年 12 月权威模型排行榜、额度重置监控与 Token 羊毛上线",
-          "category": "feature",
-          "priority": "high",
-          "summary": "AI 资讯频道全面闭环：新增站内沉浸式阅读器、Artificial Analysis 实时模型榜、5 平台额度重置日历与免费 API 目录。",
-          "contentMd": "## AI 资讯频道四大新增能力\n\n- **站内沉浸式阅读器**：点击任意资讯卡片即可在右侧抽屉或独立页舒适阅读（支持 3 档字号、收藏与按天分组游标分页）。\n- **2026-12 权威模型排行榜**：直连 Artificial Analysis 第三方实测数据（涵盖 Claude Fable 5.2、GPT-6.3 Astra、Gemini 4 Neon 等前沿模型），支持 **综合 / 编程 / 科研 / 专业办公 / 知识问答** 五大维度与 **人民币 ¥ / 美元 $** 一键切币。\n- **AI 额度重置监控**：覆盖 Antigravity、Codex、Claude、Grok、MiniMax 5 大平台，提供北京时间月度日历与官方原帖对照。\n- **AI Token 免费额度目录**：汇总 Cloudflare、Google AI Studio、魔搭社区、GitHub Models 等经核实渠道，支持本地每日打卡。",
-          "actionLabel": "前往模型排行榜",
-          "actionUrl": "/ai-news/models",
-          "pinned": true,
-          "published": true,
-          "publishedAt": "2026-12-19T10:30:00.000Z",
-          "expiresAt": null
-        },
-        {
-          "id": "agent-connect-hub-launch",
-          "slug": "agent-connect-hub-launch",
-          "title": "Agent 接入中心与能力中心升级：支持 Skill / MCP / RSS / API",
-          "category": "feature",
-          "priority": "normal",
-          "summary": "新增 /ai-news/agent 接入指南，同时能力中心统一整合 Skills、MCP 服务器与 CLI 工具，匿名只读零配置接入。",
-          "contentMd": "## 四种方式将本站数据接入你的 AI Agent\n\n| 接入方式 | 适用客户端 | 特点 |\n| --- | --- | --- |\n| **Agent Skill** | Claude Code / Codex / Gemini CLI / OpenCode | 一段提示词自动安装，能力随站点更新 |\n| **MCP 清单** | Cursor / Claude Desktop / 远程 MCP 客户端 | 统一工具清单与标准化调用 |\n| **RSS 2.0** | Reeder / Folo / Inoreader / n8n | 一方精选摘要实时推送 |\n| **REST API** | 自定义脚本 / 飞书机器人 / 仪表盘 | 匿名只读 GET，无需注册与 Key |\n\n点击下方按钮即可一键复制安装提示词或配置 JSON。",
-          "actionLabel": "打开 Agent 接入页",
-          "actionUrl": "/ai-news/agent",
-          "pinned": false,
-          "published": true,
-          "publishedAt": "2026-12-19T09:00:00.000Z",
-          "expiresAt": null
-        },
-        {
-          "id": "blog-wechat-x-syndication-ready",
-          "slug": "blog-wechat-x-syndication-ready",
-          "title": "SCALE OS 博客现已支持微信公众号与 X (Twitter) 自动化同步与相似标题去重",
-          "category": "feature",
-          "priority": "normal",
-          "summary": "博客系统新增跨平台自动采集接口与智能合并策略：同一主题在公众号与 X 同步发布时自动聚合成单篇卡片，支持站内 Markdown 预览与双平台原文跳转。",
-          "contentMd": "## 跨平台同步与去重规则\n\n当你同时在 **微信公众号** 与 **X (Twitter)** 发布同一主题的内容（标题略有差异，例如公众号长文与 X 精简 Thread）：\n\n1. **自动识别相似标题**：系统剥离平台前缀（如 `【原创】`、`[Thread]`、`1/N`）后计算中英文 Bigram 相似度与包含度。\n2. **智能合并为双平台文章**：14 天窗口内判定为同一主题时，自动合并至同一篇博客条目，保留内容更完整的版本供**站内 Markdown 预览**，同时挂载「公众号原文」与「X 原帖」两个外部直达链接。\n3. **支持本地 Sidecar 推流与定时拉取**：可通过 `scripts/blog/sync-social-blog.mjs` 或 `POST /api/blog/sync` 一键同步，无需手动维护。",
-          "actionLabel": "浏览技术博客",
-          "actionUrl": "/blog",
-          "pinned": false,
-          "published": true,
-          "publishedAt": "2026-12-19T08:00:00.000Z",
-          "expiresAt": null
-        },
-        {
-          "id": "fenglin-agent-planet-community",
-          "slug": "fenglin-agent-planet-community",
-          "title": "知识星球「枫琳 Agent 社群」长期开放：全栈架构复盘与独家模板库",
-          "category": "community",
-          "priority": "normal",
-          "summary": "围绕 SCALE OS、Memloom 与真实 AI 工程实践，持续分享源码架构拆解、Coding Agent 实测配置与作者优先答疑。",
-          "contentMd": "## 社群核心交付\n\n- **全栈工程复盘**：SCALE OS、Memloom、弈界 ChessVerse 与 MapleSky 的架构演进与工程取舍记录。\n- **每周工具与技能实测**：针对主流 Coding Agent、MCP 服务器与 Skills 的真实项目实测结论。\n- **私有规范与模板套件**：可直接落地的 `CLAUDE.md` / `AGENTS.md` 工程门禁脚本与工作流包。\n- **作者直接答疑与内测通道**：优先回复工程架构与 AI 工作流问题，新作品第一时间开放体验。\n\n所有核心项目依然坚持开源优先，星球面向希望系统化加速落地的朋友。",
-          "actionLabel": "查看社群详情",
-          "actionUrl": "/#community-knowledge-planet",
-          "pinned": false,
-          "published": true,
-          "publishedAt": "2026-12-18T10:00:00.000Z",
-          "expiresAt": null
-        }
-      ],
-      "categoryCounts": {
-        "release": 1,
-        "feature": 3,
-        "community": 1
+  "friends": {
+    "ok": true,
+    "schemaVersion": "1.0",
+    "source": "scale-os",
+    "updatedAt": "2026-12-25T03:30:00.000Z",
+    "category": "all",
+    "total": 9,
+    "categories": {
+      "sister": 4,
+      "ecosystem": 5
+    },
+    "friends": [
+      {
+        "id": "tuantuan",
+        "name": "Tuantuan",
+        "tagline": "一站式影视与漫剧 AI 创作智能体工作台，覆盖剧本创作、角色资产、无限画布、视效工作流与智能成片（与本项目同一团队出品）。",
+        "taglineEn": "All-in-one AI agent studio for film & comic drama production — scriptwriting, character assets, infinite canvas, VFX workflows and smart assembly.",
+        "url": "https://ttuan.top/",
+        "displayUrl": "ttuan.top",
+        "pluginUrl": "https://github.com/q253595422/dsh-imagegen-video",
+        "pluginLabel": "DSH 插件",
+        "category": "sister",
+        "badge": "同团队出品",
+        "badgeEn": "Same Team",
+        "iconKey": "clapperboard"
+      },
+      {
+        "id": "memloom",
+        "name": "Memloom",
+        "tagline": "分层认知与程序性记忆 OS，纯文件本地优先与 12-Agent 接线板。",
+        "taglineEn": "Zero-SQLite tiered cognitive & procedural memory OS with local-first files and a 12-agent switchboard.",
+        "url": "https://memloom.hongmaple.top/",
+        "displayUrl": "memloom.hongmaple.top",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "sister",
+        "badge": "精选子站",
+        "badgeEn": "Sister Site",
+        "iconKey": "brain"
+      },
+      {
+        "id": "maplesky",
+        "name": "MapleSky · 枫境",
+        "tagline": "360° 实景物理气象引擎与分享卡片工作室，在线链接即点即用。",
+        "taglineEn": "360° physics weather rendering engine & share card studio in the browser.",
+        "url": "https://weather.hongmaple.top/",
+        "displayUrl": "weather.hongmaple.top",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "sister",
+        "badge": "精选子站",
+        "badgeEn": "Sister Site",
+        "iconKey": "cloud-sun"
+      },
+      {
+        "id": "ai-game-vault",
+        "name": "AI Game Vault",
+        "tagline": "276+ 款 AI 创意游戏集中收纳与可分享卡片图鉴。",
+        "taglineEn": "Curated collection of 276+ playable AI web games with shareable cards.",
+        "url": "https://ai-game-vault.hongmaple.top/",
+        "displayUrl": "ai-game-vault.hongmaple.top",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "sister",
+        "badge": "精选子站",
+        "badgeEn": "Sister Site",
+        "iconKey": "gamepad"
+      },
+      {
+        "id": "quxiang-toolbox",
+        "name": "趣享工具箱",
+        "tagline": "覆盖 Android / HarmonyOS / Windows / 微信小程序四端的实用工具生态，内置 AI 智能处理，免注册开箱即用。",
+        "taglineEn": "Cross-platform utility suite for Android, HarmonyOS, Windows & WeChat Mini Program with built-in AI processing, ready to use without registration.",
+        "url": "https://qngjx.cn/",
+        "displayUrl": "qngjx.cn",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "ecosystem",
+        "badge": "友情链接",
+        "badgeEn": "Friend",
+        "iconKey": "link"
+      },
+      {
+        "id": "hongjian-space",
+        "name": "鸿渐Space",
+        "tagline": "面向长期学习者的 AI 知识空间，覆盖大模型实战、RAG、多智能体研究、升学竞赛与深度技术思考。",
+        "taglineEn": "AI knowledge space for long-term learners covering LLM practice, RAG, multi-agent research, competitions and engineering insights.",
+        "url": "https://www.sunzhizhi.cn/",
+        "displayUrl": "www.sunzhizhi.cn",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "ecosystem",
+        "badge": "友情链接",
+        "badgeEn": "Friend",
+        "iconKey": "link"
+      },
+      {
+        "id": "qiyan-agent",
+        "name": "奇研 Agent · Eric’s Lab",
+        "tagline": "奇研 Agent 与 Eric’s Lab 实用工具空间，提供打开即用的免费中文随机转盘与轻量交互工具，无需登录永久开放。",
+        "taglineEn": "QiyanAgent & Eric’s Lab utility space featuring instant-use Chinese random spinner & lightweight web tools with no login required.",
+        "url": "https://qiyanagent.org.cn/",
+        "displayUrl": "qiyanagent.org.cn",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "ecosystem",
+        "badge": "友情链接",
+        "badgeEn": "Friend",
+        "iconKey": "link"
+      },
+      {
+        "id": "openclaw",
+        "name": "OpenClaw",
+        "tagline": "开源个人 AI 工具与自动化代理生态平台。",
+        "taglineEn": "Open-source personal AI toolkit and automation agent ecosystem.",
+        "url": "https://openclaw.ai/",
+        "displayUrl": "openclaw.ai",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "ecosystem",
+        "badge": "生态伙伴",
+        "badgeEn": "Ecosystem",
+        "iconKey": "link"
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode",
+        "tagline": "轻量、开源的终端 AI 编码助手与 Skill 兼容客户端。",
+        "taglineEn": "Lightweight open-source terminal AI coding assistant with Agent Skills support.",
+        "url": "https://opencode.ai/",
+        "displayUrl": "opencode.ai",
+        "pluginUrl": null,
+        "pluginLabel": null,
+        "category": "ecosystem",
+        "badge": "生态伙伴",
+        "badgeEn": "Ecosystem",
+        "iconKey": "link"
       }
+    ],
+    "exchange": {
+      "name": "鸿枫 hongmaple · SCALE OS",
+      "url": "https://scale-os.hongmaple.top",
+      "description": "SCALE Engine、Memloom、ModelAtlas 与 AI 资讯引擎作者官网",
+      "icon": "https://scale-os.hongmaple.top/brand/hongmaple-icon.svg",
+      "contactWechat": "mapleCx330",
+      "contactEmail": "2496155694@qq.com",
+      "text": "站点名称：鸿枫 hongmaple · SCALE OS\n站点链接：https://scale-os.hongmaple.top\n站点简介：SCALE Engine、Memloom、ModelAtlas 与 AI 资讯引擎作者官网\n站点图标：https://scale-os.hongmaple.top/brand/hongmaple-icon.svg"
     }
   }
 };

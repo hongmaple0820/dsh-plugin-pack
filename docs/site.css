@@ -873,12 +873,32 @@ input {
 }
 
 .partner-strip {
+  position: sticky;
+  top: 64px;
+  z-index: 36;
   height: 46px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
   border-bottom: 1px solid var(--border);
   transition: height 0.22s ease, opacity 0.18s ease;
 }
+.partner-strip.is-instant .partner-slide { transition: none; }
+.partner-nav {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.partner-nav:hover { border-color: var(--accent); color: var(--accent); }
+.partner-mark.is-author { background: var(--accent); color: var(--accent-ink); }
 
 .partner-strip[hidden] { display: none; }
 .partner-strip.is-closing { height: 0; opacity: 0; border-bottom-width: 0; }
@@ -2572,10 +2592,134 @@ body.modal-open { overflow: hidden; }
   .star-band-count { align-items: flex-start; }
 }
 
+.nav-more-sep { display: block; height: 1px; margin: 6px 8px; background: var(--border); }
+.nav-more-group {
+  display: block;
+  padding: 4px 10px 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+/* Local non-sticky rotating notice bar (DSH-local only) */
+.local-notice {
+  position: relative;
+  background: var(--bg-elevated);
+  border-bottom: 1px dashed var(--border);
+  font-size: 12.5px;
+}
+.local-notice[hidden] { display: none; }
+.ln-inner { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 0; }
+.ln-pill {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.ln-viewport { flex: 1 1 auto; min-width: 0; }
+.ln-slide { display: none; align-items: center; gap: 8px; color: var(--text-muted); text-decoration: none; }
+.ln-slide.is-active { display: flex; }
+.ln-slide:hover { color: var(--accent); }
+.ln-tag { flex: 0 0 auto; font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; }
+.ln-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln-ctrl {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+}
+.ln-ctrl:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Native DSH Engineering Manual Works Matrix, Friends & Dual QR */
+.dsh-fed-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.dsh-fed-tab {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.dsh-fed-tab.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.dsh-fed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+  gap: 16px;
+}
+.dsh-fed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.dsh-fed-card:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+.dsh-fed-card.is-current { border-color: var(--accent); }
+.dsh-fed-shot {
+  aspect-ratio: 16 / 10;
+  margin: -18px -18px 4px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  overflow: hidden;
+  background: var(--bg-code);
+}
+.dsh-fed-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dsh-fed-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dsh-fed-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+.dsh-fed-badge.is-accent { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.dsh-fed-host { font-family: var(--font-mono); font-size: 11px; color: var(--text-subtle); text-decoration: none; }
+.dsh-fed-host:hover { color: var(--accent); }
+.dsh-fed-card h3 { margin: 0; font-family: var(--font-display); font-size: 17px; color: var(--text); }
+.dsh-fed-card h3 a { color: inherit; text-decoration: none; }
+.dsh-fed-card h3 a:hover { color: var(--accent); }
+.dsh-fed-card p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--text-muted); flex: 1; }
+.dsh-fed-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--border); }
+.dsh-qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.dsh-qr-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.dsh-qr-card img { width: 88px; height: 88px; object-fit: contain; background: #fff; padding: 4px; border-radius: 6px; flex: 0 0 auto; }
+.dsh-qr-card strong { display: block; font-size: 14px; color: var(--text); margin-bottom: 3px; }
+.dsh-qr-card small { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
 @media print {
   .quick-jump { display: none; }
   .site-hud { display: none; }
-  .partner-strip, .partner-pill { display: none !important; }
+  .partner-strip, .partner-pill, .local-notice { display: none !important; }
   .search-modal, .icon-btn-search { display: none !important; }
 }
 

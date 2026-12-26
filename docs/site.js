@@ -286,6 +286,12 @@
       navTutorials: '教程',
       navFaq: '常见问题',
       navMore: '更多',
+      navWorksMatrix: '作品矩阵',
+      navFriends: '友情链接',
+      navMasterGroup: '主站精选',
+      navMasterAiNews: 'AI 资讯 ↗',
+      navMasterBlog: '博客 ↗',
+      navMasterSoftware: '软件推荐 ↗',
       navToggleAria: '展开导航菜单',
       langLabel: 'EN',
       themeDark: '暗色',
@@ -545,6 +551,12 @@
       navTutorials: 'Tutorials',
       navFaq: 'FAQ',
       navMore: 'More',
+      navWorksMatrix: 'Works Matrix',
+      navFriends: 'Friends',
+      navMasterGroup: 'Master Hub',
+      navMasterAiNews: 'AI News ↗',
+      navMasterBlog: 'Blog ↗',
+      navMasterSoftware: 'Software ↗',
       navToggleAria: 'Toggle navigation menu',
       langLabel: '中文',
       themeDark: 'Dark',
@@ -1880,6 +1892,7 @@
   // 赞助内容统一从这里渲染：横幅轮播 + 赞助页卡片 + 合规披露。
   let partnerTimer = null
   let partnerIndex = 0
+  let masterSponsorsPayload = null
 
   function partnerData() {
     const data = window.DSH_PARTNERS
@@ -1888,7 +1901,100 @@
   }
 
   function partnerItems() {
-    return partnerData().items.filter((item) => item && item.url && item[state.lang])
+    const localItems = partnerData().items.filter((item) => item && item.url && item[state.lang])
+    const mdc = window.MapleDataClient || null
+    const src = masterSponsorsPayload || (mdc ? mdc.getFallback('sponsors') : null)
+    const commercial = mdc && src ? mdc.getCommercialSponsors(src) : []
+    if (!commercial.length) return localItems
+
+    return commercial.map((m) => {
+      const host = String(m.displayUrl || '').toLowerCase()
+      const localMatch = localItems.find((li) =>
+        String(li.id || '').toLowerCase() === String(m.id || '').toLowerCase() ||
+        (host && String(li.url || '').toLowerCase().includes(host)) ||
+        (/opendesign/i.test(String(m.id || m.name || '')) && /opendesign/i.test(String(li.id || '')))
+      )
+      if (localMatch) {
+        return {
+          ...localMatch,
+          url: m.url || localMatch.url,
+          mark: m.mark || localMatch.mark,
+        }
+      }
+      return {
+        id: m.id,
+        badge: { zh: m.badge || '赞助商', en: m.badgeEn || 'SPONSOR' },
+        mark: m.mark || String(m.name || 'SP').slice(0, 2).toUpperCase(),
+        url: m.url,
+        zh: {
+          name: m.name,
+          tagline: m.tagline || m.bannerText || '',
+          short: m.bannerText || m.tagline || '',
+          why: [
+            m.tagline || m.bannerText || '数据源实时同步自主站 SCALE OS。',
+            '商业合作与返佣关系在站内透明披露，绝不改变开源协议与代码行为。',
+          ],
+          cta: (m.ctaLabel || '立即体验') + ' ↗',
+          tags: [m.displayUrl || '主站同步'],
+        },
+        en: {
+          name: m.nameEn || m.name,
+          tagline: m.taglineEn || m.bannerTextEn || m.tagline || '',
+          short: m.bannerTextEn || m.taglineEn || m.bannerText || '',
+          why: [
+            m.taglineEn || m.bannerTextEn || m.tagline || 'Synced live from master SCALE OS.',
+            'Sponsored placement is explicitly disclosed and never changes code or license.',
+          ],
+          cta: (m.ctaLabelEn || 'Try Now') + ' ↗',
+          tags: [m.displayUrl || 'Synced'],
+        },
+      }
+    })
+  }
+
+  function partnerRailSlides() {
+    const mdc = window.MapleDataClient || null
+    const src = masterSponsorsPayload || (mdc ? mdc.getFallback('sponsors') : null)
+    if (mdc && src) {
+      return mdc.buildSubsiteRailSlides(src, {
+        siteId: 'dsh-plugin-pack',
+        siteName: 'DSH Plugin Pack',
+        lang: state.lang === 'zh' ? 'zh' : 'en',
+        aboutGuide: {
+          href: '#community',
+          name: 'DSH Plugin Pack · 社区与关于',
+          nameEn: 'DSH Plugin Pack · Community',
+          copy: '加入微信技术交流群与知识星球，查看 6 款零依赖插件与文档路线图',
+          copyEn: 'Join WeChat group, Knowledge Planet & explore DSH plugin docs',
+          cta: '关于与社区',
+          ctaEn: 'Community',
+        },
+        sponsorGuide: {
+          href: '#sponsor',
+          name: '赞助商与伙伴席位',
+          nameEn: 'Sponsor & Partner Slot',
+          copy: '查看生态伙伴推荐与合作方式 · 付费或分成合作，联系作者本人',
+          copyEn: 'Partner recommendations & paid/revenue-share sponsorship info',
+          cta: '前往赞助区',
+          ctaEn: 'Sponsors',
+        },
+      })
+    }
+    return partnerItems().map((item) => {
+      const loc = item[state.lang]
+      return {
+        id: item.id,
+        kind: 'partner',
+        sponsored: true,
+        external: true,
+        mark: item.mark || '★',
+        badge: partnerBadge(item),
+        name: loc.name,
+        copy: loc.short || loc.tagline || '',
+        cta: loc.cta || '',
+        href: item.url,
+      }
+    })
   }
 
   function partnerBadge(item) {
@@ -1939,8 +2045,10 @@
     partnerTimer = null
     const count = partnerSlides().length
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (count < 2 || reduced) return
-    partnerTimer = setInterval(() => setPartnerIndex(partnerIndex + 1), 7000)
+    const strip = document.getElementById('partnerStrip')
+    if (strip) strip.classList.toggle('is-instant', reduced)
+    if (count < 2 || document.hidden) return
+    partnerTimer = setInterval(() => setPartnerIndex(partnerIndex + 1), 4500)
   }
 
   function renderPartnerStrip() {
@@ -1948,8 +2056,8 @@
     const track = document.getElementById('partnerTrack')
     const dots = document.getElementById('partnerDots')
     if (!strip || !track) return
-    const items = partnerItems()
-    if (!items.length || partnersAllDismissed()) {
+    const slides = partnerRailSlides()
+    if (!slides.length || partnersAllDismissed()) {
       strip.hidden = true
       track.innerHTML = ''
       if (dots) dots.innerHTML = ''
@@ -1958,23 +2066,24 @@
       return
     }
     strip.hidden = false
-    track.innerHTML = items.map((item, i) => {
-      const loc = item[state.lang]
-      const tags = (loc.tags || []).map((tag) => `<span class="partner-tag">${esc(tag)}</span>`).join('')
+    track.innerHTML = slides.map((item, i) => {
+      const extAttr = item.external
+        ? (item.sponsored ? ' target="_blank" rel="sponsored noopener"' : ' target="_blank" rel="noopener noreferrer"')
+        : ''
+      const markCls = item.kind === 'author' ? 'partner-mark is-author' : 'partner-mark'
       return `
-        <a class="partner-slide${i === 0 ? ' is-active' : ''}" href="${esc(item.url)}" target="_blank" rel="sponsored noopener" data-partner-index="${i}">
-          <span class="partner-mark" aria-hidden="true">${esc(item.mark || '★')}</span>
+        <a class="partner-slide${i === 0 ? ' is-active' : ''}" href="${esc(item.href)}"${extAttr} data-partner-index="${i}">
+          <span class="${markCls}" aria-hidden="true">${esc(item.mark || '★')}</span>
           <span class="partner-body">
-            <span class="partner-head"><span class="partner-name">${esc(loc.name)}</span></span>
-            <span class="partner-line">${esc(loc.short || loc.tagline || '')}</span>
+            <span class="partner-head"><span class="partner-name">${esc(item.name)}</span></span>
+            <span class="partner-line">${esc(item.copy || '')}</span>
           </span>
-          ${tags ? `<span class="partner-tags">${tags}</span>` : ''}
-          <span class="partner-cta">${esc(loc.cta || '')}</span>
+          <span class="partner-cta">${esc(item.cta || '')}</span>
         </a>`
     }).join('')
     if (dots) {
-      dots.innerHTML = items.length > 1
-        ? items.map((item, i) => `<button type="button" class="partner-dot${i === 0 ? ' is-active' : ''}" data-partner-dot="${i}" role="tab" aria-label="${esc(item[state.lang].name)}" aria-selected="${i === 0}"></button>`).join('')
+      dots.innerHTML = slides.length > 1
+        ? slides.map((item, i) => `<button type="button" class="partner-dot${i === 0 ? ' is-active' : ''}" data-partner-dot="${i}" role="tab" aria-label="${esc(item.name)}" aria-selected="${i === 0}"></button>`).join('')
         : ''
     }
     partnerIndex = 0
@@ -2561,6 +2670,11 @@
       partnerStrip.addEventListener('focusin', pause)
       partnerStrip.addEventListener('mouseleave', schedulePartnerRotation)
       partnerStrip.addEventListener('focusout', schedulePartnerRotation)
+      document.addEventListener('visibilitychange', () => (document.hidden ? pause() : schedulePartnerRotation()))
+      const prevBtn = document.getElementById('partnerPrev')
+      const nextBtn = document.getElementById('partnerNext')
+      if (prevBtn) prevBtn.addEventListener('click', () => { setPartnerIndex(partnerIndex - 1); schedulePartnerRotation() })
+      if (nextBtn) nextBtn.addEventListener('click', () => { setPartnerIndex(partnerIndex + 1); schedulePartnerRotation() })
       partnerStrip.addEventListener('click', (e) => {
         const dot = e.target.closest('[data-partner-dot]')
         if (!dot) return
@@ -2569,6 +2683,17 @@
           setPartnerIndex(next)
           schedulePartnerRotation()
         }
+      })
+    }
+
+    if (window.MapleDataClient) {
+      const onMasterSponsors = (res) => {
+        if (!res || !res.data) return
+        masterSponsorsPayload = res.data
+        renderPartners()
+      }
+      window.MapleDataClient.loadSponsors(onMasterSponsors).then((r) => {
+        if (r && r.source !== 'fallback') onMasterSponsors(r)
       })
     }
 
