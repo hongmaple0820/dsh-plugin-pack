@@ -74,6 +74,15 @@ jobs:
           show "$(api "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack/domains")"
           echo "::endgroup::"
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync Master SSOT (Sponsors, Works, Friends & 3 QRs)
+        continue-on-error: true
+        run: node scripts/sync-master-bundle.mjs --data-dir=./docs/assets --qr-dir=./docs/assets
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:

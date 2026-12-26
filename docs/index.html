@@ -84,12 +84,16 @@
   <!-- 常驻置顶主站与赞助商轮播（首位固定主站，商业赞助实时同步自主站 SCALE OS） -->
   <div id="partnerStrip" class="partner-strip" role="complementary" aria-label="Sponsor">
     <div class="container partner-strip-inner">
-      <span class="partner-flag" data-i18n="partnerFlag">赞助</span>
-      <button id="partnerPrev" class="partner-nav" type="button" aria-label="Previous slide">&#8249;</button>
+      <div class="partner-side">
+        <span class="partner-flag" data-i18n="partnerFlag">赞助</span>
+        <button id="partnerPrev" class="partner-nav" type="button" aria-label="Previous slide">&#8249;</button>
+      </div>
       <div id="partnerTrack" class="partner-track"></div>
-      <button id="partnerNext" class="partner-nav" type="button" aria-label="Next slide">&#8250;</button>
-      <div id="partnerDots" class="partner-dots" role="tablist" aria-label="Sponsor slides"></div>
-      <button id="partnerClose" class="partner-close" type="button" aria-label="Dismiss sponsor banner" data-i18n-aria="partnerCloseAria">×</button>
+      <div class="partner-side">
+        <div id="partnerDots" class="partner-dots" role="tablist" aria-label="Sponsor slides"></div>
+        <button id="partnerNext" class="partner-nav" type="button" aria-label="Next slide">&#8250;</button>
+        <button id="partnerClose" class="partner-close" type="button" aria-label="Dismiss sponsor banner" data-i18n-aria="partnerCloseAria">×</button>
+      </div>
     </div>
   </div>
 

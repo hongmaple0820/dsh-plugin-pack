@@ -2002,9 +2002,22 @@
     return item.badge[state.lang] || item.badge.en || ''
   }
 
+  function computePartnerDotWindow(active, total) {
+    const mdc = window.MapleDataClient || null
+    if (mdc && typeof mdc.computePaginationWindow === 'function') {
+      return mdc.computePaginationWindow(active, total, 5)
+    }
+    const cap = Math.min(total, 5)
+    let start = Math.max(0, active - Math.floor(cap / 2))
+    if (start + cap > total) start = Math.max(0, total - cap)
+    const indices = []
+    for (let k = 0; k < cap; k++) indices.push(start + k)
+    return { indices, hasPrevWindow: start > 0, hasNextWindow: start + cap < total }
+  }
+
   function dismissedPartnerIds() {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_PARTNER) || '[]')
+      const raw = JSON.parse(sessionStorage.getItem(STORAGE_PARTNER) || '[]')
       return Array.isArray(raw) ? raw : []
     } catch {
       return []
@@ -2014,10 +2027,10 @@
   function dismissPartners() {
     const seen = new Set(dismissedPartnerIds())
     partnerItems().forEach((item) => item.id && seen.add(item.id))
-    try { localStorage.setItem(STORAGE_PARTNER, JSON.stringify([...seen])) } catch {}
+    try { sessionStorage.setItem(STORAGE_PARTNER, JSON.stringify([...seen])) } catch {}
   }
 
-  // 只有「当前所有赞助商都已关闭」才隐藏整条横幅：新增赞助商会自动重新出现。
+  // 会话级暂关：关闭后本会话隐藏，重新进入网站自动恢复；新增赞助商也会自动重新出现。
   function partnersAllDismissed() {
     const items = partnerItems()
     if (!items.length) return true
@@ -2029,15 +2042,25 @@
     return Array.from(document.querySelectorAll('.partner-slide'))
   }
 
+  function renderPartnerDots() {
+    const dots = document.getElementById('partnerDots')
+    const slides = partnerSlides()
+    if (!dots) return
+    if (slides.length < 2) { dots.innerHTML = ''; return }
+    const win = computePartnerDotWindow(partnerIndex, slides.length)
+    dots.innerHTML = win.indices.map((dotIdx, pos) => {
+      const isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow)
+      const label = slides[dotIdx]?.querySelector('.partner-name')?.textContent || ('Slide ' + (dotIdx + 1))
+      return `<button type="button" class="partner-dot${dotIdx === partnerIndex ? ' is-active' : ''}${isEdge ? ' is-edge' : ''}" data-partner-dot="${dotIdx}" role="tab" aria-label="${esc(label)}" aria-selected="${dotIdx === partnerIndex}"></button>`
+    }).join('')
+  }
+
   function setPartnerIndex(next) {
     const slides = partnerSlides()
     if (!slides.length) return
     partnerIndex = ((next % slides.length) + slides.length) % slides.length
     slides.forEach((el, i) => el.classList.toggle('is-active', i === partnerIndex))
-    document.querySelectorAll('[data-partner-dot]').forEach((dot, i) => {
-      dot.classList.toggle('is-active', i === partnerIndex)
-      dot.setAttribute('aria-selected', String(i === partnerIndex))
-    })
+    renderPartnerDots()
   }
 
   function schedulePartnerRotation() {
@@ -2081,11 +2104,6 @@
           <span class="partner-cta">${esc(item.cta || '')}</span>
         </a>`
     }).join('')
-    if (dots) {
-      dots.innerHTML = slides.length > 1
-        ? slides.map((item, i) => `<button type="button" class="partner-dot${i === 0 ? ' is-active' : ''}" data-partner-dot="${i}" role="tab" aria-label="${esc(item.name)}" aria-selected="${i === 0}"></button>`).join('')
-        : ''
-    }
     partnerIndex = 0
     setPartnerIndex(0)
     schedulePartnerRotation()
@@ -2675,6 +2693,18 @@
       const nextBtn = document.getElementById('partnerNext')
       if (prevBtn) prevBtn.addEventListener('click', () => { setPartnerIndex(partnerIndex - 1); schedulePartnerRotation() })
       if (nextBtn) nextBtn.addEventListener('click', () => { setPartnerIndex(partnerIndex + 1); schedulePartnerRotation() })
+      partnerStrip.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setPartnerIndex(partnerIndex - 1); schedulePartnerRotation() }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); setPartnerIndex(partnerIndex + 1); schedulePartnerRotation() }
+      })
+      let stripTouchX = null
+      partnerStrip.addEventListener('touchstart', (e) => { stripTouchX = e.touches && e.touches[0] ? e.touches[0].clientX : null }, { passive: true })
+      partnerStrip.addEventListener('touchend', (e) => {
+        if (stripTouchX == null) return
+        const dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : stripTouchX) - stripTouchX
+        stripTouchX = null
+        if (Math.abs(dx) >= 36) { setPartnerIndex(partnerIndex + (dx < 0 ? 1 : -1)); schedulePartnerRotation() }
+      }, { passive: true })
       partnerStrip.addEventListener('click', (e) => {
         const dot = e.target.closest('[data-partner-dot]')
         if (!dot) return

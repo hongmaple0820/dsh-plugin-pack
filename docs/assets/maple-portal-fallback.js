@@ -1,7 +1,7 @@
-/* Auto-generated offline fallback data snapshot from scale-os SSOT (2026-12-26T07:36:05.442Z) */
+/* Auto-synced single-copy offline fallback from https://scale-os.hongmaple.top (2026-12-26T10:08:50.630Z) */
 /* Data only: sponsors + works + friends (announcements are strictly subsite-local) */
 window.__MAPLE_PORTAL_FALLBACK__ = {
-  "generatedAt": "2026-12-26T07:36:05.442Z",
+  "generatedAt": "2026-12-26T10:08:50.630Z",
   "schemaVersion": 2,
   "sponsors": {
     "ok": true,

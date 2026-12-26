@@ -52,7 +52,8 @@
     "secrets:dry": "node scripts/setup-secrets.mjs --dry-run --json",
     "domain:bind": "node scripts/bind-domain.mjs",
     "domain:dry": "node scripts/bind-domain.mjs --dry-run --json",
-    "domain:verify": "node scripts/bind-domain.mjs --verify-only"
+    "domain:verify": "node scripts/bind-domain.mjs --verify-only",
+    "sync:master": "node scripts/sync-master-bundle.mjs --data-dir=./docs/assets --qr-dir=./docs/assets"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

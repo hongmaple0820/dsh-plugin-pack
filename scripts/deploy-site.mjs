@@ -148,6 +148,14 @@ export async function runDeploy(argv = process.argv.slice(2)) {
 
   const plan = buildDeployPlan(opts)
   if (!opts.dryRun) {
+    const syncScript = path.join(REPO_ROOT, 'scripts', 'sync-master-bundle.mjs')
+    if (fs.existsSync(syncScript)) {
+      try {
+        runCmd({ cmd: process.execPath, args: [syncScript, '--data-dir=./docs/assets', '--qr-dir=./docs/assets'] })
+      } catch (err) {
+        console.warn('[deploy-site] master sync failed; continuing with bundled fallback:', err?.message || err)
+      }
+    }
     if (plan.pagesDomain) fs.writeFileSync(path.join(opts.dir, 'CNAME'), `${plan.pagesDomain}\n`, 'utf8')
     for (const command of plan.commands) runCmd(command)
     if (!opts.skipVerify) {

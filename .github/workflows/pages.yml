@@ -40,6 +40,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Sync Master SSOT (Sponsors, Works, Friends & 3 QRs)
+        continue-on-error: true
+        run: node scripts/sync-master-bundle.mjs --data-dir=./docs/assets --qr-dir=./docs/assets
       - name: Verify docs manifest and release sync
         run: node scripts/docs-health.mjs
       - name: Setup Pages

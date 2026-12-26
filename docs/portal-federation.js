@@ -1,12 +1,13 @@
-/* DSH Plugin Pack — Field Manual Native Portal Federation (v2 · Pure Data Layer)
- * - Consumes ONLY Master SCALE OS pure data (Sponsors, Works Matrix, Friends)
- * - Announcements are 100% DSH-local non-sticky rotating notices (from DSH_RELEASES)
+/* DSH Plugin Pack — Field Manual Native Portal Federation (v2.1 · Pure Data Layer)
+ * - Unified Local Non-Sticky Rotating Notice Bar: Left/Right Arrows + <=5 Sliding Dots + Centered Copy + Session Temp Dismiss
+ * - Consumes ONLY Master SCALE OS pure data (Sponsors, Works Matrix, Friends, 3 Community QRs)
  */
 (function () {
   'use strict'
 
   const MASTER_ORIGIN = 'https://scale-os.hongmaple.top'
   const NOTICE_INTERVAL_MS = 5500
+  const MAX_DOTS = 5
 
   function isZh() {
     const l = (document.documentElement.lang || '').toLowerCase()
@@ -19,97 +20,173 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
   }
 
-  function mountLocalNotice() {
+  function computeDots(mdc, active, total) {
+    if (mdc && typeof mdc.computePaginationWindow === 'function') {
+      return mdc.computePaginationWindow(active, total, MAX_DOTS)
+    }
+    const count = Math.min(total, MAX_DOTS)
+    let start = Math.max(0, active - Math.floor(count / 2))
+    if (start + count > total) start = Math.max(0, total - count)
+    const indices = []
+    for (let i = 0; i < count; i++) indices.push(start + i)
+    return { indices, hasPrevWindow: start > 0, hasNextWindow: start + count < total }
+  }
+
+  function mountLocalNotice(mdc) {
     const host = document.getElementById('dshNoticeBar')
     if (!host) return null
     try { if (sessionStorage.getItem('dsh:notice:closed') === '1') { host.hidden = true; return null } } catch (_) {}
 
     let timer = null
+    let idx = 0
+    let items = []
     const stop = () => { if (timer) { clearInterval(timer); timer = null } }
 
-    const render = () => {
-      stop()
+    const buildItems = () => {
       const zh = isZh()
       const rel = window.DSH_RELEASES || {}
       const ver = rel.current || '1.0.0'
       const nowItems = (rel.roadmap && Array.isArray(rel.roadmap.now)) ? rel.roadmap.now : []
-      const r0 = nowItems[0]
-      const r1 = nowItems[1]
-
-      const items = [
-        {
+      const list = []
+      for (let i = 0; i < nowItems.length && list.length < 5; i++) {
+        const r = nowItems[i]
+        const loc = zh ? r.zh : r.en
+        if (loc && loc.title) {
+          list.push({
+            tag: i === 0 ? ('v' + ver) : (zh ? '路线图' : 'ROADMAP'),
+            text: loc.title + (loc.desc ? ((zh ? '：' : ': ') + loc.desc) : ''),
+            href: i === 0 ? '#changelog' : '#roadmap',
+          })
+        }
+      }
+      if (!list.length) {
+        list.push({
           tag: 'v' + ver,
-          text: zh
-            ? ((r0 && r0.zh ? (r0.zh.title + '：' + r0.zh.desc) : ('DSH Plugin Pack v' + ver + ' 已发布：6 款零依赖插件 + 多 Agent 统一运行时。')))
-            : ((r0 && r0.en ? (r0.en.title + ': ' + r0.en.desc) : ('DSH Plugin Pack v' + ver + ' shipped: 6 zero-dep plugins + multi-agent runtime.'))),
+          text: zh ? ('DSH Plugin Pack v' + ver + ' 已发布：6 款零依赖插件 + 多 Agent 统一运行时。') : ('DSH Plugin Pack v' + ver + ' shipped: 6 zero-dep plugins + multi-agent runtime.'),
           href: '#changelog',
-        },
-        {
-          tag: zh ? '交互 CLI' : 'CLI',
-          text: zh
-            ? ((r1 && r1.zh ? (r1.zh.title + '：' + r1.zh.desc) : '支持 Claude Code / Codex / ZCode / Antigravity / DSH 与 WorkBuddy MCP 一键接入。'))
-            : ((r1 && r1.en ? (r1.en.title + ': ' + r1.en.desc) : 'One-command setup for Claude Code, Codex, ZCode, Antigravity, DSH & WorkBuddy MCP.')),
-          href: '#install',
-        },
-        {
-          tag: zh ? '双轨协议' : 'LICENSE',
-          text: zh
-            ? 'Community License v2.0：全部制品免费开放且支持企业商用，零额外运行时依赖。'
-            : 'Community License v2.0: all artifacts free including commercial use, zero extra runtime deps.',
-          href: '#community',
-        },
-      ]
+        })
+      }
+      list.push({
+        tag: zh ? '双轨协议' : 'LICENSE',
+        text: zh
+          ? 'Community License v2.0：全部制品免费开放且支持企业商用，零额外运行时依赖。'
+          : 'Community License v2.0: all artifacts free including commercial use, zero extra runtime deps.',
+        href: '#community',
+      })
+      return list
+    }
+
+    const paint = () => {
+      if (!items.length || host.hidden) return
+      if (idx < 0 || idx >= items.length) idx = 0
+      const zh = isZh()
+      const win = computeDots(mdc, idx, items.length)
+      const dotsHtml = items.length > 1
+        ? ('<div class="ln-dots" role="tablist">' +
+            win.indices.map((dotIdx, pos) => {
+              const isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow)
+              return '<button type="button" class="ln-dot' + (dotIdx === idx ? ' is-active' : '') + (isEdge ? ' is-edge' : '') + '" data-ln-dot="' + dotIdx + '" role="tab" aria-selected="' + String(dotIdx === idx) + '" aria-label="' + esc(items[dotIdx].tag) + '"></button>'
+            }).join('') +
+          '</div>')
+        : ''
 
       host.innerHTML =
         '<div class="container ln-inner">' +
-          '<span class="ln-pill">' + (zh ? '站内公告' : 'NOTICE') + '</span>' +
+          '<div class="ln-side">' +
+            '<span class="ln-pill">' + (zh ? '站内公告' : 'NOTICE') + '</span>' +
+            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (zh ? '上一条公告' : 'Previous notice') + '">&#8249;</button>' : '') +
+          '</div>' +
           '<div class="ln-viewport" role="status" aria-live="polite">' +
             items.map((it, k) =>
-              '<a class="ln-slide' + (k === 0 ? ' is-active' : '') + '" href="' + esc(it.href) + '">' +
+              '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" href="' + esc(it.href) + '">' +
                 '<span class="ln-tag">[' + esc(it.tag) + ']</span>' +
                 '<span class="ln-text">' + esc(it.text) + '</span>' +
               '</a>'
             ).join('') +
           '</div>' +
-          '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (zh ? '上一条公告' : 'Previous notice') + '">&#8249;</button>' +
-          '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (zh ? '下一条公告' : 'Next notice') + '">&#8250;</button>' +
-          '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (zh ? '收起公告' : 'Dismiss notice') + '">×</button>' +
+          '<div class="ln-side">' +
+            dotsHtml +
+            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (zh ? '下一条公告' : 'Next notice') + '">&#8250;</button>' : '') +
+            '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (zh ? '收起公告' : 'Dismiss notice') + '">×</button>' +
+          '</div>' +
         '</div>'
 
-      const slides = Array.from(host.querySelectorAll('.ln-slide'))
-      let idx = 0
-      const paint = (n) => slides.forEach((s, k) => s.classList.toggle('is-active', k === n))
-      const start = () => {
-        stop()
-        if (slides.length > 1) {
-          timer = setInterval(() => { idx = (idx + 1) % slides.length; paint(idx) }, NOTICE_INTERVAL_MS)
-        }
-      }
-      const step = (d) => { idx = (idx + d + slides.length) % slides.length; paint(idx); start() }
-      host.querySelector('[data-ln-prev]').addEventListener('click', () => step(-1))
-      host.querySelector('[data-ln-next]').addEventListener('click', () => step(1))
-      host.querySelector('[data-ln-close]').addEventListener('click', () => {
+      const pBtn = host.querySelector('[data-ln-prev]')
+      const nBtn = host.querySelector('[data-ln-next]')
+      const cBtn = host.querySelector('[data-ln-close]')
+      if (pBtn) pBtn.addEventListener('click', () => step(-1))
+      if (nBtn) nBtn.addEventListener('click', () => step(1))
+      if (cBtn) cBtn.addEventListener('click', () => {
         stop()
         host.hidden = true
         try { sessionStorage.setItem('dsh:notice:closed', '1') } catch (_) {}
       })
-      host.onpointerenter = stop
-      host.onpointerleave = start
+      host.querySelectorAll('[data-ln-dot]').forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const next = Number(dot.getAttribute('data-ln-dot'))
+          if (Number.isFinite(next)) { idx = next; paint(); start() }
+        })
+      })
+    }
+
+    const start = () => {
+      stop()
+      if (items.length > 1 && !host.hidden && !document.hidden) {
+        timer = setInterval(() => { idx = (idx + 1) % items.length; paint() }, NOTICE_INTERVAL_MS)
+      }
+    }
+    const step = (d) => {
+      if (items.length < 2) return
+      idx = (idx + d + items.length) % items.length
+      paint()
       start()
     }
+
+    const render = () => {
+      stop()
+      items = buildItems()
+      idx = 0
+      paint()
+      start()
+    }
+
+    host.addEventListener('pointerenter', stop)
+    host.addEventListener('pointerleave', start)
+    host.addEventListener('focusin', stop)
+    host.addEventListener('focusout', start)
+    host.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
+    })
+    let touchX = null
+    host.addEventListener('touchstart', (e) => { touchX = e.touches && e.touches[0] ? e.touches[0].clientX : null }, { passive: true })
+    host.addEventListener('touchend', (e) => {
+      if (touchX == null) return
+      const dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchX) - touchX
+      touchX = null
+      if (Math.abs(dx) >= 36) step(dx < 0 ? 1 : -1)
+    }, { passive: true })
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()))
 
     render()
     return { rerender: render }
   }
 
   function renderCommunityQr(mdc, payload) {
-    const host = document.getElementById('dshCommunityQr')
-    if (!host || !payload) return
-    const zh = isZh()
     const qr = mdc.resolveCommunityQrUrls(payload, {
       localWechatQr: './assets/wechat-group-qr.webp',
       localZsxqQr: './assets/knowledge-planet-poster.webp',
+      localWechatPublicQr: './assets/wechat-public-qr.jpg',
     })
+
+    // Enhance existing WeChat Official Account QR inside #community to load Master-first
+    document.querySelectorAll('img[src*="wxmp.png"]').forEach((img) => {
+      mdc.bindResilientImg(img, qr.wechatPublic.concat(['./assets/wxmp.png']))
+    })
+
+    const host = document.getElementById('dshCommunityQr')
+    if (!host || !payload) return
+    const zh = isZh()
     host.innerHTML =
       '<div class="dsh-qr-grid">' +
         '<div class="dsh-qr-card">' +
@@ -120,9 +197,14 @@
           '<img id="dshFedZsxqQr" alt="' + (zh ? '知识星球二维码' : 'Knowledge Planet QR') + '" width="88" height="88" decoding="async" />' +
           '<div><strong>' + (zh ? '知识星球 · 枫琳 Agent 社群' : 'Knowledge Planet · Fenglin') + '</strong><small>' + (zh ? '夏韵鸿峰 · 多宿主插件与 Agent 工程实战交流' : 'Multi-host plugin & agent engineering discussions') + '</small></div>' +
         '</div>' +
+        '<div class="dsh-qr-card">' +
+          '<img id="dshFedPubQr" alt="' + (zh ? '微信公众号二维码' : 'WeChat Official Account QR') + '" width="88" height="88" decoding="async" />' +
+          '<div><strong>' + (zh ? '微信公众号 · 鸿枫技术栈' : 'WeChat Official · Hongfeng') + '</strong><small>' + (zh ? '主站统一同步 · 多宿主插件更新与工程文章' : 'Synced live with master · releases & technical posts') + '</small></div>' +
+        '</div>' +
       '</div>'
     mdc.bindResilientImg(document.getElementById('dshFedWxQr'), qr.wechat)
     mdc.bindResilientImg(document.getElementById('dshFedZsxqQr'), qr.zsxq)
+    mdc.bindResilientImg(document.getElementById('dshFedPubQr'), qr.wechatPublic)
   }
 
   function createWorksRenderer(mdc) {
@@ -235,8 +317,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const noticeApi = mountLocalNotice()
     const mdc = window.MapleDataClient
+    const noticeApi = mountLocalNotice(mdc)
     if (!mdc) return
 
     const worksApi = createWorksRenderer(mdc)

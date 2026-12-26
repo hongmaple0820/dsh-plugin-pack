@@ -1,19 +1,24 @@
 /*!
- * Maple Portal Pure Data Client (v2.0.0) — Zero-UI Federated SSOT Client for Subsites
+ * Maple Portal Pure Data Client (v2.1.0) — Zero-UI Federated SSOT Client for Subsites
  *
  * Strictly DATA-ONLY (no CSS injection, no DOM templating):
  * Each subsite renders Sponsors, Works Matrix, Friends, and its OWN local announcements
  * using its own native theme, typography, and layout components.
  *
+ * Unified Carousel Helpers (v2.1.0):
+ * - `MAX_CAROUSEL_DOTS = 5` & `computePaginationWindow(activeIndex, total, maxDots = 5)`:
+ *   guarantees pagination dots NEVER exceed 5 even when a subsite has 6+ notices/slides.
+ * - Unified 3-QR Master Assets (`resolveCommunityQrUrls`):
+ *   wechat (Group QR), zsxq (Knowledge Planet QR), wechatPublic (Official Account QR) —
+ *   all resolved master-first (`/api/assets/<key>`) -> master static -> subsite release-synced backup.
+ *
  * Federated Master Data Sources (https://scale-os.hongmaple.top):
  * - GET /api/sponsors?surface=subsite  (Slot 0 ALWAYS locked to Master Official Site, sponsored:false)
  * - GET /api/works                     (Works Matrix SSOT)
  * - GET /api/friends                   (Friends SSOT, auto-filtering current subsite)
+ * - GET /api/assets/{wechat-group-qr,knowledge-planet-qr,wechat-public-qr}
  *
- * Resilience:
- * - Three-tier SWR cache: Memory + in-flight dedup -> localStorage + Schema validation -> Bundled snapshot
- * - 3500ms AbortController timeout breaker so master outage/drift NEVER degrades any subsite.
- * - Announcements are intentionally EXCLUDED: every subsite owns its own independent announcement system.
+ * Announcements are intentionally EXCLUDED: every subsite owns its own independent announcement system.
  */
 (function (global) {
   'use strict';
@@ -22,6 +27,7 @@
   var FETCH_TIMEOUT_MS = 3500;
   var CACHE_TTL_MS = 5 * 60 * 1000;
   var RAIL_INTERVAL_MS = 4500;
+  var MAX_CAROUSEL_DOTS = 5;
   var MASTER_ORIGIN = 'https://scale-os.hongmaple.top';
 
   var MASTER_NAV_LINKS = [
@@ -64,6 +70,7 @@
     'magpie-plugin-pack': ['magpie-plugin-pack', 'magpie-plugins'],
     'maple-strike': ['maple-strike', 'maplestrike', 'strike.hongmaple.top'],
     'maple-os': ['maple-os', 'mapleos'],
+    'beacon-of-ash': ['beacon-of-ash', 'beaconofash', 'ash.hongmaple.top'],
   };
 
   var memoryCache = Object.create(null);
@@ -121,6 +128,8 @@
         wechatGroupQrFallbackUrl: MASTER_ORIGIN + '/images/wechat-group-qr.webp',
         knowledgePlanetQrUrl: MASTER_ORIGIN + '/api/assets/knowledge-planet-qr',
         knowledgePlanetQrFallbackUrl: MASTER_ORIGIN + '/images/knowledge-planet-poster.webp',
+        wechatPublicQrUrl: MASTER_ORIGIN + '/api/assets/wechat-public-qr',
+        wechatPublicQrFallbackUrl: MASTER_ORIGIN + '/images/wechat-qr.jpg',
         knowledgePlanetUrl: 'https://t.zsxq.com/6T5Eq',
       },
     },
@@ -155,6 +164,33 @@
       if (stored.toLowerCase().indexOf('en') === 0) return 'en';
     } catch (_) {}
     return 'zh';
+  }
+
+  /**
+   * Compute a bounded sliding window of carousel dot indices (strictly <= maxDots, default 5).
+   * Prevents long announcement/sponsor lists from overflowing the bar with too many dots.
+   */
+  function computePaginationWindow(activeIndex, total, maxDots) {
+    var cap = typeof maxDots === 'number' && maxDots >= 1 ? Math.floor(maxDots) : MAX_CAROUSEL_DOTS;
+    if (cap > MAX_CAROUSEL_DOTS) cap = MAX_CAROUSEL_DOTS;
+    if (!total || total <= 0) {
+      return { indices: [], activeIndex: 0, total: 0, hasPrevWindow: false, hasNextWindow: false };
+    }
+    var safeActive = ((Math.floor(activeIndex || 0) % total) + total) % total;
+    var count = Math.min(total, cap);
+    var start = Math.max(0, safeActive - Math.floor(count / 2));
+    if (start + count > total) start = Math.max(0, total - count);
+    var indices = [];
+    for (var i = 0; i < count; i++) {
+      indices.push(start + i);
+    }
+    return {
+      indices: indices,
+      activeIndex: safeActive,
+      total: total,
+      hasPrevWindow: start > 0,
+      hasNextWindow: start + count < total,
+    };
   }
 
   function validateSponsorsPayload(v) {
@@ -464,10 +500,17 @@
     });
   }
 
+  /**
+   * Resolve master-first multi-hop resilient QR chains for ALL 3 community QRs:
+   * - wechat (WeChat Tech Group)
+   * - zsxq (Knowledge Planet)
+   * - wechatPublic (WeChat Official Account 「鸿枫技术栈」)
+   */
   function resolveCommunityQrUrls(payload, opts) {
     var assets = (payload && payload.communityAssets) || EMERGENCY_FALLBACK.sponsors.communityAssets;
     var localWechat = (opts && opts.localWechatQr) || '';
     var localZsxq = (opts && opts.localZsxqQr) || '';
+    var localWechatPublic = (opts && opts.localWechatPublicQr) || '';
     return {
       wechat: [
         assets.wechatGroupQrUrl || (MASTER_ORIGIN + '/api/assets/wechat-group-qr'),
@@ -478,6 +521,11 @@
         assets.knowledgePlanetQrUrl || (MASTER_ORIGIN + '/api/assets/knowledge-planet-qr'),
         assets.knowledgePlanetQrFallbackUrl || (MASTER_ORIGIN + '/images/knowledge-planet-poster.webp'),
         localZsxq,
+      ].filter(Boolean),
+      wechatPublic: [
+        assets.wechatPublicQrUrl || (MASTER_ORIGIN + '/api/assets/wechat-public-qr'),
+        assets.wechatPublicQrFallbackUrl || (MASTER_ORIGIN + '/images/wechat-qr.jpg'),
+        localWechatPublic,
       ].filter(Boolean),
       knowledgePlanetUrl: assets.knowledgePlanetUrl || 'https://t.zsxq.com/6T5Eq',
     };
@@ -499,10 +547,12 @@
   }
 
   global.MapleDataClient = {
-    version: '2.0.0',
+    version: '2.1.0',
     MASTER_ORIGIN: MASTER_ORIGIN,
     RAIL_INTERVAL_MS: RAIL_INTERVAL_MS,
+    MAX_CAROUSEL_DOTS: MAX_CAROUSEL_DOTS,
     MASTER_NAV_LINKS: MASTER_NAV_LINKS,
+    computePaginationWindow: computePaginationWindow,
     getFallback: getBundledFallback,
     loadSponsors: loadSponsors,
     loadWorks: loadWorks,
