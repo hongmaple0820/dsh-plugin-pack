@@ -99,14 +99,20 @@ jobs:
           echo "::group::Bind custom domain ${CF_DOMAIN}"
           # 新版 wrangler(3.90+) 已移除 `pages domain add`，改用 Pages API 幂等绑定（与 scripts/bind-domain.mjs 同源）。
           API="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects/dsh-plugin-pack/domains"
-          existing=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" "$API")
-          if printf '%s' "$existing" | grep -q "\"name\":\"${CF_DOMAIN}\""; then
+          existing=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" "$API" || true)
+          if printf '%s' "$existing" | grep -Eq "\"name\"[[:space:]]*:[[:space:]]*\"${CF_DOMAIN}\""; then
             echo "Domain ${CF_DOMAIN} already bound."
           else
             r=$(curl -sS -w '\n%{http_code}' -X POST -H "Authorization: Bearer $CF_TOKEN" \
               -H 'Content-Type: application/json' -d "{\"name\":\"${CF_DOMAIN}\"}" "$API")
-            echo "bind HTTP $(printf '%s' "$r" | tail -n1): $(printf '%s' "$r" | sed '$d')"
-            if [ "$(printf '%s' "$r" | tail -n1)" != "200" ]; then
+            code=$(printf '%s' "$r" | tail -n1)
+            body=$(printf '%s' "$r" | sed '$d')
+            echo "bind HTTP ${code}: ${body}"
+            if [ "$code" = "200" ] || [ "$code" = "201" ] || [ "$code" = "409" ]; then
+              echo "Domain ${CF_DOMAIN} bound (HTTP ${code})."
+            elif [ "$code" = "400" ] && printf '%s' "$body" | grep -Eqi '"code"[[:space:]]*:[[:space:]]*8000018|already (been )?added|already exists'; then
+              echo "Domain ${CF_DOMAIN} already bound (HTTP 400 / code 8000018) — treated as success."
+            else
               echo "::error::绑定自定义域名 ${CF_DOMAIN} 失败；请在 Cloudflare 控制台 Pages -> dsh-plugin-pack -> Custom domains 手动添加。"
               exit 1
             fi
