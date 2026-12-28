@@ -246,6 +246,32 @@ input {
 .icon-btn.nav-toggle { display: none; }
 .nav-toggle-icon { width: 18px; height: 18px; }
 
+/* 内容驱动折叠（中英长文案按 nav.scrollWidth > nav.clientWidth 实测触发，防临界宽度溢出） */
+.site-header.is-nav-compact .icon-btn.nav-toggle { display: inline-flex; }
+.site-header.is-nav-compact .nav-links {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 2px;
+  max-height: calc(100vh - 58px);
+  overflow-y: auto;
+  padding: 10px 14px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+}
+.site-header.is-nav-compact .nav-links.is-open { display: grid; }
+.site-header.is-nav-compact .nav-more,
+.site-header.is-nav-compact .nav-more-menu,
+.site-header.is-nav-compact .nav-more-menu[hidden] { display: contents; }
+.site-header.is-nav-compact .nav-more-btn { display: none; }
+.site-header.is-nav-compact .header-actions { margin-left: auto; }
+
 .header-actions {
   display: flex;
   align-items: center;

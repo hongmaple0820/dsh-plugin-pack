@@ -789,7 +789,7 @@
       guestFailed: 'Could not load: GitHub API unavailable or rate-limited. Open GitHub to read all messages directly.',
       guestGithubBtn: 'View all on GitHub ↗',
       guestValidation: 'Please write a message first.',
-      pulseNote: 'PV / UV / Page by Vercount · online via self-hosted Worker · no guestbook content collected',
+      pulseNote: 'PV / UV / Page by Vercount · anonymous live presence · no guestbook content collected',
       hudTitle: 'Visits',
       hudToggleAria: 'Collapse or expand visit counters',
       hudOnline: 'online',
@@ -1931,22 +1931,22 @@
           tagline: m.tagline || m.bannerText || '',
           short: m.bannerText || m.tagline || '',
           why: [
-            m.tagline || m.bannerText || '数据源实时同步自主站 SCALE OS。',
-            '商业合作与返佣关系在站内透明披露，绝不改变开源协议与代码行为。',
+            m.tagline || m.bannerText || '精选生态合作伙伴。',
+            '生态合作伙伴展示不影响开源协议与代码行为。',
           ],
           cta: (m.ctaLabel || '立即体验') + ' ↗',
-          tags: [m.displayUrl || '主站同步'],
+          tags: [m.displayUrl || '生态伙伴'],
         },
         en: {
           name: m.nameEn || m.name,
           tagline: m.taglineEn || m.bannerTextEn || m.tagline || '',
           short: m.bannerTextEn || m.taglineEn || m.bannerText || '',
           why: [
-            m.taglineEn || m.bannerTextEn || m.tagline || 'Synced live from master SCALE OS.',
-            'Sponsored placement is explicitly disclosed and never changes code or license.',
+            m.taglineEn || m.bannerTextEn || m.tagline || 'Selected ecosystem partner.',
+            'Ecosystem partner placements never change code or license.',
           ],
           cta: (m.ctaLabelEn || 'Try Now') + ' ↗',
-          tags: [m.displayUrl || 'Synced'],
+          tags: [m.displayUrl || 'Partner'],
         },
       }
     })
@@ -1971,12 +1971,12 @@
         },
         sponsorGuide: {
           href: '#sponsor',
-          name: '赞助商与伙伴席位',
-          nameEn: 'Sponsor & Partner Slot',
-          copy: '查看生态伙伴推荐与合作方式 · 付费或分成合作，联系作者本人',
-          copyEn: 'Partner recommendations & paid/revenue-share sponsorship info',
-          cta: '前往赞助区',
-          ctaEn: 'Sponsors',
+          name: '品牌与生态合作',
+          nameEn: 'Brand & Partner Slot',
+          copy: '面向优质 AI 与开发者产品开放品牌合作席位，欢迎联系作者对接',
+          copyEn: 'Brand & partner placements open for AI & developer products',
+          cta: '合作说明',
+          ctaEn: 'Partners',
         },
       })
     }
@@ -2574,8 +2574,9 @@
     else searchRenderQuick()
   }
 
-  // ---- Navigation: 桌面「更多」二级菜单 + 窄屏汉堡面板 ----
+  // ---- Navigation: 桌面「更多」二级菜单 + 窄屏/内容溢出汉堡面板 ----
   let navEscapeHandler = null
+  let navOverflowSync = null
 
   function initNav() {
     const header = document.querySelector('.site-header')
@@ -2586,7 +2587,9 @@
     if (!header || !nav || !navBtn || !moreBtn || !moreMenu) return null
 
     const compactQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 1120px)') : null
-    const isCompact = () => (compactQuery ? compactQuery.matches : window.innerWidth <= 1120)
+    const isCompact = () =>
+      (compactQuery ? compactQuery.matches : window.innerWidth <= 1120) ||
+      header.classList.contains('is-nav-compact')
     const menuLinks = () => Array.prototype.slice.call(moreMenu.querySelectorAll('a'))
 
     const setMore = (open, focusFirst) => {
@@ -2604,6 +2607,21 @@
     }
     const isNavOpen = () => nav.classList.contains('is-open')
     const isMoreOpen = () => moreBtn.getAttribute('aria-expanded') === 'true'
+
+    const syncNavOverflow = () => {
+      if (compactQuery ? compactQuery.matches : window.innerWidth <= 1120) {
+        header.classList.remove('is-nav-compact')
+        return
+      }
+      const wasOpen = isNavOpen()
+      header.classList.remove('is-nav-compact')
+      if (wasOpen) nav.classList.remove('is-open')
+      const overflows = nav.scrollWidth > nav.clientWidth + 1
+      header.classList.toggle('is-nav-compact', overflows)
+      if (!overflows) setNav(false)
+      else if (wasOpen) setNav(true)
+    }
+    navOverflowSync = syncNavOverflow
 
     navBtn.addEventListener('click', () => setNav(!isNavOpen()))
     moreBtn.addEventListener('click', () => setMore(!isMoreOpen(), false))
@@ -2634,11 +2652,18 @@
       if (!e.target.closest('.site-header')) setNav(false)
     })
     if (compactQuery && typeof compactQuery.addEventListener === 'function') {
-      compactQuery.addEventListener('change', () => { setMore(false); setNav(false) })
+      compactQuery.addEventListener('change', () => { setMore(false); setNav(false); syncNavOverflow() })
     }
     // 视口变化只收拾窄屏面板：桌面「更多」不因 resize 自动收起，
     // 免得拖动窗口 / 开合 DevTools 打断正在点的下拉菜单。
-    window.addEventListener('resize', () => { if (!isCompact() && isNavOpen()) setNav(false) })
+    window.addEventListener('resize', () => {
+      syncNavOverflow()
+      if (!isCompact() && isNavOpen()) setNav(false)
+    })
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncNavOverflow)
+    }
+    syncNavOverflow()
 
     return () => {
       if (!isNavOpen() && !isMoreOpen()) return false
@@ -2665,6 +2690,7 @@
     searchRefreshIfOpen()
     if (state.docOpen && DOC_PAGES[state.docOpen]) renderDocBody(state.docOpen)
     if (state.activePluginId) openDrawer(state.activePluginId)
+    if (typeof navOverflowSync === 'function') navOverflowSync()
   }
 
   function init() {
