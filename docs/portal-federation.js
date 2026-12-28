@@ -32,15 +32,38 @@
     return { indices, hasPrevWindow: start > 0, hasNextWindow: start + count < total }
   }
 
+  function mountPartnerRail(mdc) {
+    const host = document.getElementById('partnerStrip')
+    if (!host || !mdc || typeof mdc.mountUnifiedCarousel !== 'function') return null
+    let ctrl = null
+    let lastData = null
+    const render = (payload) => {
+      if (!payload) return
+      lastData = payload
+      const lang = isZh() ? 'zh' : 'en'
+      const slides = mdc.buildSubsiteRailSlides(payload, { siteId: 'dsh-plugin-pack', siteName: 'DSH Plugin Pack', lang })
+      if (!ctrl) {
+        ctrl = mdc.mountUnifiedCarousel(host, {
+          role: 'sponsor',
+          sticky: 'sticky',
+          headerSelector: '.site-header, .topbar, header',
+          theme: 'auto',
+          dismissible: false,
+          lang,
+          ariaLabel: lang === 'en' ? 'Official site and sponsors' : '主站与首席赞助商轮播',
+          slides,
+        })
+      } else {
+        ctrl.update(slides, { lang })
+      }
+    }
+    return { render, rerender: () => { if (lastData) render(lastData) } }
+  }
+
   function mountLocalNotice(mdc) {
     const host = document.getElementById('dshNoticeBar')
-    if (!host) return null
-    try { if (sessionStorage.getItem('dsh:notice:closed') === '1') { host.hidden = true; return null } } catch (_) {}
-
-    let timer = null
-    let idx = 0
-    let items = []
-    const stop = () => { if (timer) { clearInterval(timer); timer = null } }
+    if (!host || !mdc || typeof mdc.mountUnifiedCarousel !== 'function') return null
+    let ctrl = null
 
     const buildItems = () => {
       const zh = isZh()
@@ -54,119 +77,69 @@
         if (loc && loc.title) {
           list.push({
             tag: i === 0 ? ('v' + ver) : (zh ? '路线图' : 'ROADMAP'),
-            text: loc.title + (loc.desc ? ((zh ? '：' : ': ') + loc.desc) : ''),
+            name: loc.title,
+            copy: loc.desc || '',
             href: i === 0 ? '#changelog' : '#roadmap',
+            cta: zh ? '查看' : 'View',
           })
         }
       }
       if (!list.length) {
         list.push({
           tag: 'v' + ver,
-          text: zh ? ('DSH Plugin Pack v' + ver + ' 已发布：6 款零依赖插件 + 多 Agent 统一运行时。') : ('DSH Plugin Pack v' + ver + ' shipped: 6 zero-dep plugins + multi-agent runtime.'),
+          name: zh ? ('DSH Plugin Pack v' + ver + ' 已发布') : ('DSH Plugin Pack v' + ver + ' shipped'),
+          copy: zh ? '6 款零依赖插件 + 多 Agent 统一运行时' : '6 zero-dep plugins + multi-agent runtime',
           href: '#changelog',
+          cta: zh ? '更新日志' : 'Changelog',
         })
       }
       list.push({
         tag: zh ? '双轨协议' : 'LICENSE',
-        text: zh
-          ? 'Community License v2.0：全部制品免费开放且支持企业商用，零额外运行时依赖。'
-          : 'Community License v2.0: all artifacts free including commercial use, zero extra runtime deps.',
+        name: 'Community License v2.0',
+        copy: zh ? '全部制品免费开放且支持企业商用，零额外运行时依赖' : 'All artifacts free including commercial use, zero extra runtime deps',
         href: '#community',
+        cta: zh ? '查看协议' : 'License',
       })
-      return list
-    }
-
-    const paint = () => {
-      if (!items.length || host.hidden) return
-      if (idx < 0 || idx >= items.length) idx = 0
-      const zh = isZh()
-      const win = computeDots(mdc, idx, items.length)
-      const dotsHtml = items.length > 1
-        ? ('<div class="ln-dots" role="tablist">' +
-            win.indices.map((dotIdx, pos) => {
-              const isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow)
-              return '<button type="button" class="ln-dot' + (dotIdx === idx ? ' is-active' : '') + (isEdge ? ' is-edge' : '') + '" data-ln-dot="' + dotIdx + '" role="tab" aria-selected="' + String(dotIdx === idx) + '" aria-label="' + esc(items[dotIdx].tag) + '"></button>'
-            }).join('') +
-          '</div>')
-        : ''
-
-      host.innerHTML =
-        '<div class="container ln-inner">' +
-          '<div class="ln-side">' +
-            '<span class="ln-pill">' + (zh ? '站内公告' : 'NOTICE') + '</span>' +
-            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (zh ? '上一条公告' : 'Previous notice') + '">&#8249;</button>' : '') +
-          '</div>' +
-          '<div class="ln-viewport" role="status" aria-live="polite">' +
-            items.map((it, k) =>
-              '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" aria-hidden="' + String(k !== idx) + '"' + (k === idx ? '' : ' tabindex="-1"') + ' href="' + esc(it.href) + '">' +
-                '<span class="ln-tag">[' + esc(it.tag) + ']</span>' +
-                '<span class="ln-text">' + esc(it.text) + '</span>' +
-              '</a>'
-            ).join('') +
-          '</div>' +
-          '<div class="ln-side">' +
-            dotsHtml +
-            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (zh ? '下一条公告' : 'Next notice') + '">&#8250;</button>' : '') +
-            '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (zh ? '收起公告' : 'Dismiss notice') + '">×</button>' +
-          '</div>' +
-        '</div>'
-
-      const pBtn = host.querySelector('[data-ln-prev]')
-      const nBtn = host.querySelector('[data-ln-next]')
-      const cBtn = host.querySelector('[data-ln-close]')
-      if (pBtn) pBtn.addEventListener('click', () => step(-1))
-      if (nBtn) nBtn.addEventListener('click', () => step(1))
-      if (cBtn) cBtn.addEventListener('click', () => {
-        stop()
-        host.hidden = true
-        try { sessionStorage.setItem('dsh:notice:closed', '1') } catch (_) {}
+      return mdc.buildSubsiteNoticeSlides(list, {
+        lang: zh ? 'zh' : 'en',
+        sponsorGuide: {
+          href: '#sponsor',
+          name: '赞助商与伙伴席位',
+          nameEn: 'Sponsor & Partner Slot',
+          copy: '面向优质 AI 与多 Agent 工具链开放 · 透明返佣披露',
+          copyEn: 'Open for AI & multi-agent tool partners — transparent disclosure',
+          cta: '前往赞助区',
+          ctaEn: 'Sponsors',
+        },
+        aboutGuide: {
+          href: '#community',
+          name: 'DSH Plugin Pack · 社区与关于',
+          nameEn: 'DSH Plugin Pack · Community & About',
+          copy: '加入微信技术交流群、知识星球「枫琳 Agent 社群」与公众号',
+          copyEn: 'Join WeChat group, Knowledge Planet & Official Account',
+          cta: '加入社区',
+          ctaEn: 'Community',
+        },
       })
-      host.querySelectorAll('[data-ln-dot]').forEach((dot) => {
-        dot.addEventListener('click', () => {
-          const next = Number(dot.getAttribute('data-ln-dot'))
-          if (Number.isFinite(next)) { idx = next; paint(); start() }
-        })
-      })
-    }
-
-    const start = () => {
-      stop()
-      if (items.length > 1 && !host.hidden && !document.hidden) {
-        timer = setInterval(() => { idx = (idx + 1) % items.length; paint() }, NOTICE_INTERVAL_MS)
-      }
-    }
-    const step = (d) => {
-      if (items.length < 2) return
-      idx = (idx + d + items.length) % items.length
-      paint()
-      start()
     }
 
     const render = () => {
-      stop()
-      items = buildItems()
-      idx = 0
-      paint()
-      start()
+      const lang = isZh() ? 'zh' : 'en'
+      const slides = buildItems()
+      if (!ctrl) {
+        ctrl = mdc.mountUnifiedCarousel(host, {
+          role: 'notice',
+          sticky: false,
+          theme: 'auto',
+          dismissible: false,
+          lang,
+          ariaLabel: lang === 'en' ? 'Sponsors, community & DSH notices' : '赞助入口、社区与站内公告轮播',
+          slides,
+        })
+      } else {
+        ctrl.update(slides, { lang })
+      }
     }
-
-    host.addEventListener('pointerenter', stop)
-    host.addEventListener('pointerleave', start)
-    host.addEventListener('focusin', stop)
-    host.addEventListener('focusout', start)
-    host.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
-    })
-    let touchX = null
-    host.addEventListener('touchstart', (e) => { touchX = e.touches && e.touches[0] ? e.touches[0].clientX : null }, { passive: true })
-    host.addEventListener('touchend', (e) => {
-      if (touchX == null) return
-      const dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchX) - touchX
-      touchX = null
-      if (Math.abs(dx) >= 36) step(dx < 0 ? 1 : -1)
-    }, { passive: true })
-    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()))
 
     render()
     return { rerender: render }
@@ -318,6 +291,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const mdc = window.MapleDataClient
+    const railApi = mountPartnerRail(mdc)
     const noticeApi = mountLocalNotice(mdc)
     if (!mdc) return
 
@@ -328,6 +302,7 @@
     const applySponsors = (res) => {
       if (!res || !res.data) return
       latestSponsors = res.data
+      if (railApi) railApi.render(res.data)
       renderCommunityQr(mdc, res.data)
     }
     const fbS = mdc.getFallback('sponsors')
@@ -348,6 +323,7 @@
     if (langBtn) {
       langBtn.addEventListener('click', () => {
         setTimeout(() => {
+          if (railApi) railApi.rerender()
           if (noticeApi) noticeApi.rerender()
           if (latestSponsors) renderCommunityQr(mdc, latestSponsors)
           worksApi.rerender()

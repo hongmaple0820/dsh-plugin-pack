@@ -2079,6 +2079,11 @@
     const track = document.getElementById('partnerTrack')
     const dots = document.getElementById('partnerDots')
     if (!strip || !track) return
+    if (strip.getAttribute('data-mdc-unified') === '1') {
+      clearInterval(partnerTimer)
+      partnerTimer = null
+      return
+    }
     const slides = partnerRailSlides()
     if (!slides.length || partnersAllDismissed()) {
       strip.hidden = true
