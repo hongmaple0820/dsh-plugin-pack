@@ -44,6 +44,7 @@
       const slides = mdc.buildSubsiteRailSlides(payload, { siteId: 'dsh-plugin-pack', siteName: 'DSH Plugin Pack', lang })
       if (!ctrl) {
         ctrl = mdc.mountUnifiedCarousel(host, {
+          palette: 'dsh-plugin-pack',
           role: 'sponsor',
           sticky: 'sticky',
           headerSelector: '.site-header, .topbar, header',
@@ -128,6 +129,7 @@
       const slides = buildItems()
       if (!ctrl) {
         ctrl = mdc.mountUnifiedCarousel(host, {
+          palette: 'dsh-plugin-pack',
           role: 'notice',
           sticky: false,
           theme: 'auto',
