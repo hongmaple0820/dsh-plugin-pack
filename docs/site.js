@@ -1181,7 +1181,7 @@
   // otherwise `|| {}` would capture a detached object and the reader would never see loaded pages.
   if (typeof window !== 'undefined' && !window.DSH_DOC_PAGES) window.DSH_DOC_PAGES = {}
   const DOC_PAGES = (typeof window !== 'undefined' && window.DSH_DOC_PAGES) || {}
-  const GITHUB_API = `${REPO_URL.replace('github.com', 'api.github.com')}/issues?state=all&per_page=100`
+  const GITHUB_API = `${REPO_URL.replace('github.com', 'api.github.com/repos')}/issues?state=all&per_page=100`
   const GUEST_PREFIX = '[Guestbook]'
 
   const ROADMAP_STATUS = {
