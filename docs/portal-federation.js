@@ -103,12 +103,14 @@
       })
       return mdc.buildSubsiteNoticeSlides(list, {
         lang: zh ? 'zh' : 'en',
+        includeMasterAnnouncements: true,
+        maxMasterNotices: 2,
         sponsorGuide: {
           href: '#sponsor',
           name: '赞助商与伙伴席位',
           nameEn: 'Sponsor & Partner Slot',
-          copy: '面向优质 AI 与多 Agent 工具链开放 · 透明返佣披露',
-          copyEn: 'Open for AI & multi-agent tool partners — transparent disclosure',
+          copy: '面向优质 AI 与多 Agent 工具链开放 · 固定展位长期呈现',
+          copyEn: 'Open for AI & multi-agent tool partners — clean fixed placement',
           cta: '前往赞助区',
           ctaEn: 'Sponsors',
         },

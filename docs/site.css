@@ -2184,7 +2184,7 @@ body.modal-open { overflow: hidden; }
 .site-hud-toggle[aria-expanded='true'] .site-hud-caret { transform: rotate(180deg); }
 .site-hud-body { display: grid; gap: 4px; padding: 8px 10px 9px; border-top: 1px solid var(--border); }
 .site-hud.is-collapsed .site-hud-body { display: none; }
-.site-hud-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.site-hud-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .site-hud-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .site-hud-label { display: inline-flex; align-items: center; font-size: 9.5px; letter-spacing: 0.04em; color: var(--text-subtle); white-space: nowrap; }
 .site-hud-cell .pulse-value { min-width: 0; font-size: 13px; line-height: 1.25; text-align: left; }

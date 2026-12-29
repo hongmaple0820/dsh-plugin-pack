@@ -524,10 +524,11 @@
       guestFailed: '读取失败：GitHub API 不可用或触发限流。可直接去 GitHub 查看全部留言。',
       guestGithubBtn: '在 GitHub 查看全部留言 ↗',
       guestValidation: '请先填写留言内容。',
-      pulseNote: 'PV / UV / 本页由 Vercount 统计 · 在线由自建计数 Worker 提供 · 不采集留言内容',
+      pulseNote: '匿名实时访问统计 · 不采集个人信息',
       hudTitle: '访问统计',
       hudToggleAria: '折叠或展开访问统计',
       hudOnline: '在线',
+      hudToday: '今日',
       hudPage: '本页浏览',
       hudStars: 'Star',
       hudReadonly: '只读',
@@ -789,10 +790,11 @@
       guestFailed: 'Could not load: GitHub API unavailable or rate-limited. Open GitHub to read all messages directly.',
       guestGithubBtn: 'View all on GitHub ↗',
       guestValidation: 'Please write a message first.',
-      pulseNote: 'PV / UV / Page by Vercount · anonymous live presence · no guestbook content collected',
+      pulseNote: 'Anonymous live visit stats · no personal data collected',
       hudTitle: 'Visits',
       hudToggleAria: 'Collapse or expand visit counters',
       hudOnline: 'online',
+      hudToday: 'Today',
       hudPage: 'Page views',
       hudStars: 'Stars',
       hudReadonly: 'read-only',
@@ -1714,10 +1716,11 @@
     const hud = document.getElementById('siteHud')
     if (!hud) return
     const onlineEl = document.getElementById('hud-telemetry-online')
+    const todayEl = document.getElementById('hud-telemetry-today')
     const state = status || 'offline'
     if (!snap) {
-      // 拿不到真实在线人数就显式中性占位 —，绝不写死或编造数字
       if (onlineEl) onlineEl.textContent = '—'
+      if (todayEl) todayEl.textContent = '—'
       hud.dataset.state = state
       hud.dataset.online = 'idle'
       workerFailed = state === 'offline'
@@ -1725,7 +1728,9 @@
       return
     }
     const onlineVal = typeof snap.online === 'number' && Number.isFinite(snap.online) ? snap.online : null
+    const todayVal = typeof snap.todayUv === 'number' && Number.isFinite(snap.todayUv) ? snap.todayUv : null
     if (onlineEl) onlineEl.textContent = snap.onlineCapped === true ? '1000+' : fmtHudNum(onlineVal)
+    if (todayEl) todayEl.textContent = fmtHudNum(todayVal)
     hud.dataset.state = 'ready'
     // 0 人在线时指示灯置灰停动画；没人就不该显得「正在热闹」
     hud.dataset.online = onlineVal !== null && onlineVal > 0 ? 'live' : 'idle'
