@@ -1390,7 +1390,9 @@
     }
     document.getElementById('docReaderTitle').textContent = page.title
     document.getElementById('docReaderSource').textContent = `${t.docSourceLabel}: ${page.source}`
-    document.getElementById('docReaderGithub').href = page.github
+    // 文档元信息缺 github 字段时回退到仓库 docs 目录，避免链接变成 undefined
+    const githubEl = document.getElementById('docReaderGithub')
+    if (githubEl) githubEl.href = /^https?:\/\//.test(String(page.github || '')) ? page.github : `${REPO_URL}/tree/main/docs`
     body.innerHTML = sanitizeDocHtml(page.html)
 
     const toc = Array.isArray(page.toc) ? page.toc : []

@@ -1558,6 +1558,7 @@ input {
 .drawer-body {
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 22px 32px;
 }
 
