@@ -350,6 +350,11 @@ export function createHttpGateway({ token, validateSessionCookie, onSystemReques
         }
       })
     })
+    // Keep idle connections alive longer than Node's 5s default so clients (Workbench / MCP / tests)
+    // reusing a pooled keep-alive socket after a long synchronous step don't race the server close
+    // and hit ECONNRESET / "fetch failed". headersTimeout must stay greater than keepAliveTimeout.
+    srv.keepAliveTimeout = 65000
+    srv.headersTimeout = 66000
     srv.on('upgrade', handleUpgrade)
     await new Promise((resolveStart, rejectStart) => {
       const onError = (err) => {

@@ -60,12 +60,24 @@ async function check(name, fn) {
     await fn()
     passed.push(name)
   } catch (error) {
-    failed.push(`${name}: ${error?.stack || error?.message || error}`)
+    const cause = error?.cause ? `\n  [cause] ${error.cause.stack || error.cause.message || error.cause}` : ''
+    failed.push(`${name}: ${error?.stack || error?.message || error}${cause}`)
+  }
+}
+
+// Keep-alive 连接被服务端空闲回收后，Node fetch 偶发 "fetch failed"；本地测试端点对这类瞬时网络错误重试一次。
+async function fetchLocal(url, init) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await fetch(url, init)
+    } catch (err) {
+      if (attempt === 1 || !/fetch failed/i.test(String(err?.message || ''))) throw err
+    }
   }
 }
 
 async function mcpPost(origin, path, token, payload, extraHeaders = {}) {
-  const res = await fetch(`${origin}${path}`, {
+  const res = await fetchLocal(`${origin}${path}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -1538,24 +1550,15 @@ try {
       assert.ok(existsSync(join(extOut, 'magpie', 'dsh-pack-all', 'package.json')))
       assert.ok(existsSync(join(extOut, 'opencode', 'dsh-aihot', 'index.mjs')))
 
-      // 复用连接可能已被服务端 keep-alive 超时关闭（ECONNRESET），仅对此类瞬时错误重试一次
-      let apiPlat
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          apiPlat = await fetch(`${daemon.origin}/api/agent-pack/platforms/status`, {
-            headers: { authorization: `Bearer ${daemon.token}` },
-          })
-          break
-        } catch (err) {
-          if (attempt === 1 || err?.cause?.code !== 'ECONNRESET') throw err
-        }
-      }
+      const apiPlat = await fetchLocal(`${daemon.origin}/api/agent-pack/platforms/status`, {
+        headers: { authorization: `Bearer ${daemon.token}` },
+      })
       assert.equal(apiPlat.status, 200)
       const apiPlatJson = await apiPlat.json()
       assert.equal(apiPlatJson.ok, true)
       assert.equal(apiPlatJson.summary.total, 14)
 
-      const apiPlan = await fetch(`${daemon.origin}/api/agent-pack/platforms/uninstall-plan`, {
+      const apiPlan = await fetchLocal(`${daemon.origin}/api/agent-pack/platforms/uninstall-plan`, {
         headers: { authorization: `Bearer ${daemon.token}` },
       })
       assert.equal(apiPlan.status, 200)
@@ -1640,7 +1643,7 @@ try {
       assert.equal(readFileSync(join(fakeHome, '.workbuddy', 'mcp.json'), 'utf8'), origWbMcp)
 
       // 5. Daemon HTTP endpoints for rollbacks & rollback validation
-      const apiRbList = await fetch(`${daemon.origin}/api/agent-pack/platforms/rollbacks`, {
+      const apiRbList = await fetchLocal(`${daemon.origin}/api/agent-pack/platforms/rollbacks`, {
         headers: { authorization: `Bearer ${daemon.token}` },
       })
       assert.equal(apiRbList.status, 200)
@@ -1648,7 +1651,7 @@ try {
       assert.equal(apiRbListJson.ok, true)
       assert.equal(apiRbListJson.hosts.length, 14)
 
-      const apiRbBad = await fetch(`${daemon.origin}/api/agent-pack/platforms/rollback`, {
+      const apiRbBad = await fetchLocal(`${daemon.origin}/api/agent-pack/platforms/rollback`, {
         method: 'POST',
         headers: { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({}),
