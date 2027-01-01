@@ -288,6 +288,16 @@ await check('R12 verifyGithubReleaseAssets passes with all assets, blocks on mis
   assert.equal(ok.ok, true)
   assert.equal(ok.required, expected.length)
 
+  // Authenticated token must be forwarded to avoid anonymous API rate limits (HTTP 403).
+  const seenHeaders = []
+  const authFetch = async (url, init = {}) => {
+    seenHeaders.push(init.headers || {})
+    if (String(url).includes('/releases/tags/')) return { ok: true, status: 200, json: async () => ({ assets: assetList }) }
+    return { ok: true, status: 200, text: async () => sumsBody }
+  }
+  await verifyGithubReleaseAssets({ version, fetchImpl: authFetch, token: 'test-token' })
+  assert.ok(seenHeaders.length >= 2 && seenHeaders.every((h) => h.Authorization === 'Bearer test-token'))
+
   // Missing a required asset must block.
   const missingFetch = async (url) => {
     if (String(url).includes('/releases/tags/')) {

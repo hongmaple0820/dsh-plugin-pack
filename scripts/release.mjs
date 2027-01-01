@@ -364,25 +364,38 @@ async function publishTarball(pkgMeta, tgzPath, opts) {
   return { spec: pkgMeta.spec, status: 'published' }
 }
 
+function resolveGithubToken() {
+  const envToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
+  if (envToken) return envToken
+  const ghCmd = process.platform === 'win32' ? 'gh.exe' : 'gh'
+  const res = runCmd(ghCmd, ['auth', 'token'], { inherit: false, allowFail: true })
+  return res.status === 0 ? String(res.stdout || '').trim() : ''
+}
+
 /**
  * R12 发布资产核验：从 GitHub Release 拉取 SHA256SUMS.txt，逐项确认全部必需资产存在且摘要格式合法。
  * 缺项或 HTTP 404 立即阻断 npm 发布；仅 --skip-release-verify 可应急跳过。
+ * 优先携带 gh / 环境变量 Token：匿名 GitHub API 每 IP 每小时仅 60 次，共享出口容易被 403 限流误伤。
  */
 export async function verifyGithubReleaseAssets({
   version,
   tag = `v${version}`,
   fetchImpl = globalThis.fetch,
   pkgVersions = {},
+  token,
 } = {}) {
   if (!version) throw new Error('verifyGithubReleaseAssets 需要 version')
+  const authToken = token === undefined ? resolveGithubToken() : String(token || '')
   const api = `https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${encodeURIComponent(tag)}`
   const headers = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'dsh-plugin-pack-release-verify',
     'X-GitHub-Api-Version': '2022-11-28',
   }
+  if (authToken) headers.Authorization = `Bearer ${authToken}`
   const res = await fetchImpl(api, { headers })
   if (res.status === 404) throw new Error(`GitHub Release ${tag} 尚不存在（HTTP 404），阻断 npm 发布`)
+  if (res.status === 403) throw new Error(`查询 GitHub Release ${tag} 失败: HTTP 403（可能触发匿名 API 限流，请用 gh auth login 或设置 GITHUB_TOKEN）`)
   if (!res.ok) throw new Error(`查询 GitHub Release ${tag} 失败: HTTP ${res.status}`)
   const data = await res.json()
   const assets = Array.isArray(data?.assets) ? data.assets : []
@@ -392,9 +405,9 @@ export async function verifyGithubReleaseAssets({
   if (missing.length) throw new Error(`GitHub Release ${tag} 缺少必需资产: ${missing.join(', ')}`)
 
   const sumsAsset = assets.find((a) => a?.name === 'SHA256SUMS.txt')
-  const sumsRes = await fetchImpl(sumsAsset.browser_download_url, {
-    headers: { Accept: 'application/octet-stream', 'User-Agent': 'dsh-plugin-pack-release-verify' },
-  })
+  const sumsHeaders = { Accept: 'application/octet-stream', 'User-Agent': 'dsh-plugin-pack-release-verify' }
+  if (authToken) sumsHeaders.Authorization = `Bearer ${authToken}`
+  const sumsRes = await fetchImpl(sumsAsset.browser_download_url, { headers: sumsHeaders })
   if (!sumsRes.ok) throw new Error(`拉取 SHA256SUMS.txt 失败: HTTP ${sumsRes.status}`)
   const sumsText = await sumsRes.text()
   const checksums = new Map(
