@@ -28,7 +28,7 @@ const WATCHED = [
   'docs/TUTORIALS.md', 'docs/FAQ.md', 'docs/RELEASE.md', 'docs/SPEC.md',
   'docs/docs-manifest.js', 'docs/search-index.js', 'packages/dsh-agent-pack/bin/daemon.mjs',
   'scripts/deploy-site.mjs', 'scripts/setup-secrets.mjs', 'scripts/bind-domain.mjs', 'scripts/release.mjs',
-  'release.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
+  'release.ps1', 'release-and-deploy.ps1', '.github/workflows/deploy-cloudflare-pages.yml', '.github/workflows/pages.yml',
   ...readdirSync(join(ROOT, 'packages'), { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(join(ROOT, 'packages', e.name, 'package.json')))
     .flatMap((e) => [`packages/${e.name}/package.json`, `packages/${e.name}/README.md`]),
@@ -641,6 +641,7 @@ export function validateDualDeploy(f, pkg, fail) {
   const cfWorkflow = f['.github/workflows/deploy-cloudflare-pages.yml'] || ''
   const releaseScript = f['scripts/release.mjs'] || ''
   const releasePs1 = f['release.ps1'] || ''
+  const releaseAndDeployPs1 = f['release-and-deploy.ps1'] || ''
   const pagesWorkflow = f['.github/workflows/pages.yml'] || ''
 
   for (const [name, text] of Object.entries({ deploySite, setupSecrets, cfWorkflow, releaseScript, releasePs1, pagesWorkflow })) {
@@ -651,6 +652,11 @@ export function validateDualDeploy(f, pkg, fail) {
   need(cfWorkflow, ['wrangler-action@v3', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'pages deploy docs --project-name=dsh-plugin-pack', 'pages/projects/dsh-plugin-pack/domains', 'exit 1'], 'deploy-cloudflare-pages.yml')
   need(releaseScript, ['waitCi', 'verifyGithubReleaseAssets', 'SHA256SUMS.txt', '--no-wait-ci', '--skip-release-verify', 'REQUIRED_RELEASE_ASSETS'], 'release.mjs')
   need(releasePs1, ['NoWaitCi', 'SkipReleaseVerify'], 'release.ps1')
+  need(releaseAndDeployPs1, ['@{', '@releaseArgs', '@deployArgs', 'ReleaseMode'], 'release-and-deploy.ps1')
+  // PowerShell 数组 splatting 按位置传参，会把 '-Mode' 当成 $Mode 的值；命名参数必须用哈希表。
+  if (/\$(releaseArgs|deployArgs)\s*=\s*@\(/.test(releaseAndDeployPs1)) {
+    fail('DUAL_DEPLOY', 'release-and-deploy.ps1 必须使用哈希表 splatting 传递命名参数（数组 splatting 会导致 -Mode 参数校验失败）')
+  }
   for (const script of ['deploy:github', 'deploy:cloudflare', 'deploy:both', 'deploy:dry', 'secrets:dry']) {
     if (!Object.prototype.hasOwnProperty.call(pkg.scripts || {}, script)) fail('DUAL_DEPLOY', `package.json 缺少脚本: ${script}`)
   }

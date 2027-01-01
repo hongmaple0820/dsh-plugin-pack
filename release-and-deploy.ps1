@@ -20,18 +20,20 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
 Write-Host "==> [1/2] 发版 (mode=$ReleaseMode)"
-$releaseArgs = @("-Mode", $ReleaseMode)
-if ($ReleaseDryRun)     { $releaseArgs += '-DryRun' }
-if ($NoWaitCi)          { $releaseArgs += '-NoWaitCi' }
-if ($SkipReleaseVerify) { $releaseArgs += '-SkipReleaseVerify' }
+# 必须用哈希表 splatting：PowerShell 的数组 splatting 会把元素按位置传参，
+# 数组 @('-Mode', 'split') 会把 '-Mode' 当成 $Mode 的值导致 ValidateSet 失败。
+$releaseArgs = @{ Mode = $ReleaseMode }
+if ($ReleaseDryRun)     { $releaseArgs['DryRun'] = $true }
+if ($NoWaitCi)          { $releaseArgs['NoWaitCi'] = $true }
+if ($SkipReleaseVerify) { $releaseArgs['SkipReleaseVerify'] = $true }
 & (Join-Path $root 'release.ps1') @releaseArgs
 if ($LASTEXITCODE -ne 0) { throw "发版失败，已中止部署。" }
 
 Write-Host "==> [2/2] 双托管部署 (GitHub Pages + Cloudflare Pages)"
-$deployArgs = @('-Target', 'both')
-if ($Domain)      { $deployArgs += @('-Domain', $Domain) }
-if ($PagesDomain) { $deployArgs += @('-PagesDomain', $PagesDomain) }
-if ($DeployDryRun) { $deployArgs += '-DryRun' }
+$deployArgs = @{ Target = 'both' }
+if ($Domain)      { $deployArgs['Domain'] = $Domain }
+if ($PagesDomain) { $deployArgs['PagesDomain'] = $PagesDomain }
+if ($DeployDryRun) { $deployArgs['DryRun'] = $true }
 & (Join-Path $root 'deploy-site.ps1') @deployArgs
 if ($LASTEXITCODE -ne 0) { throw "部署失败。" }
 
