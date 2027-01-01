@@ -243,6 +243,16 @@ await check('isValidGitTag matches the CI validator (no slash, no leading dash)'
   }
 })
 
+await check('R12 CI-First: GitHub CI + asset verification run before npm publish', async () => {
+  const src = readFileSync(new URL('../scripts/release.mjs', import.meta.url), 'utf8')
+  const triggerIdx = src.indexOf('await triggerGithubRelease(')
+  const verifyIdx = src.indexOf('await verifyGithubReleaseAssets(')
+  const publishIdx = src.indexOf('await publishTarball(')
+  assert.ok(triggerIdx > 0 && verifyIdx > 0 && publishIdx > 0, 'release.mjs must keep the trigger/verify/publish calls')
+  assert.ok(triggerIdx < verifyIdx, 'GitHub CI must be triggered before release assets are verified')
+  assert.ok(verifyIdx < publishIdx, 'Release assets must be verified before npm publish')
+})
+
 await check('R12 CI-First: waitCi defaults on for split/github, explicit flags override', async () => {
   const { parseArgs } = await import('../scripts/release.mjs')
   assert.equal(parseArgs(['--mode', 'split']).waitCi, true, 'split must wait CI by default')

@@ -12,6 +12,7 @@
 ## Unreleased - 2026-12-17
 
 ### 修复 / Fixed
+- **干净 CI 检出挂载失败与发版顺序修复**：`dsh-user-data-backup@1.1.2` 将宿主 peer 依赖 `@deepseek-ai/dsh-session/types` 的 `SESSION_FORMAT_VERSION` 改为惰性动态解析，未安装宿主依赖的干净检出（如 GitHub Actions）也能正常挂载，缺少宿主时仅会话导出返回既有的不可用提示；`.github/workflows/release.yml` 在 `windows-latest` 显式检查每一步 `$LASTEXITCODE`，避免 PowerShell 掩盖原生命令失败；`scripts/release.mjs` 恢复 R12 CI-First 顺序（推 Tag 触发 CI → 等待并核验 Release 资产 → 最后发布 npm），避免 CI 失败前已发出问题包；`release-and-deploy.ps1` 改用哈希表 splatting 传递命名参数，修复 PowerShell 数组 splatting 导致 `release.ps1 -Mode` 校验失败的问题，并纳入 `docs:health` 防回归门禁。
 - **Cloudflare Pages 项目缺失导致自定义域名 403**：账号内原本没有 `dsh-plugin-pack` 项目（CI 因 Secrets 为空从未成功部署），`dsh.hongmaple.top` 的 CNAME 指向不存在的项目返回 HTTP 403。已用 Cloudflare CLI 以 `production_branch=main` 创建 `dsh-plugin-pack` 项目（子域 `dsh-plugin-pack.pages.dev`）；`scripts/setup-secrets.mjs` 现优先复用当前终端已有的 `CLOUDFLARE_API_TOKEN` 环境变量（不回显、不经 argv），无需重复粘贴 Token，便于一条命令完成 Secrets 写入并触发 CI 部署。
 
 ### 新增 / Added

@@ -1,9 +1,9 @@
 # @hongmaple0820/dsh-user-data-backup
 
-> **v1.1.1** · 独立数据管理插件：本地备份恢复、快照回滚与多云校验同步  
+> **v1.1.2** · 独立数据管理插件：本地备份恢复、快照回滚与多云校验同步  
 > **Independent Data Management for DSH: Verified Backups, Safe Rollback & Cloud Sync**
 
-[![version](https://img.shields.io/badge/version-1.1.1-blue.svg)](#)
+[![version](https://img.shields.io/badge/version-1.1.2-blue.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-中文%20%2F%20English-informational.svg)](#国际化支持--internationalization)
 [![Star](https://img.shields.io/badge/Star-Support%20the%20project-f59e0b.svg)](https://github.com/hongmaple0820/dsh-plugin-pack)
 [![Community](https://img.shields.io/badge/Community-Sponsor%20%26%20Community-10b981.svg)](https://hongmaple0820.github.io/dsh-plugin-pack/#community)
@@ -96,7 +96,7 @@ Star 之后，还能顺手做这三件事：
 
 ## English Overview
 
-`@hongmaple0820/dsh-user-data-backup` **v1.1.1** is an independent DSH Settings plugin (**Settings → Data management**) providing local profile backup & restore, private recovery snapshots for safe rollback, and encrypted-credential cloud sync.
+`@hongmaple0820/dsh-user-data-backup` **v1.1.2** is an independent DSH Settings plugin (**Settings → Data management**) providing local profile backup & restore, private recovery snapshots for safe rollback, and encrypted-credential cloud sync.
 
 - **Local Backup & Verified Restore**: Packages `package.json`, `cordis.patch.yml`, `pnpm-lock.yaml`, redacted settings sections, inactive sessions (skipping active sessions gracefully), and explicitly confirmed credentials into SHA-256 verified ZIP archives (64 MiB archive limit). Generates one-time diff previews and retains private recovery snapshots (`user-data-recovery/<operationId>/`) for one-click rollback.
 - **Cloud Sync (GitHub / WebDAV / S3)**: Supports GitHub Releases binary streaming, GitHub repository branch sync, WebDAV, and S3-compatible object storage with scheduled intervals, SHA-256 readback verification, and retention pruning.

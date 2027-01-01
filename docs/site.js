@@ -241,7 +241,7 @@
     {
       id: 'dsh-user-data-backup',
       pkg: '@hongmaple0820/dsh-user-data-backup',
-      version: '1.0.0',
+      version: '1.1.2',
       category: 'workspace',
       toolsCount: 2,
       routesCount: 0,

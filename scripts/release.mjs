@@ -588,6 +588,19 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
   const publishResults = []
   const distDir = join(root, 'dist', 'release')
 
+  // R12：先推 Tag 触发 CI → 等待云端绿灯 → 核验 Release 资产齐备，最后才发 npm。
+  if ((opts.mode === 'split' || opts.mode === 'github') && !opts.skipGit) {
+    await triggerGithubRelease(releaseTag, opts.waitCi, opts.dryRun, root)
+
+    if (!opts.dryRun && !opts.skipReleaseVerify) {
+      const pkgVersions = Object.fromEntries(catalog.map((p) => [p.dirName, p.version]))
+      const verified = await verifyGithubReleaseAssets({ version: agentPkg.version, tag: releaseTag, pkgVersions })
+      console.log(`\n✓ Release 资产核验通过: ${verified.required} 项必需资产 + ${verified.checksums} 条 SHA-256 摘要`)
+    } else if (opts.skipReleaseVerify) {
+      console.log('\n⚠ 已显式 --skip-release-verify，跳过 Release 资产核验（应急通道）')
+    }
+  }
+
   if (opts.mode !== 'github') {
     mkdirSync(distDir, { recursive: true })
     try {
@@ -618,19 +631,6 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
       if (!opts.keepDist && existsSync(distDir)) {
         rmSync(distDir, { recursive: true, force: true })
       }
-    }
-  }
-
-  if ((opts.mode === 'split' || opts.mode === 'github') && !opts.skipGit) {
-    await triggerGithubRelease(releaseTag, opts.waitCi, opts.dryRun, root)
-
-    // R12：先推 Tag 触发 CI → 核验 Release 资产齐备，最后才发 npm。
-    if (!opts.dryRun && !opts.skipReleaseVerify) {
-      const pkgVersions = Object.fromEntries(catalog.map((p) => [p.dirName, p.version]))
-      const verified = await verifyGithubReleaseAssets({ version: agentPkg.version, tag: releaseTag, pkgVersions })
-      console.log(`\n✓ Release 资产核验通过: ${verified.required} 项必需资产 + ${verified.checksums} 条 SHA-256 摘要`)
-    } else if (opts.skipReleaseVerify) {
-      console.log('\n⚠ 已显式 --skip-release-verify，跳过 Release 资产核验（应急通道）')
     }
   }
 
