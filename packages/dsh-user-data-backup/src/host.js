@@ -1,5 +1,4 @@
 /** Independent data management for the active profile, using published Cordis services. */
-import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session/types'
 import { createDataManager } from './service.js'
 import { registerDataRoutes } from './routes.js'
 import { createRemoteManager } from './remote-manager.js'
@@ -166,11 +165,26 @@ export function registerBackupTools(tools, manager, remote) {
   return () => { for (const dispose of disposers) if (typeof dispose === 'function') dispose() }
 }
 
+/**
+ * SESSION_FORMAT_VERSION lives in the host-provided peer @deepseek-ai/dsh-session. Resolve it lazily so the
+ * plugin still mounts on hosts / standalone checks where that peer is absent; session export then reports
+ * the existing "Session format is unavailable" error instead of failing at import time.
+ */
+async function resolveSessionFormatVersion() {
+  try {
+    const sessionTypes = await import('@deepseek-ai/dsh-session/types')
+    return Number.isSafeInteger(sessionTypes.SESSION_FORMAT_VERSION) ? sessionTypes.SESSION_FORMAT_VERSION : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Registers authenticated routes and drains their requests on plugin disposal. */
 export async function apply(ctx) {
   const profile = ctx.get('profileContext')
   if (typeof profile?.home !== 'string' || typeof profile.dir !== 'string' || typeof profile.name !== 'string') throw new Error('The active profile context is unavailable')
-  const manager = await createDataManager({ profile, settings: ctx.settings, sessionFormatVersion: SESSION_FORMAT_VERSION,
+  const sessionFormatVersion = await resolveSessionFormatVersion()
+  const manager = await createDataManager({ profile, settings: ctx.settings, sessionFormatVersion,
     isSessionActive: relative => ctx.agents.get(sessionId(relative))?.status === 'running',
     isSessionRetained: relative => ctx.agents.get(sessionId(relative)) !== undefined })
   let remote

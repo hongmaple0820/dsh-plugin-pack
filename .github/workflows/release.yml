@@ -38,10 +38,16 @@ jobs:
           node-version: '22'
 
       - name: Run DSH mount & Multi-Agent E2E tests
+        # Explicit checks: PowerShell keeps going after a failing native command by default, which would
+        # let a failed mount test be masked by the last command's exit code on windows-latest.
+        shell: pwsh
         run: |
           node test/mount.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node test/multi-agent.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node test/release.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   release:
     name: Pack Offline Bundle & Publish GitHub Release

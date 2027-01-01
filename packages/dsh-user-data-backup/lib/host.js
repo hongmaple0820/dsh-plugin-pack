@@ -54119,9 +54119,6 @@ var require_dist_cjs16 = __commonJS({
   }
 });
 
-// src/host.js
-import { SESSION_FORMAT_VERSION } from "@deepseek-ai/dsh-session/types";
-
 // src/service.js
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { mkdir as mkdir3 } from "node:fs/promises";
@@ -67820,13 +67817,22 @@ function registerBackupTools(tools, manager, remote) {
     for (const dispose of disposers) if (typeof dispose === "function") dispose();
   };
 }
+async function resolveSessionFormatVersion() {
+  try {
+    const sessionTypes = await import("@deepseek-ai/dsh-session/types");
+    return Number.isSafeInteger(sessionTypes.SESSION_FORMAT_VERSION) ? sessionTypes.SESSION_FORMAT_VERSION : void 0;
+  } catch {
+    return void 0;
+  }
+}
 async function apply(ctx) {
   const profile = ctx.get("profileContext");
   if (typeof profile?.home !== "string" || typeof profile.dir !== "string" || typeof profile.name !== "string") throw new Error("The active profile context is unavailable");
+  const sessionFormatVersion = await resolveSessionFormatVersion();
   const manager = await createDataManager({
     profile,
     settings: ctx.settings,
-    sessionFormatVersion: SESSION_FORMAT_VERSION,
+    sessionFormatVersion,
     isSessionActive: (relative2) => ctx.agents.get(sessionId(relative2))?.status === "running",
     isSessionRetained: (relative2) => ctx.agents.get(sessionId(relative2)) !== void 0
   });
